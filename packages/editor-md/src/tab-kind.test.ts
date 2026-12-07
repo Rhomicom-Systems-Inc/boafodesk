@@ -496,7 +496,7 @@ describe('markdown tab', () => {
         activeTab: () => ({ tabId: 't1', kindId: 'markdown', title: 'x', instance: tabInstance }),
       });
     expect(exportHtml.enabled?.(withInstance(instance))).toBe(true);
-    const notLoaded: TabInstance = { getText: () => '', dispose: () => {} };
+    const notLoaded: TabInstance = { serialize: () => ({}), getText: () => '', dispose: () => {} };
     expect(exportHtml.enabled?.(withInstance(notLoaded))).toBe(false);
   });
 
