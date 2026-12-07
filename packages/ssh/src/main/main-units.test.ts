@@ -1,12 +1,20 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { EventChannel, SshProfile } from '@kentedesk/contracts';
 import type { HostRequest } from '../host/protocol';
+import * as config from '../config';
 import { ConnectionManager } from './connection-manager';
-import { chooseAgent, expandGlob, segmentPattern, WINDOWS_AGENT_PIPE } from './environment';
+import {
+  chooseAgent,
+  configContext,
+  expandGlob,
+  segmentPattern,
+  WINDOWS_AGENT_PIPE,
+} from './environment';
 import { KnownHostsStore } from './known-hosts';
+import { PlanBuilder } from './plan';
 import { ProfileStore } from './profile-store';
 import type { SshParser } from './parser';
 import { MemorySecretStore } from './test-support/harness';
@@ -217,5 +225,30 @@ describe('ConnectionManager', () => {
       { connectionId: id, state: 'error', message: 'The SSH process stopped unexpectedly' },
     ]);
     expect(manager.has(id)).toBe(false);
+  });
+});
+
+describe('PlanBuilder', () => {
+  it('skips identity files from the config that do not exist', async () => {
+    const home = join(root, 'home');
+    mkdirSync(join(home, '.ssh'), { recursive: true });
+    const present = join(home, '.ssh', 'id_ed25519');
+    writeFileSync(present, 'key');
+    const configPath = join(home, '.ssh', 'config');
+    writeFileSync(configPath, 'Host box\n  HostName box.example.org\n');
+    const builder = new PlanBuilder({
+      parser: config,
+      configPath,
+      context: configContext(home),
+      homedir: home,
+      defaultUser: 'me',
+      getProfile: () => Promise.resolve(null),
+      secrets: () => null,
+      agentFor: () => undefined,
+      exists: (path) => existsSync(path),
+      newId: () => 'id',
+    });
+    const { plan } = await builder.build({ host: 'box' }, 80, 24);
+    expect(plan.hops[0]?.identityFiles).toEqual([present]);
   });
 });

@@ -10,6 +10,7 @@ import {
   DEFAULT_FONT_SIZE,
   FONT_FAMILY_KEY,
   FONT_SIZE_KEY,
+  GPU_RENDERING_KEY,
   fontFamilySchema,
   fontSizeSchema,
 } from './settings';
@@ -211,7 +212,9 @@ export const createTerminalView: CreateTerminalView = (host, options) => {
   const fit = new FitAddon();
   term.loadAddon(fit);
   term.open(host);
-  enableWebgl(term);
+  // Off for broken graphics drivers, and in end-to-end tests, which read the
+  // rows from the DOM renderer.
+  if (access?.get<unknown>(GPU_RENDERING_KEY) !== false) enableWebgl(term);
   if (host.ownerDocument.defaultView?.getComputedStyle(host).position === 'static') {
     host.style.position = 'relative';
   }

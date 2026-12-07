@@ -19,6 +19,7 @@ export const enTranslations: TranslationResources = {
   chooseShell: 'Choose a shell',
   shellsFailed: 'Could not list shells: {{message}}',
   'setting.fontSize': 'Terminal font size',
+  'setting.gpuRendering': 'Draw new terminals with WebGL (turn off if text looks wrong)',
   'setting.fontFamily': 'Terminal font family',
   'setting.restoreScrollback': 'Restore terminal scrollback after a restart',
   'setting.defaultShell': 'Default shell for new terminals',

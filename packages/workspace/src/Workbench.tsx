@@ -27,6 +27,7 @@ import type {
   SettingDefinition,
   SidebarView,
   TabKind,
+  WorkbenchServices,
 } from '@kentedesk/contracts';
 import { CODE_KIND_ID, MARKDOWN_KIND_ID } from './commands';
 import { WorkbenchController, type PanelParams, type WindowInfo } from './controller';
@@ -250,13 +251,15 @@ const components = { tab: TabPanel };
  * Kinds without a generic New button: 'text' only serves tab moves and
  * tests, and Markdown and code tabs have their own commands.
  */
-const HIDDEN_KINDS = new Set(['text', MARKDOWN_KIND_ID, CODE_KIND_ID]);
-const NEW_COMMANDS = ['workspace.newMarkdown', 'workspace.newCode'];
+// An SSH tab needs a target, so the toolbar offers quick connect for it.
+const HIDDEN_KINDS = new Set(['text', MARKDOWN_KIND_ID, CODE_KIND_ID, 'ssh']);
+const NEW_COMMANDS = ['workspace.newMarkdown', 'workspace.newCode', 'ssh.quickConnect'];
 
 const emptyCommands: ReadonlyMap<string, Command> = new Map();
 const emptyViews: ReadonlyMap<string, SidebarView> = new Map();
 const emptySettings: ReadonlyMap<string, SettingDefinition> = new Map();
 const emptyHandlers: readonly FileHandler[] = [];
+const emptyActivations: NonNullable<WorkbenchProps['activations']> = [];
 
 export interface WorkbenchProps {
   readonly kinds: ReadonlyMap<string, TabKind<unknown>>;
@@ -272,6 +275,8 @@ export interface WorkbenchProps {
   readonly banner?: ReactNode;
   /** Name of the app, as the page's level-one heading for assistive technology. */
   readonly heading: string;
+  /** Module activate() hooks, run once the services exist. */
+  readonly activations?: readonly ((services: WorkbenchServices) => (() => void) | void)[];
 }
 
 /**
@@ -288,6 +293,7 @@ export function Workbench({
   status,
   banner,
   heading,
+  activations = emptyActivations,
 }: WorkbenchProps) {
   const controller = useMemo(
     () =>
@@ -297,6 +303,21 @@ export function Workbench({
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
 
   useEffect(() => controller.connect(), [controller]);
+
+  useEffect(() => {
+    const cleanups: Array<() => void> = [];
+    for (const activate of activations) {
+      try {
+        const cleanup = activate(controller.services);
+        if (cleanup) cleanups.push(cleanup);
+      } catch (error) {
+        controller.reportError(error);
+      }
+    }
+    return () => {
+      for (const cleanup of cleanups) cleanup();
+    };
+  }, [controller, activations]);
 
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent): void => controller.handleKeyDown(event);

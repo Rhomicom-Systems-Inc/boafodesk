@@ -7,7 +7,7 @@ import type {
   InvokeResponse,
 } from './ipc';
 import type { TabKind } from './tab-kind';
-import type { CommandContext, FileHandler, SidebarView } from './workbench';
+import type { CommandContext, FileHandler, SidebarView, WorkbenchServices } from './workbench';
 
 /**
  * Each package registers what it contributes through its own `register()`
@@ -53,6 +53,12 @@ export interface RendererRegistry {
 export interface RendererModule {
   readonly id: string;
   register(registry: RendererRegistry): void;
+  /**
+   * Runs once the window's workbench exists, for work that needs its services
+   * from the start, such as a status bar item. The returned function runs when
+   * the workbench goes away.
+   */
+  activate?(services: WorkbenchServices): (() => void) | void;
 }
 
 /** Who sent an IPC request. Main fills this in after checking the sender frame. */

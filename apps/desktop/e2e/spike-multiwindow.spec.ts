@@ -63,6 +63,18 @@ function processAlive(pid: string): boolean {
 async function launch() {
   const userData = mkdtempSync(join(tmpdir(), 'kentedesk-e2e-'));
   const app = await electron.launch({ args: ['.', `--user-data-dir=${userData}`], cwd: appDir });
+  // The tests read terminal text from the DOM, so keep xterm on its DOM
+  // renderer: with WebGL the rows are drawn on a canvas.
+  const page = await app.firstWindow();
+  await page.waitForLoadState('domcontentloaded');
+  await page.evaluate(() =>
+    (
+      window as unknown as {
+        kentedesk: { invoke(channel: string, request: unknown): Promise<void> };
+      }
+    ).kentedesk.invoke('settings:set', { key: 'terminal.gpuRendering', value: false }),
+  );
+  await page.reload();
   return { app, userData };
 }
 

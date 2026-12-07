@@ -6,6 +6,7 @@ import * as config from './config';
 import { configContext } from './main/environment';
 import { RemoteHostClient } from './main/host-client';
 import { registerSshMain } from './main/ssh-main';
+import { autoReconnectSetting } from './renderer/settings';
 
 /** known_hosts files every host is checked against, besides Kentedesk's own. */
 function sharedKnownHosts(home: string): string[] {
@@ -20,6 +21,8 @@ function sharedKnownHosts(home: string): string[] {
 }
 
 function registerSsh(registry: MainRegistry): void {
+  // Main validates settings:set, so it needs the same definition as the renderer.
+  registry.registerSetting(autoReconnectSetting);
   const home = homedir();
   registerSshMain(registry, {
     userData: app.getPath('userData'),
