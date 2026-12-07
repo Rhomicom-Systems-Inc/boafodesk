@@ -2,7 +2,13 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { _electron as electron, expect, test, type Page } from '@playwright/test';
+import {
+  _electron as electron,
+  expect,
+  test,
+  type ElectronApplication,
+  type Page,
+} from '@playwright/test';
 
 /**
  * M0 multi-window spike: a terminal tab and an unsaved text tab move between
@@ -60,6 +66,43 @@ async function launch() {
   return { app, userData };
 }
 
+/**
+ * Adds a text tab to `page`'s window. The text kind has no New button, so a
+ * helper window sends the tab over and then closes.
+ */
+async function addTextTab(app: ElectronApplication, page: Page, title: string): Promise<void> {
+  const targetId = await windowIdOf(page);
+  const helperPromise = app.waitForEvent('window');
+  await page.evaluate(() =>
+    (
+      window as unknown as {
+        kentedesk: { invoke(channel: string, request: unknown): Promise<unknown> };
+      }
+    ).kentedesk.invoke('window:create', {}),
+  );
+  const helper = await helperPromise;
+  await helper.waitForLoadState('domcontentloaded');
+  await helper.evaluate(
+    ({ target, tabTitle }) =>
+      (
+        window as unknown as {
+          kentedesk: { invoke(channel: string, request: unknown): Promise<unknown> };
+        }
+      ).kentedesk.invoke('tab:transfer', {
+        tab: {
+          id: crypto.randomUUID(),
+          kind: 'text',
+          title: tabTitle,
+          state: { bufferId: crypto.randomUUID() },
+        },
+        targetWindowId: target,
+      }),
+    { target: targetId, tabTitle: title },
+  );
+  await helper.close();
+  await expect(page.getByRole('tab', { name: new RegExp(`^${title}`) })).toBeVisible();
+}
+
 async function moveTab(page: Page, title: string, item: string): Promise<void> {
   await page.getByRole('button', { name: `Actions for ${title}` }).click();
   await page.getByRole('menuitem', { name: item }).click();
@@ -81,8 +124,11 @@ test('terminal and unsaved text tabs move between windows without losing state',
     await runInTerminal(first, 'echo spike-$((6*7))');
     await waitForOutput(first, /spike-42/);
 
-    // Text tab with unsaved text.
-    await first.getByRole('button', { name: 'New Text' }).click();
+    // Text tab with unsaved text, plus a second one so the window keeps a
+    // tab, and stays open, when the others move away.
+    await addTextTab(app, first, 'Notes');
+    await addTextTab(app, first, 'Text');
+    await first.getByRole('tab', { name: /^Text/ }).click();
     const editor = first.getByRole('textbox', { name: 'Text editor' });
     await expect(editor).toBeEnabled();
     await editor.click();
@@ -100,7 +146,7 @@ test('terminal and unsaved text tabs move between windows without losing state',
 
     // Move the text tab to that window too.
     await moveTab(first, 'Text', `Move to window ${secondId}`);
-    await expect(first.locator('[data-tab-kind="text"]')).toHaveCount(0);
+    await expect(first.getByRole('tab', { name: /^Text/ })).toHaveCount(0);
 
     // The terminal kept its output and its shell.
     await waitForOutput(second, /spike-42/);

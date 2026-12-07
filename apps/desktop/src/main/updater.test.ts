@@ -1,6 +1,3 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   InvokeChannel,
@@ -36,7 +33,6 @@ const {
   CHECK_INTERVAL_MS,
   STARTUP_DELAY_MS,
   isAllowedDownloadUrl,
-  readUpdatesEnabled,
   releasePageUrl,
   setupUpdater,
   updateMode,
@@ -153,35 +149,6 @@ describe('isAllowedDownloadUrl', () => {
     'not a url',
   ])('rejects %s', (url) => {
     expect(isAllowedDownloadUrl(url)).toBe(false);
-  });
-});
-
-describe('readUpdatesEnabled', () => {
-  let dir: string;
-  beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'kd-updater-'));
-  });
-  afterEach(() => {
-    rmSync(dir, { recursive: true, force: true });
-  });
-
-  it('defaults to true when the file or key is missing', () => {
-    expect(readUpdatesEnabled(dir)).toBe(true);
-    writeFileSync(join(dir, 'settings.json'), '{}');
-    expect(readUpdatesEnabled(dir)).toBe(true);
-  });
-
-  it('reads false', () => {
-    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ 'updates.enabled': false }));
-    expect(readUpdatesEnabled(dir)).toBe(false);
-  });
-
-  it('treats bad JSON or a non-boolean as enabled', () => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    writeFileSync(join(dir, 'settings.json'), '{oops');
-    expect(readUpdatesEnabled(dir)).toBe(true);
-    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ 'updates.enabled': 'no' }));
-    expect(readUpdatesEnabled(dir)).toBe(true);
   });
 });
 

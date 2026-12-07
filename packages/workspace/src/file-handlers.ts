@@ -1,0 +1,39 @@
+import type { FileHandler } from '@kentedesk/contracts';
+
+/** The last part of a path, with either separator. */
+export function baseName(path: string): string {
+  const parts = path.split(/[\\/]/);
+  return parts[parts.length - 1] || path;
+}
+
+/**
+ * The lower-case extension without the dot, or '' when there is none. A name
+ * that only starts with a dot, such as ".gitignore", has no extension.
+ */
+export function extensionOf(path: string): string {
+  const name = baseName(path);
+  const dot = name.lastIndexOf('.');
+  return dot <= 0 ? '' : name.slice(dot + 1).toLowerCase();
+}
+
+/**
+ * Picks the handler for a file: it must accept the extension and the size,
+ * and match `kindId` when one is asked for. The highest priority wins; on a
+ * tie the handler registered first wins.
+ */
+export function chooseFileHandler(
+  handlers: readonly FileHandler[],
+  path: string,
+  size: number,
+  kindId?: string,
+): FileHandler | null {
+  const extension = extensionOf(path);
+  let best: FileHandler | null = null;
+  for (const handler of handlers) {
+    if (kindId !== undefined && handler.kindId !== kindId) continue;
+    if (handler.extensions !== '*' && !handler.extensions.includes(extension)) continue;
+    if (handler.maxBytes !== undefined && size > handler.maxBytes) continue;
+    if (!best || handler.priority > best.priority) best = handler;
+  }
+  return best;
+}
