@@ -51,3 +51,22 @@ export class ScrollbackBuffer {
     this.size = 0;
   }
 }
+
+/**
+ * Keeps the last `maxLines` lines of `text`. Lines end with "\n" or "\r\n".
+ * A final line without a line break counts as a line.
+ */
+export function lastLines(text: string, maxLines: number): string {
+  if (!Number.isInteger(maxLines) || maxLines <= 0) {
+    throw new RangeError('maxLines must be a positive integer');
+  }
+  let end = text.length;
+  if (text.endsWith('\n')) end -= 1;
+  let seen = 0;
+  for (let index = end - 1; index >= 0; index--) {
+    if (text.charCodeAt(index) !== 10) continue;
+    seen += 1;
+    if (seen === maxLines) return text.slice(index + 1);
+  }
+  return text;
+}

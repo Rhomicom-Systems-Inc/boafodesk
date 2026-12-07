@@ -1,33 +1,245 @@
 import { FitAddon } from '@xterm/addon-fit';
+import { WebglAddon } from '@xterm/addon-webgl';
 import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
-import type { CreateTerminalView, TerminalView } from '@kentedesk/contracts';
+import type { CreateTerminalView, SettingsAccess, TerminalView } from '@kentedesk/contracts';
+import { parseOsc7 } from './osc7';
+import { countLines, hasMultipleLines } from './paste';
+import {
+  DEFAULT_FONT_FAMILY,
+  DEFAULT_FONT_SIZE,
+  FONT_FAMILY_KEY,
+  FONT_SIZE_KEY,
+  fontFamilySchema,
+  fontSizeSchema,
+} from './settings';
+
+export { parseOsc7 } from './osc7';
+
+/** The words in the confirm that shows before a multi-line paste. */
+export interface PasteText {
+  title(lineCount: number): string;
+  description: string;
+  paste: string;
+  cancel: string;
+}
+
+const DEFAULT_PASTE_TEXT: PasteText = {
+  title: (lineCount) => `Paste ${lineCount} lines?`,
+  description: 'The shell runs each line as it arrives. Check the text first.',
+  paste: 'Paste',
+  cancel: 'Cancel',
+};
+
+let pasteText: PasteText = DEFAULT_PASTE_TEXT;
+let settings: SettingsAccess | null = null;
+
+/** Sets the translated words for the paste confirm. Views read them when they ask. */
+export function setTerminalViewText(text: PasteText): void {
+  pasteText = text;
+}
 
 /**
- * Parses an OSC 7 payload, "file://host/path" with percent-encoded path.
- * Returns null for anything else.
+ * Gives views access to the terminal.fontSize and terminal.fontFamily
+ * settings. Views created afterwards use them and follow later changes. Call
+ * it from a tab's render(), where the workbench services are known.
  */
-export function parseOsc7(data: string): { host: string; path: string } | null {
-  const match = /^file:\/\/([^/]*)(\/.*)$/.exec(data);
-  if (!match) return null;
+export function setTerminalViewSettings(access: SettingsAccess | null): void {
+  settings = access;
+}
+
+function readFontSize(access: SettingsAccess | null): number {
+  const parsed = fontSizeSchema.safeParse(access?.get(FONT_SIZE_KEY));
+  return parsed.success ? parsed.data : DEFAULT_FONT_SIZE;
+}
+
+function readFontFamily(access: SettingsAccess | null): string {
+  const parsed = fontFamilySchema.safeParse(access?.get(FONT_FAMILY_KEY));
+  return parsed.success ? parsed.data : DEFAULT_FONT_FAMILY;
+}
+
+/**
+ * Turns on the WebGL renderer. When WebGL is missing, or the graphics context
+ * is lost later, the addon is dropped and xterm.js draws with the DOM renderer.
+ */
+function enableWebgl(term: Terminal): void {
   try {
-    return { host: match[1] ?? '', path: decodeURIComponent(match[2] ?? '/') };
+    const addon = new WebglAddon();
+    addon.onContextLoss(() => addon.dispose());
+    term.loadAddon(addon);
   } catch {
-    return null;
+    // No WebGL here: the DOM renderer stays.
   }
+}
+
+const PREVIEW_LINES = 6;
+const PREVIEW_COLUMNS = 160;
+let dialogCount = 0;
+
+function previewOf(text: string): string {
+  const lines = text.split(/\r\n|\r|\n/);
+  const shown = lines.slice(0, PREVIEW_LINES).map((line) => {
+    return line.length > PREVIEW_COLUMNS ? `${line.slice(0, PREVIEW_COLUMNS)}...` : line;
+  });
+  if (lines.length > PREVIEW_LINES) shown.push('...');
+  return shown.join('\n');
+}
+
+/**
+ * Shows the paste confirm over `host`. Resolves true on Paste and false on
+ * Cancel or Escape. `dismiss` closes it as cancelled, e.g. when the view goes away.
+ */
+function askToPaste(
+  host: HTMLElement,
+  text: string,
+  words: PasteText,
+): { answer: Promise<boolean>; dismiss(): void } {
+  const document = host.ownerDocument;
+  const id = `terminal-paste-${(dialogCount += 1)}`;
+  const overlay = document.createElement('div');
+  Object.assign(overlay.style, {
+    position: 'absolute',
+    inset: '0',
+    zIndex: '10',
+    display: 'flex',
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+    padding: '16px',
+    background: 'rgba(0, 0, 0, 0.45)',
+  });
+
+  const panel = document.createElement('div');
+  panel.setAttribute('role', 'alertdialog');
+  panel.setAttribute('aria-modal', 'true');
+  panel.setAttribute('aria-labelledby', `${id}-title`);
+  panel.setAttribute('aria-describedby', `${id}-text`);
+  Object.assign(panel.style, {
+    maxWidth: '100%',
+    width: '560px',
+    boxSizing: 'border-box',
+    padding: '12px 16px',
+    background: '#1f1f1f',
+    color: '#ececec',
+    border: '1px solid #5a5a5a',
+    borderRadius: '6px',
+    font: '13px system-ui, sans-serif',
+  });
+
+  const title = document.createElement('div');
+  title.id = `${id}-title`;
+  title.textContent = words.title(countLines(text));
+  title.style.fontWeight = '600';
+
+  const description = document.createElement('div');
+  description.id = `${id}-text`;
+  description.textContent = words.description;
+  description.style.margin = '4px 0 8px';
+
+  const preview = document.createElement('pre');
+  preview.textContent = previewOf(text);
+  Object.assign(preview.style, {
+    margin: '0 0 12px',
+    padding: '8px',
+    maxHeight: '160px',
+    overflow: 'auto',
+    background: '#111',
+    border: '1px solid #3a3a3a',
+    font: '12px ui-monospace, Menlo, Consolas, monospace',
+  });
+
+  const buttons = document.createElement('div');
+  Object.assign(buttons.style, { display: 'flex', justifyContent: 'flex-end', gap: '8px' });
+  const cancel = document.createElement('button');
+  const paste = document.createElement('button');
+  for (const [button, label] of [
+    [cancel, words.cancel],
+    [paste, words.paste],
+  ] as const) {
+    button.type = 'button';
+    button.textContent = label;
+    Object.assign(button.style, {
+      padding: '4px 14px',
+      font: 'inherit',
+      color: 'inherit',
+      background: '#333',
+      border: '1px solid #6a6a6a',
+      borderRadius: '4px',
+      cursor: 'pointer',
+    });
+  }
+  buttons.append(cancel, paste);
+  panel.append(title, description, preview, buttons);
+  overlay.append(panel);
+
+  let finish: (value: boolean) => void = () => undefined;
+  const answer = new Promise<boolean>((resolve) => {
+    finish = (value) => {
+      overlay.remove();
+      resolve(value);
+    };
+  });
+  const settle = (value: boolean): void => finish(value);
+
+  cancel.addEventListener('click', () => settle(false));
+  paste.addEventListener('click', () => settle(true));
+  overlay.addEventListener('keydown', (event) => {
+    event.stopPropagation();
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      settle(false);
+    } else if (event.key === 'Tab') {
+      event.preventDefault();
+      (document.activeElement === paste ? cancel : paste).focus();
+    }
+  });
+  overlay.addEventListener('mousedown', (event) => event.stopPropagation());
+
+  host.append(overlay);
+  paste.focus();
+  return { answer, dismiss: () => settle(false) };
 }
 
 /** An xterm.js screen with no process behind it. See CreateTerminalView. */
 export const createTerminalView: CreateTerminalView = (host, options) => {
+  const access = settings;
   const term = new Terminal({
     cursorBlink: true,
-    fontFamily: 'ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace',
-    fontSize: 13,
+    fontFamily: readFontFamily(access),
+    fontSize: readFontSize(access),
     scrollback: 5000,
   });
   const fit = new FitAddon();
   term.loadAddon(fit);
   term.open(host);
+  enableWebgl(term);
+  if (host.ownerDocument.defaultView?.getComputedStyle(host).position === 'static') {
+    host.style.position = 'relative';
+  }
+
+  let disposed = false;
+  let dismissPaste: (() => void) | null = null;
+
+  const refit = (): void => {
+    if (disposed || host.clientWidth === 0 || host.clientHeight === 0) return;
+    fit.fit();
+  };
+
+  const onPaste = (event: ClipboardEvent): void => {
+    const text = event.clipboardData?.getData('text/plain') ?? '';
+    if (!hasMultipleLines(text)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (dismissPaste) return;
+    const dialog = askToPaste(host, text, pasteText);
+    dismissPaste = dialog.dismiss;
+    void dialog.answer.then((confirmed) => {
+      dismissPaste = null;
+      if (disposed) return;
+      if (confirmed) term.paste(text);
+      term.focus();
+    });
+  };
+  host.addEventListener('paste', onPaste, true);
 
   const subscriptions = [
     term.onData((data) => options.onInput(data)),
@@ -38,9 +250,24 @@ export const createTerminalView: CreateTerminalView = (host, options) => {
       if (parsed) options.onCwd?.(parsed.path, parsed.host);
       return true;
     }),
+    // A program must not write to the clipboard: the sequence is read and dropped.
+    term.parser.registerOscHandler(52, () => true),
   ];
+  if (access) {
+    subscriptions.push({
+      dispose: access.onChange(FONT_SIZE_KEY, () => {
+        term.options.fontSize = readFontSize(access);
+        refit();
+      }),
+    });
+    subscriptions.push({
+      dispose: access.onChange(FONT_FAMILY_KEY, () => {
+        term.options.fontFamily = readFontFamily(access);
+        refit();
+      }),
+    });
+  }
 
-  let disposed = false;
   const view: TerminalView = {
     get cols() {
       return term.cols;
@@ -50,15 +277,14 @@ export const createTerminalView: CreateTerminalView = (host, options) => {
     },
     write: (data) => term.write(data),
     notice: (text) => term.write(`\r\n\x1b[2m[${text}]\x1b[0m\r\n`),
-    fit: () => {
-      if (disposed || host.clientWidth === 0 || host.clientHeight === 0) return;
-      fit.fit();
-    },
+    fit: refit,
     focus: () => term.focus(),
     clear: () => term.clear(),
     dispose: () => {
       if (disposed) return;
+      dismissPaste?.();
       disposed = true;
+      host.removeEventListener('paste', onPaste, true);
       for (const subscription of subscriptions) subscription.dispose();
       term.dispose();
     },

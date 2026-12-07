@@ -1,0 +1,87 @@
+// @vitest-environment jsdom
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { createTerminalView, setTerminalViewSettings } from './view';
+
+function pasteEvent(text: string): Event {
+  const event = new Event('paste', { bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'clipboardData', { value: { getData: () => text } });
+  return event;
+}
+
+describe('createTerminalView paste confirm', () => {
+  let host: HTMLElement;
+
+  beforeAll(() => {
+    // No graphics here, so the view must fall back to the DOM renderer.
+    HTMLCanvasElement.prototype.getContext = () => null;
+    // jsdom has no matchMedia, which xterm.js reads for the pixel ratio.
+    window.matchMedia = (query: string): MediaQueryList =>
+      ({
+        matches: false,
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+      }) as unknown as MediaQueryList;
+  });
+
+  afterEach(() => {
+    host.remove();
+    setTerminalViewSettings(null);
+  });
+
+  function mount() {
+    host = document.createElement('div');
+    document.body.append(host);
+    const input: string[] = [];
+    const view = createTerminalView(host, {
+      onInput: (data) => input.push(data),
+      onResize: () => undefined,
+    });
+    return { view, input };
+  }
+
+  it('asks before pasting more than one line and cancels with Escape', () => {
+    const { view } = mount();
+    const event = pasteEvent('one\ntwo');
+    host.querySelector('textarea')?.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    const dialog = host.querySelector('[role="alertdialog"]');
+    expect(dialog).not.toBeNull();
+    expect(dialog?.textContent).toContain('Paste 2 lines?');
+    expect(document.activeElement?.textContent).toBe('Paste');
+    dialog?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+    view.dispose();
+  });
+
+  it('leaves a single line to the terminal', () => {
+    const { view } = mount();
+    const event = pasteEvent('ls -la');
+    host.querySelector('textarea')?.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+    view.dispose();
+  });
+
+  it('sends the text only after Paste is chosen', async () => {
+    const { view, input } = mount();
+    host.querySelector('textarea')?.dispatchEvent(pasteEvent('one\ntwo'));
+    expect(input).toEqual([]);
+    const buttons = host.querySelectorAll('button');
+    (buttons[1] as HTMLButtonElement).click();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(input.join('')).toContain('one');
+    expect(input.join('')).toContain('two');
+    view.dispose();
+  });
+
+  it('removes the confirm when the view is disposed', () => {
+    const { view } = mount();
+    host.querySelector('textarea')?.dispatchEvent(pasteEvent('a\nb'));
+    view.dispose();
+    expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+  });
+});
