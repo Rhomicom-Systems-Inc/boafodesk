@@ -27,6 +27,11 @@ export const rendererModule: RendererModule = {
       unsaved: 'Unsaved changes',
       moveFailed: 'Could not move the tab: {{message}}',
       renderFailed: 'This tab could not be shown: {{message}}',
+      crashedPlaceholder:
+        'This tab was not loaded because its window stopped working last time. Your unsaved changes are kept.',
+      loadTab: 'Load tab',
+      cannotSaveAll:
+        '"{{title}}" cannot be saved from here. Save or close it, then close the window again.',
       unknownKind: 'Unknown tab kind: {{kind}}',
       windowLabel: 'Window {{id}}',
       notReady: 'The window is still starting.',

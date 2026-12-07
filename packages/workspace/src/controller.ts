@@ -18,6 +18,7 @@ import type {
   WorkbenchServices,
 } from '@kentedesk/contracts';
 import { parseAccelerator, matchesChord, type KeyChord, type KeyEventLike } from './accelerator';
+import { collectBufferIds } from './buffer-ids';
 import { ProjectsClient, SettingsClient } from './clients';
 import { createWorkbenchCommands } from './commands';
 import { baseName, chooseFileHandler } from './file-handlers';
@@ -61,6 +62,8 @@ export interface WorkbenchConfig {
 
 interface OpenTab extends TabRecord {
   readonly host: HTMLDivElement;
+  /** Replaced when a crash placeholder is loaded. */
+  initialState: unknown;
   error: string | null;
   dirty: boolean;
   /** Last state that serialized cleanly, kept for the session if serialize() starts failing. */
@@ -259,11 +262,18 @@ export class WorkbenchController {
   }
 
   private async restore(): Promise<void> {
-    const [session, distractionFree] = await Promise.all([
+    const [session, distractionFree, crashed] = await Promise.all([
       this.ipc.invoke('session:get'),
       this.ipc.invoke('window:getDistractionFree').then(
         (result) => result.enabled,
         () => false,
+      ),
+      this.ipc.invoke('window:getCrashed').then(
+        (result) => result.crashed,
+        (error: unknown) => {
+          console.error('[workspace] Could not ask about a crash:', error);
+          return false;
+        },
       ),
     ]);
     this.setState({ distractionFree });
@@ -273,6 +283,11 @@ export class WorkbenchController {
     if (!api) return;
     for (const tab of session.tabs) {
       if (this.tabs.has(tab.id)) continue;
+      if (crashed) {
+        // The window stopped working last time: run no kind code until the user asks.
+        this.createPlaceholder(tab);
+        continue;
+      }
       const restored = restoreTab(tab, this.config.kinds);
       if (restored.ok) this.createRecord(tab.id, tab.kind, tab.title, restored.state, null);
       else this.createRecord(tab.id, tab.kind, tab.title, tab.state, restored.error);
@@ -363,6 +378,34 @@ export class WorkbenchController {
     return [...this.tabs.values()].filter(
       (tab) => !this.moving.has(tab.id) && (tab.instance?.isDirty?.() ?? tab.dirty),
     );
+  }
+
+  /**
+   * Whether a tab has unsaved changes. A tab that never rendered has no
+   * instance to ask, so its buffers in main decide. A buffer that cannot be
+   * read counts as unsaved, so the user is asked rather than losing text.
+   */
+  private async isTabDirty(tab: OpenTab): Promise<boolean> {
+    if (tab.instance) return tab.instance.isDirty?.() ?? tab.dirty;
+    for (const bufferId of collectBufferIds([tab.lastState])) {
+      try {
+        const entry = await this.ipc.invoke('buffer:get', { bufferId });
+        if (entry?.dirty) return true;
+      } catch (error) {
+        console.error(`[workspace] Could not read buffer ${bufferId}:`, error);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Every tab with unsaved changes, rendered or not. */
+  private async collectDirtyTabs(): Promise<OpenTab[]> {
+    const dirty: OpenTab[] = [];
+    for (const tab of [...this.tabs.values()]) {
+      if (!this.moving.has(tab.id) && (await this.isTabDirty(tab))) dirty.push(tab);
+    }
+    return dirty;
   }
 
   // ---- Tabs ----
@@ -468,7 +511,7 @@ export class WorkbenchController {
   async requestClose(tabId: string): Promise<void> {
     const tab = this.tabs.get(tabId);
     if (!tab) return;
-    if (tab.instance?.isDirty?.() ?? tab.dirty) {
+    if (await this.isTabDirty(tab)) {
       const canSave = typeof tab.instance?.save === 'function';
       const buttons = canSave
         ? [this.t('save'), this.t('dontSave'), this.t('cancel')]
@@ -487,9 +530,12 @@ export class WorkbenchController {
     this.close(tabId);
   }
 
-  /** Answers main's window:confirmClose: asks about unsaved tabs, then closes the window. */
+  /**
+   * Answers main's window:confirmClose, and closes the window for
+   * CmdOrCtrl+W without tabs: asks about unsaved tabs, then closes.
+   */
   async confirmWindowClose(): Promise<void> {
-    const dirty = this.dirtyTabs();
+    const dirty = await this.collectDirtyTabs();
     if (dirty.length > 0) {
       const buttons = [this.t('saveAll'), this.t('dontSave'), this.t('cancel')];
       const { response } = await this.ipc.invoke('dialog:message', {
@@ -502,11 +548,16 @@ export class WorkbenchController {
       });
       if (response === 2) return;
       if (response === 0) {
+        // Save All must not drop a tab it cannot save: stop and show it instead.
+        const unsavable = dirty.find((tab) => typeof tab.instance?.save !== 'function');
+        if (unsavable) {
+          this.focusTab(unsavable.id);
+          this.showStatus(this.t('cannotSaveAll', { title: unsavable.title }));
+          return;
+        }
         for (const tab of dirty) {
-          const save = tab.instance?.save;
-          if (!save) continue;
           this.focusTab(tab.id);
-          if (!(await save.call(tab.instance))) return;
+          if (!(await tab.instance?.save?.())) return;
         }
       }
     }
@@ -518,6 +569,7 @@ export class WorkbenchController {
         console.error(`[workspace] Closing tab ${tab.id} failed:`, error);
       }
     }
+    await this.flushSession();
     await this.ipc.invoke('window:close');
   }
 
@@ -578,6 +630,41 @@ export class WorkbenchController {
   async openDropped(files: readonly File[]): Promise<void> {
     const paths = await this.ipc.grantDroppedFiles(files);
     for (const path of paths) await this.openFile(path);
+  }
+
+  /** A tab from a window that crashed: shown but not run until the user loads it. */
+  private createPlaceholder(serialized: SerializedTab): void {
+    const tab = this.createRecord(
+      serialized.id,
+      serialized.kind,
+      serialized.title,
+      serialized.state,
+      this.t('crashedPlaceholder'),
+    );
+    const doc = tab.host.ownerDocument;
+    const message = doc.createElement('p');
+    message.textContent = this.t('crashedPlaceholder');
+    const load = doc.createElement('button');
+    load.type = 'button';
+    load.textContent = this.t('loadTab');
+    load.addEventListener('click', () => {
+      const restored = restoreTab(serialized, this.config.kinds);
+      tab.host.replaceChildren();
+      if (!restored.ok) {
+        tab.error = restored.error;
+        tab.host.textContent = this.t('renderFailed', { message: restored.error });
+        return;
+      }
+      tab.error = null;
+      tab.initialState = restored.state;
+      tab.lastState = restored.state;
+      this.renderTab(tab);
+      tab.instance?.focus?.();
+    });
+    const placeholder = doc.createElement('div');
+    placeholder.className = 'kd-placeholder';
+    placeholder.append(message, load);
+    tab.host.replaceChildren(placeholder);
   }
 
   private createRecord(
