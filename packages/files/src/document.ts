@@ -2,6 +2,15 @@ import type { DocumentState, EventPayload, KentedeskApi } from '@kentedesk/contr
 
 /** How long typing must pause before unsaved text goes to main (hot exit backup). */
 export const BUFFER_SYNC_DELAY_MS = 150;
+/** Main refuses buffer:set above this many characters, so larger text is not backed up. */
+export const BUFFER_MAX_CHARS = 64 * 1024 * 1024;
+
+/** Same wording as main's EncodingLossError, which does not cross IPC. */
+function unencodableMessage(encoding: string): string {
+  return /^utf-?8$/i.test(encoding)
+    ? 'The text has characters that cannot be saved as UTF-8.'
+    : `This file's encoding (${encoding}) can't hold some characters in the text. Use Save As to save it as UTF-8.`;
+}
 
 export type ExternalChange = EventPayload<'file:changed'>;
 
@@ -47,6 +56,8 @@ export class TextDocument {
   private watching: string | null = null;
   private offChanged: (() => void) | null = null;
   private disposed = false;
+  /** Counts edits, so a save can tell whether the user typed while it ran. */
+  private edits = 0;
 
   constructor(
     state: DocumentState,
@@ -97,6 +108,7 @@ export class TextDocument {
   changed(getText: () => string): void {
     if (this.disposed) return;
     this.getText = getText;
+    this.edits++;
     this.setDirty(true);
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = setTimeout(() => this.flush(), BUFFER_SYNC_DELAY_MS);
@@ -108,6 +120,13 @@ export class TextDocument {
     clearTimeout(this.timer);
     this.timer = null;
     const text = this.getText?.() ?? '';
+    if (text.length > BUFFER_MAX_CHARS) {
+      // An older, smaller backup would come back as the unsaved text on restore.
+      this.api
+        .invoke('buffer:delete', { bufferId: this.stateValue.bufferId })
+        .catch((error: unknown) => console.error('Could not drop the old backup:', error));
+      return;
+    }
     this.api
       .invoke('buffer:set', { bufferId: this.stateValue.bufferId, text, dirty: this.dirty })
       .catch((error: unknown) => console.error('Could not back up unsaved text:', error));
@@ -183,6 +202,7 @@ export class TextDocument {
     text: string,
     expectedMtimeMs: number | null,
   ): Promise<SaveResult> {
+    const editsAtStart = this.edits;
     try {
       const result = await this.api.invoke('file:write', {
         path,
@@ -192,11 +212,21 @@ export class TextDocument {
         eol: this.stateValue.eol,
         expectedMtimeMs,
       });
-      if (!result.ok) return { ok: false, reason: result.reason };
-      this.cancelSync();
+      if (!result.ok) {
+        if (result.reason === 'changed-on-disk') return { ok: false, reason: result.reason };
+        return {
+          ok: false,
+          reason: 'failed',
+          message: unencodableMessage(this.stateValue.encoding),
+        };
+      }
       this.updateState({ path, diskMtimeMs: result.mtimeMs });
-      await this.api.invoke('buffer:delete', { bufferId: this.stateValue.bufferId });
-      this.setDirty(false);
+      // Text typed while the write ran is not on disk: keep it dirty and backed up.
+      if (this.edits === editsAtStart) {
+        this.cancelSync();
+        await this.api.invoke('buffer:delete', { bufferId: this.stateValue.bufferId });
+        this.setDirty(false);
+      }
       await this.watch();
       return { ok: true };
     } catch (error) {
@@ -223,6 +253,11 @@ export class TextDocument {
       this.callbacks.onExternalChange(change);
     });
     await this.api.invoke('file:watch', { path });
+    if (this.disposed) {
+      // Disposed while the request ran: dispose() could not stop this watch.
+      await this.api.invoke('file:unwatch', { path });
+      return;
+    }
     this.watching = path;
   }
 
