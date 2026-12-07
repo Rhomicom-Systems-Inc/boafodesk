@@ -1,0 +1,423 @@
+/* Built-in dark look of the Markdown tab. User themes are layered on top. */
+
+.kd-markdown {
+  --kd-md-text: #dcdde0;
+  --kd-md-muted: #8d9099;
+  --kd-md-bg: #1e1f22;
+  --kd-md-surface: #26282c;
+  --kd-md-border: #3a3d44;
+  --kd-md-accent: #6cb6ff;
+  --kd-md-code: #e8c27a;
+  --kd-md-error: #ff7b72;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  color: var(--kd-md-text);
+  background: var(--kd-md-bg);
+}
+
+.kd-md-scroller {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.kd-md-surface {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 24px 32px;
+  font:
+    16px/1.65 system-ui,
+    sans-serif;
+}
+
+.kd-markdown.kd-typewriter .kd-md-surface {
+  padding-top: 45vh;
+  padding-bottom: 50vh;
+}
+
+.kd-markdown .ProseMirror {
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  caret-color: var(--kd-md-accent);
+}
+
+.kd-markdown .ProseMirror:focus-visible {
+  outline: none;
+}
+
+.kd-markdown h1,
+.kd-markdown h2,
+.kd-markdown h3,
+.kd-markdown h4,
+.kd-markdown h5,
+.kd-markdown h6 {
+  margin: 1.4em 0 0.5em;
+  line-height: 1.25;
+  font-weight: 600;
+}
+
+.kd-markdown h1 {
+  font-size: 2em;
+  border-bottom: 1px solid var(--kd-md-border);
+  padding-bottom: 0.2em;
+}
+
+.kd-markdown h2 {
+  font-size: 1.5em;
+  border-bottom: 1px solid var(--kd-md-border);
+  padding-bottom: 0.2em;
+}
+
+.kd-markdown h3 {
+  font-size: 1.25em;
+}
+
+.kd-markdown p,
+.kd-markdown ul,
+.kd-markdown ol,
+.kd-markdown blockquote,
+.kd-markdown table,
+.kd-markdown .kd-code-block,
+.kd-markdown .kd-math-block {
+  margin: 0 0 1em;
+}
+
+.kd-markdown a {
+  color: var(--kd-md-accent);
+}
+
+.kd-markdown blockquote {
+  padding: 0 1em;
+  color: var(--kd-md-muted);
+  border-left: 3px solid var(--kd-md-border);
+}
+
+.kd-markdown hr {
+  border: 0;
+  border-top: 1px solid var(--kd-md-border);
+}
+
+.kd-markdown code {
+  font-family: ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+
+.kd-markdown :not(pre) > code {
+  padding: 0.1em 0.35em;
+  color: var(--kd-md-code);
+  background: var(--kd-md-surface);
+  border-radius: 4px;
+}
+
+.kd-markdown pre {
+  margin: 0;
+  padding: 12px 14px;
+  overflow-x: auto;
+  background: var(--kd-md-surface);
+  border: 1px solid var(--kd-md-border);
+  border-radius: 6px;
+  line-height: 1.45;
+}
+
+.kd-markdown table {
+  border-collapse: collapse;
+}
+
+.kd-markdown th,
+.kd-markdown td {
+  min-width: 3em;
+  padding: 4px 10px;
+  border: 1px solid var(--kd-md-border);
+}
+
+.kd-markdown th {
+  background: var(--kd-md-surface);
+}
+
+.kd-markdown .selectedCell {
+  background: rgb(108 182 255 / 18%);
+}
+
+.kd-markdown li > p {
+  margin: 0;
+}
+
+.kd-markdown li[data-item-type='task'] {
+  list-style: none;
+}
+
+.kd-markdown li[data-item-type='task']::before {
+  content: '';
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin: 0 0.5em 0 -1.3em;
+  border: 1px solid var(--kd-md-muted);
+  border-radius: 3px;
+  vertical-align: -0.05em;
+}
+
+.kd-markdown li[data-item-type='task'][data-checked='true']::before {
+  background: var(--kd-md-accent);
+  border-color: var(--kd-md-accent);
+}
+
+/* Code and math blocks: the source shows only while the cursor is inside. */
+.kd-markdown .kd-code-block.kd-diagram.kd-diagram-ok:not(.kd-active) > .kd-block-source,
+.kd-markdown .kd-math-block:not(.kd-active) > .kd-block-source {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.kd-markdown .kd-code-block.kd-active > .kd-mermaid,
+.kd-markdown .kd-math-block.kd-active > .kd-math-rendered {
+  opacity: 0.6;
+}
+
+.kd-markdown .kd-code-block:not(.kd-diagram) > .kd-mermaid {
+  display: none;
+}
+
+.kd-markdown .kd-mermaid,
+.kd-markdown .kd-math-block > .kd-math-rendered {
+  cursor: text;
+  overflow-x: auto;
+  text-align: center;
+}
+
+.kd-markdown .kd-math-block {
+  position: relative;
+}
+
+.kd-markdown .kd-math-input {
+  font:
+    0.9em ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  color: var(--kd-md-text);
+  background: var(--kd-md-surface);
+  border: 1px solid var(--kd-md-accent);
+  border-radius: 3px;
+}
+
+.kd-markdown .kd-math-inline.kd-editing > .kd-math-rendered {
+  display: none;
+}
+
+.kd-markdown .kd-math-error,
+.kd-markdown .kd-render-error {
+  color: var(--kd-md-error);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.85em;
+  white-space: pre-wrap;
+}
+
+.kd-markdown .kd-image img {
+  max-width: 100%;
+}
+
+.kd-markdown .kd-image-placeholder {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  color: var(--kd-md-muted);
+  background: var(--kd-md-surface);
+  border: 1px dashed var(--kd-md-border);
+  border-radius: 4px;
+  font-size: 0.85em;
+}
+
+.kd-markdown button,
+.kd-md-bar button {
+  font: inherit;
+  font-size: 0.9em;
+  color: var(--kd-md-text);
+  background: #2f3237;
+  border: 1px solid #4a4e56;
+  border-radius: 4px;
+  padding: 2px 10px;
+  cursor: pointer;
+}
+
+.kd-markdown button:hover {
+  background: #3a3d44;
+}
+
+.kd-markdown button:focus-visible,
+.kd-markdown input:focus-visible {
+  outline: 2px solid var(--kd-md-accent);
+  outline-offset: 1px;
+}
+
+.kd-markdown .kd-html-source {
+  color: var(--kd-md-muted);
+}
+
+.kd-markdown .kd-html-selected-source {
+  display: none;
+}
+
+.kd-markdown .kd-html.ProseMirror-selectednode > .kd-html-rendered {
+  display: none;
+}
+
+.kd-markdown .kd-html.ProseMirror-selectednode > .kd-html-selected-source {
+  display: inline;
+}
+
+.kd-markdown .ProseMirror-selectednode {
+  outline: 2px solid var(--kd-md-accent);
+}
+
+/* Focus mode: everything but the current block is dimmed. */
+.kd-markdown.kd-focus .ProseMirror > :not(.kd-focus-current),
+.kd-markdown.kd-focus .cm-line:not(.kd-focus-current) {
+  opacity: 0.35;
+  transition: opacity 0.15s;
+}
+
+/* Bar for outside changes to the file. */
+.kd-md-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  color: #f2e3c4;
+  background: #4a3b1d;
+  border-bottom: 1px solid #6b5326;
+}
+
+.kd-md-bar[hidden] {
+  display: none;
+}
+
+.kd-md-bar-text {
+  flex: 1;
+}
+
+.kd-md-error {
+  padding: 16px;
+  color: var(--kd-md-error);
+}
+
+/* Source mode. */
+.kd-markdown .cm-editor {
+  height: 100%;
+  background: var(--kd-md-bg);
+  color: var(--kd-md-text);
+}
+
+.kd-markdown .cm-editor.cm-focused {
+  outline: none;
+}
+
+.kd-markdown .cm-scroller {
+  font:
+    14px/1.6 ui-monospace,
+    'Cascadia Code',
+    Menlo,
+    Consolas,
+    monospace;
+}
+
+.kd-markdown .cm-content {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 24px 32px;
+  caret-color: var(--kd-md-accent);
+}
+
+.kd-markdown .cm-cursor {
+  border-left-color: var(--kd-md-accent);
+}
+
+.kd-markdown .cm-selectionBackground,
+.kd-markdown .cm-focused .cm-selectionBackground {
+  background: rgb(108 182 255 / 25%);
+}
+
+.kd-markdown.kd-typewriter .cm-content {
+  padding-top: 45vh;
+  padding-bottom: 50vh;
+}
+
+/* Token colors, shared by code blocks in both modes. */
+.kd-markdown .tok-keyword,
+.kd-markdown .tok-operatorKeyword {
+  color: #ff8fa3;
+}
+
+.kd-markdown .tok-string,
+.kd-markdown .tok-string2 {
+  color: #a5d6a7;
+}
+
+.kd-markdown .tok-number,
+.kd-markdown .tok-bool,
+.kd-markdown .tok-atom {
+  color: #f6b26b;
+}
+
+.kd-markdown .tok-comment {
+  color: #7d828c;
+  font-style: italic;
+}
+
+.kd-markdown .tok-variableName.tok-definition,
+.kd-markdown .tok-propertyName.tok-definition {
+  color: #9ecbff;
+}
+
+.kd-markdown .tok-typeName,
+.kd-markdown .tok-className,
+.kd-markdown .tok-namespace {
+  color: #d7b4ff;
+}
+
+.kd-markdown .tok-propertyName {
+  color: #b5d0ff;
+}
+
+.kd-markdown .tok-punctuation,
+.kd-markdown .tok-operator {
+  color: #b4b8c0;
+}
+
+.kd-markdown .tok-meta,
+.kd-markdown .tok-processingInstruction {
+  color: #8d9099;
+}
+
+.kd-markdown .tok-heading {
+  color: #9ecbff;
+  font-weight: 600;
+}
+
+.kd-markdown .tok-emphasis {
+  font-style: italic;
+}
+
+.kd-markdown .tok-strong {
+  font-weight: 600;
+}
+
+.kd-markdown .tok-link,
+.kd-markdown .tok-url {
+  color: var(--kd-md-accent);
+}
+
+.kd-markdown .tok-strikethrough {
+  text-decoration: line-through;
+}
+
+.kd-markdown .tok-invalid {
+  color: var(--kd-md-error);
+}
