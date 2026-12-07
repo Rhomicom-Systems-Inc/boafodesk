@@ -1,12 +1,15 @@
-import { FitAddon } from '@xterm/addon-fit';
-import { Terminal } from '@xterm/xterm';
-import '@xterm/xterm/css/xterm.css';
 import { z } from 'zod';
-import type { KentedeskApi, TabContext, TabInstance, TabKind } from '@kentedesk/contracts';
+import type { TabContext, TabInstance, TabKind } from '@kentedesk/contracts';
+import { kentedesk } from './api';
+import { createTerminalView, setTerminalViewSettings, setTerminalViewText } from './view';
 
 export const terminalStateSchema = z.object({
   sessionId: z.string().min(1).max(128).optional(),
   cwd: z.string().max(4096).optional(),
+  /** Stable id of this tab. Main saves the folder and scrollback under it when the app quits. */
+  restoreId: z.string().min(1).max(128).optional(),
+  /** An id from pty:shells. Absent means the default shell. */
+  shellId: z.string().min(1).max(256).optional(),
 });
 export type TerminalState = z.infer<typeof terminalStateSchema>;
 
@@ -17,95 +20,118 @@ export type TerminalState = z.infer<typeof terminalStateSchema>;
  */
 export type TerminalInstance = TabInstance<TerminalState>;
 
-function kentedesk(): KentedeskApi {
-  return (window as unknown as { kentedesk: KentedeskApi }).kentedesk;
-}
-
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function withRestoreId(state: TerminalState): TerminalState {
+  return state.restoreId ? state : { ...state, restoreId: crypto.randomUUID() };
+}
+
 function mountTerminal(host: HTMLElement, initial: TerminalState, context: TabContext) {
   const api = kentedesk();
-  const term = new Terminal({
-    cursorBlink: true,
-    fontFamily: 'ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace',
-    fontSize: 13,
-    scrollback: 5000,
-  });
-  const fit = new FitAddon();
-  term.loadAddon(fit);
-  term.open(host);
-
-  let sessionId = initial.sessionId;
+  const state: TerminalState = withRestoreId(initial);
   let attached = false;
   let disposed = false;
 
-  const notice = (text: string): void => {
-    term.write(`\r\n\x1b[2m[${text}]\x1b[0m\r\n`);
-  };
+  setTerminalViewSettings(context.services.settings);
+  setTerminalViewText({
+    title: (lineCount) => context.t('pasteTitle', { count: lineCount }),
+    description: context.t('pasteDescription'),
+    paste: context.t('pasteConfirm'),
+    cancel: context.t('pasteCancel'),
+  });
 
-  const reportError = (error: unknown): void => {
-    if (!disposed) notice(context.t('error', { message: errorText(error) }));
-  };
+  const view = createTerminalView(host, {
+    onInput: (data) => {
+      const sessionId = state.sessionId;
+      if (!attached || !sessionId) return;
+      api.invoke('pty:write', { sessionId, data }).catch(reportError);
+    },
+    onResize: (cols, rows) => {
+      const sessionId = state.sessionId;
+      if (!attached || !sessionId) return;
+      api.invoke('pty:resize', { sessionId, cols, rows }).catch(reportError);
+    },
+    onCwd: (cwd) => {
+      if (state.cwd === cwd) return;
+      state.cwd = cwd;
+      context.stateChanged();
+    },
+    onTitle: (title) => context.setTitle(title),
+  });
 
-  const refit = (): void => {
-    if (disposed || host.clientWidth === 0 || host.clientHeight === 0) return;
-    try {
-      fit.fit();
-    } catch (error) {
-      reportError(error);
-    }
-  };
+  function reportError(error: unknown): void {
+    if (!disposed) view.notice(context.t('error', { message: errorText(error) }));
+  }
 
   // Output is ignored until attach returns: everything earlier is in the
   // scrollback that attach hands back, so nothing is shown twice.
   const offData = api.on('pty:data', (payload) => {
-    if (attached && payload.sessionId === sessionId) term.write(payload.data);
+    if (attached && payload.sessionId === state.sessionId) view.write(payload.data);
   });
   const offExit = api.on('pty:exit', (payload) => {
-    if (payload.sessionId !== sessionId) return;
+    if (payload.sessionId !== state.sessionId) return;
     attached = false;
-    sessionId = undefined;
-    notice(context.t('exited', { code: payload.exitCode }));
+    delete state.sessionId;
+    context.stateChanged();
+    view.notice(context.t('exited', { code: payload.exitCode }));
   });
 
-  const onInput = term.onData((data) => {
-    if (!attached || !sessionId) return;
-    api.invoke('pty:write', { sessionId, data }).catch(reportError);
+  const observer = new ResizeObserver(() => {
+    try {
+      view.fit();
+    } catch (error) {
+      reportError(error);
+    }
   });
-  const onResize = term.onResize(({ cols, rows }) => {
-    if (!attached || !sessionId) return;
-    api.invoke('pty:resize', { sessionId, cols, rows }).catch(reportError);
-  });
-
-  const observer = new ResizeObserver(refit);
   observer.observe(host);
 
-  const start = async (): Promise<void> => {
-    refit();
-    if (!sessionId) {
-      const spawned = await api.invoke('pty:spawn', {
-        cols: term.cols,
-        rows: term.rows,
-        ...(initial.cwd ? { cwd: initial.cwd } : {}),
-      });
-      if (disposed) {
-        await api.invoke('pty:kill', { sessionId: spawned.sessionId });
-        return;
-      }
-      sessionId = spawned.sessionId;
+  /** Starts a new shell. Shows the saved scrollback of the previous run first, if main has one. */
+  const spawn = async (): Promise<string | null> => {
+    const spawned = await api.invoke('pty:spawn', {
+      cols: view.cols,
+      rows: view.rows,
+      ...(state.cwd ? { cwd: state.cwd } : {}),
+      ...(state.shellId ? { shellId: state.shellId } : {}),
+      ...(state.restoreId ? { restoreId: state.restoreId } : {}),
+    });
+    if (disposed) {
+      await api.invoke('pty:kill', { sessionId: spawned.sessionId });
+      return null;
     }
-    const result = await api.invoke('pty:attach', { sessionId });
+    state.sessionId = spawned.sessionId;
+    if (spawned.restored) {
+      state.cwd = spawned.restored.cwd;
+      if (spawned.restored.scrollback) view.write(spawned.restored.scrollback);
+      view.notice(context.t('restored'));
+    }
+    context.stateChanged();
+    return spawned.sessionId;
+  };
+
+  const start = async (): Promise<void> => {
+    view.fit();
+    let sessionId = state.sessionId;
+    let result = sessionId ? await api.invoke('pty:attach', { sessionId }) : null;
     if (disposed) return;
     if (!result) {
-      sessionId = undefined;
-      notice(context.t('ended'));
-      return;
+      // No live session: new tab, or the app restarted since the shell ran.
+      const spawned = await spawn();
+      if (spawned === null || disposed) return;
+      sessionId = spawned;
+      result = await api.invoke('pty:attach', { sessionId });
+      if (disposed) return;
+      if (!result) {
+        delete state.sessionId;
+        view.notice(context.t('ended'));
+        return;
+      }
     }
-    term.write(result.scrollback);
+    if (!sessionId) return;
+    view.write(result.scrollback);
     attached = true;
-    await api.invoke('pty:resize', { sessionId, cols: term.cols, rows: term.rows });
+    await api.invoke('pty:resize', { sessionId, cols: view.cols, rows: view.rows });
   };
   start().catch(reportError);
 
@@ -116,19 +142,14 @@ function mountTerminal(host: HTMLElement, initial: TerminalState, context: TabCo
     observer.disconnect();
     offData();
     offExit();
-    onInput.dispose();
-    onResize.dispose();
-    term.dispose();
+    view.dispose();
   };
 
   const instance: TerminalInstance = {
-    serialize: () => ({
-      ...(sessionId ? { sessionId } : {}),
-      ...(initial.cwd ? { cwd: initial.cwd } : {}),
-    }),
+    serialize: () => ({ ...state }),
     dispose,
     close: () => {
-      const id = sessionId;
+      const id = state.sessionId;
       dispose();
       if (id) {
         api.invoke('pty:kill', { sessionId: id }).catch((error: unknown) => {
@@ -136,8 +157,8 @@ function mountTerminal(host: HTMLElement, initial: TerminalState, context: TabCo
         });
       }
     },
-    focus: () => term.focus(),
-    layout: () => refit(),
+    focus: () => view.focus(),
+    layout: () => view.fit(),
   };
   return instance;
 }
@@ -146,7 +167,7 @@ export const terminalKind: TabKind<TerminalState> = {
   id: 'terminal',
   titleKey: 'title',
   stateSchema: terminalStateSchema,
-  create: (init) => terminalStateSchema.parse(init ?? {}),
-  restore: (saved) => terminalStateSchema.parse(saved),
+  create: (init) => withRestoreId(terminalStateSchema.parse(init ?? {})),
+  restore: (saved) => withRestoreId(terminalStateSchema.parse(saved)),
   render: mountTerminal,
 };

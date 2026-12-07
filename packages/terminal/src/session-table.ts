@@ -1,12 +1,19 @@
+import { Osc7Tracker } from './osc7';
 import { ScrollbackBuffer } from './scrollback';
 
-export const DEFAULT_SCROLLBACK_LIMIT = 256 * 1024;
+export const DEFAULT_SCROLLBACK_LIMIT = 1024 * 1024;
 
 export interface SessionRecord {
   readonly id: string;
   /** The window whose renderer receives this session's output, or null while detached. */
   windowId: number | null;
   pid: number | null;
+  /** The terminal tab's stable id, or null when the tab sent none. */
+  readonly restoreId: string | null;
+  /** The folder the shell started in. */
+  readonly startCwd: string;
+  /** Follows the folder the shell reports with OSC 7. */
+  readonly osc7: Osc7Tracker;
   readonly scrollback: ScrollbackBuffer;
 }
 
@@ -19,12 +26,15 @@ export class SessionTable {
 
   constructor(private readonly scrollbackLimit = DEFAULT_SCROLLBACK_LIMIT) {}
 
-  add(id: string, windowId: number): SessionRecord {
+  add(id: string, windowId: number, restoreId: string | null = null, startCwd = ''): SessionRecord {
     if (this.sessions.has(id)) throw new Error(`Duplicate session: ${id}`);
     const record: SessionRecord = {
       id,
       windowId,
       pid: null,
+      restoreId,
+      startCwd,
+      osc7: new Osc7Tracker(),
       scrollback: new ScrollbackBuffer(this.scrollbackLimit),
     };
     this.sessions.set(id, record);
@@ -33,6 +43,10 @@ export class SessionTable {
 
   get(id: string): SessionRecord | undefined {
     return this.sessions.get(id);
+  }
+
+  list(): SessionRecord[] {
+    return [...this.sessions.values()];
   }
 
   has(id: string): boolean {
@@ -56,6 +70,7 @@ export class SessionTable {
     const record = this.sessions.get(id);
     if (!record) return null;
     record.scrollback.append(data);
+    record.osc7.push(data);
     return record.windowId;
   }
 
