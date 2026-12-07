@@ -55,8 +55,9 @@ export function createWorkspaceMain(options: WorkspaceMainOptions): WorkspaceMai
       loadResult = await sessions.load();
       // Only trust the session file for cleanup when it was read: a missing
       // or broken file must not cost the user their unsaved text.
-      if (loadResult === 'loaded') {
-        await buffers.removeUnreferenced(sessions.referencedBufferIds());
+      const sessionMtime = sessions.loadedMtimeMs;
+      if (loadResult === 'loaded' && sessionMtime !== null) {
+        await buffers.removeUnreferenced(sessions.referencedBufferIds(), sessionMtime);
       }
 
       registry.provide('settings', settings);

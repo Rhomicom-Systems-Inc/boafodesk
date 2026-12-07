@@ -20,8 +20,14 @@ export const savedWindowSchema = z.object({
   /** Size and position when not maximized or full screen. null until known. */
   bounds: boundsSchema.nullable(),
   maximized: z.boolean(),
+  /** Full screen chosen by the user. Full screen that only distraction-free mode turned on does not count. */
   fullScreen: z.boolean(),
   distractionFree: z.boolean(),
+  /**
+   * The window was closed from the crash dialog. Its tabs come back as
+   * placeholders that run no kind code until the user loads them.
+   */
+  crashed: z.boolean().optional(),
   /** What the renderer last reported, or null if it never did. */
   session: windowSessionSchema.nullable(),
 });

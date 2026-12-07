@@ -1,13 +1,19 @@
 import { dialog, screen, type BrowserWindow } from 'electron';
 import type { MainRegistry } from '@kentedesk/contracts';
-import { clampBounds, type SavedWindow, type WorkspaceMain } from '@kentedesk/workspace/main';
+import {
+  clampBounds,
+  collectBufferIds,
+  isValidBufferId,
+  type SavedWindow,
+  type WorkspaceMain,
+} from '@kentedesk/workspace/main';
 import type { WindowIpc } from './window-ipc';
 import type { WindowManager } from './windows';
 
 /** A window whose renderer crashes this often in a minute is not reloaded again. */
 export const MAX_CRASH_RELOADS = 3;
 const CRASH_WINDOW_MS = 60_000;
-/** How long quitting waits for each renderer to send its last changes. */
+/** How long quitting or closing the last window waits for a renderer to send its last changes. */
 const FLUSH_TIMEOUT_MS = 1000;
 
 export interface WindowSessions {
@@ -37,7 +43,7 @@ export function setupWindowSessions(
   windowIpc: WindowIpc,
   workspace: WorkspaceMain,
 ): WindowSessions {
-  const { sessions } = workspace;
+  const { sessions, buffers } = workspace;
   let quitting = false;
   /** Windows the renderer asked to close: no more prompts for them. */
   const closeApproved = new Set<number>();
@@ -46,15 +52,45 @@ export function setupWindowSessions(
   const flushWaiters = new Map<number, () => void>();
   /** Full screen state before distraction-free mode, to return to it afterwards. */
   const fullScreenBefore = new Map<number, boolean>();
+  /** Windows restored from a crash-closed entry, until their renderer has asked. */
+  const crashedAtStart = new Set<number>();
+  /** Last windows waiting for their renderer before they close. */
+  const flushingBeforeClose = new Set<number>();
 
   const recordState = (win: BrowserWindow): void => {
     if (win.isDestroyed()) return;
     const bounds = win.getNormalBounds();
-    sessions.update(win.id, {
-      bounds,
-      maximized: win.isMaximized(),
-      fullScreen: win.isFullScreen(),
+    // Full screen that distraction-free mode turned on is not the user's choice.
+    const fullScreen = sessions.get(win.id)?.distractionFree
+      ? (fullScreenBefore.get(win.id) ?? false)
+      : win.isFullScreen();
+    sessions.update(win.id, { bounds, maximized: win.isMaximized(), fullScreen });
+  };
+
+  const canAsk = (win: BrowserWindow): boolean =>
+    windowIpc.isReady(win.id) && !win.webContents.isCrashed();
+
+  /** Asks the renderer for its last changes. Resolves when it answers or after FLUSH_TIMEOUT_MS. */
+  const requestFlush = (win: BrowserWindow): Promise<void> => {
+    const windowId = win.id;
+    return new Promise<void>((resolve) => {
+      const timer = setTimeout(done, FLUSH_TIMEOUT_MS);
+      function done(): void {
+        clearTimeout(timer);
+        if (flushWaiters.get(windowId) === done) flushWaiters.delete(windowId);
+        resolve();
+      }
+      flushWaiters.get(windowId)?.();
+      flushWaiters.set(windowId, done);
+      registry.send(windowId, 'window:flush', {});
     });
+  };
+
+  /** True when a buffer of a tab the window saved has unsaved changes, rendered or not. */
+  const hasDirtyBuffers = (windowId: number): boolean => {
+    const tabs = sessions.get(windowId)?.session?.tabs ?? [];
+    const ids = collectBufferIds(tabs.map((tab) => tab.state));
+    return [...ids].some((id) => isValidBufferId(id) && buffers.get(id)?.dirty === true);
   };
 
   const isLastWindow = (windowId: number): boolean =>
@@ -64,13 +100,29 @@ export function setupWindowSessions(
   const onClose = (win: BrowserWindow, event: Electron.Event): boolean => {
     const windowId = win.id;
     recordState(win);
-    if (quitting || closeApproved.has(windowId) || isLastWindow(windowId)) return true;
+    if (quitting || closeApproved.has(windowId)) return true;
+    if (isLastWindow(windowId)) {
+      // The last window's state is kept for the next start, like on quit, so
+      // first collect what the renderer has not sent yet.
+      if (!canAsk(win)) return true;
+      event.preventDefault();
+      if (flushingBeforeClose.has(windowId)) return false;
+      flushingBeforeClose.add(windowId);
+      void requestFlush(win).then(() => {
+        flushingBeforeClose.delete(windowId);
+        if (win.isDestroyed()) return;
+        closeApproved.add(windowId);
+        win.close();
+      });
+      return false;
+    }
+    // The renderer's count misses tabs it never rendered, so check their buffers too.
     const dirtyTabs = sessions.get(windowId)?.session?.dirtyTabs ?? 0;
-    if (dirtyTabs === 0) return true;
+    if (dirtyTabs === 0 && !hasDirtyBuffers(windowId)) return true;
     // The renderer asks the user, with its own translated text, and closes
     // the window with window:close. A renderer that cannot answer would
     // trap the window, so its state is kept for the next start instead.
-    if (windowIpc.isReady(windowId) && !win.webContents.isCrashed()) {
+    if (canAsk(win)) {
       event.preventDefault();
       registry.send(windowId, 'window:confirmClose', {});
       return false;
@@ -82,6 +134,8 @@ export function setupWindowSessions(
   const onClosed = (windowId: number, lastWindow: boolean): void => {
     flushWaiters.get(windowId)?.();
     fullScreenBefore.delete(windowId);
+    crashedAtStart.delete(windowId);
+    flushingBeforeClose.delete(windowId);
     const keep = lastWindow || keepOnClose.has(windowId);
     closeApproved.delete(windowId);
     keepOnClose.delete(windowId);
@@ -100,12 +154,12 @@ export function setupWindowSessions(
     win.on('unmaximize', record);
     win.on('enter-full-screen', record);
     win.on('leave-full-screen', () => {
-      record();
       if (sessions.get(windowId)?.distractionFree) {
         sessions.update(windowId, { distractionFree: false });
         fullScreenBefore.delete(windowId);
         registry.send(windowId, 'window:distractionFree', { enabled: false });
       }
+      record();
     });
     let lastWindow = false;
     win.on('close', (event) => {
@@ -137,6 +191,8 @@ export function setupWindowSessions(
             crashes.length = 0;
             win.webContents.reload();
           } else {
+            // Its tabs come back as placeholders next time, so the crash does not repeat at start.
+            sessions.update(windowId, { crashed: true });
             closeApproved.add(windowId);
             keepOnClose.add(windowId);
             win.close();
@@ -163,6 +219,18 @@ export function setupWindowSessions(
       fullScreen: saved.fullScreen || saved.distractionFree,
     });
     sessions.attach(win.id, { ...saved, bounds });
+    if (saved.distractionFree) fullScreenBefore.set(win.id, saved.fullScreen);
+    if (saved.crashed) crashedAtStart.add(win.id);
+  };
+
+  windowIpc.onOrphaned((tabs) => sessions.addPendingWindow(tabs));
+
+  /** Puts tabs still on their way to a window into the session, so quitting keeps them. */
+  const saveQueuedTabs = (): void => {
+    for (const { windowId, tabs } of windowIpc.takeQueued()) {
+      if (sessions.get(windowId)) sessions.addTabs(windowId, tabs);
+      else sessions.addPendingWindow(tabs);
+    }
   };
 
   registry.handle('dialog:message', async (request, sender) => {
@@ -191,6 +259,16 @@ export function setupWindowSessions(
     flushWaiters.get(sender.windowId)?.();
   });
 
+  registry.handle('window:getCrashed', (_request, sender) => {
+    const crashed = crashedAtStart.has(sender.windowId);
+    if (crashed) {
+      // Asked once per start: the placeholders are now in the renderer's own session.
+      crashedAtStart.delete(sender.windowId);
+      sessions.update(sender.windowId, { crashed: false });
+    }
+    return { crashed };
+  });
+
   registry.handle('window:getDistractionFree', (_request, sender) => ({
     enabled: sessions.get(sender.windowId)?.distractionFree ?? false,
   }));
@@ -201,13 +279,16 @@ export function setupWindowSessions(
     const windowId = sender.windowId;
     if (request.enabled) {
       if (!fullScreenBefore.has(windowId)) fullScreenBefore.set(windowId, win.isFullScreen());
-      sessions.update(windowId, { distractionFree: true });
+      sessions.update(windowId, {
+        distractionFree: true,
+        fullScreen: fullScreenBefore.get(windowId) ?? false,
+      });
       win.setFullScreen(true);
     } else {
       const before = fullScreenBefore.get(windowId) ?? false;
       fullScreenBefore.delete(windowId);
       // Cleared first so the leave-full-screen handler does not report it back.
-      sessions.update(windowId, { distractionFree: false });
+      sessions.update(windowId, { distractionFree: false, fullScreen: before });
       win.setFullScreen(before);
     }
   });
@@ -224,21 +305,13 @@ export function setupWindowSessions(
 
     async prepareQuit() {
       quitting = true;
+      saveQueuedTabs();
       const waits = windows
         .all()
-        .filter((win) => windowIpc.isReady(win.id) && !win.webContents.isCrashed())
+        .filter(canAsk)
         .map((win) => {
           recordState(win);
-          return new Promise<void>((resolve) => {
-            const timer = setTimeout(done, FLUSH_TIMEOUT_MS);
-            function done(): void {
-              clearTimeout(timer);
-              flushWaiters.delete(win.id);
-              resolve();
-            }
-            flushWaiters.set(win.id, done);
-            registry.send(win.id, 'window:flush', {});
-          });
+          return requestFlush(win);
         });
       await Promise.all(waits);
     },
