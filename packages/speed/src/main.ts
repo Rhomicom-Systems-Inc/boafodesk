@@ -5,6 +5,8 @@ import { NetHostClient } from './main/net-host-client';
 import { createRunnerWindow } from './main/runner-window';
 import { registerSpeedMain } from './main/speed-main';
 
+export { RUNNER_SCHEME_PRIVILEGES } from './main/runner-window';
+
 function registerSpeed(registry: MainRegistry): void {
   const devUrl = process.env['ELECTRON_RENDERER_URL'];
   const netHostPath = join(__dirname, 'net-host.js');

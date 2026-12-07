@@ -1,6 +1,7 @@
 import { join } from 'node:path';
-import { app, dialog } from 'electron';
-import { registerLocalFileScheme } from '@kentedesk/files/main';
+import { app, dialog, protocol } from 'electron';
+import { LOCAL_FILE_SCHEME_PRIVILEGES } from '@kentedesk/files/main';
+import { RUNNER_SCHEME_PRIVILEGES } from '@kentedesk/speed/main';
 import { createSqlDatabase, initStorage } from '@kentedesk/storage/main';
 import { createWorkspaceMain } from '@kentedesk/workspace/main';
 import { IpcRouter } from './ipc';
@@ -20,7 +21,8 @@ const rendererEntry = resolveRendererEntry({
   indexHtmlPath: join(__dirname, '../renderer/index.html'),
 });
 installSecurity(rendererEntry);
-registerLocalFileScheme();
+// One call only: each call replaces the schemes of the one before.
+protocol.registerSchemesAsPrivileged([LOCAL_FILE_SCHEME_PRIVILEGES, RUNNER_SCHEME_PRIVILEGES]);
 
 const windows = new WindowManager(rendererEntry);
 const router = new IpcRouter(windows, createFrameGuard(rendererEntry));
