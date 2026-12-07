@@ -16,7 +16,7 @@ import {
   flush,
   history,
   network,
-  translate,
+  tabTranslate,
 } from './fake-api';
 import type { DashboardTabState } from './tab-state';
 
@@ -64,7 +64,7 @@ async function setup(options: Options = {}) {
     symbolsChanged: () => undefined,
     stateChanged: () => void stateChanges.push(1),
     services: unavailableWorkbenchServices({ settings }),
-    t: translate,
+    t: tabTranslate,
   };
   const kind = createDashboardTabKind({
     createPlot: (_host, spec) => {
@@ -252,7 +252,7 @@ describe('dashboard tab: live chart', () => {
       symbolsChanged: () => undefined,
       stateChanged: () => undefined,
       services: unavailableWorkbenchServices({ settings: new FakeSettings() }),
-      t: translate,
+      t: tabTranslate,
     });
     instance.dispose();
     release();

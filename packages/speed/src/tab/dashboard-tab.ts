@@ -143,7 +143,8 @@ class DashboardTab implements TabInstance<DashboardTabState> {
     private readonly createPlot: PlotFactory,
     private readonly api: KentedeskApi,
   ) {
-    this.t = context.t;
+    // The tab kind id is not the strings namespace, so name it on every key.
+    this.t = (key, values) => context.t(`speed:${key}`, values);
     this.state = { ...state };
     const { t } = this;
     context.setTitle(t('tabTitle'));

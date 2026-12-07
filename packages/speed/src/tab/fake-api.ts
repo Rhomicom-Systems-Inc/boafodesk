@@ -82,6 +82,14 @@ export const flush = async (): Promise<void> => {
 export const translate = (key: string, values?: Record<string, string | number>): string =>
   values ? `${key} ${JSON.stringify(values)}` : key;
 
+/**
+ * The tab context's translator, as the workbench builds it: a key without a
+ * namespace falls back to the tab kind id, which has no strings. So only
+ * "speed:" keys resolve.
+ */
+export const tabTranslate = (key: string, values?: Record<string, string | number>): string =>
+  key.startsWith('speed:') ? translate(key.slice('speed:'.length), values) : `missing:${key}`;
+
 /** In-memory settings with the speed defaults. */
 export class FakeSettings implements SettingsAccess {
   readonly values = new Map<string, unknown>([
