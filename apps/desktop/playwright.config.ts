@@ -8,6 +8,8 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.spec.ts',
+  // The updater spike needs packaged builds and has its own config in e2e/updater.
+  testIgnore: 'updater/**',
   globalSetup: './e2e/global-setup.ts',
   outputDir: './test-results',
   timeout: 60_000,

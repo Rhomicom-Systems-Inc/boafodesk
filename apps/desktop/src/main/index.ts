@@ -6,6 +6,7 @@ import { mainModules } from './modules';
 import { MainRegistryImpl } from './registry';
 import { createFrameGuard, installSecurity, resolveRendererEntry } from './security';
 import { runSmokeTest, SMOKE_FLAG } from './smoke';
+import { setupUpdater } from './updater';
 import { WindowManager } from './windows';
 
 const rendererEntry = resolveRendererEntry({
@@ -51,7 +52,8 @@ if (process.argv.includes(SMOKE_FLAG)) {
       },
     );
     if (!storage) return;
-    windows.create();
+    const updater = setupUpdater(registry, windows);
+    windows.create().once('show', () => updater.start());
     app.on('activate', () => {
       if (windows.all().length === 0) windows.create();
     });
