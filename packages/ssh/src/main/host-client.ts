@@ -1,0 +1,77 @@
+import { utilityProcess, type UtilityProcess } from 'electron';
+import { hostEventSchema, type HostEvent, type HostRequest } from '../host/protocol';
+
+/** At most this many unexpected restarts within RESTART_WINDOW_MS. */
+const MAX_RESTARTS = 3;
+const RESTART_WINDOW_MS = 60_000;
+const STOP_GRACE_MS = 1_000;
+
+/**
+ * Starts the remote-host utility process, sends it requests and passes its
+ * events on. Restarts it after a crash, a bounded number of times.
+ */
+export class RemoteHostClient {
+  private child: UtilityProcess | null = null;
+  private restarts: number[] = [];
+  private stopping = false;
+
+  constructor(
+    private readonly modulePath: string,
+    private readonly onEvent: (event: HostEvent) => void,
+    /** Called when the process ended without being asked to. Its connections are gone. */
+    private readonly onCrash: () => void,
+  ) {}
+
+  start(): void {
+    if (this.child || this.stopping) return;
+    const child = utilityProcess.fork(this.modulePath, [], {
+      serviceName: 'Kentedesk remote host',
+      stdio: 'inherit',
+    });
+    this.child = child;
+    child.on('message', (message: unknown) => this.receive(message));
+    child.on('exit', () => {
+      if (this.child !== child) return;
+      this.child = null;
+      if (this.stopping) return;
+      this.onCrash();
+      const now = Date.now();
+      this.restarts = this.restarts.filter((t) => now - t < RESTART_WINDOW_MS);
+      if (this.restarts.length >= MAX_RESTARTS) {
+        console.error('remote host keeps crashing; not restarting it');
+        return;
+      }
+      this.restarts.push(now);
+      this.start();
+    });
+  }
+
+  post(request: HostRequest): void {
+    if (!this.child) this.start();
+    if (!this.child) throw new Error('The SSH process is not running');
+    this.child.postMessage(request);
+  }
+
+  /** Closes every connection, then the process itself. Does not restart it. */
+  async stop(): Promise<void> {
+    this.stopping = true;
+    const child = this.child;
+    if (!child) return;
+    const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()));
+    child.postMessage({ type: 'shutdown' } satisfies HostRequest);
+    const timer = new Promise<'timeout'>((resolve) =>
+      setTimeout(() => resolve('timeout'), STOP_GRACE_MS),
+    );
+    const result = await Promise.race([exited.then(() => 'exited' as const), timer]);
+    if (result === 'timeout' && this.child === child) child.kill();
+  }
+
+  private receive(message: unknown): void {
+    const parsed = hostEventSchema.safeParse(message);
+    if (!parsed.success) {
+      console.error('remote host sent a malformed message');
+      return;
+    }
+    this.onEvent(parsed.data);
+  }
+}

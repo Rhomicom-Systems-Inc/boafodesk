@@ -1,0 +1,506 @@
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync, existsSync } from 'node:fs';
+import { createServer, get as httpGet, type Server as HttpServer } from 'node:http';
+import { connect as netConnect, type AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { SshProfile } from '@kentedesk/contracts';
+import { Harness } from './test-support/harness';
+import {
+  generateHostKey,
+  knownHostsLine,
+  startTestServer,
+  type TestServer,
+} from './test-support/ssh-server';
+
+const cleanups: (() => Promise<void> | void)[] = [];
+
+afterEach(async () => {
+  while (cleanups.length > 0) await cleanups.pop()?.();
+});
+
+async function server(...args: Parameters<typeof startTestServer>): Promise<TestServer> {
+  const started = await startTestServer(...args);
+  cleanups.push(() => started.close());
+  return started;
+}
+
+function harness(...args: ConstructorParameters<typeof Harness>): Harness {
+  const created = new Harness(...args);
+  cleanups.push(() => created.dispose());
+  return created;
+}
+
+function profile(
+  id: string,
+  port: number,
+  username: string,
+  extra: Partial<SshProfile> = {},
+): SshProfile {
+  return {
+    id,
+    name: id,
+    folder: '',
+    host: '127.0.0.1',
+    port,
+    username,
+    useAgent: false,
+    jumpHosts: [],
+    forwards: [],
+    keepAliveInterval: 0,
+    hasPassword: false,
+    hasPassphrase: false,
+    ...extra,
+  };
+}
+
+/** Writes lines to Kentedesk's own known_hosts, so those servers are trusted. */
+function trust(h: Harness, ...servers: TestServer[]): void {
+  mkdirSync(h.userData, { recursive: true });
+  writeFileSync(
+    join(h.userData, 'known_hosts'),
+    servers.map((s) => knownHostsLine(s.port, s.hostKey)).join(''),
+  );
+}
+
+async function httpServer(body: string): Promise<number> {
+  const http: HttpServer = createServer((_req, res) => res.end(body));
+  await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve));
+  cleanups.push(() => new Promise<void>((resolve) => http.close(() => resolve())));
+  return (http.address() as AddressInfo).port;
+}
+
+function fetchText(port: number): Promise<string> {
+  return new Promise((resolve, reject) => {
+    httpGet({ host: '127.0.0.1', port, path: '/', agent: false }, (res) => {
+      let text = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk: string) => (text += chunk));
+      res.on('end', () => resolve(text));
+    }).on('error', reject);
+  });
+}
+
+/** A plain HTTP GET through a SOCKS5 proxy, using a domain-name address. */
+function fetchViaSocks(proxyPort: number, host: string, port: number): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const socket = netConnect(proxyPort, '127.0.0.1');
+    let stage = 0;
+    let received = Buffer.alloc(0);
+    socket.on('error', reject);
+    socket.on('connect', () => socket.write(Buffer.from([5, 1, 0])));
+    socket.on('data', (chunk: Buffer) => {
+      received = Buffer.concat([received, chunk]);
+      if (stage === 0 && received.length >= 2) {
+        if (received[1] !== 0) return reject(new Error('SOCKS method refused'));
+        received = received.subarray(2);
+        stage = 1;
+        const name = Buffer.from(host);
+        const request = Buffer.concat([
+          Buffer.from([5, 1, 0, 3, name.length]),
+          name,
+          Buffer.from([port >> 8, port & 0xff]),
+        ]);
+        socket.write(request);
+      }
+      if (stage === 1 && received.length >= 10) {
+        if (received[1] !== 0) return reject(new Error(`SOCKS reply ${received[1]}`));
+        received = received.subarray(10);
+        stage = 2;
+        socket.write(`GET / HTTP/1.1\r\nHost: ${host}\r\nConnection: close\r\n\r\n`);
+      }
+    });
+    socket.on('end', () => {
+      const text = received.toString('utf8');
+      resolve(text.slice(text.indexOf('\r\n\r\n') + 4));
+    });
+  });
+}
+
+async function connectReady(h: Harness, profileId: string): Promise<string> {
+  const { connectionId } = await h.invoke('ssh:connect', {
+    target: { profileId },
+    cols: 80,
+    rows: 24,
+  });
+  await h.waitFor('ssh:status', (s) => s.connectionId === connectionId && s.state === 'ready');
+  return connectionId;
+}
+
+describe('SSH acceptance', () => {
+  it('connects through a jump host to a target with keyboard-interactive auth and runs a shell', async () => {
+    const jump = await server({ users: { hopper: { password: 'jump-pass-1' } } });
+    const target = await server({ users: { alice: { keyboard: ['123456'] } } });
+    const h = harness();
+    trust(h, jump, target);
+    await h.invoke('ssh:profiles:save', {
+      profile: profile('jump', jump.port, 'hopper'),
+      password: 'jump-pass-1',
+    });
+    await h.invoke('ssh:profiles:save', {
+      profile: profile('target', target.port, 'alice', {
+        jumpHosts: [{ host: '127.0.0.1', port: jump.port, profileId: 'jump' }],
+      }),
+    });
+
+    const { connectionId, title } = await h.invoke('ssh:connect', {
+      target: { profileId: 'target' },
+      cols: 80,
+      rows: 24,
+    });
+    expect(title).toBe('alice@127.0.0.1');
+    const prompt = await h.waitFor('ssh:prompt', (p) => p.connectionId === connectionId);
+    expect(prompt.prompt).toMatchObject({
+      kind: 'keyboard-interactive',
+      hop: `alice@127.0.0.1:${target.port}`,
+      questions: [{ text: 'Code 1: ', echo: false }],
+    });
+    await h.invoke('ssh:answer', {
+      connectionId,
+      promptId: prompt.promptId,
+      answer: { kind: 'answers', values: ['123456'] },
+    });
+    await h.waitFor('ssh:status', (s) => s.connectionId === connectionId && s.state === 'ready');
+    await h.invoke('ssh:write', { connectionId, data: 'uname\n' });
+    await h.waitFor(
+      'ssh:data',
+      (d) => d.connectionId === connectionId && d.data.includes('out:uname'),
+    );
+
+    // The jump host used its saved password: no password prompt was shown.
+    const prompts = h.events.filter((e) => e.channel === 'ssh:prompt');
+    expect(prompts).toHaveLength(1);
+    expect(jump.authAttempts).toContain('password');
+    expect(target.authAttempts).toContain('keyboard-interactive');
+
+    const attached = await h.invoke('ssh:attach', { connectionId }, 2);
+    expect(attached?.scrollback).toContain('welcome');
+    await expect(h.invoke('ssh:write', { connectionId, data: 'x' }, 1)).rejects.toThrow(
+      /another window/,
+    );
+    await h.invoke('ssh:disconnect', { connectionId }, 2);
+    await h.waitFor('ssh:status', (s) => s.connectionId === connectionId && s.state === 'closed');
+  });
+
+  it('refuses a changed host key, reports file and line, and attempts no auth', async () => {
+    const target = await server({ users: { alice: { password: 'pw' } } });
+    const h = harness();
+    const shared = join(h.home, '.ssh', 'known_hosts');
+    mkdirSync(join(h.home, '.ssh'), { recursive: true });
+    writeFileSync(shared, `# comment\n${knownHostsLine(target.port, generateHostKey())}`);
+    await h.invoke('ssh:profiles:save', {
+      profile: profile('t', target.port, 'alice'),
+      password: 'pw',
+    });
+
+    const { connectionId } = await h.invoke('ssh:connect', {
+      target: { profileId: 't' },
+      cols: 80,
+      rows: 24,
+    });
+    const status = await h.waitFor(
+      'ssh:status',
+      (s) => s.connectionId === connectionId && s.state === 'error',
+    );
+    expect(status.hostKeyMismatch).toMatchObject({
+      hop: `alice@127.0.0.1:${target.port}`,
+      keyType: 'ssh-ed25519',
+      file: shared,
+      line: 2,
+      reason: 'changed',
+    });
+    expect(status.message).toContain(`${shared}, line 2`);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(target.authAttempts).toEqual([]);
+    expect(h.events.filter((e) => e.channel === 'ssh:prompt')).toEqual([]);
+    expect(existsSync(join(h.userData, 'known_hosts'))).toBe(false);
+  });
+
+  it("accepts an unknown host key only after the user agrees, and stores it in Kentedesk's file only", async () => {
+    const target = await server({ users: { alice: { password: 'typed-pass-77' } } });
+    const h = harness();
+    const shared = join(h.home, '.ssh', 'known_hosts');
+    await h.invoke('ssh:profiles:save', { profile: profile('t', target.port, 'alice') });
+
+    const { connectionId } = await h.invoke('ssh:connect', {
+      target: { profileId: 't' },
+      cols: 80,
+      rows: 24,
+    });
+    const hostPrompt = await h.waitFor('ssh:prompt', (p) => p.connectionId === connectionId);
+    expect(hostPrompt.prompt).toMatchObject({ kind: 'host-key-unknown', keyType: 'ssh-ed25519' });
+    expect(hostPrompt.prompt.kind === 'host-key-unknown' && hostPrompt.prompt.fingerprint).toMatch(
+      /^SHA256:/,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(target.authAttempts).toEqual([]);
+    expect(existsSync(join(h.userData, 'known_hosts'))).toBe(false);
+
+    await h.invoke('ssh:answer', {
+      connectionId,
+      promptId: hostPrompt.promptId,
+      answer: { kind: 'host-key', accept: true },
+    });
+    const passwordPrompt = await h.waitFor(
+      'ssh:prompt',
+      (p) => p.connectionId === connectionId && p.prompt.kind === 'password',
+    );
+    expect(passwordPrompt.prompt).toMatchObject({ canSave: true });
+    await h.invoke('ssh:answer', {
+      connectionId,
+      promptId: passwordPrompt.promptId,
+      answer: { kind: 'secret', value: 'typed-pass-77', save: true },
+    });
+    await h.waitFor('ssh:status', (s) => s.connectionId === connectionId && s.state === 'ready');
+
+    const own = readFileSync(join(h.userData, 'known_hosts'), 'utf8');
+    expect(own).toContain(target.hostKey.blob.toString('base64'));
+    expect(existsSync(shared)).toBe(false);
+
+    // The typed password was saved only after it worked, and only to the SecretStore.
+    await h.waitFor('ssh:profilesChanged', () => h.secrets.values.has('ssh:t:password'));
+    expect(h.secrets.values.get('ssh:t:password')).toBe('typed-pass-77');
+    const [saved] = await h.invoke('ssh:profiles:list', undefined);
+    expect(saved?.hasPassword).toBe(true);
+
+    // A second connection matches the stored key without asking.
+    const second = await connectReady(h, 't');
+    expect(
+      h.events.filter(
+        (e) =>
+          e.channel === 'ssh:prompt' &&
+          (e.payload as { connectionId: string }).connectionId === second,
+      ),
+    ).toEqual([]);
+  });
+
+  it('ends the attempt when the user rejects an unknown host key', async () => {
+    const target = await server({ users: { alice: { password: 'pw' } } });
+    const h = harness();
+    await h.invoke('ssh:profiles:save', {
+      profile: profile('t', target.port, 'alice'),
+      password: 'pw',
+    });
+    const { connectionId } = await h.invoke('ssh:connect', {
+      target: { profileId: 't' },
+      cols: 80,
+      rows: 24,
+    });
+    const prompt = await h.waitFor('ssh:prompt', (p) => p.connectionId === connectionId);
+    await h.invoke('ssh:answer', {
+      connectionId,
+      promptId: prompt.promptId,
+      answer: { kind: 'host-key', accept: false },
+    });
+    await h.waitFor('ssh:status', (s) => s.connectionId === connectionId && s.state === 'error');
+    expect(target.authAttempts).toEqual([]);
+    expect(existsSync(join(h.userData, 'known_hosts'))).toBe(false);
+  });
+
+  it('fetches from a local HTTP server through a local forward and a dynamic SOCKS5 forward', async () => {
+    const httpPort = await httpServer('hello through ssh');
+    const target = await server({ users: { alice: { password: 'pw' } } });
+    const h = harness();
+    trust(h, target);
+    await h.invoke('ssh:profiles:save', {
+      profile: profile('t', target.port, 'alice'),
+      password: 'pw',
+    });
+    const connectionId = await connectReady(h, 't');
+
+    const local = await h.invoke('ssh:forward:start', {
+      connectionId,
+      spec: { type: 'local', bindPort: 0, destHost: '127.0.0.1', destPort: httpPort },
+    });
+    expect(local.state).toBe('listening');
+    expect(local.spec.bindHost).toBe('127.0.0.1');
+    expect(local.boundPort).toBeGreaterThan(0);
+    expect(await fetchText(local.boundPort ?? 0)).toBe('hello through ssh');
+
+    const dynamic = await h.invoke('ssh:forward:start', {
+      connectionId,
+      spec: { type: 'dynamic', bindPort: 0 },
+    });
+    expect(dynamic.state).toBe('listening');
+    expect(await fetchViaSocks(dynamic.boundPort ?? 0, 'localhost', httpPort)).toBe(
+      'hello through ssh',
+    );
+
+    const listed = await h.invoke('ssh:forward:list', { connectionId });
+    expect(listed.map((f) => f.forwardId).sort()).toEqual(
+      [local.forwardId, dynamic.forwardId].sort(),
+    );
+    await h.invoke('ssh:forward:stop', { connectionId, forwardId: local.forwardId });
+    await expect(fetchText(local.boundPort ?? 0)).rejects.toThrow();
+  });
+
+  it('uploads a file and a folder over SFTP and downloads them back', async () => {
+    const h = harness();
+    const sftpRoot = join(h.root, 'remote');
+    mkdirSync(join(sftpRoot, 'incoming'), { recursive: true });
+    const target = await server({ users: { alice: { password: 'pw' } }, sftpRoot });
+    trust(h, target);
+    await h.invoke('ssh:profiles:save', {
+      profile: profile('t', target.port, 'alice'),
+      password: 'pw',
+    });
+    const connectionId = await connectReady(h, 't');
+
+    const local = join(h.root, 'local');
+    const big = Buffer.alloc(300_000);
+    for (let i = 0; i < big.length; i++) big[i] = (i * 31) % 251;
+    mkdirSync(join(local, 'folder', 'nested'), { recursive: true });
+    writeFileSync(join(local, 'big.bin'), big);
+    writeFileSync(join(local, 'folder', 'a.txt'), 'alpha');
+    writeFileSync(join(local, 'folder', 'nested', 'b.txt'), 'beta');
+
+    const { transferId } = await h.invoke('sftp:upload', {
+      connectionId,
+      localPaths: [join(local, 'big.bin'), join(local, 'folder')],
+      remoteDir: '/incoming',
+    });
+    const done = await h.waitFor(
+      'sftp:progress',
+      (p) => p.transferId === transferId && p.state !== 'running',
+    );
+    expect(done).toMatchObject({ state: 'done', direction: 'upload', filesDone: 3, filesTotal: 3 });
+    expect(readFileSync(join(sftpRoot, 'incoming', 'big.bin')).equals(big)).toBe(true);
+    expect(readFileSync(join(sftpRoot, 'incoming', 'folder', 'a.txt'), 'utf8')).toBe('alpha');
+    expect(readFileSync(join(sftpRoot, 'incoming', 'folder', 'nested', 'b.txt'), 'utf8')).toBe(
+      'beta',
+    );
+
+    const listing = await h.invoke('sftp:list', { connectionId, path: '/incoming' });
+    expect(listing.entries.map((e) => `${e.name}:${e.type}`).sort()).toEqual([
+      'big.bin:file',
+      'folder:directory',
+    ]);
+    expect(await h.invoke('sftp:realpath', { connectionId, path: '.' })).toEqual({ path: '/' });
+
+    const downloads = join(h.root, 'downloads');
+    mkdirSync(downloads);
+    const downloadId = await h.manager.startTransfer(connectionId, 1, {
+      op: 'download',
+      remotePaths: ['/incoming/folder'],
+      localDir: downloads,
+    });
+    await h.waitFor('sftp:progress', (p) => p.transferId === downloadId && p.state === 'done');
+    expect(readFileSync(join(downloads, 'folder', 'nested', 'b.txt'), 'utf8')).toBe('beta');
+
+    await h.invoke('sftp:rename', {
+      connectionId,
+      from: '/incoming/big.bin',
+      to: '/incoming/moved.bin',
+    });
+    await h.invoke('sftp:mkdir', { connectionId, path: '/incoming/empty' });
+    await h.invoke('sftp:delete', { connectionId, path: '/incoming/folder' });
+    expect(readdirSync(join(sftpRoot, 'incoming')).sort()).toEqual(['empty', 'moved.bin']);
+  });
+
+  it('refuses uploads of local paths that were not granted', async () => {
+    const h = harness({ allowed: () => false });
+    const target = await server({ users: { alice: { password: 'pw' } }, sftpRoot: h.root });
+    trust(h, target);
+    await h.invoke('ssh:profiles:save', {
+      profile: profile('t', target.port, 'alice'),
+      password: 'pw',
+    });
+    const connectionId = await connectReady(h, 't');
+    await expect(
+      h.invoke('sftp:upload', {
+        connectionId,
+        localPaths: [join(h.root, 'secret.txt')],
+        remoteDir: '/',
+      }),
+    ).rejects.toThrow(/not granted/);
+  });
+
+  it('returns a null transfer id when the download folder dialog is cancelled', async () => {
+    const h = harness({ downloadFolder: null });
+    const target = await server({ users: { alice: { password: 'pw' } }, sftpRoot: h.root });
+    trust(h, target);
+    await h.invoke('ssh:profiles:save', {
+      profile: profile('t', target.port, 'alice'),
+      password: 'pw',
+    });
+    const connectionId = await connectReady(h, 't');
+    expect(await h.invoke('sftp:download', { connectionId, remotePaths: ['/x'] })).toEqual({
+      transferId: null,
+    });
+  });
+
+  it('connects through a ProxyCommand', async () => {
+    const target = await server({ users: { alice: { password: 'pw' } } });
+    const h = harness();
+    trust(h, target);
+    const script = join(h.root, 'pipe.cjs');
+    writeFileSync(
+      script,
+      [
+        "const net = require('node:net');",
+        'const socket = net.connect(Number(process.argv[3]), process.argv[2]);',
+        'process.stdin.pipe(socket).pipe(process.stdout);',
+        "socket.on('error', (e) => { process.stderr.write(e.message); process.exit(1); });",
+      ].join('\n'),
+    );
+    await h.invoke('ssh:profiles:save', {
+      profile: profile('t', target.port, 'alice', {
+        proxyCommand: `"${process.execPath}" "${script}" %h %p`,
+      }),
+      password: 'pw',
+    });
+    const connectionId = await connectReady(h, 't');
+    await h.invoke('ssh:write', { connectionId, data: 'via proxy\n' });
+    await h.waitFor(
+      'ssh:data',
+      (d) => d.connectionId === connectionId && d.data.includes('out:via proxy'),
+    );
+  });
+
+  it('never writes a password or passphrase to the profiles file or anywhere in user data', async () => {
+    const target = await server({ users: { alice: { password: 'Zq9-password-marker' } } });
+    const h = harness();
+    trust(h, target);
+    await h.invoke('ssh:profiles:save', {
+      profile: profile('t', target.port, 'alice'),
+      password: 'Zq9-password-marker',
+      passphrase: 'Zq9-passphrase-marker',
+    });
+    await connectReady(h, 't');
+    const [saved] = await h.invoke('ssh:profiles:list', undefined);
+    expect(saved).toMatchObject({ hasPassword: true, hasPassphrase: true });
+
+    const scan = (folder: string): string[] =>
+      readdirSync(folder).flatMap((name) => {
+        const path = join(folder, name);
+        return statSync(path).isDirectory() ? scan(path) : [readFileSync(path, 'utf8')];
+      });
+    const texts = scan(h.root);
+    expect(texts.length).toBeGreaterThan(0);
+    for (const text of texts) {
+      expect(text).not.toContain('Zq9-password-marker');
+      expect(text).not.toContain('Zq9-passphrase-marker');
+    }
+    expect(readFileSync(join(h.userData, 'ssh-profiles.json'), 'utf8')).toContain(
+      '"hasPassword": true',
+    );
+
+    await h.invoke('ssh:profiles:delete', { id: 't' });
+    expect([...h.secrets.values.keys()]).toEqual([]);
+  });
+
+  it('disconnects a connection whose window closed when no other window attaches in time', async () => {
+    const target = await server({ users: { alice: { password: 'pw' } } });
+    const h = harness({ detachGraceMs: 50 });
+    trust(h, target);
+    await h.invoke('ssh:profiles:save', {
+      profile: profile('t', target.port, 'alice'),
+      password: 'pw',
+    });
+    const connectionId = await connectReady(h, 't');
+    expect(h.hostConnections).toBe(1);
+    h.closeWindow(1);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(h.hostConnections).toBe(0);
+    expect(await h.invoke('ssh:attach', { connectionId }, 2)).toBeNull();
+  });
+});
