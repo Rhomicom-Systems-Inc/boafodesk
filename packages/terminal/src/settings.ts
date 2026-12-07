@@ -5,6 +5,7 @@ export const FONT_SIZE_KEY = 'terminal.fontSize';
 export const FONT_FAMILY_KEY = 'terminal.fontFamily';
 export const RESTORE_SCROLLBACK_KEY = 'terminal.restoreScrollback';
 export const DEFAULT_SHELL_KEY = 'terminal.defaultShell';
+export const GPU_RENDERING_KEY = 'terminal.gpuRendering';
 
 export const DEFAULT_FONT_SIZE = 13;
 export const DEFAULT_FONT_FAMILY = 'ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace';
@@ -36,5 +37,11 @@ export const settingDefinitions: readonly SettingDefinition[] = [
     titleKey: 'terminal:setting.defaultShell',
     schema: z.string().min(1).max(256),
     defaultValue: 'default',
+  },
+  {
+    key: GPU_RENDERING_KEY,
+    titleKey: 'terminal:setting.gpuRendering',
+    schema: z.boolean(),
+    defaultValue: true,
   },
 ];

@@ -1,6 +1,19 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { SettingsAccess } from '@kentedesk/contracts';
 import { createTerminalView, setTerminalViewSettings } from './view';
+
+const webgl = vi.hoisted(() => ({ attempts: 0 }));
+
+// Counts attempts to turn WebGL on. It throws as it would with no graphics.
+vi.mock('@xterm/addon-webgl', () => ({
+  WebglAddon: class {
+    constructor() {
+      webgl.attempts += 1;
+      throw new Error('No WebGL');
+    }
+  },
+}));
 
 function pasteEvent(text: string): Event {
   const event = new Event('paste', { bubbles: true, cancelable: true });
@@ -83,5 +96,19 @@ describe('createTerminalView paste confirm', () => {
     host.querySelector('textarea')?.dispatchEvent(pasteEvent('a\nb'));
     view.dispose();
     expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+  });
+
+  it('skips WebGL when terminal.gpuRendering is off', () => {
+    webgl.attempts = 0;
+    mount().view.dispose();
+    expect(webgl.attempts).toBe(1);
+    const settings: SettingsAccess = {
+      get: <T>(key: string) => (key === 'terminal.gpuRendering' ? false : undefined) as T,
+      set: () => Promise.resolve(),
+      onChange: () => () => undefined,
+    };
+    setTerminalViewSettings(settings);
+    mount().view.dispose();
+    expect(webgl.attempts).toBe(1);
   });
 });

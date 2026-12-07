@@ -251,8 +251,9 @@ const components = { tab: TabPanel };
  * Kinds without a generic New button: 'text' only serves tab moves and
  * tests, and Markdown and code tabs have their own commands.
  */
-const HIDDEN_KINDS = new Set(['text', MARKDOWN_KIND_ID, CODE_KIND_ID]);
-const NEW_COMMANDS = ['workspace.newMarkdown', 'workspace.newCode'];
+// An SSH tab needs a target, so the toolbar offers quick connect for it.
+const HIDDEN_KINDS = new Set(['text', MARKDOWN_KIND_ID, CODE_KIND_ID, 'ssh']);
+const NEW_COMMANDS = ['workspace.newMarkdown', 'workspace.newCode', 'ssh.quickConnect'];
 
 const emptyCommands: ReadonlyMap<string, Command> = new Map();
 const emptyViews: ReadonlyMap<string, SidebarView> = new Map();
