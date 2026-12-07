@@ -60,13 +60,13 @@ describe('canonicalPath', () => {
 
 describe('PathAccessService', () => {
   it('allows nothing at first', () => {
-    const access = new PathAccessService(userData, false);
+    const access = new PathAccessService(userData);
     expect(access.isAllowed(join(work, 'project', 'src', 'a.ts'))).toBe(false);
     expect(access.projectFolders()).toEqual([]);
   });
 
   it('allows paths inside a project folder only', () => {
-    const access = new PathAccessService(userData, false);
+    const access = new PathAccessService(userData);
     access.addProject(join(work, 'project'));
     expect(access.isAllowed(join(work, 'project', 'src', 'a.ts'))).toBe(true);
     expect(access.isAllowed(join(work, 'project', 'src', 'new.ts'))).toBe(true);
@@ -76,7 +76,7 @@ describe('PathAccessService', () => {
 
   it('does not let a granted folder allow a sibling with a longer name', () => {
     mkdirSync(join(work, 'projectx'));
-    const access = new PathAccessService(userData, false);
+    const access = new PathAccessService(userData);
     access.addProject(join(work, 'project'));
     expect(access.isAllowed(join(work, 'projectx'))).toBe(false);
   });
@@ -84,7 +84,7 @@ describe('PathAccessService', () => {
   it('refuses a symlink inside a project that points outside it', () => {
     symlinkSync(join(work, 'secret'), join(work, 'project', 'escape'));
     symlinkSync(join(work, 'secret', 'key'), join(work, 'project', 'key-link'));
-    const access = new PathAccessService(userData, false);
+    const access = new PathAccessService(userData);
     access.addProject(join(work, 'project'));
     expect(access.isAllowed(join(work, 'project', 'escape', 'key'))).toBe(false);
     expect(access.isAllowed(join(work, 'project', 'key-link'))).toBe(false);
@@ -93,13 +93,13 @@ describe('PathAccessService', () => {
 
   it('allows a symlink that stays inside the project', () => {
     symlinkSync(join(work, 'project', 'src'), join(work, 'project', 'src-link'));
-    const access = new PathAccessService(userData, false);
+    const access = new PathAccessService(userData);
     access.addProject(join(work, 'project'));
     expect(access.isAllowed(join(work, 'project', 'src-link', 'a.ts'))).toBe(true);
   });
 
   it('allows a granted file but not its neighbours', () => {
-    const access = new PathAccessService(userData, false);
+    const access = new PathAccessService(userData);
     access.grant(join(work, 'secret', 'key'));
     expect(access.isAllowed(join(work, 'secret', 'key'))).toBe(true);
     expect(access.isAllowed(join(work, 'secret', 'other'))).toBe(false);
@@ -107,42 +107,60 @@ describe('PathAccessService', () => {
   });
 
   it('refuses relative paths', () => {
-    const access = new PathAccessService(userData, false);
+    const access = new PathAccessService(userData);
     access.addProject(join(work, 'project'));
     expect(access.isAllowed('src/a.ts')).toBe(false);
     expect(() => access.grant('a.ts')).toThrow();
   });
 
-  it('compares without case when the platform does', () => {
-    const access = new PathAccessService(userData, true);
-    access.addProject(join(work, 'project'));
-    const upper = join(canonicalPath(work), 'PROJECT', 'src', 'a.ts');
-    expect(access.isAllowed(upper)).toBe(true);
+  it.runIf(process.platform === 'darwin')(
+    'on macOS, lets realpath settle a path that differs only by case',
+    () => {
+      const access = new PathAccessService(userData);
+      access.addProject(join(work, 'project'));
+      const upper = join(canonicalPath(work), 'PROJECT', 'src', 'a.ts');
+      expect(access.isAllowed(upper)).toBe(true);
+      expect(access.isAllowed(join(canonicalPath(work), 'PROJECT', 'src', 'new.ts'))).toBe(true);
+    },
+  );
+
+  it('compares case exactly on Linux', () => {
+    const access = new PathAccessService(userData, {
+      rules: { platform: 'linux', realpath: (p) => p },
+    });
+    access.addProject('/home/me/project');
+    expect(access.isAllowed('/home/me/project/a')).toBe(true);
+    expect(access.isAllowed('/home/me/PROJECT/a')).toBe(false);
   });
 
   it('persists grants and projects with atomic writes', () => {
-    const first = new PathAccessService(userData, false);
+    const first = new PathAccessService(userData);
     first.grant(join(work, 'secret', 'key'));
     const folder = first.addProject(join(work, 'project'));
-    const second = new PathAccessService(userData, false);
+    const second = new PathAccessService(userData);
     expect(second.isAllowed(join(work, 'secret', 'key'))).toBe(true);
     expect(second.projectFolders()).toEqual([folder]);
     const stored = JSON.parse(readFileSync(join(userData, 'grants.json'), 'utf8')) as unknown;
-    expect(stored).toEqual({ version: 1, paths: [canonicalPath(join(work, 'secret', 'key'))] });
+    expect(stored).toEqual({
+      version: 2,
+      grants: [
+        { path: join(work, 'secret', 'key'), real: canonicalPath(join(work, 'secret', 'key')) },
+      ],
+    });
   });
 
   it('does not store a grant already covered by another', () => {
-    const access = new PathAccessService(userData, false);
+    const access = new PathAccessService(userData);
     access.grant(join(work, 'secret'));
     access.grant(join(work, 'secret', 'key'));
     const stored = JSON.parse(readFileSync(join(userData, 'grants.json'), 'utf8')) as {
-      paths: string[];
+      grants: unknown[];
     };
-    expect(stored.paths).toHaveLength(1);
+    expect(stored.grants).toHaveLength(1);
   });
 
   it('drops the oldest grants past the limit', () => {
-    const access = new PathAccessService(userData, false, 3);
+    const access = new PathAccessService(userData, { maxGrants: 3 });
     for (let i = 0; i < 4; i++) access.grant(join(work, `f${i}`));
     expect(access.isAllowed(join(work, 'f0'))).toBe(false);
     expect(access.isAllowed(join(work, 'f1'))).toBe(true);
@@ -151,7 +169,7 @@ describe('PathAccessService', () => {
   });
 
   it('removes a project folder given any path to it', () => {
-    const access = new PathAccessService(userData, false);
+    const access = new PathAccessService(userData);
     access.addProject(join(work, 'project'));
     access.addProject(join(work, 'project'));
     expect(access.projectFolders()).toHaveLength(1);
@@ -160,12 +178,81 @@ describe('PathAccessService', () => {
     expect(access.isAllowed(join(work, 'project', 'src', 'a.ts'))).toBe(false);
   });
 
+  it('reads a version 1 project list', () => {
+    const project = canonicalPath(join(work, 'project'));
+    writeFileSync(
+      join(userData, 'projects.json'),
+      JSON.stringify({ version: 1, folders: [project] }),
+    );
+    const access = new PathAccessService(userData);
+    expect(access.projectFolders()).toEqual([project]);
+    expect(access.isAllowed(join(project, 'a.md'))).toBe(true);
+  });
+
   it('starts empty when a stored file is damaged', () => {
     writeFileSync(join(userData, 'projects.json'), '{not json');
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const access = new PathAccessService(userData, false);
+    const access = new PathAccessService(userData);
     expect(access.projectFolders()).toEqual([]);
     expect(error).toHaveBeenCalled();
     error.mockRestore();
+  });
+});
+
+describe('PathAccessService with Windows rules', () => {
+  function windowsAccess() {
+    const realpath = vi.fn((p: string) => {
+      if (p.startsWith('\\\\')) throw new Error(`Touched a network path: ${p}`);
+      return p;
+    });
+    const access = new PathAccessService(userData, { rules: { platform: 'win32', realpath } });
+    return { access, realpath };
+  }
+
+  it('refuses UNC and device paths without touching them', () => {
+    const { access, realpath } = windowsAccess();
+    access.addProject('C:\\work\\project');
+    realpath.mockClear();
+    for (const path of [
+      '\\\\attacker\\share\\a.png',
+      '//attacker/share/a.png',
+      '\\\\?\\C:\\work\\project\\a.png',
+      '\\\\.\\pipe\\x',
+      '\\\\?\\UNC\\attacker\\share\\a.png',
+    ]) {
+      expect(access.isAllowed(path)).toBe(false);
+    }
+    expect(realpath).not.toHaveBeenCalled();
+  });
+
+  it('checks the text first and resolves only paths that pass', () => {
+    const { access, realpath } = windowsAccess();
+    access.addProject('C:\\work\\project');
+    realpath.mockClear();
+    expect(access.isAllowed('D:\\other\\a.md')).toBe(false);
+    expect(realpath).not.toHaveBeenCalled();
+    expect(access.isAllowed('c:\\WORK\\project\\a.md')).toBe(true);
+    expect(access.isAllowed('C:\\work\\projectx\\a.md')).toBe(false);
+    expect(access.isAllowed('C:\\work\\project\\..\\secret.txt')).toBe(false);
+  });
+
+  it('allows a network share the user granted', () => {
+    const realpath = vi.fn((p: string) => p);
+    const access = new PathAccessService(userData, { rules: { platform: 'win32', realpath } });
+    access.grant('\\\\server\\share\\docs');
+    expect(access.isAllowed('\\\\server\\share\\docs\\a.md')).toBe(true);
+    expect(access.isAllowed('\\\\server\\share\\other.md')).toBe(false);
+  });
+
+  it('rechecks after realpath so a link cannot leave the grant', () => {
+    const realpath = vi.fn((p: string) =>
+      p.toLowerCase().startsWith('c:\\work\\project\\link')
+        ? p.replace(/^C:\\work\\project\\link/i, 'C:\\secret')
+        : p,
+    );
+    const access = new PathAccessService(userData, { rules: { platform: 'win32', realpath } });
+    access.addProject('C:\\work\\project');
+    expect(access.isAllowed('C:\\work\\project\\link\\key')).toBe(false);
+    expect(access.isAllowed('C:\\work\\project\\file.md')).toBe(true);
   });
 });
