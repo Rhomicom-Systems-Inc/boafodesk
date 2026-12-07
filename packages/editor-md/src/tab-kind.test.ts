@@ -478,6 +478,28 @@ describe('markdown tab', () => {
     expect(allow.enabled?.(context)).toBe(false);
   });
 
+  it('enables export only for a loaded Markdown document', async () => {
+    const h = harness();
+    const { instance } = await renderLive(h, '# Title\n');
+    const commands: Command[] = [];
+    rendererModule.register({
+      registerTabKind: () => {},
+      registerCommand: (command) => commands.push(command),
+      registerSetting: () => {},
+      registerTranslations: () => {},
+      registerFileHandler: () => {},
+      registerSidebarView: () => {},
+    });
+    const exportHtml = commands.find((c) => c.id === 'markdown.exportHtml')!;
+    const withInstance = (tabInstance: TabInstance) =>
+      unavailableWorkbenchServices({
+        activeTab: () => ({ tabId: 't1', kindId: 'markdown', title: 'x', instance: tabInstance }),
+      });
+    expect(exportHtml.enabled?.(withInstance(instance))).toBe(true);
+    const notLoaded: TabInstance = { getText: () => '', dispose: () => {} };
+    expect(exportHtml.enabled?.(withInstance(notLoaded))).toBe(false);
+  });
+
   it('shows the outside-change alert before filling it', async () => {
     const h = harness();
     await renderLive(h, 'old\n', '/docs/i.md');
