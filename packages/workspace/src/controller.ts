@@ -1,12 +1,28 @@
-import type { DockviewApi } from 'dockview-react';
-import {
-  unavailableWorkbenchServices,
-  type InvokeResponse,
-  type KentedeskApi,
-  type SerializedTab,
-  type TabContext,
-  type TabKind,
+import type { DockviewApi, IDockviewPanel, SerializedDockview } from 'dockview-react';
+import type {
+  ActiveTab,
+  Command,
+  FileHandler,
+  InvokeResponse,
+  KentedeskApi,
+  QuickPickOptions,
+  SerializedTab,
+  SettingDefinition,
+  SidebarTranslate,
+  SidebarView,
+  SidebarViewInstance,
+  TabContext,
+  TabKind,
+  TextLocation,
+  WindowSession,
+  WorkbenchServices,
 } from '@kentedesk/contracts';
+import { parseAccelerator, matchesChord, type KeyChord, type KeyEventLike } from './accelerator';
+import { collectBufferIds } from './buffer-ids';
+import { ProjectsClient, SettingsClient } from './clients';
+import { createWorkbenchCommands } from './commands';
+import { baseName, chooseFileHandler } from './file-handlers';
+import { createOutlineView } from './outline-view';
 import { restoreTab, serializeTab, type TabRecord } from './serialize';
 import type { Translate } from './translate';
 
@@ -17,10 +33,48 @@ export interface PanelParams {
   dirty?: boolean;
 }
 
+/** A quick pick waiting for the user. */
+export interface QuickPickRequest {
+  readonly id: number;
+  readonly options: QuickPickOptions<unknown>;
+  resolve(value: unknown): void;
+}
+
+/** What the React parts of the workbench render. Replaced, never mutated. */
+export interface WorkbenchState {
+  readonly message: string | null;
+  readonly statusItems: readonly (readonly [id: string, text: string])[];
+  /** The sidebar view shown, or null when the sidebar is hidden. */
+  readonly sidebarView: string | null;
+  readonly sidebarWidth: number;
+  readonly distractionFree: boolean;
+  readonly quickPick: QuickPickRequest | null;
+}
+
+export interface WorkbenchConfig {
+  readonly kinds: ReadonlyMap<string, TabKind<unknown>>;
+  readonly commands: ReadonlyMap<string, Command>;
+  readonly fileHandlers: readonly FileHandler[];
+  readonly sidebarViews: ReadonlyMap<string, SidebarView>;
+  readonly settings: ReadonlyMap<string, SettingDefinition>;
+  readonly translate: Translate;
+}
+
 interface OpenTab extends TabRecord {
   readonly host: HTMLDivElement;
+  /** Replaced when a crash placeholder is loaded. */
+  initialState: unknown;
   error: string | null;
+  dirty: boolean;
+  /** Last state that serialized cleanly, kept for the session if serialize() starts failing. */
+  lastState: unknown;
 }
+
+export const SIDEBAR_MIN_WIDTH = 160;
+export const SIDEBAR_MAX_WIDTH = 640;
+const SIDEBAR_DEFAULT_WIDTH = 260;
+/** Debounce for session:update. Main debounces the file write again. */
+const SESSION_DELAY_MS = 300;
 
 function kentedesk(): KentedeskApi {
   return (window as unknown as { kentedesk: KentedeskApi }).kentedesk;
@@ -30,38 +84,155 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+export function clampSidebarWidth(width: number): number {
+  return Math.round(Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, width)));
+}
+
+/** Splits "namespace:key" into its parts. A key without a namespace uses `fallback`. */
+export function splitKey(key: string, fallback: string): [namespace: string, key: string] {
+  const colon = key.indexOf(':');
+  return colon > 0 ? [key.slice(0, colon), key.slice(colon + 1)] : [fallback, key];
+}
+
 /**
- * Owns the tabs of one window outside React: their DOM hosts, their
- * TabInstances and the moves between windows.
+ * Owns one window's workbench outside React: tabs and their DOM hosts, the
+ * session sent to main, commands and keybindings, the sidebar, the status
+ * bar and the quick pick. React components read `getSnapshot()` and call
+ * methods; tab kinds, commands and sidebar views use `services`.
  *
- * Closing and moving differ only in what happens to live sessions. Both
- * remove the panel and call dispose(), which never ends a session. A close
- * also calls the instance's close() when it has one, so a terminal's shell
- * ends; a move leaves the session running for the target window to attach.
+ * Closing and moving a tab differ only in what happens to live sessions.
+ * Both remove the panel and call dispose(), which never ends a session. A
+ * close also calls the instance's close() when it has one, so a terminal's
+ * shell ends; a move leaves the session running for the target window.
  */
 export class WorkbenchController {
+  readonly services: WorkbenchServices;
+  readonly settings: SettingsClient;
+  readonly projects: ProjectsClient;
+  readonly commands: ReadonlyMap<string, Command>;
+  /** Sidebar views by display order, the outline included. */
+  readonly sidebarViews: readonly SidebarView[];
+  readonly isMac: boolean;
+
   private readonly tabs = new Map<string, OpenTab>();
   private readonly moving = new Set<string>();
   private readonly pendingAdopt: SerializedTab[] = [];
+  private readonly activeListeners = new Set<(tab: ActiveTab | null) => void>();
+  private readonly symbolListeners = new Set<(tabId: string) => void>();
+  private readonly stateListeners = new Set<() => void>();
+  private readonly chords = new Map<string, KeyChord | null>();
   private api: DockviewApi | null = null;
+  private connected = false;
+  private restoreStarted = false;
+  private restored = false;
+  private sessionTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastDirtyCount = 0;
+  private lastSidebarView: string | null = null;
+  private sidebarInstance: { viewId: string; instance: SidebarViewInstance } | null = null;
+  private focusSidebarOnMount = false;
+  private quickPickId = 0;
+  private statusItems = new Map<string, string>();
+  private state: WorkbenchState = {
+    message: null,
+    statusItems: [],
+    sidebarView: null,
+    sidebarWidth: SIDEBAR_DEFAULT_WIDTH,
+    distractionFree: false,
+    quickPick: null,
+  };
 
   constructor(
-    readonly kinds: ReadonlyMap<string, TabKind<unknown>>,
-    readonly translate: Translate,
-    private readonly onStatus: (message: string | null) => void,
-  ) {}
+    readonly config: WorkbenchConfig,
+    private readonly ipc: KentedeskApi = kentedesk(),
+  ) {
+    this.isMac = ipc.platform === 'darwin';
+    this.settings = new SettingsClient(ipc, config.settings);
+    this.projects = new ProjectsClient(ipc);
+    this.services = this.createServices();
+    const outline = createOutlineView((listener) => {
+      this.symbolListeners.add(listener);
+      return () => this.symbolListeners.delete(listener);
+    });
+    this.sidebarViews = [...config.sidebarViews.values(), outline].sort(
+      (a, b) => a.order - b.order,
+    );
+    const commands = new Map<string, Command>();
+    for (const command of createWorkbenchCommands(this)) commands.set(command.id, command);
+    for (const command of config.commands.values()) {
+      if (!commands.has(command.id)) commands.set(command.id, command);
+    }
+    this.commands = commands;
+    const [first] = this.sidebarViews;
+    this.state = { ...this.state, sidebarView: first?.id ?? null };
+  }
 
   t = (key: string, values?: Record<string, string | number>): string =>
-    this.translate('workspace', key, values);
+    this.config.translate('workspace', key, values);
 
-  /** Subscribes to tabs sent by main. Returns the unsubscribe function. */
+  /** Translates "namespace:key". */
+  translateKey = (key: string, values?: Record<string, string | number>): string => {
+    const [namespace, rest] = splitKey(key, 'workspace');
+    return this.config.translate(namespace, rest, values);
+  };
+
+  /** The title a kind gives its new tabs. */
+  kindTitle(kind: TabKind<unknown>): string {
+    const [namespace, key] = splitKey(kind.titleKey, kind.id);
+    return this.config.translate(namespace, key);
+  }
+
+  // ---- State for React ----
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.stateListeners.add(listener);
+    return () => this.stateListeners.delete(listener);
+  };
+
+  getSnapshot = (): WorkbenchState => this.state;
+
+  private setState(patch: Partial<WorkbenchState>): void {
+    this.state = { ...this.state, ...patch };
+    for (const listener of [...this.stateListeners]) listener();
+  }
+
+  showStatus = (message: string | null): void => {
+    this.setState({ message });
+  };
+
+  /** Logs an error and shows it in the status bar. */
+  reportError = (error: unknown): void => {
+    console.error('[workspace]', error);
+    this.showStatus(errorText(error));
+  };
+
+  // ---- Wiring ----
+
+  /** Subscribes to main's events and restores the session once. Returns the unsubscribe function. */
   connect(): () => void {
-    const off = kentedesk().on('tab:adopt', ({ tab }) => this.adopt(tab));
-    // Main holds tabs sent to this window until it is told the listener exists.
-    kentedesk()
-      .invoke('window:ready')
-      .catch((error: unknown) => this.onStatus(errorText(error)));
-    return off;
+    const offs = [
+      this.ipc.on('tab:adopt', ({ tab }) => this.adopt(tab)),
+      this.ipc.on('window:flush', () => {
+        this.flushSession()
+          .then(() => this.ipc.invoke('window:flushed'))
+          .catch(this.reportError);
+      }),
+      this.ipc.on('window:confirmClose', () => {
+        this.confirmWindowClose().catch(this.reportError);
+      }),
+      this.ipc.on('window:distractionFree', ({ enabled }) => {
+        this.setState({ distractionFree: enabled });
+      }),
+      this.settings.connect((error) => console.error('[workspace] Settings:', error)),
+      this.projects.connect((error) => console.error('[workspace] Projects:', error)),
+    ];
+    const onPageHide = (): void => void this.flushSession().catch(this.reportError);
+    window.addEventListener('pagehide', onPageHide);
+    this.connected = true;
+    this.maybeRestore();
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      for (const off of offs) off();
+    };
   }
 
   setApi(api: DockviewApi): void {
@@ -69,30 +240,255 @@ export class WorkbenchController {
     api.onDidRemovePanel((panel) => this.onPanelRemoved(panel.id));
     api.onDidActivePanelChange(({ panel }) => {
       if (panel) this.tabs.get(panel.id)?.instance?.focus?.();
+      const active = this.activeTab();
+      for (const listener of [...this.activeListeners]) listener(active);
+      this.scheduleSession();
     });
-    for (const tab of this.pendingAdopt.splice(0)) this.adopt(tab);
+    api.onDidLayoutChange(() => this.scheduleSession());
+    this.maybeRestore();
   }
+
+  private maybeRestore(): void {
+    if (!this.api || !this.connected || this.restoreStarted) return;
+    this.restoreStarted = true;
+    this.restore()
+      .catch(this.reportError)
+      .finally(() => {
+        this.restored = true;
+        for (const tab of this.pendingAdopt.splice(0)) this.adopt(tab);
+        // Main holds tabs sent to this window until it is told the listener exists.
+        this.ipc.invoke('window:ready').catch(this.reportError);
+      });
+  }
+
+  private async restore(): Promise<void> {
+    const [session, distractionFree, crashed] = await Promise.all([
+      this.ipc.invoke('session:get'),
+      this.ipc.invoke('window:getDistractionFree').then(
+        (result) => result.enabled,
+        () => false,
+      ),
+      this.ipc.invoke('window:getCrashed').then(
+        (result) => result.crashed,
+        (error: unknown) => {
+          console.error('[workspace] Could not ask about a crash:', error);
+          return false;
+        },
+      ),
+    ]);
+    this.setState({ distractionFree });
+    if (!session) return;
+    this.restoreSidebar(session);
+    const api = this.api;
+    if (!api) return;
+    for (const tab of session.tabs) {
+      if (this.tabs.has(tab.id)) continue;
+      if (crashed) {
+        // The window stopped working last time: run no kind code until the user asks.
+        this.createPlaceholder(tab);
+        continue;
+      }
+      const restored = restoreTab(tab, this.config.kinds);
+      if (restored.ok) this.createRecord(tab.id, tab.kind, tab.title, restored.state, null);
+      else this.createRecord(tab.id, tab.kind, tab.title, tab.state, restored.error);
+    }
+    try {
+      if (session.layout) api.fromJSON(session.layout as SerializedDockview);
+    } catch (error) {
+      console.error('[workspace] Could not restore the layout:', error);
+      api.clear();
+    }
+    // The layout and the tab list are saved together, but check both ways.
+    for (const panel of [...api.panels]) {
+      if (!this.tabs.has(panel.id)) api.removePanel(panel);
+    }
+    for (const tab of this.tabs.values()) {
+      if (!api.getPanel(tab.id)) this.addPanel(tab);
+    }
+    if (session.activeTabId) api.getPanel(session.activeTabId)?.api.setActive();
+  }
+
+  private restoreSidebar(session: WindowSession): void {
+    const known = (id: string | null): id is string =>
+      id !== null && this.sidebarViews.some((view) => view.id === id);
+    this.setState({
+      sidebarView: known(session.sidebarView) ? session.sidebarView : null,
+      sidebarWidth:
+        session.sidebarWidth !== undefined
+          ? clampSidebarWidth(session.sidebarWidth)
+          : this.state.sidebarWidth,
+    });
+  }
+
+  // ---- Session ----
+
+  /** Writes the session soon. Several changes in a row make one write. */
+  scheduleSession(): void {
+    if (!this.restored) return;
+    if (this.sessionTimer !== null) return;
+    this.sessionTimer = setTimeout(() => {
+      this.sessionTimer = null;
+      this.sendSession().catch(this.reportError);
+    }, SESSION_DELAY_MS);
+  }
+
+  /** Writes the session now. */
+  async flushSession(): Promise<void> {
+    if (this.sessionTimer !== null) clearTimeout(this.sessionTimer);
+    this.sessionTimer = null;
+    await this.sendSession();
+  }
+
+  private async sendSession(): Promise<void> {
+    const session = this.snapshot();
+    if (session) await this.ipc.invoke('session:update', session);
+  }
+
+  /** The window's session as main stores it, or null before the restore finished. */
+  snapshot(): WindowSession | null {
+    const api = this.api;
+    if (!api || !this.restored) return null;
+    const tabs: SerializedTab[] = [];
+    for (const panel of api.panels) {
+      const tab = this.tabs.get(panel.id);
+      if (tab && !this.moving.has(tab.id)) tabs.push(this.serializeForSession(tab));
+    }
+    return {
+      layout: api.toJSON(),
+      tabs,
+      activeTabId: api.activePanel?.id ?? null,
+      sidebarView: this.state.sidebarView,
+      sidebarWidth: this.state.sidebarWidth,
+      dirtyTabs: this.dirtyTabs().length,
+    };
+  }
+
+  private serializeForSession(tab: OpenTab): SerializedTab {
+    try {
+      const serialized = serializeTab(tab);
+      tab.lastState = serialized.state;
+      return serialized;
+    } catch (error) {
+      console.error(`[workspace] Could not serialize tab ${tab.id}:`, error);
+      return { id: tab.id, kind: tab.kindId, title: tab.title, state: tab.lastState };
+    }
+  }
+
+  private dirtyTabs(): OpenTab[] {
+    return [...this.tabs.values()].filter(
+      (tab) => !this.moving.has(tab.id) && (tab.instance?.isDirty?.() ?? tab.dirty),
+    );
+  }
+
+  /**
+   * Whether a tab has unsaved changes. A tab that never rendered has no
+   * instance to ask, so its buffers in main decide. A buffer that cannot be
+   * read counts as unsaved, so the user is asked rather than losing text.
+   */
+  private async isTabDirty(tab: OpenTab): Promise<boolean> {
+    if (tab.instance) return tab.instance.isDirty?.() ?? tab.dirty;
+    for (const bufferId of collectBufferIds([tab.lastState])) {
+      try {
+        const entry = await this.ipc.invoke('buffer:get', { bufferId });
+        if (entry?.dirty) return true;
+      } catch (error) {
+        console.error(`[workspace] Could not read buffer ${bufferId}:`, error);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Every tab with unsaved changes, rendered or not. */
+  private async collectDirtyTabs(): Promise<OpenTab[]> {
+    const dirty: OpenTab[] = [];
+    for (const tab of [...this.tabs.values()]) {
+      if (!this.moving.has(tab.id) && (await this.isTabDirty(tab))) dirty.push(tab);
+    }
+    return dirty;
+  }
+
+  // ---- Tabs ----
 
   async listWindows(): Promise<WindowInfo[]> {
-    const all = await kentedesk().invoke('window:list');
-    return all.filter((w) => w.windowId !== kentedesk().windowId);
+    const all = await this.ipc.invoke('window:list');
+    return all.filter((w) => w.windowId !== this.ipc.windowId);
   }
 
-  /** Opens a new tab of `kindId`. */
+  /** Opens a new tab of `kindId` and returns its id. Throws for an unknown kind or bad init. */
+  openTab(kindId: string, init?: unknown, title?: string): string {
+    const kind = this.config.kinds.get(kindId);
+    if (!kind) throw new Error(this.t('unknownKind', { kind: kindId }));
+    if (!this.api) throw new Error(this.t('notReady'));
+    const state = kind.create(init as Partial<unknown> | undefined);
+    const id = crypto.randomUUID();
+    const tab = this.createRecord(id, kind.id, title ?? this.kindTitle(kind), state, null);
+    this.addPanel(tab);
+    return id;
+  }
+
+  /** Opens a tab from a toolbar or command, showing errors in the status bar. */
   open(kindId: string): void {
-    const kind = this.kinds.get(kindId);
-    if (!kind) {
-      this.onStatus(this.t('unknownKind', { kind: kindId }));
-      return;
-    }
-    let state: unknown;
     try {
-      state = kind.create();
+      this.openTab(kindId);
     } catch (error) {
-      this.onStatus(errorText(error));
+      this.reportError(error);
+    }
+  }
+
+  async openFile(path: string, options?: { location?: TextLocation; kindId?: string }) {
+    const stat = await this.ipc.invoke('file:stat', { path });
+    if (!stat || !stat.isFile) throw new Error(this.t('notAFile', { path }));
+    const handler = chooseFileHandler(this.config.fileHandlers, path, stat.size, options?.kindId);
+    if (!handler) throw new Error(this.t('noHandler', { name: baseName(path) }));
+    const existing = this.findTabShowing(path);
+    if (existing) {
+      this.focusTab(existing.id);
+      if (options?.location) existing.instance?.reveal?.(options.location);
       return;
     }
-    this.add(crypto.randomUUID(), kind.id, this.translate(kind.id, kind.titleKey), state, null);
+    this.openTab(handler.kindId, handler.createInit(path, options?.location), baseName(path));
+  }
+
+  private findTabShowing(path: string): OpenTab | null {
+    for (const tab of this.tabs.values()) {
+      if (tab.error !== null || this.moving.has(tab.id)) continue;
+      const handlers = this.config.fileHandlers.filter((h) => h.kindId === tab.kindId);
+      if (handlers.length === 0) continue;
+      let state: unknown;
+      try {
+        state = tab.instance ? tab.instance.serialize() : tab.initialState;
+      } catch {
+        // A tab that cannot serialize cannot be matched; it still shows its own error.
+        continue;
+      }
+      if (handlers.some((handler) => handler.pathOf(state) === path)) return tab;
+    }
+    return null;
+  }
+
+  activeTab(): ActiveTab | null {
+    const id = this.api?.activePanel?.id;
+    const tab = id ? this.tabs.get(id) : undefined;
+    return tab ? this.toActiveTab(tab) : null;
+  }
+
+  listTabs(): ActiveTab[] {
+    return (this.api?.panels ?? [])
+      .map((panel) => this.tabs.get(panel.id))
+      .filter((tab): tab is OpenTab => tab !== undefined && !this.moving.has(tab.id))
+      .map((tab) => this.toActiveTab(tab));
+  }
+
+  private toActiveTab(tab: OpenTab): ActiveTab {
+    return { tabId: tab.id, kindId: tab.kindId, title: tab.title, instance: tab.instance };
+  }
+
+  focusTab(tabId: string): void {
+    const panel = this.api?.getPanel(tabId);
+    if (!panel) return;
+    panel.api.setActive();
+    this.tabs.get(tabId)?.instance?.focus?.();
   }
 
   /** Mounts a tab's host into its panel. Renders the tab the first time. */
@@ -106,75 +502,212 @@ export class WorkbenchController {
     };
   }
 
+  /** Closes a tab without asking. */
   close(tabId: string): void {
     this.api?.getPanel(tabId)?.api.close();
+  }
+
+  /** Closes a tab, first asking to save it when it has unsaved changes. */
+  async requestClose(tabId: string): Promise<void> {
+    const tab = this.tabs.get(tabId);
+    if (!tab) return;
+    if (await this.isTabDirty(tab)) {
+      const canSave = typeof tab.instance?.save === 'function';
+      const buttons = canSave
+        ? [this.t('save'), this.t('dontSave'), this.t('cancel')]
+        : [this.t('dontSave'), this.t('cancel')];
+      const { response } = await this.ipc.invoke('dialog:message', {
+        type: 'warning',
+        message: this.t('closeDirtyMessage', { title: tab.title }),
+        detail: this.t('closeDirtyDetail'),
+        buttons,
+        defaultId: 0,
+        cancelId: buttons.length - 1,
+      });
+      if (response === buttons.length - 1) return;
+      if (canSave && response === 0 && !(await tab.instance?.save?.())) return;
+    }
+    this.close(tabId);
+  }
+
+  /**
+   * Answers main's window:confirmClose, and closes the window for
+   * CmdOrCtrl+W without tabs: asks about unsaved tabs, then closes.
+   */
+  async confirmWindowClose(): Promise<void> {
+    const dirty = await this.collectDirtyTabs();
+    if (dirty.length > 0) {
+      const buttons = [this.t('saveAll'), this.t('dontSave'), this.t('cancel')];
+      const { response } = await this.ipc.invoke('dialog:message', {
+        type: 'warning',
+        message: this.t('closeWindowMessage', { count: dirty.length }),
+        detail: this.t('closeWindowDetail'),
+        buttons,
+        defaultId: 0,
+        cancelId: 2,
+      });
+      if (response === 2) return;
+      if (response === 0) {
+        // Save All must not drop a tab it cannot save: stop and show it instead.
+        const unsavable = dirty.find((tab) => typeof tab.instance?.save !== 'function');
+        if (unsavable) {
+          this.focusTab(unsavable.id);
+          this.showStatus(this.t('cannotSaveAll', { title: unsavable.title }));
+          return;
+        }
+        for (const tab of dirty) {
+          this.focusTab(tab.id);
+          if (!(await tab.instance?.save?.())) return;
+        }
+      }
+    }
+    // The user chose to close: free what main holds for each tab, then close.
+    for (const tab of [...this.tabs.values()]) {
+      try {
+        await tab.instance?.close?.();
+      } catch (error) {
+        console.error(`[workspace] Closing tab ${tab.id} failed:`, error);
+      }
+    }
+    await this.flushSession();
+    await this.ipc.invoke('window:close');
   }
 
   /** Sends a tab to another window, or a new one. The tab stays here if main refuses. */
   async move(tabId: string, target: number | 'new'): Promise<boolean> {
     const tab = this.tabs.get(tabId);
-    if (!tab || !this.api) return false;
+    const api = this.api;
+    if (!tab || !api) return false;
     let serialized: SerializedTab;
     try {
       serialized = serializeTab(tab);
     } catch (error) {
-      this.onStatus(this.t('moveFailed', { message: errorText(error) }));
+      this.showStatus(this.t('moveFailed', { message: errorText(error) }));
       return false;
     }
     try {
-      await kentedesk().invoke('tab:transfer', {
+      await this.ipc.invoke('tab:transfer', {
         tab: serialized,
         ...(target === 'new' ? {} : { targetWindowId: target }),
       });
     } catch (error) {
-      this.onStatus(this.t('moveFailed', { message: errorText(error) }));
+      this.showStatus(this.t('moveFailed', { message: errorText(error) }));
       return false;
     }
-    this.onStatus(null);
-    const panel = this.api.getPanel(tabId);
+    this.showStatus(null);
+    const panel = api.getPanel(tabId);
     this.moving.add(tabId);
-    if (panel) this.api.removePanel(panel);
+    if (panel) api.removePanel(panel);
+    // A window whose last tab moved away has nothing left to show.
+    if (api.panels.length === 0) {
+      await this.flushSession();
+      await this.ipc.invoke('window:close');
+    }
     return true;
   }
 
   /** Recreates a tab sent from another window. */
   adopt(tab: SerializedTab): void {
-    if (!this.api) {
+    if (!this.api || !this.restored) {
       this.pendingAdopt.push(tab);
       return;
     }
     const id = this.tabs.has(tab.id) ? crypto.randomUUID() : tab.id;
-    const restored = restoreTab(tab, this.kinds);
-    if (restored.ok) {
-      this.add(id, tab.kind, tab.title, restored.state, null);
-    } else {
-      this.add(id, tab.kind, tab.title, tab.state, restored.error);
-    }
+    const restored = restoreTab(tab, this.config.kinds);
+    const record = restored.ok
+      ? this.createRecord(id, tab.kind, tab.title, restored.state, null)
+      : this.createRecord(id, tab.kind, tab.title, tab.state, restored.error);
+    this.addPanel(record);
   }
 
-  private add(
+  /** Asks for files and opens each one. */
+  async openFromDialog(): Promise<void> {
+    const { paths } = await this.ipc.invoke('dialog:openFiles', {});
+    for (const path of paths) await this.openFile(path);
+  }
+
+  /** Opens files dropped on the window. Paths come from the preload, which grants access to them. */
+  async openDropped(files: readonly File[]): Promise<void> {
+    const paths = await this.ipc.grantDroppedFiles(files);
+    for (const path of paths) await this.openFile(path);
+  }
+
+  /** A tab from a window that crashed: shown but not run until the user loads it. */
+  private createPlaceholder(serialized: SerializedTab): void {
+    const tab = this.createRecord(
+      serialized.id,
+      serialized.kind,
+      serialized.title,
+      serialized.state,
+      this.t('crashedPlaceholder'),
+    );
+    const doc = tab.host.ownerDocument;
+    const message = doc.createElement('p');
+    message.textContent = this.t('crashedPlaceholder');
+    const load = doc.createElement('button');
+    load.type = 'button';
+    load.textContent = this.t('loadTab');
+    load.addEventListener('click', () => {
+      const restored = restoreTab(serialized, this.config.kinds);
+      tab.host.replaceChildren();
+      if (!restored.ok) {
+        tab.error = restored.error;
+        tab.host.textContent = this.t('renderFailed', { message: restored.error });
+        return;
+      }
+      tab.error = null;
+      tab.initialState = restored.state;
+      tab.lastState = restored.state;
+      this.renderTab(tab);
+      tab.instance?.focus?.();
+    });
+    const placeholder = doc.createElement('div');
+    placeholder.className = 'kd-placeholder';
+    placeholder.append(message, load);
+    tab.host.replaceChildren(placeholder);
+  }
+
+  private createRecord(
     id: string,
     kindId: string,
     title: string,
     state: unknown,
     error: string | null,
-  ): void {
-    if (!this.api) return;
+  ): OpenTab {
     const host = document.createElement('div');
     host.className = 'kd-tab-host';
     host.dataset['tabId'] = id;
     host.dataset['tabKind'] = kindId;
-    const tab: OpenTab = { id, kindId, title, initialState: state, instance: null, host, error };
+    const tab: OpenTab = {
+      id,
+      kindId,
+      title,
+      initialState: state,
+      instance: null,
+      host,
+      error,
+      dirty: false,
+      lastState: state,
+    };
     if (error !== null) host.textContent = this.t('renderFailed', { message: error });
     this.tabs.set(id, tab);
-    this.api.addPanel<PanelParams>({ id, component: 'tab', title, params: { tabId: id } });
+    return tab;
+  }
+
+  private addPanel(tab: OpenTab): IDockviewPanel | undefined {
+    return this.api?.addPanel<PanelParams>({
+      id: tab.id,
+      component: 'tab',
+      title: tab.title,
+      params: { tabId: tab.id },
+    });
   }
 
   private renderTab(tab: OpenTab): void {
-    const kind = this.kinds.get(tab.kindId);
+    const kind = this.config.kinds.get(tab.kindId);
     if (!kind) {
       tab.error = this.t('unknownKind', { kind: tab.kindId });
-      tab.host.textContent = tab.error;
+      tab.host.textContent = this.t('renderFailed', { message: tab.error });
       return;
     }
     const context: TabContext = {
@@ -182,20 +715,39 @@ export class WorkbenchController {
       setTitle: (title) => {
         tab.title = title;
         this.api?.getPanel(tab.id)?.api.setTitle(title);
+        this.scheduleSession();
       },
       setDirty: (dirty) => {
+        tab.dirty = dirty;
         this.api?.getPanel(tab.id)?.api.updateParameters({ tabId: tab.id, dirty });
+        // Main reads the dirty count when a window closes, so it must not lag.
+        const count = this.dirtyTabs().length;
+        if (count !== this.lastDirtyCount) {
+          this.lastDirtyCount = count;
+          if (this.restored) this.flushSession().catch(this.reportError);
+        } else {
+          this.scheduleSession();
+        }
       },
-      symbolsChanged: () => undefined,
-      stateChanged: () => undefined,
-      services: unavailableWorkbenchServices(),
-      t: (key, values) => this.translate(kind.id, key, values),
+      symbolsChanged: () => {
+        for (const listener of [...this.symbolListeners]) listener(tab.id);
+      },
+      stateChanged: () => this.scheduleSession(),
+      services: this.services,
+      t: (key, values) => {
+        const [namespace, rest] = splitKey(key, kind.id);
+        return this.config.translate(namespace, rest, values);
+      },
     };
     try {
       tab.instance = kind.render(tab.host, tab.initialState, context);
     } catch (error) {
       tab.error = errorText(error);
       tab.host.textContent = this.t('renderFailed', { message: tab.error });
+    }
+    if (this.api?.activePanel?.id === tab.id) {
+      const active = this.activeTab();
+      for (const listener of [...this.activeListeners]) listener(active);
     }
   }
 
@@ -211,14 +763,214 @@ export class WorkbenchController {
       const instance = tab.instance;
       tab.instance = null;
       tab.host.remove();
+      this.scheduleSession();
       if (!instance) return;
-      const fail = (error: unknown): void => this.onStatus(errorText(error));
       try {
-        if (!moved) Promise.resolve(instance.close?.()).catch(fail);
+        if (!moved) Promise.resolve(instance.close?.()).catch(this.reportError);
         instance.dispose();
       } catch (error) {
-        fail(error);
+        this.reportError(error);
       }
     }, 0);
+  }
+
+  // ---- Groups ----
+
+  /** Puts the active tab in a new group beside its own, or adds an empty group there. */
+  split(direction: 'right' | 'below'): void {
+    const api = this.api;
+    const group = api?.activeGroup;
+    if (!api || !group) return;
+    const panel = group.activePanel;
+    if (panel && group.panels.length > 1) {
+      panel.api.moveTo({ group, position: direction === 'right' ? 'right' : 'bottom' });
+      this.focusTab(panel.id);
+      return;
+    }
+    const added = api.addGroup({ referenceGroup: group, direction });
+    added.api.setActive();
+  }
+
+  focusGroup(delta: 1 | -1): void {
+    const api = this.api;
+    if (!api || api.groups.length < 2) return;
+    const groups = api.groups;
+    const index = api.activeGroup ? groups.indexOf(api.activeGroup) : -1;
+    const next = groups[(index + delta + groups.length) % groups.length];
+    if (!next) return;
+    const panel = next.activePanel;
+    if (panel) this.focusTab(panel.id);
+    else next.api.setActive();
+  }
+
+  // ---- Commands and keybindings ----
+
+  isEnabled(command: Command): boolean {
+    try {
+      return command.enabled?.(this.services) ?? true;
+    } catch (error) {
+      console.error(`[workspace] enabled() of ${command.id} failed:`, error);
+      return false;
+    }
+  }
+
+  async runCommand(id: string): Promise<void> {
+    const command = this.commands.get(id);
+    if (!command) throw new Error(this.t('unknownCommand', { id }));
+    if (!this.isEnabled(command)) return;
+    await command.run(this.services);
+  }
+
+  /**
+   * Runs the command bound to a key press. Called for keydown on the window,
+   * after the focused element had its turn: a tab that handles a key itself
+   * calls preventDefault, and then the key is left alone.
+   */
+  handleKeyDown(event: KeyEventLike & { defaultPrevented: boolean; preventDefault(): void }) {
+    if (event.defaultPrevented || this.state.quickPick) return;
+    for (const command of this.commands.values()) {
+      if (!command.keybinding) continue;
+      const chord = this.chordOf(command.keybinding);
+      if (!chord || !matchesChord(event, chord) || !this.isEnabled(command)) continue;
+      event.preventDefault();
+      this.runCommand(command.id).catch(this.reportError);
+      return;
+    }
+  }
+
+  private chordOf(keybinding: string): KeyChord | null {
+    if (!this.chords.has(keybinding)) {
+      this.chords.set(keybinding, parseAccelerator(keybinding, this.isMac));
+    }
+    return this.chords.get(keybinding) ?? null;
+  }
+
+  // ---- Sidebar ----
+
+  showSidebarView(viewId: string): void {
+    if (!this.sidebarViews.some((view) => view.id === viewId)) {
+      this.showStatus(this.t('unknownView', { id: viewId }));
+      return;
+    }
+    if (this.sidebarInstance?.viewId === viewId) {
+      this.sidebarInstance.instance.focus?.();
+    } else {
+      this.focusSidebarOnMount = true;
+    }
+    if (this.state.distractionFree) this.setDistractionFree(false);
+    if (this.state.sidebarView !== viewId) {
+      this.setState({ sidebarView: viewId });
+      this.scheduleSession();
+    }
+  }
+
+  toggleSidebar(): void {
+    if (this.state.sidebarView !== null) {
+      this.lastSidebarView = this.state.sidebarView;
+      this.setState({ sidebarView: null });
+      this.scheduleSession();
+      const panel = this.api?.activePanel;
+      if (panel) this.focusTab(panel.id);
+      return;
+    }
+    const viewId = this.lastSidebarView ?? this.sidebarViews[0]?.id;
+    if (viewId) this.showSidebarView(viewId);
+  }
+
+  setSidebarWidth(width: number): void {
+    const clamped = clampSidebarWidth(width);
+    if (clamped === this.state.sidebarWidth) return;
+    this.setState({ sidebarWidth: clamped });
+    this.scheduleSession();
+  }
+
+  /** Translator for a sidebar view's own strings, in the namespace of its titleKey. */
+  sidebarTranslate(view: SidebarView): SidebarTranslate {
+    const [namespace] = splitKey(view.titleKey, view.id.split('.')[0] ?? view.id);
+    return (key, values) => this.config.translate(namespace, key, values);
+  }
+
+  /** Renders a sidebar view into `host`. Returns the cleanup function. */
+  mountSidebarView(viewId: string, host: HTMLElement): () => void {
+    const view = this.sidebarViews.find((candidate) => candidate.id === viewId);
+    if (!view) return () => undefined;
+    let instance: SidebarViewInstance;
+    try {
+      instance = view.render(host, this.services, this.sidebarTranslate(view));
+    } catch (error) {
+      host.textContent = this.t('renderFailed', { message: errorText(error) });
+      return () => host.replaceChildren();
+    }
+    const mounted = { viewId, instance };
+    this.sidebarInstance = mounted;
+    if (this.focusSidebarOnMount) {
+      this.focusSidebarOnMount = false;
+      instance.focus?.();
+    }
+    return () => {
+      if (this.sidebarInstance === mounted) this.sidebarInstance = null;
+      try {
+        instance.dispose();
+      } catch (error) {
+        console.error(`[workspace] Disposing sidebar view ${viewId} failed:`, error);
+      }
+      host.replaceChildren();
+    };
+  }
+
+  // ---- Distraction-free mode ----
+
+  setDistractionFree(enabled: boolean): void {
+    if (enabled === this.state.distractionFree) return;
+    this.setState({ distractionFree: enabled });
+    this.ipc.invoke('window:setDistractionFree', { enabled }).catch(this.reportError);
+  }
+
+  // ---- Quick pick ----
+
+  showQuickPick<T>(options: QuickPickOptions<T>): Promise<T | null> {
+    this.state.quickPick?.resolve(null);
+    return new Promise<T | null>((resolve) => {
+      const request: QuickPickRequest = {
+        id: ++this.quickPickId,
+        options: options as QuickPickOptions<unknown>,
+        resolve: (value) => {
+          if (this.state.quickPick === request) this.setState({ quickPick: null });
+          resolve(value as T | null);
+        },
+      };
+      this.setState({ quickPick: request });
+    });
+  }
+
+  // ---- Status items ----
+
+  setStatusItem(id: string, text: string | null): void {
+    if (text === null) this.statusItems.delete(id);
+    else this.statusItems.set(id, text);
+    this.setState({ statusItems: [...this.statusItems] });
+  }
+
+  private createServices(): WorkbenchServices {
+    return {
+      openTab: (kindId, init, options) => this.openTab(kindId, init, options?.title),
+      openFile: (path, options) => this.openFile(path, options),
+      activeTab: () => this.activeTab(),
+      onActiveTabChange: (listener) => {
+        this.activeListeners.add(listener);
+        return () => this.activeListeners.delete(listener);
+      },
+      listTabs: () => this.listTabs(),
+      focusTab: (tabId) => this.focusTab(tabId),
+      listCommands: () => [...this.commands.values()],
+      runCommand: (id) => this.runCommand(id),
+      showQuickPick: (options) => this.showQuickPick(options),
+      showStatus: (message) => this.showStatus(message),
+      setStatusItem: (id, text) => this.setStatusItem(id, text),
+      showSidebarView: (viewId) => this.showSidebarView(viewId),
+      translate: (key, values) => this.translateKey(key, values),
+      settings: this.settings,
+      projects: this.projects,
+    };
   }
 }

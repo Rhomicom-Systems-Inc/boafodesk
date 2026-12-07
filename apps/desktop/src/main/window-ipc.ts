@@ -14,10 +14,23 @@ interface QueuedTab {
  * renderer calls window:ready after it subscribes to tab:adopt. Until then
  * tabs wait in a queue.
  */
-export function registerWindowIpc(registry: MainRegistry, windows: WindowManager): void {
+export interface WindowIpc {
+  /** True once the window's renderer has called window:ready since it last loaded. */
+  isReady(windowId: number): boolean;
+  /** Removes and returns every tab still waiting for its window, grouped by that window. */
+  takeQueued(): { windowId: number; tabs: SerializedTab[] }[];
+  /**
+   * Called with tabs whose window closed before it was ready while no other
+   * window is open to take them, so they can be saved for the next start.
+   */
+  onOrphaned(listener: (tabs: SerializedTab[]) => void): void;
+}
+
+export function registerWindowIpc(registry: MainRegistry, windows: WindowManager): WindowIpc {
   const ready = new Set<number>();
   const queues = new Map<number, QueuedTab[]>();
   const tracked = new WeakSet<BrowserWindow>();
+  const orphanListeners = new Set<(tabs: SerializedTab[]) => void>();
 
   const track = (win: BrowserWindow): void => {
     if (tracked.has(win)) return;
@@ -29,10 +42,16 @@ export function registerWindowIpc(registry: MainRegistry, windows: WindowManager
       ready.delete(windowId);
       const queued = queues.get(windowId) ?? [];
       queues.delete(windowId);
+      // Never drop a tab: send it back, or to any window still open, or hand it on to be saved.
+      const orphans: SerializedTab[] = [];
       for (const item of queued) {
-        if (item.returnTo !== null && windows.get(item.returnTo)) {
-          deliver(item.returnTo, { tab: item.tab, returnTo: null });
-        }
+        const back = item.returnTo !== null ? windows.get(item.returnTo) : undefined;
+        const home = back ?? windows.all().find((other) => other.id !== windowId);
+        if (home) deliver(home.id, { tab: item.tab, returnTo: null });
+        else orphans.push(item.tab);
+      }
+      if (orphans.length > 0) {
+        for (const listener of orphanListeners) listener(orphans);
       }
     });
   };
@@ -95,4 +114,19 @@ export function registerWindowIpc(registry: MainRegistry, windows: WindowManager
     target.focus();
     return { windowId: targetWindowId };
   });
+
+  return {
+    isReady: (windowId) => ready.has(windowId),
+    takeQueued() {
+      const all = [...queues].map(([windowId, items]) => ({
+        windowId,
+        tabs: items.map((item) => item.tab),
+      }));
+      queues.clear();
+      return all;
+    },
+    onOrphaned(listener) {
+      orphanListeners.add(listener);
+    },
+  };
 }

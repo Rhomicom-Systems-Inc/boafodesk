@@ -41,6 +41,10 @@ export function App({ registry }: AppProps) {
   return (
     <Workbench
       kinds={registry.tabKinds}
+      commands={registry.commands}
+      fileHandlers={registry.fileHandlers}
+      sidebarViews={registry.sidebarViews}
+      settings={registry.settings}
       translate={translate}
       status={status}
       banner={<UpdateNotice />}

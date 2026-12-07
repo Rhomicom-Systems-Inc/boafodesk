@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { app, shell, type BrowserWindow } from 'electron';
 import { autoUpdater, type AppUpdater, type ProgressInfo, type UpdateInfo } from 'electron-updater';
 import { z } from 'zod';
@@ -78,34 +76,6 @@ export function isAllowedDownloadUrl(value: string): boolean {
   );
 }
 
-/**
- * Reads `updates.enabled` from `settings.json` in the user data folder. Missing file or key
- * means enabled. A file that cannot be parsed is logged and treated as enabled. The settings
- * store replaces this function when it lands.
- */
-export function readUpdatesEnabled(userDataDir: string): boolean {
-  const file = join(userDataDir, 'settings.json');
-  let text: string;
-  try {
-    text = readFileSync(file, 'utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return true;
-    console.error('[updater] Cannot read settings file:', error);
-    return true;
-  }
-  try {
-    const parsed: unknown = JSON.parse(text);
-    if (parsed && typeof parsed === 'object' && UPDATES_ENABLED_KEY in parsed) {
-      const value = (parsed as Record<string, unknown>)[UPDATES_ENABLED_KEY];
-      return updatesEnabledSetting.schema.safeParse(value).data ?? true;
-    }
-    return true;
-  } catch (error) {
-    console.error('[updater] Settings file is not valid JSON:', error);
-    return true;
-  }
-}
-
 export function errorMessage(error: unknown): string {
   const text = error instanceof Error ? error.message : String(error);
   const firstLine = text.split('\n', 1)[0] ?? '';
@@ -117,8 +87,8 @@ export interface UpdaterWindows {
 }
 
 export interface UpdaterOptions {
-  /** Swappable for the settings store later. */
-  readonly isEnabled?: () => boolean;
+  /** Reads the `updates.enabled` setting. Called after the setting is registered. */
+  readonly isEnabled: () => boolean;
 }
 
 export interface UpdaterController {
@@ -132,13 +102,13 @@ export interface UpdaterController {
 export function setupUpdater(
   registry: MainRegistry,
   windows: UpdaterWindows,
-  options: UpdaterOptions = {},
+  options: UpdaterOptions,
 ): UpdaterController {
-  const isEnabled = options.isEnabled ?? (() => readUpdatesEnabled(app.getPath('userData')));
+  registry.registerSetting(updatesEnabledSetting);
   const mode = updateMode({
     platform: process.platform,
     isPackaged: app.isPackaged,
-    enabled: isEnabled(),
+    enabled: options.isEnabled(),
     appImagePath: process.env['APPIMAGE'],
   });
 
@@ -156,8 +126,6 @@ export function setupUpdater(
       }
     }
   };
-
-  registry.registerSetting(updatesEnabledSetting);
 
   if (mode !== 'off') {
     configure(autoUpdater, mode);
