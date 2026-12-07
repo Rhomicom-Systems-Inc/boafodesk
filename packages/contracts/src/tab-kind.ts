@@ -56,6 +56,18 @@ export interface TabInstance<State = unknown> {
   getSymbols?(): readonly DocumentSymbol[];
   /** Moves the cursor to a location and scrolls it into view. */
   reveal?(location: TextLocation): void;
+  /** For tabs on a remote connection (SSH). The SFTP sidebar uses it. Null while not connected. */
+  remote?(): RemoteTabInfo | null;
+}
+
+/** What a tab on a remote connection tells the SFTP sidebar. */
+export interface RemoteTabInfo {
+  readonly connectionId: string;
+  /** The remote shell's folder, last reported with OSC 7, or null if it never reported one. */
+  cwd(): string | null;
+  onCwdChange(listener: (cwd: string) => void): () => void;
+  /** Types text into the remote shell, e.g. the snippet that turns on OSC 7. */
+  sendText(text: string): void;
 }
 
 export interface TabContext {

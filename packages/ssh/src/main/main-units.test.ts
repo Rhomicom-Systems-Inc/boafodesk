@@ -1,0 +1,221 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { EventChannel, SshProfile } from '@kentedesk/contracts';
+import type { HostRequest } from '../host/protocol';
+import { ConnectionManager } from './connection-manager';
+import { chooseAgent, expandGlob, segmentPattern, WINDOWS_AGENT_PIPE } from './environment';
+import { KnownHostsStore } from './known-hosts';
+import { ProfileStore } from './profile-store';
+import type { SshParser } from './parser';
+import { MemorySecretStore } from './test-support/harness';
+import { knownHostsParser } from './test-support/parser';
+
+let root: string;
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'kd-ssh-unit-'));
+});
+
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+function profile(id: string, name: string): SshProfile {
+  return {
+    id,
+    name,
+    folder: '',
+    host: 'example.org',
+    port: 22,
+    useAgent: true,
+    jumpHosts: [],
+    forwards: [],
+    keepAliveInterval: 30,
+    hasPassword: false,
+    hasPassphrase: false,
+  };
+}
+
+describe('expandGlob', () => {
+  it('matches * and ? in the last segment, skips dot files and folders, and sorts', () => {
+    const folder = join(root, '.ssh', 'config.d');
+    mkdirSync(join(folder, 'sub'), { recursive: true });
+    for (const name of ['b.conf', 'a.conf', '.hidden.conf', 'c.txt', 'x1.conf'])
+      writeFileSync(join(folder, name), '');
+    expect(expandGlob('config.d/*.conf', root)).toEqual([
+      join(folder, 'a.conf'),
+      join(folder, 'b.conf'),
+      join(folder, 'x1.conf'),
+    ]);
+    expect(expandGlob(join(folder, '?.conf'), root)).toEqual([
+      join(folder, 'a.conf'),
+      join(folder, 'b.conf'),
+    ]);
+    expect(expandGlob(join(root, 'missing', '*'), root)).toEqual([]);
+    expect(expandGlob('plain', root)).toEqual([join(root, '.ssh', 'plain')]);
+  });
+
+  it('escapes regular expression characters', () => {
+    expect(segmentPattern('a+b(*).c').test('a+b(x).c')).toBe(true);
+    expect(segmentPattern('a+b(*).c').test('aab(x).c')).toBe(false);
+  });
+});
+
+describe('chooseAgent', () => {
+  it('uses SSH_AUTH_SOCK on Unix and honors IdentityAgent', () => {
+    expect(chooseAgent(undefined, 'linux', { SSH_AUTH_SOCK: '/tmp/agent' })).toBe('/tmp/agent');
+    expect(chooseAgent(undefined, 'darwin', {})).toBeUndefined();
+    expect(chooseAgent('none', 'linux', { SSH_AUTH_SOCK: '/tmp/agent' })).toBeUndefined();
+    expect(chooseAgent('/run/other.sock', 'linux', {})).toBe('/run/other.sock');
+    expect(chooseAgent('$MY_SOCK', 'linux', { MY_SOCK: '/tmp/mine' })).toBe('/tmp/mine');
+  });
+
+  it('prefers the Windows OpenSSH agent pipe and falls back to Pageant', () => {
+    expect(chooseAgent(undefined, 'win32', {}, () => true)).toBe(WINDOWS_AGENT_PIPE);
+    expect(chooseAgent(undefined, 'win32', {}, () => false)).toBe('pageant');
+  });
+});
+
+describe('ProfileStore', () => {
+  it('saves, flags, imports without name clashes and deletes', async () => {
+    const file = join(root, 'ssh-profiles.json');
+    const store = new ProfileStore(file);
+    await store.save(profile('a', 'alpha'), { hasPassword: true, hasPassphrase: false });
+    expect((await store.get('a'))?.hasPassword).toBe(true);
+    await store.setFlags('a', { hasPassphrase: true });
+    const result = await store.addNew([profile('b', 'alpha'), profile('c', 'gamma')]);
+    expect(result).toEqual({ added: 1, taken: ['alpha'] });
+
+    const reread = new ProfileStore(file);
+    expect((await reread.list()).map((p) => [p.id, p.hasPassword, p.hasPassphrase])).toEqual([
+      ['a', true, true],
+      ['c', false, false],
+    ]);
+    expect(await reread.delete('a')).toBe(true);
+    expect((await reread.list()).map((p) => p.id)).toEqual(['c']);
+  });
+
+  it('refuses to load a corrupt file instead of overwriting it', async () => {
+    const file = join(root, 'ssh-profiles.json');
+    writeFileSync(file, '{ not json');
+    const store = new ProfileStore(file);
+    await expect(
+      store.save(profile('a', 'alpha'), { hasPassword: false, hasPassphrase: false }),
+    ).rejects.toThrow();
+    expect(readFileSync(file, 'utf8')).toBe('{ not json');
+  });
+});
+
+describe('ConnectionManager', () => {
+  function setup(parser: SshParser = knownHostsParser()): {
+    manager: ConnectionManager;
+    posted: HostRequest[];
+    sent: [number, EventChannel, unknown][];
+  } {
+    const posted: HostRequest[] = [];
+    const sent: [number, EventChannel, unknown][] = [];
+    let next = 0;
+    const manager = new ConnectionManager({
+      post: (request) => posted.push(request),
+      send: (windowId, channel, payload) => sent.push([windowId, channel, payload]),
+      knownHosts: new KnownHostsStore(join(root, 'known_hosts'), [], parser),
+      secrets: () => new MemorySecretStore(),
+      onSecretSaved: async () => undefined,
+      newId: () => `id${next++}`,
+    });
+    return { manager, posted, sent };
+  }
+
+  const plan = { hops: [], keepaliveIntervalMs: 0, cols: 80, rows: 24, forwards: [] };
+  const hops = [
+    { label: 'u@h:22', host: 'h', port: 22, profileId: undefined, knownHostsFiles: [] },
+  ];
+
+  it('accepts input only from the attached window', () => {
+    const { manager, posted } = setup();
+    const id = manager.open(plan, hops, 1);
+    expect(() => manager.write(id, 'x', 2)).toThrow(/another window/);
+    manager.attach(id, 2);
+    manager.write(id, 'x', 2);
+    expect(posted).toContainEqual({ type: 'write', id, data: 'x' });
+    expect(() => manager.write(id, 'x', 1)).toThrow(/another window/);
+  });
+
+  it('keeps scrollback and the open prompt for a window that attaches later', async () => {
+    const { manager, posted, sent } = setup();
+    const id = manager.open(plan, hops, 1);
+    manager.onHostEvent({ type: 'data', id, data: 'hello ' });
+    manager.onHostEvent({ type: 'data', id, data: 'world' });
+    manager.onHostEvent({
+      type: 'ask',
+      id,
+      requestId: 'r1',
+      hopIndex: 0,
+      question: { kind: 'password' },
+    });
+    const attached = manager.attach(id, 3);
+    expect(attached?.scrollback).toBe('hello world');
+    expect(attached?.pendingPrompt?.prompt).toEqual({
+      kind: 'password',
+      hop: 'u@h:22',
+      canSave: false,
+    });
+    expect(sent.filter(([, channel]) => channel === 'ssh:prompt')).toHaveLength(1);
+
+    const promptId = attached?.pendingPrompt?.promptId ?? '';
+    await expect(manager.answer(id, promptId, { kind: 'answers', values: [] }, 3)).rejects.toThrow(
+      /does not fit/,
+    );
+    await manager.answer(id, promptId, { kind: 'secret', value: 'pw', save: false }, 3);
+    expect(posted).toContainEqual({
+      type: 'reply',
+      requestId: 'r1',
+      reply: { kind: 'secret', value: 'pw' },
+    });
+    expect(manager.attach(id, 3)?.pendingPrompt).toBeNull();
+  });
+
+  it('refuses a host key it cannot check', () => {
+    const { manager, posted, sent } = setup({
+      ...knownHostsParser(),
+      parseKnownHosts: () => {
+        throw new Error('parser failed');
+      },
+    });
+    const id = manager.open(plan, hops, 1);
+    manager.onHostEvent({
+      type: 'hostKey',
+      id,
+      requestId: 'k',
+      hopIndex: 0,
+      keyType: 'ssh-ed25519',
+      key: new Uint8Array([1]),
+    });
+    expect(posted).toContainEqual({
+      type: 'reply',
+      requestId: 'k',
+      reply: { kind: 'hostKey', accept: false },
+    });
+    const errors = sent.filter(
+      ([, channel, payload]) =>
+        channel === 'ssh:status' && (payload as { state: string }).state === 'error',
+    );
+    expect(errors).toHaveLength(1);
+  });
+
+  it('fails every connection and call when the host process crashes', async () => {
+    const { manager, sent } = setup();
+    const id = manager.open(plan, hops, 1);
+    const call = manager.realpath(id, '.');
+    manager.onHostCrash();
+    await expect(call).rejects.toThrow(/stopped unexpectedly/);
+    expect(sent).toContainEqual([
+      1,
+      'ssh:status',
+      { connectionId: id, state: 'error', message: 'The SSH process stopped unexpectedly' },
+    ]);
+    expect(manager.has(id)).toBe(false);
+  });
+});

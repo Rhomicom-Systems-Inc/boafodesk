@@ -1,0 +1,24 @@
+{
+  "name": "@kentedesk/ssh",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./main": "./src/main.ts",
+    "./renderer": "./src/renderer.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@kentedesk/contracts": "workspace:*",
+    "@kentedesk/terminal": "workspace:*",
+    "ssh2": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/ssh2": "catalog:",
+    "electron": "catalog:"
+  }
+}

@@ -6,15 +6,17 @@
   "type": "module",
   "exports": {
     "./main": "./src/main.ts",
-    "./renderer": "./src/renderer.ts"
+    "./renderer": "./src/renderer.ts",
+    "./view": "./src/view.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "@kentedesk/contracts": "workspace:*",
-    "@xterm/xterm": "catalog:",
     "@xterm/addon-fit": "catalog:",
+    "@xterm/addon-webgl": "catalog:",
+    "@xterm/xterm": "catalog:",
     "node-pty": "catalog:",
     "zod": "catalog:"
   },

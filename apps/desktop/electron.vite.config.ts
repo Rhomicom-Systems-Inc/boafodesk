@@ -9,9 +9,12 @@ const workspacePackages = [
   '@kentedesk/editor-md',
   '@kentedesk/files',
   '@kentedesk/search',
+  '@kentedesk/ssh',
   '@kentedesk/storage',
   '@kentedesk/terminal',
+  '@kentedesk/transfer',
   '@kentedesk/ui',
+  '@kentedesk/vault',
   '@kentedesk/workspace',
 ];
 
@@ -24,6 +27,8 @@ export default defineConfig({
           index: resolve(__dirname, 'src/main/index.ts'),
           // The terminal package's utility process, loaded by path at runtime.
           'pty-host': resolve(__dirname, '../../packages/terminal/src/pty-host.ts'),
+          // The SSH package's utility process for connections, forwards and SFTP.
+          'remote-host': resolve(__dirname, '../../packages/ssh/src/host/remote-host.ts'),
           // The search package's worker thread, loaded by path at runtime.
           'search-worker': resolve(__dirname, '../../packages/search/src/worker.ts'),
         },

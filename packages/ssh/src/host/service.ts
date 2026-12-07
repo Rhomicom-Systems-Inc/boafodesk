@@ -1,0 +1,151 @@
+import { randomUUID } from 'node:crypto';
+import { Connection, type ConnectionHost } from './connection';
+import type { HostCall, HostEvent, HostReply, HostRequest } from './protocol';
+
+function describe(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Everything the remote-host process does, without Electron: it receives
+ * requests through `handle` and sends events through `emit`. remote-host.ts
+ * wires it to process.parentPort; tests call it directly.
+ */
+export class RemoteHostService {
+  private readonly connections = new Map<string, Connection>();
+  private readonly waiting = new Map<string, (reply: HostReply) => void>();
+  /** Which connection each waiting question belongs to, to cancel them when it closes. */
+  private readonly waitingOwner = new Map<string, string>();
+  private readonly transferOwner = new Map<string, string>();
+
+  constructor(private readonly emit: (event: HostEvent) => void) {}
+
+  handle(request: HostRequest): void {
+    switch (request.type) {
+      case 'connect': {
+        if (this.connections.has(request.id)) {
+          this.emit({ type: 'closed', id: request.id, error: 'Duplicate connection id' });
+          return;
+        }
+        const connection = new Connection(request.id, request.plan, this.hostFor(request.id));
+        this.connections.set(request.id, connection);
+        void connection.start();
+        return;
+      }
+      case 'reply': {
+        const resolve = this.waiting.get(request.requestId);
+        this.waiting.delete(request.requestId);
+        this.waitingOwner.delete(request.requestId);
+        resolve?.(request.reply);
+        return;
+      }
+      case 'write':
+        this.connections.get(request.id)?.write(request.data);
+        return;
+      case 'resize':
+        this.connections.get(request.id)?.resize(request.cols, request.rows);
+        return;
+      case 'disconnect':
+        this.connections.get(request.id)?.disconnect();
+        return;
+      case 'call':
+        this.call(request.id, request.call).then(
+          (value) => this.emit({ type: 'result', requestId: request.requestId, ok: true, value }),
+          (error: unknown) =>
+            this.emit({
+              type: 'result',
+              requestId: request.requestId,
+              ok: false,
+              error: describe(error),
+            }),
+        );
+        return;
+      case 'cancelTransfer': {
+        const owner = this.transferOwner.get(request.transferId);
+        if (owner) this.connections.get(owner)?.cancelTransfer(request.transferId);
+        return;
+      }
+      case 'shutdown':
+        this.shutdown();
+        return;
+    }
+  }
+
+  /** Closes every connection. */
+  shutdown(): void {
+    for (const connection of [...this.connections.values()]) connection.disconnect();
+  }
+
+  get size(): number {
+    return this.connections.size;
+  }
+
+  private hostFor(id: string): ConnectionHost {
+    return {
+      emit: (event) => {
+        if (event.type === 'closed') this.onClosed(id);
+        if (event.type === 'progress' && event.progress.state !== 'running') {
+          this.transferOwner.delete(event.progress.transferId);
+        }
+        this.emit(event);
+      },
+      request: (event) => {
+        const requestId = randomUUID();
+        const reply = new Promise<HostReply>((resolve) => {
+          this.waiting.set(requestId, resolve);
+          this.waitingOwner.set(requestId, id);
+        });
+        this.emit({ ...event, id, requestId });
+        return { requestId, reply };
+      },
+    };
+  }
+
+  private onClosed(id: string): void {
+    this.connections.delete(id);
+    for (const [requestId, owner] of this.waitingOwner) {
+      if (owner !== id) continue;
+      this.waitingOwner.delete(requestId);
+      const resolve = this.waiting.get(requestId);
+      this.waiting.delete(requestId);
+      resolve?.({ kind: 'cancel' });
+    }
+  }
+
+  private async call(id: string, call: HostCall): Promise<unknown> {
+    const connection = this.connections.get(id);
+    if (!connection) throw new Error('Unknown connection');
+    switch (call.op) {
+      case 'forwardStart':
+        return connection.startForward(call.forwardId, call.spec);
+      case 'forwardStop':
+        await connection.stopForward(call.forwardId);
+        return null;
+      case 'realpath':
+        return { path: await connection.requireSftp().realpath(call.path) };
+      case 'list':
+        return connection.requireSftp().list(call.path);
+      case 'mkdir':
+        await connection.requireSftp().mkdir(call.path);
+        return null;
+      case 'rename':
+        await connection.requireSftp().rename(call.from, call.to);
+        return null;
+      case 'delete':
+        await connection.requireSftp().delete(call.path);
+        return null;
+      case 'upload':
+        connection.startTransfer(call.transferId, 'upload', (sftp, reporter, signal) =>
+          sftp.upload(call.localPaths, call.remoteDir, reporter, signal),
+        );
+        this.transferOwner.set(call.transferId, id);
+        return null;
+      case 'download':
+        connection.startTransfer(call.transferId, 'download', (sftp, reporter, signal) =>
+          sftp.download(call.remotePaths, call.localDir, reporter, signal),
+        );
+        this.transferOwner.set(call.transferId, id);
+        return null;
+    }
+  }
+}
