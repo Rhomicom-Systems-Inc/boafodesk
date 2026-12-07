@@ -83,7 +83,12 @@ function killRelaunchedApp(): void {
 }
 
 async function launch(userDataDir: string): Promise<ElectronApplication> {
-  return electron.launch({ executablePath, args: [`--user-data-dir=${userDataDir}`] });
+  const app = await electron.launch({ executablePath, args: [`--user-data-dir=${userDataDir}`] });
+  // The updater logs to the console. Pass it through so a failed CI run shows what happened.
+  const pid = app.process().pid;
+  app.process().stdout?.on('data', (data: Buffer) => process.stdout.write(`[app ${pid}] ${data}`));
+  app.process().stderr?.on('data', (data: Buffer) => process.stdout.write(`[app ${pid}] ${data}`));
+  return app;
 }
 
 test.beforeAll(async () => {
@@ -114,9 +119,17 @@ test('0.0.1 updates itself to 0.0.2', async () => {
   expect(server.requests).toContain(feed);
   console.log('Requests so far:', server.requests);
 
-  const closed = first.waitForEvent('close', { timeout: 60_000 });
+  // Wait for the process to exit, not for Playwright's 'close' event. On Linux the old
+  // AppImage's FUSE mount helper keeps the app's output pipes open while the relaunched
+  // version runs, so 'close' only fires once the test stops that copy.
+  const exited = new Promise<void>((resolve) => first.process().once('exit', () => resolve()));
   await notice.getByRole('button', { name: 'Restart to update' }).click();
-  await closed;
+  await Promise.race([
+    exited,
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('0.0.1 did not exit within 60 seconds')), 60_000),
+    ),
+  ]);
 
   if (isWindows) {
     await expect
