@@ -1,16 +1,88 @@
-import type { RendererModule } from '@kentedesk/contracts';
+import { type KentedeskApi, LARGE_FILE_BYTES, type RendererModule } from '@kentedesk/contracts';
+import { markdownCommands } from './commands';
+import { remoteImagesSetting, themeSetting } from './settings';
 import { installSpikeHook } from './spike/hook';
+import { restoreMarkdownState } from './state';
 import { markdownTabKind } from './tab-kind';
 
 export { markdownTabKind } from './tab-kind';
+
+export const MARKDOWN_EXTENSIONS = ['md', 'markdown', 'mdown', 'mkd', 'mkdn'] as const;
+
+const translations = {
+  untitled: 'Untitled',
+  loadFailed: 'The editor could not start: {{message}}',
+  editorLabel: 'Markdown document',
+  sourceLabel: 'Markdown source',
+  mathSource: 'Formula source',
+  diagram: 'Diagram',
+  diagramError: 'The diagram could not be drawn: {{message}}',
+  remoteImageBlocked: 'Remote image not loaded: {{name}}',
+  allowRemoteImages: 'Allow remote images',
+  imageNeedsSave: 'Save the document to show the image {{name}}',
+  imageUnavailable: 'This image cannot be shown: {{name}}',
+  imageNotFound: 'Image not found: {{name}}',
+  saveBeforeImages: 'Save the document first, then add images.',
+  imageSaveFailed: 'The image could not be saved: {{message}}',
+  settingFailed: 'The setting could not be saved: {{message}}',
+  wordCount: '{{words}} words, {{characters}} characters',
+  selectionCount: '({{words}} words, {{characters}} characters selected)',
+  changedOnDisk: 'This file changed on disk.',
+  deletedOnDisk: 'This file was deleted on disk.',
+  reload: 'Reload',
+  keepMine: 'Keep my version',
+  keep: 'Keep',
+  reloadFailed: 'The file could not be reloaded: {{message}}',
+  saveConflict: 'This file changed on disk since you opened it.',
+  saveConflictDetail: 'Overwrite it with your version?',
+  overwrite: 'Overwrite',
+  cancel: 'Cancel',
+  saveFailed: 'The file could not be saved: {{message}}',
+  themeFailed: 'The Markdown theme could not be loaded: {{message}}',
+  toggleSourceMode: 'Markdown: Toggle source mode',
+  toggleFocusMode: 'Markdown: Toggle focus mode',
+  toggleTypewriterMode: 'Markdown: Toggle typewriter mode',
+  insertTable: 'Markdown: Insert table',
+  addRowBefore: 'Markdown: Add row above',
+  addRowAfter: 'Markdown: Add row below',
+  addColumnBefore: 'Markdown: Add column before',
+  addColumnAfter: 'Markdown: Add column after',
+  deleteRow: 'Markdown: Delete row',
+  deleteColumn: 'Markdown: Delete column',
+  chooseTheme: 'Markdown: Choose theme',
+  chooseThemePlaceholder: 'Choose a Markdown theme',
+  builtInTheme: 'Built-in',
+  currentTheme: 'current',
+  openThemesFolder: 'Markdown: Open themes folder',
+  settingTheme: 'Markdown theme',
+  settingRemoteImages: 'Files and folders that may load remote images',
+};
+
+function preloadApi(): KentedeskApi {
+  return (window as unknown as { kentedesk: KentedeskApi }).kentedesk;
+}
 
 export const rendererModule: RendererModule = {
   id: 'editor-md',
   register(registry) {
     registry.registerTabKind(markdownTabKind);
-    registry.registerTranslations('editor-md', 'en', {
-      untitled: 'Untitled',
-      loadFailed: 'The editor could not start: {{message}}',
+    registry.registerTranslations('editor-md', 'en', translations);
+    registry.registerSetting(themeSetting);
+    registry.registerSetting(remoteImagesSetting);
+    for (const command of markdownCommands(preloadApi)) registry.registerCommand(command);
+    registry.registerFileHandler({
+      kindId: 'markdown',
+      extensions: MARKDOWN_EXTENSIONS,
+      priority: 10,
+      maxBytes: LARGE_FILE_BYTES,
+      createInit: (path, location) => ({ path, ...(location ? { location } : {}) }),
+      pathOf: (state) => {
+        try {
+          return restoreMarkdownState(state).path;
+        } catch {
+          return null;
+        }
+      },
     });
     if (typeof window !== 'undefined') installSpikeHook(window);
   },
