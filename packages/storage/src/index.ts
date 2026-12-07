@@ -1,2 +1,3 @@
-// Implemented in M0 by the storage stream.
-export {};
+export { openDatabase, type Storage } from './database';
+export { applyMigrations, MigrationError } from './migrations';
+export { KvStore, storageMigrations } from './kv';

@@ -1,4 +1,6 @@
-import { app, type WebFrameMain } from 'electron';
+import { join } from 'node:path';
+import { app, dialog, type WebFrameMain } from 'electron';
+import { initStorage } from '@kentedesk/storage/main';
 import { IpcRouter } from './ipc';
 import { mainModules } from './modules';
 import { MainRegistryImpl } from './registry';
@@ -37,6 +39,15 @@ if (!app.requestSingleInstanceLock()) {
 
   void app.whenReady().then(async () => {
     await registry.registerAll(mainModules);
+    const storage = initStorage(
+      registry,
+      join(app.getPath('userData'), 'kentedesk.db'),
+      (message) => {
+        dialog.showErrorBox('Kentedesk cannot start', message);
+        app.quit();
+      },
+    );
+    if (!storage) return;
     windows.create();
     app.on('activate', () => {
       if (windows.all().length === 0) windows.create();
