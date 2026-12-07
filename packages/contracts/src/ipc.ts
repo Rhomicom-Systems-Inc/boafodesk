@@ -16,6 +16,18 @@ import {
   transferProgressSchema,
   vaultStatusSchema,
 } from './remote';
+import {
+  ftpPromptAnswerSchema,
+  ftpPromptSchema,
+  ftpTargetSchema,
+  importResultSchema,
+  importSourceSchema,
+  queueActionSchema,
+  remoteEditStateSchema,
+  transferDirectionSchema,
+  transferJobSchema,
+  transferSiteSchema,
+} from './transfer';
 
 /**
  * Every IPC channel between a renderer and main is declared here, with a zod
@@ -499,6 +511,12 @@ export const invokeChannels = {
       target: sshTargetSchema,
       cols: z.number().int().min(1).max(1000),
       rows: z.number().int().min(1).max(1000),
+      /**
+       * False opens the connection without a shell, for SFTP only (the
+       * transfer tab). No ssh:data events follow, and ssh:write and
+       * ssh:resize are ignored. Forwards from the profile are not started.
+       */
+      shell: z.boolean().default(true),
     }),
     response: z.object({ connectionId: connectionIdSchema, title: z.string() }),
   },
@@ -648,6 +666,182 @@ export const invokeChannels = {
     request: z.object({ passphrase: z.string().min(1).max(1024) }),
     response: z.object({ ok: z.boolean(), imported: z.number().int().nonnegative() }),
   },
+
+  // ---- File transfer (packages/transfer, M3) ----
+
+  'transfer:sites:list': {
+    request: z.void(),
+    response: z.array(transferSiteSchema),
+  },
+  /** Creates or updates an FTP site. password: a string saves it, null deletes it, absent keeps it. */
+  'transfer:sites:save': {
+    request: z.object({
+      site: transferSiteSchema,
+      password: z.string().max(4096).nullable().optional(),
+    }),
+    response: transferSiteSchema,
+  },
+  /** Deletes a site and its saved password. */
+  'transfer:sites:delete': {
+    request: z.object({ id: profileIdSchema }),
+    response: z.void(),
+  },
+  /**
+   * Starts an FTP or FTPS connection. Returns at once; progress comes as
+   * ftp:status, questions as ftp:prompt. The connection belongs to the sender's
+   * window until another window attaches to it.
+   */
+  'ftp:connect': {
+    request: z.object({ target: ftpTargetSchema }),
+    response: z.object({ connectionId: connectionIdSchema, title: z.string() }),
+  },
+  'ftp:answer': {
+    request: z.object({
+      connectionId: connectionIdSchema,
+      promptId: z.string().min(1).max(128),
+      answer: ftpPromptAnswerSchema,
+    }),
+    response: z.void(),
+  },
+  /** Attaches a renderer to a live FTP connection, e.g. after its tab moved. Null if it no longer exists. */
+  'ftp:attach': {
+    request: z.object({ connectionId: connectionIdSchema }),
+    response: z
+      .object({
+        state: sshConnectionStateSchema,
+        title: z.string(),
+        pendingPrompt: z.object({ promptId: z.string(), prompt: ftpPromptSchema }).nullable(),
+      })
+      .nullable(),
+  },
+  'ftp:disconnect': {
+    request: z.object({ connectionId: connectionIdSchema }),
+    response: z.void(),
+  },
+  /** Forgets every accepted certificate for host:port. */
+  'ftp:certificates:forget': {
+    request: z.object({
+      host: z.string().min(1).max(255),
+      port: z.number().int().min(1).max(65535),
+    }),
+    response: z.object({ removed: z.number().int().nonnegative() }),
+  },
+
+  // Remote file operations on any connection: an SSH connection (over SFTP) or an FTP connection.
+
+  'transfer:fs:realpath': {
+    request: z.object({ connectionId: connectionIdSchema, path: z.string().min(1).max(4096) }),
+    response: z.object({ path: z.string() }),
+  },
+  'transfer:fs:list': {
+    request: z.object({ connectionId: connectionIdSchema, path: z.string().min(1).max(4096) }),
+    response: z.object({ path: z.string(), entries: z.array(remoteEntrySchema) }),
+  },
+  'transfer:fs:mkdir': {
+    request: z.object({ connectionId: connectionIdSchema, path: z.string().min(1).max(4096) }),
+    response: z.void(),
+  },
+  'transfer:fs:rename': {
+    request: z.object({
+      connectionId: connectionIdSchema,
+      from: z.string().min(1).max(4096),
+      to: z.string().min(1).max(4096),
+    }),
+    response: z.void(),
+  },
+  /** Deletes files, or folders with everything in them. */
+  'transfer:fs:delete': {
+    request: z.object({
+      connectionId: connectionIdSchema,
+      paths: z.array(z.string().min(1).max(4096)).min(1).max(1000),
+    }),
+    response: z.void(),
+  },
+
+  // The local pane. Every path must pass PathAccess.
+
+  /** One level of a local folder with sizes and times, folders first, then by name. */
+  'transfer:local:list': {
+    request: z.object({ path: absPath }),
+    response: z.object({ path: absPath, entries: z.array(remoteEntrySchema) }),
+  },
+  /** Asks for a local folder and grants it. Null if cancelled. */
+  'transfer:local:pickFolder': {
+    request: z.object({ defaultPath: absPath.optional() }),
+    response: z.object({ path: absPath.nullable() }),
+  },
+
+  // The transfer queue, shared by every window.
+
+  /**
+   * Queues files and folders. Upload: sources are local paths (each must pass
+   * PathAccess), targetDir is remote. Download: sources are remote paths,
+   * targetDir is a local folder that must pass PathAccess. Folders are
+   * expanded into one job per file in the background.
+   */
+  'transfer:queue:add': {
+    request: z.object({
+      connectionId: connectionIdSchema,
+      direction: transferDirectionSchema,
+      sources: z.array(z.string().min(1).max(4096)).min(1).max(1000),
+      targetDir: z.string().min(1).max(4096),
+    }),
+    response: z.object({ batchId: z.string() }),
+  },
+  'transfer:queue:list': {
+    request: z.void(),
+    response: z.array(transferJobSchema),
+  },
+  /** Applies an action to the listed jobs, or to every job it applies to when jobIds is absent. */
+  'transfer:queue:control': {
+    request: z.object({
+      action: queueActionSchema,
+      jobIds: z.array(z.string().min(1).max(128)).max(100000).optional(),
+    }),
+    response: z.void(),
+  },
+
+  // Remote file editing.
+
+  /**
+   * Downloads a remote file into a private cache folder, grants it and returns
+   * its local path for WorkbenchServices.openFile. Main uploads the file again
+   * after every save and sends transfer:edit:status. If the remote file changed
+   * since it was downloaded, main does not upload and reports "conflict".
+   */
+  'transfer:edit:open': {
+    request: z.object({
+      connectionId: connectionIdSchema,
+      remotePath: z.string().min(1).max(4096),
+    }),
+    response: z.object({ editId: z.string(), localPath: absPath }),
+  },
+  /** Answers a conflict: overwrite uploads the local copy anyway, skip keeps the remote file. */
+  'transfer:edit:resolve': {
+    request: z.object({
+      editId: z.string().min(1).max(128),
+      action: z.enum(['overwrite', 'skip']),
+    }),
+    response: z.void(),
+  },
+
+  // ---- Importers (packages/vault, M3) ----
+
+  /** Session files of other apps found in their default places on this machine. */
+  'import:detect': {
+    request: z.void(),
+    response: z.array(
+      z.object({ source: importSourceSchema, location: z.string(), entries: z.number().int() }),
+    ),
+  },
+  /**
+   * Imports from a source. file "default" reads the default place found by
+   * import:detect; "pick" asks for a file. Null if the user cancelled the dialog.
+   */
+  'import:run': {
+    request: z.object({ source: importSourceSchema, file: z.enum(['default', 'pick']) }),
+    response: importResultSchema.nullable(),
+  },
 } as const;
 
 /** One-way events sent from main to a renderer. */
@@ -717,6 +911,31 @@ export const eventChannels = {
   'ssh:profilesChanged': z.object({}),
   'sftp:progress': transferProgressSchema,
   'vault:changed': vaultStatusSchema,
+
+  // ---- M3 ----
+
+  'ftp:status': z.object({
+    connectionId: connectionIdSchema,
+    state: sshConnectionStateSchema,
+    message: z.string().optional(),
+  }),
+  'ftp:prompt': z.object({
+    connectionId: connectionIdSchema,
+    promptId: z.string().min(1).max(128),
+    prompt: ftpPromptSchema,
+  }),
+  'transfer:sitesChanged': z.object({}),
+  /** Jobs that changed since the last event, and jobs removed from the list. Sent to every window. */
+  'transfer:queue': z.object({
+    jobs: z.array(transferJobSchema),
+    removed: z.array(z.string()),
+  }),
+  'transfer:edit:status': z.object({
+    editId: z.string(),
+    remotePath: z.string(),
+    state: remoteEditStateSchema,
+    message: z.string().optional(),
+  }),
 } as const;
 
 /** Channels only the preload may call. KentedeskApi.invoke refuses them. */

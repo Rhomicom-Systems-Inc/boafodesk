@@ -4,7 +4,8 @@ import { hostEventSchema, type HostEvent, type HostRequest } from '../host/proto
 /** At most this many unexpected restarts within RESTART_WINDOW_MS. */
 const MAX_RESTARTS = 3;
 const RESTART_WINDOW_MS = 60_000;
-const STOP_GRACE_MS = 1_000;
+/** Covers the host's own wait for the transfer engine (2 s) and its exit delay. */
+const STOP_GRACE_MS = 3_000;
 
 /**
  * Starts the remote-host utility process, sends it requests and passes its

@@ -51,6 +51,8 @@ export const connectPlanSchema = z.object({
   rows: size,
   /** Forwards to start once the shell is open. */
   forwards: z.array(forwardRequestSchema).max(64),
+  /** False: authenticate only, for SFTP. No shell is opened and `forwards` are not started. */
+  shell: z.boolean().default(true),
 });
 export type ConnectPlan = z.infer<typeof connectPlanSchema>;
 
@@ -110,6 +112,8 @@ export const hostRequestSchema = z.discriminatedUnion('type', [
   /** A request with a result, answered by a `result` event with the same requestId. */
   z.object({ type: z.literal('call'), id, requestId: id, call: hostCallSchema }),
   z.object({ type: z.literal('cancelTransfer'), transferId: id }),
+  /** A message for the remote-host extension (the transfer engine). It validates the content. */
+  z.object({ type: z.literal('transfer'), message: z.unknown() }),
   z.object({ type: z.literal('shutdown') }),
 ]);
 export type HostRequest = z.infer<typeof hostRequestSchema>;
@@ -163,7 +167,14 @@ const connectionEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('closed'), id, error: z.string().optional() }),
 ]);
 
-export const hostEventSchema = z.union([connectionEventSchema, resultEventSchema]);
+/** An event from the remote-host extension, passed to main without looking inside. */
+const transferEventSchema = z.object({ type: z.literal('transfer'), event: z.unknown() });
+
+export const hostEventSchema = z.union([
+  connectionEventSchema,
+  resultEventSchema,
+  transferEventSchema,
+]);
 export type HostEvent = z.infer<typeof hostEventSchema>;
 
 export const listResultSchema = z.object({ path: z.string(), entries: z.array(remoteEntrySchema) });

@@ -7,6 +7,7 @@ import type {
   InvokeResponse,
 } from './ipc';
 import type { TabKind } from './tab-kind';
+import type { RemoteHostAccess, SshProfileWriter, TransferSiteWriter } from './transfer';
 import type { CommandContext, FileHandler, SidebarView, WorkbenchServices } from './workbench';
 
 /**
@@ -146,6 +147,12 @@ export interface MainServices {
   paths: PathAccess;
   settings: SettingsStore;
   secrets: SecretStore;
+  /** Provided by packages/ssh (M3). */
+  remoteHost: RemoteHostAccess;
+  /** Provided by packages/ssh (M3). */
+  sshProfiles: SshProfileWriter;
+  /** Provided by packages/transfer (M3). */
+  transferSites: TransferSiteWriter;
 }
 
 export interface MainModule {

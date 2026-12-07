@@ -1,0 +1,6 @@
+HostName=inside.example.com
+Protocol=ssh
+PortNumber=22
+ProxyMethod=3
+ProxyHost=proxy.example.com
+ProxyPort=3128

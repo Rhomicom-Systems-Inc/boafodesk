@@ -7,8 +7,10 @@ import {
   sshPromptAnswerSchema,
   sshTargetSchema,
   type MainRegistry,
+  type RemoteHostAccess,
   type SecretStore,
   type SshProfile,
+  type SshProfileWriter,
 } from '@kentedesk/contracts';
 import type { ConfigContext } from '../config';
 import type { HostEvent, HostRequest } from '../host/protocol';
@@ -91,10 +93,37 @@ export function registerSshMain(registry: MainRegistry, deps: SshMainDeps): Conn
     newId: randomUUID,
   });
 
+  const transferListeners = new Set<(event: unknown) => void>();
+  const crashListeners = new Set<() => void>();
+  const closedListeners = new Set<(connectionId: string) => void>();
+  /** Calls every listener, so one that throws does not keep the others from running. */
+  const notify = <A extends unknown[]>(
+    listeners: Set<(...args: A) => void>,
+    what: string,
+    ...args: A
+  ): void => {
+    for (const listener of [...listeners]) {
+      try {
+        listener(...args);
+      } catch (error) {
+        console.error(
+          `An ${what} listener failed:`,
+          error instanceof Error ? error.message : error,
+        );
+      }
+    }
+  };
+
   let manager: ConnectionManager | null = null;
   const host = deps.startHost(
-    (event) => manager?.onHostEvent(event),
-    () => manager?.onHostCrash(),
+    (event) => {
+      if (event.type === 'transfer') notify(transferListeners, 'onTransferEvent', event.event);
+      else manager?.onHostEvent(event);
+    },
+    () => {
+      manager?.onHostCrash();
+      notify(crashListeners, 'onCrash');
+    },
   );
   manager = new ConnectionManager({
     post: (request) => host.post(request),
@@ -106,9 +135,54 @@ export function registerSshMain(registry: MainRegistry, deps: SshMainDeps): Conn
       if (await profiles.setFlags(profileId, flag)) deps.broadcastProfilesChanged();
     },
     newId: randomUUID,
+    onClosed: (id) => notify(closedListeners, 'onSshConnectionClosed', id),
     ...(deps.detachGraceMs !== undefined ? { detachGraceMs: deps.detachGraceMs } : {}),
   });
   const connections = manager;
+
+  const subscribe = <L>(listeners: Set<L>, listener: L): (() => void) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  };
+  const remoteHost: RemoteHostAccess = {
+    postTransfer: (message) => host.post({ type: 'transfer', message }),
+    onTransferEvent: (listener) => subscribe(transferListeners, listener),
+    onCrash: (listener) => subscribe(crashListeners, listener),
+    sshConnectionLabel: (connectionId) => connections.label(connectionId),
+    onSshConnectionClosed: (listener) => subscribe(closedListeners, listener),
+  };
+  registry.provide('remoteHost', remoteHost);
+
+  const sshProfiles: SshProfileWriter = {
+    list: () => profiles.list(),
+    async add(candidate, secrets) {
+      const profile = sshProfileSchema.parse(candidate);
+      if (await profiles.get(profile.id)) throw new Error('A profile with this id already exists');
+      const store = usableSecrets();
+      const saved: ('password' | 'passphrase')[] = [];
+      if (store) {
+        for (const kind of ['password', 'passphrase'] as const) {
+          const value = secrets[kind];
+          if (value === undefined || value === '') continue;
+          await store.set(secretKey(profile.id, kind), value);
+          saved.push(kind);
+        }
+      }
+      try {
+        await profiles.save(profile, {
+          hasPassword: saved.includes('password'),
+          hasPassphrase: saved.includes('passphrase'),
+        });
+      } catch (error) {
+        // Do not leave secrets behind for a profile that was never saved.
+        if (store && saved.length > 0) await store.deletePrefix(`ssh:${profile.id}:`);
+        throw error;
+      }
+      deps.broadcastProfilesChanged();
+      return { secretsSaved: saved.length };
+    },
+  };
+  registry.provide('sshProfiles', sshProfiles);
 
   registry.handle('ssh:profiles:list', () => profiles.list());
 
@@ -165,7 +239,7 @@ export function registerSshMain(registry: MainRegistry, deps: SshMainDeps): Conn
 
   registry.handle('ssh:connect', async (request, sender) => {
     const target = sshTargetSchema.parse(request.target);
-    const built = await plans.build(target, request.cols, request.rows);
+    const built = await plans.build(target, request.cols, request.rows, request.shell !== false);
     const connectionId = connections.open(built.plan, built.hops, sender.windowId);
     return { connectionId, title: built.title };
   });

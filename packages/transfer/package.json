@@ -5,6 +5,8 @@
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
+    "./engine": "./src/engine/index.ts",
+    "./main": "./src/main.ts",
     "./renderer": "./src/renderer.ts"
   },
   "scripts": {
@@ -12,6 +14,11 @@
   },
   "dependencies": {
     "@kentedesk/contracts": "workspace:*",
+    "@kentedesk/ssh": "workspace:*",
+    "basic-ftp": "catalog:",
     "zod": "catalog:"
+  },
+  "devDependencies": {
+    "electron": "catalog:"
   }
 }

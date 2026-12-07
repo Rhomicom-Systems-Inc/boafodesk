@@ -13,6 +13,8 @@
   },
   "dependencies": {
     "@kentedesk/contracts": "workspace:*",
+    "@xmldom/xmldom": "catalog:",
+    "yaml": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
