@@ -30,7 +30,11 @@ import {
 const indexHtmlPath = resolve('/opt/Kentedesk/resources/app.asar/out/renderer/index.html');
 const fileEntry: RendererEntry = { kind: 'file', path: indexHtmlPath };
 const fileUrl = pathToFileURL(indexHtmlPath).href;
-const devEntry: RendererEntry = { kind: 'dev', origin: 'http://localhost:5173' };
+const devEntry: RendererEntry = {
+  kind: 'dev',
+  url: 'http://localhost:5173/index.html',
+  origin: 'http://localhost:5173',
+};
 
 describe('resolveRendererEntry', () => {
   it('uses the dev server origin when not packaged', () => {

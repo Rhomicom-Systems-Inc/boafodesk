@@ -14,7 +14,7 @@ const rendererEntry = resolveRendererEntry({
 });
 installSecurity(rendererEntry);
 
-const windows = new WindowManager();
+const windows = new WindowManager(rendererEntry);
 const router = new IpcRouter(windows, createFrameGuard(rendererEntry));
 const registry = new MainRegistryImpl(router);
 

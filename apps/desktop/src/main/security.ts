@@ -6,12 +6,12 @@ import { app, session, shell, type Session, type WebContents, type WebFrameMain 
  * Where the app's own renderer is loaded from. Everything in this file treats
  * any other URL as untrusted.
  *
- * - `dev`: the Vite dev server, matched by origin. Only possible when the app
- *   is not packaged.
+ * - `dev`: the Vite dev server, loaded from `url` and matched by origin. Only
+ *   possible when the app is not packaged.
  * - `file`: the built `index.html` on disk, matched by its exact path.
  */
 export type RendererEntry =
-  | { readonly kind: 'dev'; readonly origin: string }
+  | { readonly kind: 'dev'; readonly url: string; readonly origin: string }
   | { readonly kind: 'file'; readonly path: string };
 
 export interface RendererEntryOptions {
@@ -35,7 +35,7 @@ export function resolveRendererEntry(options: RendererEntryOptions): RendererEnt
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       throw new Error('ELECTRON_RENDERER_URL must be an http or https URL');
     }
-    return { kind: 'dev', origin: parsed.origin };
+    return { kind: 'dev', url: parsed.href, origin: parsed.origin };
   }
   return { kind: 'file', path: resolve(options.indexHtmlPath) };
 }

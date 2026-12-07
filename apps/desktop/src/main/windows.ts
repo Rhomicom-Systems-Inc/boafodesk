@@ -1,9 +1,12 @@
 import { join } from 'node:path';
 import { BrowserWindow } from 'electron';
+import type { RendererEntry } from './security';
 
 /** Creates and tracks app windows. Every window uses the same hardened settings. */
 export class WindowManager {
   private readonly windows = new Map<number, BrowserWindow>();
+
+  constructor(private readonly entry: RendererEntry) {}
 
   create(): BrowserWindow {
     const win = new BrowserWindow({
@@ -28,11 +31,10 @@ export class WindowManager {
     win.on('closed', () => this.windows.delete(id));
     win.once('ready-to-show', () => win.show());
 
-    const devUrl = process.env['ELECTRON_RENDERER_URL'];
-    if (devUrl) {
-      void win.loadURL(devUrl);
+    if (this.entry.kind === 'dev') {
+      void win.loadURL(this.entry.url);
     } else {
-      void win.loadFile(join(__dirname, '../renderer/index.html'));
+      void win.loadFile(this.entry.path);
     }
     return win;
   }
