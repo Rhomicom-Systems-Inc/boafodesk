@@ -1,0 +1,242 @@
+.kd-speed {
+  --kd-speed-text: #e6e6e6;
+  --kd-speed-muted: #b8b8b8;
+  --kd-speed-bg: #1e1f22;
+  --kd-speed-surface: #2b2d31;
+  --kd-speed-hover: #3a3d44;
+  --kd-speed-border: #555;
+  --kd-speed-accent: #6ea8fe;
+  --kd-speed-accent-bg: #2f5fa8;
+  --kd-speed-danger: #ff7b72;
+  --kd-speed-download: #6ea8fe;
+  --kd-speed-upload: #f0a35e;
+  --kd-speed-latency: #7ee0a1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 12px;
+  overflow: auto;
+  color: var(--kd-speed-text);
+  background: var(--kd-speed-bg);
+  font:
+    13px system-ui,
+    sans-serif;
+}
+
+@media (prefers-color-scheme: light) {
+  .kd-speed {
+    --kd-speed-text: #1f2328;
+    --kd-speed-muted: #4d5560;
+    --kd-speed-bg: #ffffff;
+    --kd-speed-surface: #f3f4f6;
+    --kd-speed-hover: #e5e7eb;
+    --kd-speed-border: #8a929c;
+    --kd-speed-accent: #0b5cc5;
+    --kd-speed-accent-bg: #0b5cc5;
+    --kd-speed-danger: #b3261e;
+    --kd-speed-download: #0b5cc5;
+    --kd-speed-upload: #b45309;
+    --kd-speed-latency: #0f7a43;
+  }
+}
+
+.kd-speed h2,
+.kd-speed h3 {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+
+.kd-speed h2 {
+  font-size: 16px;
+}
+
+.kd-speed h3 {
+  font-size: 14px;
+}
+
+.kd-speed p {
+  margin: 4px 0;
+}
+
+.kd-speed-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kd-speed-section {
+  padding: 10px;
+  background: var(--kd-speed-surface);
+  border: 1px solid var(--kd-speed-border);
+  border-radius: 6px;
+}
+
+.kd-speed-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.kd-speed-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.kd-speed-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 8px;
+}
+
+.kd-speed-check {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.kd-speed-muted {
+  color: var(--kd-speed-muted);
+}
+
+.kd-speed-error {
+  color: var(--kd-speed-danger);
+}
+
+.kd-speed-error:empty,
+.kd-speed-muted:empty {
+  display: none;
+}
+
+.kd-speed [hidden] {
+  display: none;
+}
+
+.kd-speed-button,
+.kd-speed select,
+.kd-speed input[type='text'] {
+  font: inherit;
+  color: inherit;
+  background: var(--kd-speed-bg);
+  border: 1px solid var(--kd-speed-border);
+  border-radius: 4px;
+  padding: 4px 8px;
+}
+
+.kd-speed-button {
+  cursor: pointer;
+  background: var(--kd-speed-surface);
+}
+
+.kd-speed-button:hover:not(:disabled) {
+  background: var(--kd-speed-hover);
+}
+
+.kd-speed-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.kd-speed-primary {
+  color: #fff;
+  background: var(--kd-speed-accent-bg);
+  border-color: var(--kd-speed-accent-bg);
+}
+
+.kd-speed-primary:hover:not(:disabled) {
+  background: var(--kd-speed-accent-bg);
+  filter: brightness(1.15);
+}
+
+.kd-speed button:focus-visible,
+.kd-speed select:focus-visible,
+.kd-speed input:focus-visible {
+  outline: 2px solid var(--kd-speed-accent);
+  outline-offset: 1px;
+}
+
+.kd-speed-ranges {
+  display: flex;
+  gap: 4px;
+}
+
+/* A pressed range is marked by weight and an underline, not by color alone. */
+.kd-speed-ranges .kd-speed-button[aria-pressed='true'] {
+  font-weight: 700;
+  text-decoration: underline;
+  border-color: var(--kd-speed-accent);
+}
+
+.kd-speed progress {
+  width: 100%;
+  height: 8px;
+}
+
+.kd-speed-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  margin: 8px 0 0;
+}
+
+.kd-speed-metric dt {
+  color: var(--kd-speed-muted);
+}
+
+.kd-speed-metric dd {
+  margin: 0;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.kd-speed-chart {
+  width: 100%;
+  min-height: 220px;
+}
+
+.kd-speed-chart .u-legend {
+  color: var(--kd-speed-text);
+}
+
+.kd-speed-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.kd-speed-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgb(0 0 0 / 55%);
+}
+
+.kd-speed-dialog {
+  max-width: 460px;
+  padding: 16px;
+  color: var(--kd-speed-text);
+  background: var(--kd-speed-surface);
+  border: 1px solid var(--kd-speed-border);
+  border-radius: 8px;
+}
+
+.kd-speed-dialog-actions {
+  justify-content: flex-end;
+  margin-top: 12px;
+}
