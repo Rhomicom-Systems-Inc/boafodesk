@@ -1,5 +1,6 @@
 import { type KentedeskApi, LARGE_FILE_BYTES, type RendererModule } from '@kentedesk/contracts';
 import { markdownCommands } from './commands';
+import { registerExportRenderer } from './export/renderer';
 import { remoteImagesSetting, themeSetting } from './settings';
 import { installSpikeHook } from './spike/hook';
 import { restoreMarkdownState } from './state';
@@ -87,6 +88,7 @@ export const rendererModule: RendererModule = {
         }
       },
     });
+    registerExportRenderer(registry);
     if (typeof window !== 'undefined') installSpikeHook(window);
   },
 };
