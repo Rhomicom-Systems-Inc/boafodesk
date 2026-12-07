@@ -98,8 +98,109 @@ describe('createMarkdownEditor', () => {
     open.push(editor);
     const { view } = editor;
     view.dispatch(view.state.tr.insertText('!', 5));
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    expect(changes).toBeGreaterThan(0);
+    expect(changes).toBe(1);
     expect(editor.getMarkdown()).toBe('text!\n');
+  });
+
+  it('does not report setMarkdown as a change', async () => {
+    let changes = 0;
+    const host = document.createElement('div');
+    document.body.append(host);
+    const editor = await createMarkdownEditor(host, 'text\n', { onChange: () => changes++ });
+    open.push(editor);
+    editor.setMarkdown('other\n');
+    expect(changes).toBe(0);
+  });
+});
+
+/** Types `text` at the end of the first paragraph whose text contains `marker`. */
+function typeInParagraph(editor: MarkdownEditor, marker: string, text: string): void {
+  const { view } = editor;
+  let end = -1;
+  view.state.doc.forEach((node, offset) => {
+    if (end < 0 && node.type.name === 'paragraph' && node.textContent.includes(marker)) {
+      end = offset + node.nodeSize - 1;
+    }
+  });
+  expect(end).toBeGreaterThan(0);
+  view.dispatch(view.state.tr.insertText(text, end));
+}
+
+describe('editing next to reference links', () => {
+  const cases = [
+    [
+      'a full reference',
+      'See [the docs][docs] now.\n\n[docs]: https://example.com\n',
+      'See [the docs][docs] now.!\n\n[docs]: https://example.com\n',
+    ],
+    [
+      'a collapsed reference',
+      'See [docs][] now.\n\n[docs]: https://example.com\n',
+      'See [docs][] now.!\n\n[docs]: https://example.com\n',
+    ],
+    [
+      'a shortcut reference',
+      'See [docs] now.\n\n[docs]: https://example.com "Title"\n',
+      'See [docs] now.!\n\n[docs]: https://example.com "Title"\n',
+    ],
+    [
+      'a reference image',
+      'Logo ![logo][img] here.\n\n[img]: ./logo.png\n',
+      'Logo ![logo][img] here.!\n\n[img]: ./logo.png\n',
+    ],
+    [
+      'a case-insensitive label',
+      'Read [Docs][DOCS].\n\n[docs]: https://example.com\n',
+      'Read [Docs][DOCS].!\n\n[docs]: https://example.com\n',
+    ],
+  ] as const;
+
+  for (const [name, source, expected] of cases) {
+    it(`keeps ${name} and its definition`, async () => {
+      const editor = await make(source, true);
+      typeInParagraph(editor, ' ', '!');
+      expect(editor.getMarkdown()).toBe(expected);
+    });
+  }
+
+  it('writes an inline link once the link target changes', async () => {
+    const editor = await make('See [docs] now.\n\n[docs]: https://example.com\n', true);
+    const { view } = editor;
+    const link = view.state.schema.marks['link']!;
+    let from = -1;
+    view.state.doc.descendants((node, pos) => {
+      if (from < 0 && node.isText && link.isInSet(node.marks)) from = pos;
+    });
+    view.dispatch(
+      view.state.tr
+        .removeMark(from, from + 4, link)
+        .addMark(from, from + 4, link.create({ href: 'https://other.example' })),
+    );
+    expect(editor.getMarkdown()).toBe(
+      'See [docs](https://other.example) now.\n\n[docs]: https://example.com\n',
+    );
+  });
+});
+
+describe('editing next to blank lines', () => {
+  it('keeps a run of blank lines before and after an edited paragraph', async () => {
+    const source = '# Title\n\n\n\nMiddle text.\n\n\nLast text.\n';
+    const editor = await make(source, true);
+    typeInParagraph(editor, 'Middle', '!');
+    expect(editor.getMarkdown()).toBe('# Title\n\n\n\nMiddle text.!\n\n\nLast text.\n');
+  });
+
+  it('keeps blank lines when the first block is edited', async () => {
+    const source = 'First.\n\n\n\nSecond.\n';
+    const editor = await make(source, true);
+    typeInParagraph(editor, 'First', '!');
+    expect(editor.getMarkdown()).toBe('First.!\n\n\n\nSecond.\n');
+  });
+
+  it('keeps blank lines between a list and an edited paragraph', async () => {
+    const source = '- a\n- b\n\n\nAfter.\n';
+    const editor = await make(source, true);
+    typeInParagraph(editor, 'After', '!');
+    expect(editor.getMarkdown()).toBe('- a\n- b\n\n\nAfter.!\n');
   });
 });

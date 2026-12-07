@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { eolSchema } from './document';
 
 /**
  * Every IPC channel between a renderer and main is declared here, with a zod
@@ -10,6 +11,8 @@ import { z } from 'zod';
 const windowId = z.number().int().nonnegative();
 const tabId = z.string().min(1).max(128);
 const sessionId = z.string().min(1).max(128);
+const absPath = z.string().min(1).max(4096);
+const searchId = z.string().min(1).max(128);
 
 export const serializedTabSchema = z.object({
   id: tabId,
@@ -18,6 +21,69 @@ export const serializedTabSchema = z.object({
   state: z.unknown(),
 });
 export type SerializedTab = z.infer<typeof serializedTabSchema>;
+
+export const fileStatSchema = z.object({
+  size: z.number().nonnegative(),
+  mtimeMs: z.number(),
+  isFile: z.boolean(),
+  isDirectory: z.boolean(),
+});
+export type FileStat = z.infer<typeof fileStatSchema>;
+
+export const folderEntrySchema = z.object({
+  name: z.string(),
+  isDirectory: z.boolean(),
+});
+export type FolderEntry = z.infer<typeof folderEntrySchema>;
+
+/** Saved layout of one window: dockview's own JSON plus the tabs in it. */
+export const windowSessionSchema = z.object({
+  layout: z.unknown(),
+  tabs: z.array(serializedTabSchema).max(500),
+  activeTabId: z.string().max(128).nullable(),
+  /** Sidebar view shown, or null when the sidebar is hidden. */
+  sidebarView: z.string().max(64).nullable(),
+  sidebarWidth: z.number().int().min(0).max(4000).optional(),
+  /** Count of tabs with unsaved changes, so main can warn before a window closes. */
+  dirtyTabs: z.number().int().nonnegative(),
+});
+export type WindowSession = z.infer<typeof windowSessionSchema>;
+
+export const textSearchQuerySchema = z.object({
+  pattern: z.string().min(1).max(1000),
+  isRegex: z.boolean(),
+  caseSensitive: z.boolean(),
+  wholeWord: z.boolean(),
+  /** Glob patterns relative to each project folder, e.g. "src/**". Empty means all files. */
+  include: z.array(z.string().max(500)).max(50),
+  exclude: z.array(z.string().max(500)).max(50),
+  /** Folders to search. Each must be an open project folder or inside one. */
+  roots: z.array(absPath).min(1).max(50),
+});
+export type TextSearchQuery = z.infer<typeof textSearchQuerySchema>;
+
+/** Why a file was left out of a search or a replace. */
+export const skippedFileSchema = z.object({
+  path: absPath,
+  reason: z.enum(['timeout', 'changed', 'unsaved', 'notText']),
+});
+export type SkippedFile = z.infer<typeof skippedFileSchema>;
+
+export const textMatchSchema = z.object({
+  /** 1-based. */
+  line: z.number().int().positive(),
+  /** 1-based, in UTF-16 code units. */
+  column: z.number().int().positive(),
+  length: z.number().int().nonnegative(),
+  /** The line's text, cut to at most 500 characters around the match. */
+  preview: z.string(),
+  /** Where the match starts inside preview, 0-based. */
+  previewOffset: z.number().int().nonnegative(),
+});
+export type TextMatch = z.infer<typeof textMatchSchema>;
+
+export const exportFormatSchema = z.enum(['html', 'pdf', 'docx', 'epub']);
+export type ExportFormat = z.infer<typeof exportFormatSchema>;
 
 export const updateStatusSchema = z.discriminatedUnion('state', [
   z.object({ state: z.literal('idle') }),
@@ -111,6 +177,206 @@ export const invokeChannels = {
     request: z.object({ sessionId }),
     response: z.void(),
   },
+  // ---- Session restore and hot exit (packages/workspace) ----
+
+  /** The saved session for the sender's window, or null for a fresh window. */
+  'session:get': {
+    request: z.void(),
+    response: windowSessionSchema.nullable(),
+  },
+  /** Replaces the sender window's saved session. Main writes the file debounced and on quit. */
+  'session:update': {
+    request: windowSessionSchema,
+    response: z.void(),
+  },
+  /** Native message box, attached to the sender's window. Resolves with the index of the button pressed. */
+  'dialog:message': {
+    request: z.object({
+      type: z.enum(['none', 'info', 'warning', 'error', 'question']),
+      message: z.string().max(2000),
+      detail: z.string().max(4000).optional(),
+      buttons: z.array(z.string().max(100)).min(1).max(5),
+      defaultId: z.number().int().nonnegative().optional(),
+      cancelId: z.number().int().nonnegative().optional(),
+    }),
+    response: z.object({ response: z.number().int().nonnegative() }),
+  },
+  'settings:getAll': {
+    request: z.void(),
+    response: z.record(z.string(), z.unknown()),
+  },
+  /** Validated against the registered setting's schema in main. */
+  'settings:set': {
+    request: z.object({ key: z.string().min(1).max(200), value: z.unknown() }),
+    response: z.void(),
+  },
+
+  // ---- Files and folders (packages/files). Every path must pass PathAccess. ----
+
+  'dialog:openFiles': {
+    request: z.object({ filter: z.enum(['any', 'markdown']).optional() }),
+    response: z.object({ paths: z.array(absPath) }),
+  },
+  'dialog:saveAs': {
+    request: z.object({
+      defaultPath: absPath.optional(),
+      filter: z.enum(['any', 'markdown', 'html', 'pdf', 'docx', 'epub']).optional(),
+    }),
+    response: z.object({ path: absPath.nullable() }),
+  },
+  /** Only for the preload: it turns dropped File objects into paths. Renderers cannot call it. */
+  'file:grantDropped': {
+    request: z.object({ paths: z.array(absPath).max(1000) }),
+    response: z.void(),
+  },
+  'file:stat': {
+    request: z.object({ path: absPath }),
+    response: fileStatSchema.nullable(),
+  },
+  /** Reads a text file. Detects encoding and BOM, returns text with LF line endings. */
+  'file:read': {
+    request: z.object({ path: absPath }),
+    response: z.object({
+      text: z.string(),
+      encoding: z.string(),
+      bom: z.boolean(),
+      eol: eolSchema,
+      mtimeMs: z.number(),
+      size: z.number(),
+    }),
+  },
+  /**
+   * Writes a text file atomically. `text` uses LF and is converted to `eol`.
+   * With expectedMtimeMs set, refuses if the file changed on disk since.
+   */
+  'file:write': {
+    request: z.object({
+      path: absPath,
+      text: z.string().max(512 * 1024 * 1024),
+      encoding: z.string().min(1).max(64),
+      bom: z.boolean(),
+      eol: eolSchema,
+      expectedMtimeMs: z.number().nullable(),
+    }),
+    response: z.discriminatedUnion('ok', [
+      z.object({ ok: z.literal(true), mtimeMs: z.number(), size: z.number() }),
+      z.object({ ok: z.literal(false), reason: z.enum(['changed-on-disk', 'unencodable']) }),
+    ]),
+  },
+  /** Starts sending file:changed for `path` to the sender's window. */
+  'file:watch': {
+    request: z.object({ path: absPath }),
+    response: z.void(),
+  },
+  'file:unwatch': {
+    request: z.object({ path: absPath }),
+    response: z.void(),
+  },
+  /**
+   * Saves pasted or dropped image bytes next to a document, in an "assets"
+   * folder. Returns the path relative to the document, with forward slashes.
+   */
+  'file:writeAsset': {
+    request: z.object({
+      documentPath: absPath,
+      fileName: z.string().min(1).max(255),
+      data: z.instanceof(Uint8Array),
+    }),
+    response: z.object({ relativePath: z.string() }),
+  },
+  /** One level of a folder, sorted: folders first, then by name. */
+  'folder:list': {
+    request: z.object({ path: absPath }),
+    response: z.array(folderEntrySchema),
+  },
+  'project:list': {
+    request: z.void(),
+    response: z.array(absPath),
+  },
+  /** Asks for a folder and adds it as a project folder. */
+  'project:add': {
+    request: z.void(),
+    response: z.object({ path: absPath.nullable() }),
+  },
+  'project:remove': {
+    request: z.object({ path: absPath }),
+    response: z.void(),
+  },
+  /** Lists user CSS themes in <userData>/themes. */
+  'theme:list': {
+    request: z.void(),
+    response: z.array(z.object({ id: z.string(), name: z.string() })),
+  },
+  'theme:read': {
+    request: z.object({ id: z.string().min(1).max(255) }),
+    response: z.object({ css: z.string() }),
+  },
+  'theme:openFolder': {
+    request: z.void(),
+    response: z.void(),
+  },
+
+  // ---- Search (packages/search) ----
+
+  /** Every file under a project folder, relative paths with forward slashes. Ignores .git, node_modules and .gitignore'd files. */
+  'search:listFiles': {
+    request: z.object({ root: absPath }),
+    response: z.object({ files: z.array(z.string()), truncated: z.boolean() }),
+  },
+  /** Starts a find-in-files. Results arrive as search:result events, then search:done. */
+  'search:start': {
+    request: textSearchQuerySchema,
+    response: z.object({ searchId }),
+  },
+  'search:cancel': {
+    request: z.object({ searchId }),
+    response: z.void(),
+  },
+  /** Replaces every match of `query` in the listed files on disk. */
+  'search:replace': {
+    request: z.object({
+      query: textSearchQuerySchema,
+      replacement: z.string().max(100000),
+      /** Files to change, each with the mtime the search saw. Main skips a file that changed since. */
+      files: z.array(z.object({ path: absPath, mtimeMs: z.number() })).max(100000),
+    }),
+    response: z.object({
+      filesChanged: z.number().int(),
+      replacements: z.number().int(),
+      /** Files that could not be changed, with the reason. */
+      failed: z.array(z.object({ path: absPath, message: z.string() })),
+      skipped: z.array(skippedFileSchema),
+    }),
+  },
+
+  // ---- Markdown export (packages/editor-md) ----
+
+  'export:pandocAvailable': {
+    request: z.void(),
+    response: z.object({ available: z.boolean(), version: z.string().nullable() }),
+  },
+  /**
+   * Exports a document. `html` is a complete, self-contained HTML document
+   * (used for html and pdf). `markdown` is used for docx and epub through
+   * pandoc. Main asks for the target path.
+   */
+  'export:run': {
+    request: z.object({
+      format: exportFormatSchema,
+      html: z
+        .string()
+        .max(256 * 1024 * 1024)
+        .optional(),
+      markdown: z
+        .string()
+        .max(256 * 1024 * 1024)
+        .optional(),
+      documentPath: absPath.nullable(),
+      title: z.string().max(512),
+    }),
+    response: z.object({ path: absPath.nullable() }),
+  },
+
   'updater:check': {
     request: z.void(),
     response: updateStatusSchema,
@@ -129,6 +395,36 @@ export const invokeChannels = {
     request: z.void(),
     response: z.void(),
   },
+
+  // ---- Workspace additions (M1) ----
+
+  /** Closes the sender's window without asking. The renderer has already dealt with unsaved tabs. */
+  'window:close': {
+    request: z.void(),
+    response: z.void(),
+  },
+  /** Answers window:flush once the renderer has sent its pending buffers and session. */
+  'window:flushed': {
+    request: z.void(),
+    response: z.void(),
+  },
+  /** Turns distraction-free mode on or off for the sender's window (full screen plus hidden chrome). */
+  'window:setDistractionFree': {
+    request: z.object({ enabled: z.boolean() }),
+    response: z.void(),
+  },
+  'window:getDistractionFree': {
+    request: z.void(),
+    response: z.object({ enabled: z.boolean() }),
+  },
+  /**
+   * True once after the window was closed from the crash dialog in the last
+   * run: the renderer then shows its tabs as placeholders that run no kind code.
+   */
+  'window:getCrashed': {
+    request: z.void(),
+    response: z.object({ crashed: z.boolean() }),
+  },
 } as const;
 
 /** One-way events sent from main to a renderer. */
@@ -141,7 +437,43 @@ export const eventChannels = {
     signal: z.number().int().optional(),
   }),
   'updater:status': updateStatusSchema,
+  'settings:changed': z.object({ key: z.string(), value: z.unknown() }),
+  'file:changed': z.object({
+    path: absPath,
+    change: z.enum(['changed', 'deleted']),
+    mtimeMs: z.number().nullable(),
+  }),
+  'project:changed': z.object({ folders: z.array(absPath) }),
+  'search:result': z.object({
+    searchId,
+    path: absPath,
+    /** Modified time of the file when it was searched. */
+    mtimeMs: z.number(),
+    matches: z.array(textMatchSchema),
+  }),
+  'search:done': z.object({
+    searchId,
+    filesSearched: z.number().int().nonnegative(),
+    /** True if the search stopped at the result limit. */
+    truncated: z.boolean(),
+    error: z.string().optional(),
+    /** Files left out, e.g. when the pattern took too long. At most 100 are listed. */
+    skipped: z.array(skippedFileSchema).max(100),
+    skippedCount: z.number().int().nonnegative(),
+  }),
+
+  // ---- Workspace additions (M1) ----
+
+  /** Main is about to quit: send pending buffers and the session, then call window:flushed. */
+  'window:flush': z.object({}),
+  /** The user closes a window that has unsaved tabs while other windows stay open. The renderer asks what to do. */
+  'window:confirmClose': z.object({}),
+  /** Distraction-free mode changed outside the renderer, e.g. the user left full screen. */
+  'window:distractionFree': z.object({ enabled: z.boolean() }),
 } as const;
+
+/** Channels only the preload may call. KentedeskApi.invoke refuses them. */
+export const preloadOnlyChannels: ReadonlySet<InvokeChannel> = new Set(['file:grantDropped']);
 
 export type InvokeChannel = keyof typeof invokeChannels;
 export type EventChannel = keyof typeof eventChannels;
@@ -171,4 +503,10 @@ export interface KentedeskApi {
   /** The id of the window this renderer runs in. */
   readonly windowId: number;
   readonly platform: string;
+  /**
+   * Grants access to files the user dropped on the window and returns their
+   * paths. Only real dropped File objects have a path, so a page cannot use
+   * this to reach other files.
+   */
+  grantDroppedFiles(files: readonly File[]): Promise<string[]>;
 }

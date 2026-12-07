@@ -1,0 +1,101 @@
+import type { Command } from '@kentedesk/contracts';
+import type { WorkbenchController } from './controller';
+
+export const MARKDOWN_KIND_ID = 'markdown';
+export const CODE_KIND_ID = 'code';
+
+/** Workbench commands with their default keybindings. */
+export function createWorkbenchCommands(controller: WorkbenchController): Command[] {
+  const hasKind = (id: string) => () => controller.config.kinds.has(id);
+  const active = () => controller.activeTab();
+  return [
+    {
+      id: 'workspace.newMarkdown',
+      titleKey: 'workspace:command.newMarkdown',
+      keybinding: 'CmdOrCtrl+N',
+      enabled: hasKind(MARKDOWN_KIND_ID),
+      run: (services) => void services.openTab(MARKDOWN_KIND_ID),
+    },
+    {
+      id: 'workspace.newCode',
+      titleKey: 'workspace:command.newCode',
+      enabled: hasKind(CODE_KIND_ID),
+      run: (services) => void services.openTab(CODE_KIND_ID),
+    },
+    {
+      id: 'workspace.openFile',
+      titleKey: 'workspace:command.openFile',
+      keybinding: 'CmdOrCtrl+O',
+      run: () => controller.openFromDialog(),
+    },
+    {
+      id: 'workspace.addProjectFolder',
+      titleKey: 'workspace:command.addProjectFolder',
+      async run(services) {
+        await services.projects.add();
+      },
+    },
+    {
+      id: 'workspace.save',
+      titleKey: 'workspace:command.save',
+      keybinding: 'CmdOrCtrl+S',
+      enabled: () => typeof active()?.instance?.save === 'function',
+      async run() {
+        await active()?.instance?.save?.();
+      },
+    },
+    {
+      id: 'workspace.saveAs',
+      titleKey: 'workspace:command.saveAs',
+      keybinding: 'CmdOrCtrl+Shift+S',
+      enabled: () => typeof active()?.instance?.saveAs === 'function',
+      async run() {
+        await active()?.instance?.saveAs?.();
+      },
+    },
+    {
+      id: 'workspace.closeTab',
+      titleKey: 'workspace:command.closeTab',
+      keybinding: 'CmdOrCtrl+W',
+      // Without a tab it closes the window, through the same prompts as the close button.
+      async run() {
+        const tab = active();
+        if (tab) await controller.requestClose(tab.tabId);
+        else await controller.confirmWindowClose();
+      },
+    },
+    {
+      id: 'workspace.toggleSidebar',
+      titleKey: 'workspace:command.toggleSidebar',
+      keybinding: 'CmdOrCtrl+B',
+      run: () => controller.toggleSidebar(),
+    },
+    {
+      id: 'workspace.splitRight',
+      titleKey: 'workspace:command.splitRight',
+      keybinding: 'CmdOrCtrl+\\',
+      run: () => controller.split('right'),
+    },
+    {
+      id: 'workspace.splitDown',
+      titleKey: 'workspace:command.splitDown',
+      run: () => controller.split('below'),
+    },
+    {
+      id: 'workspace.focusNextGroup',
+      titleKey: 'workspace:command.focusNextGroup',
+      run: () => controller.focusGroup(1),
+    },
+    {
+      id: 'workspace.focusPreviousGroup',
+      titleKey: 'workspace:command.focusPreviousGroup',
+      run: () => controller.focusGroup(-1),
+    },
+    {
+      id: 'workspace.toggleDistractionFree',
+      titleKey: 'workspace:command.toggleDistractionFree',
+      keybinding: 'CmdOrCtrl+Alt+F',
+      run: () => controller.setDistractionFree(!controller.getSnapshot().distractionFree),
+    },
+  ];
+}

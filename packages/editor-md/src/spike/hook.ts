@@ -1,8 +1,14 @@
-import type { TabInstance } from '@kentedesk/contracts';
+import { unavailableWorkbenchServices, type TabInstance } from '@kentedesk/contracts';
 import { type Node, Schema } from '@milkdown/kit/prose/model';
 import { EditorState, TextSelection } from '@milkdown/kit/prose/state';
 import { EditorView } from '@milkdown/kit/prose/view';
-import { getLiveEditor, markdownTabKind, setBufferText, type MarkdownTabState } from '../tab-kind';
+import { MemoryApi } from '../memory-api';
+import {
+  createMarkdownTabKind,
+  editorClosed,
+  getLiveEditor,
+  type MarkdownTabState,
+} from '../tab-kind';
 
 /*
  * Test-only hook for the M0 editor spike. It is installed only when the
@@ -81,6 +87,9 @@ function matches(target: CursorTarget, node: Node, parent: Node | null, isLast: 
 export function installSpikeHook(win: Window): void {
   if (win.location.hash !== SPIKE_HASH) return;
   const doc = win.document;
+  // Buffers live in memory here: the spike runs the tab without files.
+  const api = new MemoryApi();
+  const markdownTabKind = createMarkdownTabKind({ api: () => api });
   let host: HTMLElement | undefined;
   let instance: TabInstance<MarkdownTabState> | undefined;
   let bufferId = '';
@@ -99,7 +108,10 @@ export function installSpikeHook(win: Window): void {
 
   win.kentedeskSpike = {
     async mount(markdown) {
+      const previous = bufferId;
       unmount();
+      // A new editor starts only once the last one is fully destroyed.
+      if (previous) await editorClosed(previous);
       if (!doc.getElementById('kentedesk-spike-style')) {
         const style = doc.createElement('style');
         style.id = 'kentedesk-spike-style';
@@ -111,11 +123,14 @@ export function installSpikeHook(win: Window): void {
       doc.body.append(host);
       const state = markdownTabKind.create();
       bufferId = state.bufferId;
-      setBufferText(bufferId, markdown);
+      api.buffers.set(bufferId, { text: markdown, dirty: false });
       instance = markdownTabKind.render(host, state, {
         tabId: 'spike',
         setTitle: () => undefined,
         setDirty: () => undefined,
+        symbolsChanged: () => undefined,
+        stateChanged: () => undefined,
+        services: unavailableWorkbenchServices(),
         t: (key) => key,
       });
       const started = performance.now();

@@ -6,6 +6,8 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
+  type DragEvent,
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
@@ -16,10 +18,20 @@ import {
   type DockviewReadyEvent,
   type IDockviewPanelHeaderProps,
   type IDockviewPanelProps,
+  type IWatermarkPanelProps,
 } from 'dockview-react';
 import 'dockview-react/dist/styles/dockview.css';
-import type { TabKind } from '@kentedesk/contracts';
+import type {
+  Command,
+  FileHandler,
+  SettingDefinition,
+  SidebarView,
+  TabKind,
+} from '@kentedesk/contracts';
+import { CODE_KIND_ID, MARKDOWN_KIND_ID } from './commands';
 import { WorkbenchController, type PanelParams, type WindowInfo } from './controller';
+import { QuickPick } from './QuickPick';
+import { ActivityBar, SidebarPanel } from './Sidebar';
 import type { Translate } from './translate';
 import './workbench.css';
 
@@ -95,7 +107,11 @@ function TabMenu({
       label: t('moveToWindow', { id: w.windowId }),
       run: () => void controller.move(tabId, w.windowId),
     })),
-    { key: 'close', label: t('closeTab'), run: () => controller.close(tabId) },
+    {
+      key: 'close',
+      label: t('closeTab'),
+      run: () => void controller.requestClose(tabId).catch(controller.reportError),
+    },
   ];
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
@@ -214,7 +230,7 @@ function TabHeader({ api, params }: IDockviewPanelHeaderProps<PanelParams>) {
         aria-label={t('closeTabNamed', { title })}
         onPointerDown={stop}
         onMouseDown={stop}
-        onClick={() => api.close()}
+        onClick={() => void controller.requestClose(params.tabId).catch(controller.reportError)}
       >
         ×
       </button>
@@ -223,10 +239,32 @@ function TabHeader({ api, params }: IDockviewPanelHeaderProps<PanelParams>) {
   );
 }
 
+function Watermark(_props: IWatermarkPanelProps) {
+  const controller = useController();
+  return <div className="kd-watermark">{controller.t('noTabs')}</div>;
+}
+
 const components = { tab: TabPanel };
+
+/**
+ * Kinds without a generic New button: 'text' only serves tab moves and
+ * tests, and Markdown and code tabs have their own commands.
+ */
+const HIDDEN_KINDS = new Set(['text', MARKDOWN_KIND_ID, CODE_KIND_ID]);
+const NEW_COMMANDS = ['workspace.newMarkdown', 'workspace.newCode'];
+
+const emptyCommands: ReadonlyMap<string, Command> = new Map();
+const emptyViews: ReadonlyMap<string, SidebarView> = new Map();
+const emptySettings: ReadonlyMap<string, SettingDefinition> = new Map();
+const emptyHandlers: readonly FileHandler[] = [];
 
 export interface WorkbenchProps {
   readonly kinds: ReadonlyMap<string, TabKind<unknown>>;
+  readonly commands?: ReadonlyMap<string, Command>;
+  readonly fileHandlers?: readonly FileHandler[];
+  readonly sidebarViews?: ReadonlyMap<string, SidebarView>;
+  /** Settings registered in the renderer, for their defaults and schemas. */
+  readonly settings?: ReadonlyMap<string, SettingDefinition>;
   readonly translate: Translate;
   /** Extra content for the right side of the status bar. */
   readonly status?: ReactNode;
@@ -236,54 +274,129 @@ export interface WorkbenchProps {
   readonly heading: string;
 }
 
-/** The tab area of one window: a dockview layout whose panels are registered tab kinds. */
-export function Workbench({ kinds, translate, status, banner, heading }: WorkbenchProps) {
-  const [message, setMessage] = useState<string | null>(null);
+/**
+ * One window's workbench: toolbar, activity bar and sidebar, the dockview
+ * tab area, the status bar and the quick pick.
+ */
+export function Workbench({
+  kinds,
+  commands = emptyCommands,
+  fileHandlers = emptyHandlers,
+  sidebarViews = emptyViews,
+  settings = emptySettings,
+  translate,
+  status,
+  banner,
+  heading,
+}: WorkbenchProps) {
   const controller = useMemo(
-    () => new WorkbenchController(kinds, translate, setMessage),
-    [kinds, translate],
+    () =>
+      new WorkbenchController({ kinds, commands, fileHandlers, sidebarViews, settings, translate }),
+    [kinds, commands, fileHandlers, sidebarViews, settings, translate],
   );
+  const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
 
   useEffect(() => controller.connect(), [controller]);
+
+  useEffect(() => {
+    const onKeyDown = (event: globalThis.KeyboardEvent): void => controller.handleKeyDown(event);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [controller]);
 
   const onReady = useCallback(
     (event: DockviewReadyEvent) => controller.setApi(event.api),
     [controller],
   );
 
+  // Files dropped where no tab took them open in the right tab kind.
+  const onDragOver = (event: DragEvent<HTMLDivElement>): void => {
+    if (event.defaultPrevented || !event.dataTransfer.types.includes('Files')) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+  };
+  const onDrop = (event: DragEvent<HTMLDivElement>): void => {
+    if (event.defaultPrevented) return;
+    const files = [...event.dataTransfer.files];
+    if (files.length === 0) return;
+    event.preventDefault();
+    controller.openDropped(files).catch(controller.reportError);
+  };
+
+  const newCommands = NEW_COMMANDS.map((id) => controller.commands.get(id)).filter(
+    (command): command is Command => command !== undefined && controller.isEnabled(command),
+  );
+  const newKinds = [...kinds.values()].filter((kind) => !HIDDEN_KINDS.has(kind.id));
+  const focusMode = state.distractionFree;
+
   return (
     <ControllerContext.Provider value={controller}>
-      <div className="kd-workbench">
+      <div
+        className={`kd-workbench${focusMode ? ' kd-distraction-free' : ''}`}
+        onDragOver={onDragOver}
+        onDrop={onDrop}
+      >
         <h1 className="kd-visually-hidden">{heading}</h1>
         {banner}
-        <div className="kd-toolbar" role="toolbar" aria-label={controller.t('toolbar')}>
-          {[...kinds.values()].map((kind) => (
-            <button
-              key={kind.id}
-              type="button"
-              className="kd-toolbar-button"
-              onClick={() => controller.open(kind.id)}
-            >
-              {controller.t('newTab', { title: translate(kind.id, kind.titleKey) })}
-            </button>
-          ))}
+        {!focusMode && (
+          <div className="kd-toolbar" role="toolbar" aria-label={controller.t('toolbar')}>
+            {newCommands.map((command) => (
+              <button
+                key={command.id}
+                type="button"
+                className="kd-toolbar-button"
+                onClick={() => void controller.runCommand(command.id).catch(controller.reportError)}
+              >
+                {controller.translateKey(command.titleKey)}
+              </button>
+            ))}
+            {newKinds.map((kind) => (
+              <button
+                key={kind.id}
+                type="button"
+                className="kd-toolbar-button"
+                onClick={() => controller.open(kind.id)}
+              >
+                {controller.t('newTab', { title: controller.kindTitle(kind) })}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="kd-body">
+          {!focusMode && <ActivityBar controller={controller} state={state} />}
+          {!focusMode && state.sidebarView !== null && (
+            <SidebarPanel
+              controller={controller}
+              viewId={state.sidebarView}
+              width={state.sidebarWidth}
+            />
+          )}
+          <main className="kd-dock">
+            <DockviewReact
+              theme={themeDark}
+              components={components}
+              defaultTabComponent={TabHeader}
+              watermarkComponent={Watermark}
+              defaultRenderer="always"
+              disableFloatingGroups
+              onReady={onReady}
+            />
+          </main>
         </div>
-        <main className="kd-dock">
-          <DockviewReact
-            theme={themeDark}
-            components={components}
-            defaultTabComponent={TabHeader}
-            defaultRenderer="always"
-            disableFloatingGroups
-            onReady={onReady}
-          />
-        </main>
-        <footer className="kd-statusbar">
+        <footer className="kd-statusbar" hidden={focusMode}>
           <span role="status" className="kd-status-message">
-            {message}
+            {state.message}
           </span>
+          {state.statusItems.map(([id, text]) => (
+            <span key={id} className="kd-status-item" data-status-item={id}>
+              {text}
+            </span>
+          ))}
           {status}
         </footer>
+        {state.quickPick && (
+          <QuickPick key={state.quickPick.id} request={state.quickPick} t={controller.t} />
+        )}
       </div>
     </ControllerContext.Provider>
   );

@@ -21,7 +21,10 @@
   },
   "dependencies": {
     "@kentedesk/contracts": "workspace:*",
+    "@kentedesk/editor-code": "workspace:*",
     "@kentedesk/editor-md": "workspace:*",
+    "@kentedesk/files": "workspace:*",
+    "@kentedesk/search": "workspace:*",
     "@kentedesk/storage": "workspace:*",
     "@kentedesk/terminal": "workspace:*",
     "@kentedesk/ui": "workspace:*",

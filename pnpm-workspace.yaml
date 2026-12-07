@@ -22,6 +22,31 @@ catalog:
   '@milkdown/kit': 7.24.0
   '@xterm/xterm': 6.0.0
   '@xterm/addon-fit': 0.11.0
+  # Editors (M1)
+  '@codemirror/state': 6.7.6
+  '@codemirror/view': 6.44.2
+  '@codemirror/commands': 6.11.2
+  '@codemirror/search': 6.7.3
+  '@codemirror/language': 6.13.1
+  '@codemirror/language-data': 6.5.2
+  '@codemirror/autocomplete': 6.20.4
+  '@codemirror/lang-markdown': 6.5.3
+  '@lezer/highlight': 1.2.5
+  katex: 0.19.1
+  mermaid: 11.17.2
+  dompurify: 3.5.1
+  unified: 11.0.5
+  remark-parse: 11.0.0
+  remark-gfm: 4.0.1
+  remark-math: 6.0.0
+  remark-rehype: 11.1.2
+  rehype-katex: 7.0.1
+  rehype-stringify: 10.0.1
+  # Files and search (M1)
+  chardet: 2.2.0
+  iconv-lite: 0.7.3
+  chokidar: 6.0.0
+  ignore: 7.0.17
   # Runtime
   zod: 4.6.7
   better-sqlite3: 13.2.0
