@@ -1,5 +1,6 @@
 import type { KentedeskApi, RendererModule } from '@kentedesk/contracts';
 import { vaultCommands, VaultStatusTracker } from './commands';
+import { importSessionsCommand } from './import-command';
 
 const translations = {
   createVault: 'Vault: Create master-password vault',
@@ -8,6 +9,19 @@ const translations = {
   changePassword: 'Vault: Change master password',
   exportSecrets: 'Vault: Export secrets',
   importSecrets: 'Vault: Import secrets',
+  importSessions: 'Import sessions from another app…',
+  importPlaceholder: 'Choose where to import sessions from',
+  importDetected: '{{name}}: {{location}} ({{count}} entries)',
+  importChooseFileZilla: 'Choose a FileZilla file…',
+  importChoosePutty: 'Choose a PuTTY sessions folder or file…',
+  importChooseMobaXterm: 'Choose a MobaXterm file…',
+  importChooseTabby: 'Choose a Tabby file…',
+  importOk: 'OK',
+  importFailed: 'The sessions could not be imported.',
+  importDone:
+    'Imported {{profiles}} SSH sessions and {{sites}} FTP sites. {{secrets}} passwords saved to the vault.',
+  importSkippedHeading: 'Not imported or incomplete ({{count}}):',
+  importSkippedMore: 'and {{count}} more',
   statusLocked: 'Vault locked',
   createTitle: 'Create a master-password vault',
   createHelp:
@@ -59,6 +73,7 @@ export const rendererModule: RendererModule = {
   register(registry) {
     registry.registerTranslations('vault', 'en', translations);
     for (const command of vaultCommands(preloadApi, tracker)) registry.registerCommand(command);
+    registry.registerCommand(importSessionsCommand(preloadApi));
     // Lives as long as the window.
     if (typeof window !== 'undefined') tracker.start();
   },
