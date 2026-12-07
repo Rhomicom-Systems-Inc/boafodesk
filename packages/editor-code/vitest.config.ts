@@ -6,5 +6,6 @@ export default defineProject({
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
     environment: 'jsdom',
     passWithNoTests: true,
+    setupFiles: ['src/test-setup.ts'],
   },
 });
