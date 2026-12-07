@@ -86,6 +86,13 @@ function mountText(
       textarea.removeEventListener('input', onInput);
       textarea.remove();
     },
+    // The buffer is no longer needed once the user closes the tab. Pending
+    // edits are dropped so a late buffer:set cannot recreate it.
+    close: async () => {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+      await api.invoke('buffer:delete', { bufferId: state.bufferId });
+    },
     focus: () => textarea.focus(),
   };
 }

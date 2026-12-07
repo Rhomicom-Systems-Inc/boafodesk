@@ -13,11 +13,9 @@ export type TerminalState = z.infer<typeof terminalStateSchema>;
 /**
  * A terminal tab instance. `dispose()` only detaches the view, so the shell
  * keeps running in the pty host and another window can attach to it. `close()`
- * is for when the user closes the tab: it ends the shell, then disposes.
+ * is for when the user closes the tab: it ends the shell.
  */
-export interface TerminalInstance extends TabInstance<TerminalState> {
-  close(): void;
-}
+export type TerminalInstance = TabInstance<TerminalState>;
 
 function kentedesk(): KentedeskApi {
   return (window as unknown as { kentedesk: KentedeskApi }).kentedesk;

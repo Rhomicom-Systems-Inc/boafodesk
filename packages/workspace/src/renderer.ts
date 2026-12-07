@@ -2,7 +2,7 @@ import type { RendererModule } from '@kentedesk/contracts';
 import { textKind } from './text-kind';
 
 export { Workbench, type WorkbenchProps } from './Workbench';
-export { createTranslator, type Translate, type TranslationEntry } from './translate';
+export type { Translate } from './translate';
 export { textKind, textStateSchema, type TextState } from './text-kind';
 
 export const rendererModule: RendererModule = {

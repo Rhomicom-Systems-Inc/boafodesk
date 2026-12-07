@@ -1,17 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { InvokeResponse } from '@kentedesk/contracts';
 import { useTranslation } from '@kentedesk/ui';
-import { Workbench, createTranslator } from '@kentedesk/workspace/renderer';
-import { registry } from './main';
+import { Workbench, type Translate } from '@kentedesk/workspace/renderer';
+import type { RendererRegistryImpl } from './registry';
 import { UpdateNotice } from './UpdateNotice';
 
-export function App() {
-  const { t } = useTranslation();
+export interface AppProps {
+  readonly registry: RendererRegistryImpl;
+}
+
+export function App({ registry }: AppProps) {
+  const { t, i18n } = useTranslation();
   const [info, setInfo] = useState<InvokeResponse<'app:info'> | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const translate = useMemo(
-    () => createTranslator(registry.translations, navigator.language.split('-')[0] ?? 'en'),
-    [],
+  const translate = useMemo<Translate>(
+    () => (namespace, key, values) => i18n.t(key, { ns: namespace, ...values }),
+    [i18n],
   );
 
   useEffect(() => {
@@ -35,9 +39,12 @@ export function App() {
   );
 
   return (
-    <>
-      <UpdateNotice />
-      <Workbench kinds={registry.tabKinds} translate={translate} status={status} />
-    </>
+    <Workbench
+      kinds={registry.tabKinds}
+      translate={translate}
+      status={status}
+      banner={<UpdateNotice />}
+      heading={t('app.name')}
+    />
   );
 }

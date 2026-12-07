@@ -11,8 +11,8 @@ interface QueuedTab {
 /**
  * Window and tab-move channels. A tab sent to a window is delivered with
  * tab:adopt only once that window's renderer is ready to receive it. The
- * renderer signals readiness by calling window:list after it subscribes to
- * tab:adopt, so no extra channel is needed. Until then tabs wait in a queue.
+ * renderer calls window:ready after it subscribes to tab:adopt. Until then
+ * tabs wait in a queue.
  */
 export function registerWindowIpc(registry: MainRegistry, windows: WindowManager): void {
   const ready = new Set<number>();
@@ -69,8 +69,11 @@ export function registerWindowIpc(registry: MainRegistry, windows: WindowManager
     return { windowId: win.id };
   });
 
-  registry.handle('window:list', (_request, sender) => {
+  registry.handle('window:ready', (_request, sender) => {
     markReady(sender.windowId);
+  });
+
+  registry.handle('window:list', () => {
     return windows.all().map((win) => ({ windowId: win.id, title: win.getTitle() }));
   });
 

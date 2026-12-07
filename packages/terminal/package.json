@@ -15,7 +15,10 @@
     "@kentedesk/contracts": "workspace:*",
     "@xterm/xterm": "catalog:",
     "@xterm/addon-fit": "catalog:",
-    "node-pty": "catalog:"
+    "node-pty": "catalog:",
+    "zod": "catalog:"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "electron": "catalog:"
+  }
 }

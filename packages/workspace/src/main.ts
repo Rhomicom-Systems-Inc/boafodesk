@@ -9,5 +9,8 @@ export const mainModule: MainModule = {
     registry.handle('buffer:set', (request) => {
       buffers.set(request.bufferId, request.text, request.dirty);
     });
+    registry.handle('buffer:delete', (request) => {
+      buffers.delete(request.bufferId);
+    });
   },
 };

@@ -230,10 +230,14 @@ export interface WorkbenchProps {
   readonly translate: Translate;
   /** Extra content for the right side of the status bar. */
   readonly status?: ReactNode;
+  /** Shown above the toolbar, such as a notice. */
+  readonly banner?: ReactNode;
+  /** Name of the app, as the page's level-one heading for assistive technology. */
+  readonly heading: string;
 }
 
 /** The tab area of one window: a dockview layout whose panels are registered tab kinds. */
-export function Workbench({ kinds, translate, status }: WorkbenchProps) {
+export function Workbench({ kinds, translate, status, banner, heading }: WorkbenchProps) {
   const [message, setMessage] = useState<string | null>(null);
   const controller = useMemo(
     () => new WorkbenchController(kinds, translate, setMessage),
@@ -250,6 +254,8 @@ export function Workbench({ kinds, translate, status }: WorkbenchProps) {
   return (
     <ControllerContext.Provider value={controller}>
       <div className="kd-workbench">
+        <h1 className="kd-visually-hidden">{heading}</h1>
+        {banner}
         <div className="kd-toolbar" role="toolbar" aria-label={controller.t('toolbar')}>
           {[...kinds.values()].map((kind) => (
             <button
@@ -262,7 +268,7 @@ export function Workbench({ kinds, translate, status }: WorkbenchProps) {
             </button>
           ))}
         </div>
-        <div className="kd-dock">
+        <main className="kd-dock">
           <DockviewReact
             theme={themeDark}
             components={components}
@@ -271,7 +277,7 @@ export function Workbench({ kinds, translate, status }: WorkbenchProps) {
             disableFloatingGroups
             onReady={onReady}
           />
-        </div>
+        </main>
         <footer className="kd-statusbar">
           <span role="status" className="kd-status-message">
             {message}

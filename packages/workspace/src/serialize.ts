@@ -36,14 +36,3 @@ export function restoreTab(
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
   }
 }
-
-/** A tab that owns a live session can end it when the user closes the tab. */
-export interface ClosableInstance {
-  close(): void;
-}
-
-export function isClosable(
-  instance: TabInstance<unknown>,
-): instance is TabInstance<unknown> & ClosableInstance {
-  return typeof (instance as Partial<ClosableInstance>).close === 'function';
-}

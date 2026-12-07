@@ -24,7 +24,7 @@ Each window is its own BrowserWindow with its own dockview layout. dockview popo
 
 ### Ready handshake
 
-`did-finish-load` is too early: React has not yet mounted, so nothing listens for `tab:adopt`. Instead the workbench subscribes to `tab:adopt` and then calls `window:list`. Main treats a window's first `window:list` call as "ready" and flushes its queue. A reload clears the flag (`did-start-loading`). If the target window closes before it is ready, its queued tabs go back to the window they came from. This needed no new channel. A dedicated `window:ready` channel would be clearer (see below).
+`did-finish-load` is too early: React has not yet mounted, so nothing listens for `tab:adopt`. Instead the workbench subscribes to `tab:adopt` and then calls `window:ready`, and main flushes that window's queue. A reload clears the flag (`did-start-loading`). If the target window closes before it is ready, its queued tabs go back to the window they came from.
 
 ### Unsaved text and ordering
 
@@ -38,7 +38,7 @@ Only the attached window may write, resize or kill a session. Requests from othe
 
 ### Close versus move
 
-`TabInstance.dispose()` never ends a live session (the contract says so), so both close and move call it. The difference is one extra step on close: if the instance has a `close()` method, the workbench calls it instead. The terminal's `close()` disposes the view and sends `pty:kill`. Moving never calls `close()`.
+`TabInstance.dispose()` never ends a live session (the contract says so), so both close and move call it. The difference is one extra step on close: the workbench calls the instance's optional `close()` first. The terminal's `close()` sends `pty:kill`, and the text tab's sends `buffer:delete`. Moving never calls `close()`.
 
 Dragging a tab inside one window can remove and re-add its panel in dockview. The workbench waits one tick after a panel is removed and tears the tab down only if the panel is really gone.
 
@@ -65,25 +65,20 @@ The e2e spec, against the built app on macOS arm64:
 - The text tab moves back to window 1 using only the keyboard (tab actions button, Enter, ArrowDown, Enter) and still holds its text.
 - A second test: closing a terminal tab ends its shell process, and quitting the app ends the remaining shells.
 
-Unit tests cover the scrollback ring buffer, the session routing table, shell and environment selection, the host protocol guards, tab serialization and restore, the buffer store and the translator.
+Unit tests cover the scrollback ring buffer, the session routing table, shell and environment selection, the host protocol guards, tab serialization and restore, and the buffer store.
 
 ## Limits found
 
 - Not run on Windows or Linux. The shell choice for Windows is unit tested only.
 - The pty-host crash restart is not covered by a test. Testing it needs a way to kill the utility process from a test, for example a test-only hook.
 - The scrollback holds the raw output stream, not the screen. Full-screen programs that use the alternate screen will not repaint correctly after a move until they redraw. Trimming the oldest output can also cut an escape sequence in half, which may show a stray character at the top. M2 can replace this with a headless terminal in main that serializes the screen.
-- Closing a text tab leaves its buffer in main until the app quits, because there is no `buffer:delete` channel.
 - Moving the last tab out of a window leaves an empty window open.
 - Tabs cannot be dragged between windows. dockview's drag and drop works inside one layout only, so moves go through the tab menu (button or right-click).
 - dockview with `defaultRenderer: 'always'` keeps hidden tabs mounted. Hidden tabs are out of the accessibility tree, so tests must activate a tab before reading it.
 
-## Contract and dependency changes to consider
+## Contract and dependency changes made at integration
 
-None of these block the spike. Each has a local workaround.
-
-- `TabInstance.close?(): void`: "the user closed the tab; end live sessions owned by main". The workbench duck-types it for now.
-- `window:ready` event (renderer to main) to replace the `window:list` handshake.
-- `buffer:delete` invoke channel.
-- `packages/terminal/package.json` should list `zod` (tab state schema) and `electron` (main side, as a dev or peer dependency). Both resolve today only because node_modules is hoisted.
+- `TabInstance.close?()`, `window:ready` and `buffer:delete` were added to the contracts, and the workbench uses them.
+- `packages/terminal/package.json` lists `zod` and, as a dev dependency, `electron`.
+- `App` gets the renderer registry as a prop, and the workbench uses the app's i18n instance instead of its own lookup.
 - `apps/desktop/tsconfig.web.json` now loads `vite/client` types so CSS imports from packages typecheck.
-- `App.tsx` imports `registry` from `main.tsx`, which imports `App`. The cycle works, but passing the registry to `App` as a prop would be cleaner.

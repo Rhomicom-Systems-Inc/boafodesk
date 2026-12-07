@@ -6,7 +6,7 @@ import type {
   TabContext,
   TabKind,
 } from '@kentedesk/contracts';
-import { isClosable, restoreTab, serializeTab, type TabRecord } from './serialize';
+import { restoreTab, serializeTab, type TabRecord } from './serialize';
 import type { Translate } from './translate';
 
 export type WindowInfo = InvokeResponse<'window:list'>[number];
@@ -56,9 +56,10 @@ export class WorkbenchController {
   /** Subscribes to tabs sent by main. Returns the unsubscribe function. */
   connect(): () => void {
     const off = kentedesk().on('tab:adopt', ({ tab }) => this.adopt(tab));
-    // Main delivers queued tabs to a window once it has asked for the window
-    // list, which happens here, after the tab:adopt listener exists.
-    this.listWindows().catch((error: unknown) => this.onStatus(errorText(error)));
+    // Main holds tabs sent to this window until it is told the listener exists.
+    kentedesk()
+      .invoke('window:ready')
+      .catch((error: unknown) => this.onStatus(errorText(error)));
     return off;
   }
 
@@ -207,11 +208,12 @@ export class WorkbenchController {
       tab.instance = null;
       tab.host.remove();
       if (!instance) return;
+      const fail = (error: unknown): void => this.onStatus(errorText(error));
       try {
-        if (!moved && isClosable(instance)) instance.close();
-        else instance.dispose();
+        if (!moved) Promise.resolve(instance.close?.()).catch(fail);
+        instance.dispose();
       } catch (error) {
-        this.onStatus(errorText(error));
+        fail(error);
       }
     }, 0);
   }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import type { TabInstance, TabKind } from '@kentedesk/contracts';
-import { isClosable, restoreTab, serializeTab, type TabRecord } from './serialize';
+import { restoreTab, serializeTab, type TabRecord } from './serialize';
 
 const schema = z.object({ bufferId: z.string().min(1) });
 
@@ -66,14 +66,5 @@ describe('restoreTab', () => {
     });
     const bad = restoreTab({ id: 't', kind: 'text', title: '', state: { bufferId: '' } }, kinds);
     expect(bad.ok).toBe(false);
-  });
-});
-
-describe('isClosable', () => {
-  it('detects a close() method', () => {
-    expect(isClosable(instance(null))).toBe(false);
-    expect(isClosable({ ...instance(null), close: () => undefined } as TabInstance<unknown>)).toBe(
-      true,
-    );
   });
 });
