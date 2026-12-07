@@ -14,13 +14,20 @@ import type { EngineHarness } from './harness';
  */
 export interface QueueAcceptanceOptions {
   harness: EngineHarness;
-  connectionId: string;
+  /** The connection to queue on. A function when it changes, e.g. after `afterCut` reconnected. */
+  connectionId: string | (() => string);
   /** An existing remote folder. The check creates "source" inside it. */
   remoteDir: string;
   /** SHA-256 (hex) of a remote file, computed on the server side. */
   remoteHash(remotePath: string): Promise<string>;
   /** Cuts every connection to the server, as a lost network would. */
   cutNetwork(): void | Promise<void>;
+  /**
+   * Runs after each cut while the queue waits, for protocols whose recovery
+   * needs more than automatic retries: SFTP connects again and moves the
+   * jobs to the new connection, as the app does.
+   */
+  afterCut?(): void | Promise<void>;
   /** An empty local folder for the source and downloaded trees. */
   workDir: string;
   /** Total files. Default 500. */
@@ -120,10 +127,12 @@ async function runBatch(
   const h = options.harness;
   const timeoutMs = options.timeoutMs ?? 60_000;
   const started = Date.now();
+  const connectionId =
+    typeof options.connectionId === 'string' ? options.connectionId : options.connectionId();
   h.send({
     type: 'queueAdd',
     batchId,
-    connectionId: options.connectionId,
+    connectionId,
     server: 'acceptance',
     direction,
     sources: [source],
@@ -145,6 +154,7 @@ async function runBatch(
   await h.waitFor(() => movingLarge() || allDone() || !!failed(), timeoutMs, `${direction} start`);
   const cutMidFile = movingLarge();
   await options.cutNetwork();
+  await options.afterCut?.();
   await h.waitFor(
     () => allDone() || !!failed(),
     timeoutMs,
