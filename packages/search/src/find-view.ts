@@ -13,6 +13,9 @@ export const FIND_IN_FILES_VIEW_ID = 'search.findInFiles';
 /** Wait after the last keystroke before a search starts. */
 export const SEARCH_DEBOUNCE_MS = 300;
 
+/** Longest replacement text shown in the confirm dialog, which caps its message at 2000 characters. */
+const MAX_SHOWN_REPLACEMENT = 200;
+
 type SearchEvent =
   | { readonly type: 'result'; readonly payload: EventPayload<'search:result'> }
   | { readonly type: 'done'; readonly payload: EventPayload<'search:done'> };
@@ -25,6 +28,8 @@ interface Run {
 
 interface FileGroup {
   readonly path: string;
+  /** Modified time of the file when it was searched. */
+  readonly mtimeMs: number;
   readonly row: HTMLElement;
   readonly matchRows: HTMLElement[];
   count: number;
@@ -64,6 +69,7 @@ export class FindInFilesView implements SidebarViewInstance {
   private readonly wordButton: HTMLButtonElement;
   private readonly replaceButton: HTMLButtonElement;
   private readonly status: HTMLElement;
+  private readonly problems: HTMLElement;
   private readonly tree: HTMLElement;
   private readonly noFolder: HTMLElement;
   private readonly unsubscribers: (() => void)[] = [];
@@ -74,6 +80,8 @@ export class FindInFilesView implements SidebarViewInstance {
   private matchCount = 0;
   private resultQuery: TextSearchQuery | null = null;
   private notice = '';
+  private searchProblems: string[] = [];
+  private replaceProblems: string[] = [];
   private focusedRow: HTMLElement | null = null;
 
   constructor(
@@ -124,6 +132,11 @@ export class FindInFilesView implements SidebarViewInstance {
       role: 'status',
       'aria-live': 'polite',
     });
+    this.problems = el('ul', {
+      class: 'kd-search-problems',
+      'aria-label': t('problemsLabel'),
+    });
+    this.problems.hidden = true;
     this.tree = el('div', {
       class: 'kd-search-results',
       role: 'tree',
@@ -152,6 +165,7 @@ export class FindInFilesView implements SidebarViewInstance {
       el('div', { class: 'kd-search-label' }, this.excludeInput),
       this.noFolder,
       this.status,
+      this.problems,
       this.tree,
     );
     host.replaceChildren(this.root);
@@ -226,6 +240,8 @@ export class FindInFilesView implements SidebarViewInstance {
   }
 
   private schedule(): void {
+    this.replaceProblems = [];
+    this.renderProblems();
     if (this.timer !== null) window.clearTimeout(this.timer);
     this.updateReplaceButton();
     this.timer = window.setTimeout(() => {
@@ -267,6 +283,8 @@ export class FindInFilesView implements SidebarViewInstance {
     }
     this.cancelRun();
     this.clearResults();
+    this.searchProblems = [];
+    this.renderProblems();
     const query = this.buildQuery();
     if (!query) {
       this.setStatus(this.queryInput.value !== '' ? this.t('noFolderMessage') : '');
@@ -309,13 +327,15 @@ export class FindInFilesView implements SidebarViewInstance {
     }
     if (event.payload.searchId !== run.id) return;
     if (event.type === 'result') {
-      this.addResult(event.payload.path, event.payload.matches);
+      this.addResult(event.payload.path, event.payload.mtimeMs, event.payload.matches);
       this.setStatus(this.t('searching'));
       return;
     }
     this.running = false;
     this.run = null;
-    const { error, truncated } = event.payload;
+    const { error, truncated, skipped, skippedCount } = event.payload;
+    this.searchProblems = this.describeSkipped(skipped, skippedCount);
+    this.renderProblems();
     if (error !== undefined) {
       this.setStatus(this.t('searchFailed', { message: error }), true);
     } else {
@@ -378,7 +398,11 @@ export class FindInFilesView implements SidebarViewInstance {
     return { name, dir: dir === '' ? rootName : `${rootName}/${dir}` };
   }
 
-  private addResult(path: string, matches: EventPayload<'search:result'>['matches']): void {
+  private addResult(
+    path: string,
+    mtimeMs: number,
+    matches: EventPayload<'search:result'>['matches'],
+  ): void {
     const { name, dir } = this.describePath(path);
     const countBadge = el('span', { class: 'kd-search-count' }, String(matches.length));
     const row = el(
@@ -399,7 +423,14 @@ export class FindInFilesView implements SidebarViewInstance {
       el('span', { class: 'kd-search-dir' }, dir),
       countBadge,
     );
-    const group: FileGroup = { path, row, matchRows: [], count: matches.length, expanded: true };
+    const group: FileGroup = {
+      path,
+      mtimeMs,
+      row,
+      matchRows: [],
+      count: matches.length,
+      expanded: true,
+    };
     this.groups.set(path, group);
     this.tree.append(row);
     for (const match of matches) {
@@ -528,19 +559,64 @@ export class FindInFilesView implements SidebarViewInstance {
     if (handled) event.preventDefault();
   }
 
+  private describeSkipped(
+    skipped: readonly { path: string; reason: string }[],
+    total = skipped.length,
+  ): string[] {
+    const lines = skipped.map(({ path, reason }) =>
+      this.t('problemLine', { path: this.describeFull(path), reason: this.t(`skip_${reason}`) }),
+    );
+    if (total > skipped.length) {
+      lines.push(this.t('moreSkipped', { count: total - skipped.length }));
+    }
+    return lines;
+  }
+
+  private describeFull(path: string): string {
+    const { name, dir } = this.describePath(path);
+    return dir === '' ? name : `${dir}/${name}`;
+  }
+
+  private renderProblems(): void {
+    const lines = [...this.replaceProblems, ...this.searchProblems];
+    this.problems.replaceChildren(...lines.map((line) => el('li', {}, line)));
+    this.problems.hidden = lines.length === 0;
+  }
+
+  /** Paths of files that a tab of this window shows with unsaved changes. */
+  private dirtyPaths(): Set<string> {
+    const dirty = new Set<string>();
+    for (const tab of this.services.listTabs()) {
+      const instance = tab.instance;
+      const path = instance?.getPath?.();
+      if (path && instance?.isDirty?.()) dirty.add(path);
+    }
+    return dirty;
+  }
+
   private async replaceAll(): Promise<void> {
     const query = this.resultQuery;
     if (!query || this.running || this.matchCount === 0) return;
-    const paths = [...this.groups.keys()];
+    const dirty = this.dirtyPaths();
+    const unsaved = [...this.groups.values()].filter((group) => dirty.has(group.path));
+    const targets = [...this.groups.values()].filter((group) => !dirty.has(group.path));
+    const matchCount = targets.reduce((sum, group) => sum + group.count, 0);
+    this.replaceProblems = this.describeSkipped(
+      unsaved.map((group) => ({ path: group.path, reason: 'unsaved' })),
+    );
+    this.renderProblems();
+    if (targets.length === 0) return;
+    const replacement = this.replaceInput.value;
     try {
       const { response } = await this.api.invoke('dialog:message', {
         type: 'question',
         message: this.t('replaceConfirm', {
-          results: this.t(this.matchCount === 1 ? 'resultOne' : 'resultMany', {
-            count: this.matchCount,
-          }),
-          files: this.t(paths.length === 1 ? 'fileOne' : 'fileMany', { count: paths.length }),
-          replacement: this.replaceInput.value,
+          results: this.t(matchCount === 1 ? 'resultOne' : 'resultMany', { count: matchCount }),
+          files: this.t(targets.length === 1 ? 'fileOne' : 'fileMany', { count: targets.length }),
+          replacement:
+            replacement.length > MAX_SHOWN_REPLACEMENT
+              ? `${replacement.slice(0, MAX_SHOWN_REPLACEMENT)}...`
+              : replacement,
         }),
         detail: this.t('replaceConfirmDetail'),
         buttons: [this.t('replaceAll'), this.t('cancel')],
@@ -548,16 +624,27 @@ export class FindInFilesView implements SidebarViewInstance {
         cancelId: 1,
       });
       if (response !== 0) return;
-      const { filesChanged, replacements } = await this.api.invoke('search:replace', {
-        query,
-        replacement: this.replaceInput.value,
-        paths,
-      });
+      const { filesChanged, replacements, failed, skipped } = await this.api.invoke(
+        'search:replace',
+        {
+          query,
+          replacement,
+          files: targets.map((group) => ({ path: group.path, mtimeMs: group.mtimeMs })),
+        },
+      );
+      this.replaceProblems = [
+        ...this.replaceProblems,
+        ...this.describeSkipped(skipped),
+        ...failed.map(({ path, message }) =>
+          this.t('problemLine', { path: this.describeFull(path), reason: message }),
+        ),
+      ];
       this.notice = this.t('replaced', {
         results: this.t(replacements === 1 ? 'resultOne' : 'resultMany', { count: replacements }),
         files: this.t(filesChanged === 1 ? 'fileOne' : 'fileMany', { count: filesChanged }),
       });
       this.startNow();
+      this.renderProblems();
     } catch (error) {
       this.showError(error);
     }

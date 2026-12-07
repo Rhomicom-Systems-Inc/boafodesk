@@ -62,6 +62,13 @@ export const textSearchQuerySchema = z.object({
 });
 export type TextSearchQuery = z.infer<typeof textSearchQuerySchema>;
 
+/** Why a file was left out of a search or a replace. */
+export const skippedFileSchema = z.object({
+  path: absPath,
+  reason: z.enum(['timeout', 'changed', 'unsaved', 'notText']),
+});
+export type SkippedFile = z.infer<typeof skippedFileSchema>;
+
 export const textMatchSchema = z.object({
   /** 1-based. */
   line: z.number().int().positive(),
@@ -330,9 +337,16 @@ export const invokeChannels = {
     request: z.object({
       query: textSearchQuerySchema,
       replacement: z.string().max(100000),
-      paths: z.array(absPath).max(100000),
+      /** Files to change, each with the mtime the search saw. Main skips a file that changed since. */
+      files: z.array(z.object({ path: absPath, mtimeMs: z.number() })).max(100000),
     }),
-    response: z.object({ filesChanged: z.number().int(), replacements: z.number().int() }),
+    response: z.object({
+      filesChanged: z.number().int(),
+      replacements: z.number().int(),
+      /** Files that could not be changed, with the reason. */
+      failed: z.array(z.object({ path: absPath, message: z.string() })),
+      skipped: z.array(skippedFileSchema),
+    }),
   },
 
   // ---- Markdown export (packages/editor-md) ----
@@ -403,6 +417,8 @@ export const eventChannels = {
   'search:result': z.object({
     searchId,
     path: absPath,
+    /** Modified time of the file when it was searched. */
+    mtimeMs: z.number(),
     matches: z.array(textMatchSchema),
   }),
   'search:done': z.object({
@@ -411,6 +427,9 @@ export const eventChannels = {
     /** True if the search stopped at the result limit. */
     truncated: z.boolean(),
     error: z.string().optional(),
+    /** Files left out, e.g. when the pattern took too long. At most 100 are listed. */
+    skipped: z.array(skippedFileSchema).max(100),
+    skippedCount: z.number().int().nonnegative(),
   }),
 } as const;
 

@@ -150,3 +150,16 @@
   background: #6b4f00;
   border-radius: 2px;
 }
+
+.kd-search-problems {
+  margin: 0;
+  padding-left: 18px;
+  color: #ffd27a;
+  font-size: 12px;
+  max-height: 20%;
+  overflow: auto;
+}
+
+.kd-search-problems[hidden] {
+  display: none;
+}
