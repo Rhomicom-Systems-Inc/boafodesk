@@ -25,14 +25,17 @@ async function applyTheme(
   id: string,
   api: KentedeskApi,
   report: (message: string) => void,
+  isCurrent: () => boolean,
 ): Promise<void> {
-  let style = doc.getElementById(STYLE_ID);
   if (id === '') {
-    style?.remove();
+    doc.getElementById(STYLE_ID)?.remove();
     return;
   }
   try {
     const { css } = await api.invoke('theme:read', { id });
+    // A newer choice, or the last Markdown tab closing, wins over this late answer.
+    if (!isCurrent()) return;
+    let style = doc.getElementById(STYLE_ID);
     if (!style) {
       style = doc.createElement('style');
       style.id = STYLE_ID;
@@ -40,7 +43,8 @@ async function applyTheme(
     }
     style.textContent = scopeThemeCss(sanitizeThemeCss(css));
   } catch (error) {
-    style?.remove();
+    if (!isCurrent()) return;
+    doc.getElementById(STYLE_ID)?.remove();
     report(error instanceof Error ? error.message : String(error));
   }
 }
@@ -59,13 +63,24 @@ export function useMarkdownTheme(
 ): () => void {
   let host = hosts.get(doc);
   if (!host) {
-    const apply = (value: unknown) =>
-      void applyTheme(doc, typeof value === 'string' ? value : '', api, report);
+    let generation = 0;
+    let stopped = false;
+    const apply = (value: unknown) => {
+      const mine = ++generation;
+      void applyTheme(
+        doc,
+        typeof value === 'string' ? value : '',
+        api,
+        report,
+        () => !stopped && mine === generation,
+      );
+    };
     apply(readSetting(services, themeSetting.key, ''));
     const off = services.settings.onChange(themeSetting.key, apply);
     const created: ThemeHost = {
       users: 0,
       stop: () => {
+        stopped = true;
         off();
         doc.getElementById(STYLE_ID)?.remove();
       },
