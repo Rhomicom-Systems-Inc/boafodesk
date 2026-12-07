@@ -1,0 +1,52 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import {
+  _electron as electron,
+  expect,
+  test as base,
+  type ElectronApplication,
+  type Page,
+} from '@playwright/test';
+
+/** Absolute path of apps/desktop, where the built app lives. */
+export const appDir = resolve(__dirname, '..');
+
+/** WCAG 2.1 level A and AA, the accessibility bar for every screen. */
+export const wcagTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+
+export interface AppFixtures {
+  /** A fresh, empty user-data folder, removed after the test. */
+  userDataDir: string;
+  /** The running app, started on `userDataDir`. */
+  electronApp: ElectronApplication;
+  /** The app's first window, with the renderer loaded. */
+  page: Page;
+}
+
+export const test = base.extend<AppFixtures>({
+  // Playwright requires the first argument of a fixture to be a destructuring pattern.
+  // eslint-disable-next-line no-empty-pattern
+  userDataDir: async ({}, use) => {
+    const dir = await mkdtemp(join(tmpdir(), 'kentedesk-e2e-'));
+    await use(dir);
+    await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  },
+
+  electronApp: async ({ userDataDir }, use) => {
+    const app = await electron.launch({
+      args: ['.', `--user-data-dir=${userDataDir}`],
+      cwd: appDir,
+    });
+    await use(app);
+    await app.close();
+  },
+
+  page: async ({ electronApp }, use) => {
+    const page = await electronApp.firstWindow();
+    await page.waitForLoadState('domcontentloaded');
+    await use(page);
+  },
+});
+
+export { expect };
