@@ -487,6 +487,51 @@ describe('queue: control', () => {
     g.release();
   });
 
+  it('walks a folder again on the new connection when the old one closed mid-walk', async () => {
+    await h.engine.shutdown();
+    // The walk stops at /tree/b and never hears back, as on a connection that died.
+    let stall = true;
+    h = createEngineHarness({
+      openSftp: async () => {
+        const fs = await server.open();
+        const list = fs.list.bind(fs);
+        fs.list = (path) =>
+          stall && path === '/tree/b' ? new Promise(() => undefined) : list(path);
+        return fs;
+      },
+    });
+    h.send({ type: 'configure', maxConnectionsPerServer: 2, retries: 0 });
+    for (const name of ['a/1.bin', 'a/2.bin', 'b/3.bin', 'b/4.bin']) {
+      server.writeFile(`/tree/${name}`, bytes(1000, name.length + name.charCodeAt(2)));
+    }
+    h.send({
+      type: 'queueAdd',
+      batchId: 't',
+      connectionId: SSH,
+      server: 's',
+      direction: 'download',
+      sources: ['/tree'],
+      targetDir: local,
+    });
+    await h.waitFor(() => h.batch('t').length === 2 && h.batch('t').every(settled), 5000);
+    h.engine.connectionClosed(SSH);
+    stall = false;
+    h.send({ type: 'queueRebind', from: SSH, to: 'ssh-2' });
+    await h.waitFor(allSettled('t', 4), 5000);
+    const jobs = h.batch('t');
+    expect(jobs.map((j) => j.state)).toEqual(['done', 'done', 'done', 'done']);
+    expect(new Set(jobs.map((j) => j.localPath)).size).toBe(4);
+    expect(jobs.map((j) => j.connectionId)).toEqual([SSH, SSH, 'ssh-2', 'ssh-2']);
+    for (const name of ['a/1.bin', 'a/2.bin', 'b/3.bin', 'b/4.bin']) {
+      expect(await readFile(join(local, 'tree', name))).toEqual(
+        bytes(1000, name.length + name.charCodeAt(2)),
+      );
+    }
+    // A second rebind finds nothing left to walk or move.
+    h.send({ type: 'queueRebind', from: SSH, to: 'ssh-2' });
+    expect(h.batch('t')).toHaveLength(4);
+  });
+
   it('answers a snapshot with every job', async () => {
     const g = await queueStalled(3);
     h.send({ type: 'queueSnapshot' });

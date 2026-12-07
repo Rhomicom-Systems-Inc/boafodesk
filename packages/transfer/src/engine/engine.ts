@@ -27,6 +27,8 @@ class TransferEngine implements RemoteHostExtension {
   private readonly connections = new Map<string, Connection>();
   /** Every id ever used for FTP, so a late request for an ended one is not taken for SFTP. */
   private readonly ftpIds = new Set<string>();
+  /** SSH connections that closed, so a late use does not open a new session pool for them. */
+  private readonly endedSsh = new Set<string>();
   private readonly prompts = new Map<
     string,
     { connectionId: string; resolve: (accept: boolean) => void }
@@ -140,6 +142,8 @@ class TransferEngine implements RemoteHostExtension {
       console.error('Ignoring a queue rebind from a connection that is still open:', from);
       return;
     }
+    // A connection this engine never saw ending has no jobs to move.
+    if (!this.endedSsh.has(from)) return;
     const connection = this.connection(to);
     if (connection) this.queue.rebind(from, connection.id);
   }
@@ -148,7 +152,7 @@ class TransferEngine implements RemoteHostExtension {
   private connection(id: string): Connection | null {
     const existing = this.connections.get(id);
     if (existing) return existing;
-    if (this.ftpIds.has(id) || this.stopped) return null;
+    if (this.ftpIds.has(id) || this.endedSsh.has(id) || this.stopped) return null;
     const connection = new Connection({
       id,
       kind: 'sftp',
@@ -244,6 +248,7 @@ class TransferEngine implements RemoteHostExtension {
   connectionClosed(connectionId: string): void {
     const connection = this.connections.get(connectionId);
     if (connection?.kind === 'ftp') return;
+    this.endedSsh.add(connectionId);
     this.connections.delete(connectionId);
     this.queue.endConnection(connectionId, 'error');
     if (connection) void connection.close();
