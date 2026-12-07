@@ -157,7 +157,11 @@ afterAll(() => {
   if (target) writeFileSync(target, JSON.stringify(report, null, 2));
 });
 
-describe('Milkdown round-trip corpus', () => {
+// Each test below runs the whole 200-file corpus through an editor, which can take
+// more than the default 5 seconds on a slow CI runner.
+const CORPUS_TIMEOUT_MS = 30_000;
+
+describe('Milkdown round-trip corpus', { timeout: CORPUS_TIMEOUT_MS }, () => {
   it('has 200 files', () => {
     expect(files).toHaveLength(200);
   });
