@@ -1,0 +1,130 @@
+.kd-workbench {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  color: #e6e6e6;
+  background: #1e1f22;
+  font:
+    13px system-ui,
+    sans-serif;
+}
+
+.kd-toolbar {
+  display: flex;
+  gap: 4px;
+  padding: 4px 6px;
+  border-bottom: 1px solid #333;
+}
+
+.kd-toolbar-button,
+.kd-menu-item {
+  font: inherit;
+  color: inherit;
+  background: #2b2d31;
+  border: 1px solid #444;
+  border-radius: 4px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+
+.kd-toolbar-button:hover,
+.kd-menu-item:hover,
+.kd-menu-item:focus {
+  background: #3a3d44;
+}
+
+.kd-dock {
+  flex: 1;
+  min-height: 0;
+}
+
+.kd-panel,
+.kd-tab-host {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.kd-tab-host[data-tab-kind='terminal'] {
+  padding: 4px;
+  box-sizing: border-box;
+  background: #000;
+}
+
+.kd-text-tab {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  resize: none;
+  border: 0;
+  padding: 8px;
+  color: inherit;
+  background: #1e1f22;
+  font:
+    13px ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+}
+
+.kd-tab {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  padding: 0 4px 0 10px;
+  white-space: nowrap;
+}
+
+.kd-tab-dirty {
+  font-size: 10px;
+}
+
+.kd-tab-button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 3px;
+  padding: 0 4px;
+  cursor: pointer;
+}
+
+.kd-tab-button:hover,
+.kd-tab-button:focus-visible {
+  background: #3a3d44;
+}
+
+.kd-menu {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 180px;
+  padding: 4px;
+  background: #25272b;
+  border: 1px solid #444;
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 40%);
+}
+
+.kd-menu-item {
+  text-align: left;
+  border-color: transparent;
+}
+
+.kd-statusbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 8px;
+  font-size: 12px;
+  border-top: 1px solid #333;
+  background: #18191c;
+}
+
+/* The workbench fills the window. */
+body {
+  margin: 0;
+}
