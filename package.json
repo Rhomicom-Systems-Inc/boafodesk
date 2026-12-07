@@ -21,6 +21,10 @@
     "package:mac": "pnpm --filter @kentedesk/desktop package:mac",
     "package:win": "pnpm --filter @kentedesk/desktop package:win",
     "package:linux": "pnpm --filter @kentedesk/desktop package:linux",
+    "installers:mac": "node scripts/build-installers.mjs mac",
+    "installers:win": "node scripts/build-installers.mjs win",
+    "installers:linux": "node scripts/build-installers.mjs linux",
+    "installers:collect": "node scripts/collect-installers.mjs",
     "license-check": "node scripts/license-check.mjs"
   },
   "devDependencies": {

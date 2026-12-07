@@ -16,6 +16,8 @@ node_modules/
 out/
 dist/
 release/
+# Local installers collected by scripts/collect-installers.mjs
+installers/
 coverage/
 test-results/
 playwright-report/

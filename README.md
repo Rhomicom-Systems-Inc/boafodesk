@@ -13,7 +13,7 @@ All tabs come back after a restart.
 
 ## Status
 
-Kentedesk is pre-release. The project is at milestone M0, which builds the foundation. Nothing is ready to install yet.
+Kentedesk is pre-release. The editors (milestone M1) are done, and milestone M2 adds local terminals, SSH, the SFTP sidebar and the secrets vault. Builds are meant for testers: you can build installers yourself (see below).
 
 ## Planned platforms
 
@@ -32,6 +32,26 @@ pnpm test       # run the unit tests
 pnpm lint       # run ESLint
 pnpm typecheck  # run TypeScript checks
 ```
+
+## Building installers
+
+These commands build installers you can open with a double-click and copy them into `installers/v<version>/<os>/` at the top of the repository. The `installers/` folder is in `.gitignore`, so nothing there is committed. Each run also writes `installers/v<version>/SHA256SUMS` with a checksum for every file in that version folder.
+
+```sh
+pnpm installers:mac    # macOS: universal .dmg and .zip (Intel and Apple silicon)
+pnpm installers:win    # Windows: x64 and arm64 setup .exe
+pnpm installers:linux  # Linux: AppImage, .deb and .rpm
+```
+
+| Command            | Builds on                               | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `installers:mac`   | macOS only                              | The app is ad-hoc signed, not notarized. See [docs/install-unsigned.md](docs/install-unsigned.md) for the first launch.                                                                                                                                                                                                                                                                                                                                                   |
+| `installers:win`   | macOS, Windows or Linux                 | Unsigned, so SmartScreen warns on first launch.                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `installers:linux` | Linux, or macOS and Windows with Docker | On Linux it builds directly and needs `rpmbuild` for the .rpm (`sudo apt install rpm` on Debian and Ubuntu). Elsewhere it builds inside a `node` Linux container, because the terminal's native module (node-pty) has no prebuilt Linux binary and must be compiled on Linux. Docker builds the architecture of your machine. Add `x64` or `arm64` to choose: `pnpm installers:linux x64`. A build for the other architecture runs under emulation and takes much longer. |
+
+To copy installers that are already in `apps/desktop/release` without building again, run `pnpm installers:collect`.
+
+The installers are local builds for testing. Official releases are built by the Release workflow in GitHub Actions on each operating system.
 
 ## Releases
 
