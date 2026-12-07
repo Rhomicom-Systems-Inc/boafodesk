@@ -197,10 +197,19 @@ function registerWatching(registry: MainRegistry, requireAllowed: (path: string)
     const win = BrowserWindow.fromId(windowId);
     if (!win) return;
     tracked.add(windowId);
-    win.once('closed', () => {
+    const stop = (): void => {
       tracked.delete(windowId);
       watchers.unwatchWindow(windowId);
+    };
+    // A new page or a crashed renderer has none of the old page's documents,
+    // so its watches would never be released. The new page watches again.
+    const { webContents } = win;
+    webContents.on('did-start-navigation', (details) => {
+      if (details.isMainFrame && !details.isSameDocument) watchers.unwatchWindow(windowId);
     });
+    webContents.on('render-process-gone', () => watchers.unwatchWindow(windowId));
+    webContents.once('destroyed', stop);
+    win.once('closed', stop);
   };
 
   registry.handle('file:watch', (request: InvokeRequest<'file:watch'>, sender) => {
