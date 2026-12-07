@@ -25,6 +25,16 @@ export const sshStrings: TranslationResources = {
   noticeError: 'Connection failed: {{message}}',
   noticeMismatch: 'Host key for {{hop}} changed. Connection refused',
 
+  // Connections without a shell (the transfer tab)
+  connectFailed: 'Could not connect: {{message}}',
+  connectClosed: 'The connection closed before it was ready.',
+  connectCancelled: 'Connecting was cancelled.',
+  connectAborted: 'Connecting was stopped.',
+  connectHostKeyChanged:
+    'The host key of {{hop}} has changed ({{file}}, line {{line}}). The connection was refused.',
+  connectHostKeyRevoked:
+    'The host key of {{hop}} is revoked ({{file}}, line {{line}}). The connection was refused.',
+
   // Placeholder
   placeholderTitle: 'Session not connected',
   placeholderDetached: 'This session is no longer running. Reconnect to start a new one.',

@@ -296,3 +296,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* The prompt panel connectSshWithoutShell places in another package's view. */
+.kd-ssh.kd-ssh-connect {
+  height: auto;
+  min-height: 0;
+  align-items: center;
+  padding: 16px;
+  background: transparent;
+}

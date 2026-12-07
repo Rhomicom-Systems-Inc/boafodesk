@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import {
   eventChannels,
   invokeChannels,
+  type CreateRemoteHostExtension,
   type EventChannel,
   type EventPayload,
   type InvokeChannel,
@@ -14,7 +15,7 @@ import {
   type PathAccess,
   type SecretStore,
 } from '@kentedesk/contracts';
-import { hostEventSchema, hostRequestSchema } from '../../host/protocol';
+import { hostEventSchema, hostRequestSchema, type HostRequest } from '../../host/protocol';
 import { RemoteHostService } from '../../host/service';
 import type { ConnectionManager } from '../connection-manager';
 import type { SshParser } from '../parser';
@@ -23,8 +24,10 @@ import { knownHostsParser } from './parser';
 
 export class MemorySecretStore implements SecretStore {
   readonly values = new Map<string, string>();
+  /** False acts like a locked vault. */
+  unlocked = true;
   available(): boolean {
-    return true;
+    return this.unlocked;
   }
   async get(key: string): Promise<string | null> {
     return this.values.get(key) ?? null;
@@ -55,6 +58,8 @@ interface SentEvent {
 type Waiter = { match(event: SentEvent): boolean; resolve(event: SentEvent): void };
 
 export interface HarnessOptions {
+  /** Runs beside the connections in remote-host, as the transfer engine does. */
+  extension?: CreateRemoteHostExtension;
   /** Local paths uploads may read. Default: everything. */
   allowed?: (path: string) => boolean;
   /** Folder the download dialog "picks". Null acts as cancel. */
@@ -83,6 +88,11 @@ export class Harness {
   private readonly closeListeners: ((windowId: number) => void)[] = [];
   private readonly waiters = new Set<Waiter>();
   private service: RemoteHostService | null = null;
+  private crashHost: (() => void) | null = null;
+  /** Services this module provided with registry.provide. */
+  readonly provided: Partial<MainServices> = {};
+  /** Requests main posted to remote-host, after schema parsing. */
+  readonly posted: HostRequest[] = [];
 
   constructor(options: HarnessOptions = {}) {
     const services: Partial<MainServices> = {
@@ -112,7 +122,9 @@ export class Harness {
       onShutdown: (listener) => {
         this.shutdown.push(listener);
       },
-      provide: () => undefined,
+      provide: (name, service) => {
+        this.provided[name] = service;
+      },
       service: (name) => {
         const found = services[name];
         if (!found) throw new Error(`No module provides the service: ${name}`);
@@ -133,16 +145,21 @@ export class Harness {
       sharedKnownHosts: [join(this.home, '.ssh', 'known_hosts')],
       platform: process.platform,
       env: {},
-      startHost: (onEvent) => {
+      startHost: (onEvent, onCrash) => {
         const service = new RemoteHostService((event) => {
           // Copy through the schema, as the process boundary would.
           const parsed = hostEventSchema.parse(event);
           setImmediate(() => onEvent(parsed));
-        });
+        }, options.extension);
         this.service = service;
+        this.crashHost = () => {
+          void service.shutdown();
+          onCrash();
+        };
         return {
           post: (request) => {
             const parsed = hostRequestSchema.parse(request);
+            this.posted.push(parsed);
             if (parsed.type === 'shutdown') service.shutdown();
             else service.handle(parsed);
           },
@@ -197,6 +214,11 @@ export class Harness {
 
   closeWindow(windowId: number): void {
     for (const listener of this.closeListeners) listener(windowId);
+  }
+
+  /** Acts as if remote-host died: main is told, and its connections end. */
+  crash(): void {
+    this.crashHost?.();
   }
 
   get hostConnections(): number {
