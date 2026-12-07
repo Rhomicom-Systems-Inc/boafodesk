@@ -2,6 +2,8 @@ import type { DocumentState, EventPayload, KentedeskApi } from '@kentedesk/contr
 
 /** How long typing must pause before unsaved text goes to main (hot exit backup). */
 export const BUFFER_SYNC_DELAY_MS = 150;
+/** Main refuses buffer:set above this many characters, so larger text is not backed up. */
+export const BUFFER_MAX_CHARS = 64 * 1024 * 1024;
 
 export type ExternalChange = EventPayload<'file:changed'>;
 
@@ -111,6 +113,7 @@ export class TextDocument {
     clearTimeout(this.timer);
     this.timer = null;
     const text = this.getText?.() ?? '';
+    if (text.length > BUFFER_MAX_CHARS) return;
     this.api
       .invoke('buffer:set', { bufferId: this.stateValue.bufferId, text, dirty: this.dirty })
       .catch((error: unknown) => console.error('Could not back up unsaved text:', error));
