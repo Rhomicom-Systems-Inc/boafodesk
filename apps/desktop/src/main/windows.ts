@@ -39,8 +39,10 @@ export class WindowManager {
     this.windows.set(id, win);
     win.on('closed', () => this.windows.delete(id));
     win.once('ready-to-show', () => {
-      if (options.maximized) win.maximize();
       win.show();
+      // The first show() can center a window on macOS, so put it back where it was saved.
+      if (bounds) win.setBounds(bounds);
+      if (options.maximized) win.maximize();
       if (options.fullScreen) win.setFullScreen(true);
     });
     for (const listener of this.createdListeners) listener(win);
