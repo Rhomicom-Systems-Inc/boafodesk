@@ -58,6 +58,10 @@ interface JobRecord {
   blocked?: string;
   source?: SourceSnapshot;
   autoRetries: number;
+  /** True while the job is in error because its SSH connection closed, so a rebind may move it. */
+  lost?: boolean;
+  /** A rebind arrived while the job was still stopping: move it to this connection once it stops. */
+  moveTo?: string;
   /** True while the id sits in its connection's FIFO. */
   enqueued: boolean;
   controller?: AbortController;
@@ -65,6 +69,21 @@ interface JobRecord {
   timer?: ReturnType<typeof setTimeout>;
   /** Progress samples while running, for the rate. */
   samples?: Array<[time: number, bytes: number]>;
+}
+
+/** A queue:add request whose sources are being walked. */
+interface Expansion {
+  readonly batchId: string;
+  /** The connection the walk runs on, or ran on when the connection was lost. */
+  connectionId: string;
+  readonly server: string;
+  readonly direction: TransferDirection;
+  readonly sources: readonly string[];
+  readonly targetDir: string;
+}
+
+function fileKey(localPath: string, remotePath: string): string {
+  return `${localPath}\0${remotePath}`;
 }
 
 export interface QueueDeps {
@@ -92,6 +111,8 @@ export class Queue {
   private lastFlush = 0;
   private nextId = 0;
   private readonly lifetime = new AbortController();
+  /** Walks of queue:add requests that are running, or were cut short by a lost connection. */
+  private readonly expansions = new Set<Expansion>();
 
   constructor(private readonly deps: QueueDeps) {}
 
@@ -104,19 +125,44 @@ export class Queue {
     sources: readonly string[],
     targetDir: string,
   ): Promise<void> {
+    const expansion: Expansion = {
+      batchId,
+      connectionId: connection.id,
+      server,
+      direction,
+      sources,
+      targetDir,
+    };
+    this.expansions.add(expansion);
+    return this.expand(expansion, connection, null);
+  }
+
+  /**
+   * Walks an expansion's sources on a connection. When the connection closes
+   * mid-walk the expansion is kept, so a rebind can walk again on the new
+   * connection. `existing` then holds the files that already have a job.
+   * The cut walk may still be waiting on the old connection then. It adds
+   * nothing more, since its connection is closed.
+   */
+  private async expand(
+    expansion: Expansion,
+    connection: Connection,
+    existing: Set<string> | null,
+  ): Promise<void> {
     const signal = AbortSignal.any([this.lifetime.signal, connection.signal]);
     const sink = (file: FoundFile): void => {
       // Expansion may find one more file while the connection is closing.
       if (signal.aborted) return;
+      if (existing?.has(fileKey(file.localPath, file.remotePath))) return;
       this.nextId += 1;
-      const jobId = `${batchId}:${this.nextId}`;
+      const jobId = `${expansion.batchId}:${this.nextId}`;
       const record: JobRecord = {
         job: {
           jobId,
-          batchId,
+          batchId: expansion.batchId,
           connectionId: connection.id,
-          server,
-          direction,
+          server: expansion.server,
+          direction: expansion.direction,
           localPath: file.localPath,
           remotePath: file.remotePath,
           bytesTotal: file.size,
@@ -134,10 +180,31 @@ export class Queue {
       this.touch(record);
       this.schedule();
     };
-    const expand = direction === 'upload' ? expandUpload : expandDownload;
-    return expand(connection, sources, targetDir, sink, signal).catch((error: unknown) => {
+    const walk = expansion.direction === 'upload' ? expandUpload : expandDownload;
+    try {
+      await walk(connection, expansion.sources, expansion.targetDir, sink, signal);
+    } catch (error) {
       console.error('Expanding a transfer request failed:', error);
-    });
+    }
+    // A rebind already started a new walk on another connection.
+    if (expansion.connectionId !== connection.id) return;
+    // Kept only when the connection closed mid-walk.
+    if (this.lifetime.signal.aborted || !connection.signal.aborted) {
+      this.expansions.delete(expansion);
+    }
+  }
+
+  /** Walks an interrupted expansion again on another connection, skipping files that have a job. */
+  private resumeExpansion(expansion: Expansion, to: string): void {
+    const connection = this.deps.connection(to);
+    if (!connection) return;
+    const existing = new Set<string>();
+    for (const record of this.jobs.values()) {
+      if (record.job.batchId !== expansion.batchId) continue;
+      existing.add(fileKey(record.job.localPath, record.job.remotePath));
+    }
+    expansion.connectionId = to;
+    void this.expand(expansion, connection, existing);
   }
 
   control(action: QueueAction, jobIds?: readonly string[]): void {
@@ -190,9 +257,17 @@ export class Queue {
 
   /**
    * Ends every job of a connection that is not finished: `cancelled` when
-   * the user disconnected, `error` when the connection was lost.
+   * the user disconnected, `error` when the connection was lost. A lost
+   * connection leaves paused jobs paused, so they stay paused if a rebind
+   * moves them to a new connection.
    */
   endConnection(connectionId: string, state: 'error' | 'cancelled'): void {
+    // A walk cut short by the user is not resumed.
+    if (state === 'cancelled') {
+      for (const expansion of this.expansions) {
+        if (expansion.connectionId === connectionId) this.expansions.delete(expansion);
+      }
+    }
     for (const record of this.jobs.values()) {
       if (record.job.connectionId !== connectionId) continue;
       const current = record.job.state;
@@ -201,10 +276,51 @@ export class Queue {
           reason: 'closed',
           message: state === 'error' ? CONNECTION_CLOSED : undefined,
         });
-      } else if (current === 'queued' || current === 'paused') {
+      } else if (current === 'queued' || (current === 'paused' && state === 'cancelled')) {
         this.settle(record, state, state === 'error' ? CONNECTION_CLOSED : undefined);
+        if (state === 'error') record.lost = true;
       }
     }
+  }
+
+  /**
+   * Moves the unfinished jobs of a connection that ended to another one:
+   * queued and paused jobs, and jobs in error because the connection closed.
+   * Jobs in error go back to the queue with a fresh set of automatic
+   * retries, and resume where they stopped. A job still stopping moves once
+   * it has stopped, so it never runs on both connections. Done, cancelled
+   * and otherwise failed jobs stay. A walk of a queue:add request that the
+   * closed connection cut short runs again on the new one, for the files
+   * that have no job yet. Moving twice, or from an unknown connection,
+   * changes nothing.
+   */
+  rebind(from: string, to: string): void {
+    if (from === to) return;
+    for (const expansion of this.expansions) {
+      if (expansion.connectionId === from) this.resumeExpansion(expansion, to);
+    }
+    // The old connection's FIFO goes. Every job that waited in it moves or is no longer queued.
+    this.waiting.delete(from);
+    for (const record of this.jobs.values()) {
+      if (record.job.connectionId !== from) continue;
+      record.enqueued = false;
+      if (record.job.state === 'running') record.moveTo = to;
+      else this.move(record, to);
+    }
+    this.schedule();
+  }
+
+  private move(record: JobRecord, to: string): void {
+    const state = record.job.state;
+    if (state === 'done' || state === 'cancelled') return;
+    if (state === 'error' && !record.lost) return;
+    if (record.timer) clearTimeout(record.timer);
+    record.timer = undefined;
+    record.job.connectionId = to;
+    record.autoRetries = 0;
+    record.lost = undefined;
+    if (state === 'paused') this.touch(record);
+    else this.requeue(record);
   }
 
   /** Stops everything and sends nothing more. */
@@ -232,6 +348,7 @@ export class Queue {
   }
 
   private requeue(record: JobRecord): void {
+    record.lost = undefined;
     record.job.state = 'queued';
     record.job.error = undefined;
     record.job.rate = 0;
@@ -335,6 +452,9 @@ export class Queue {
     }
     if (this.lifetime.signal.aborted) return;
     this.finish(record, failure);
+    const moveTo = record.moveTo;
+    record.moveTo = undefined;
+    if (moveTo !== undefined) this.move(record, moveTo);
     this.schedule();
   }
 
@@ -349,6 +469,7 @@ export class Queue {
       else {
         job.state = stop.message ? 'error' : 'cancelled';
         if (stop.message) job.error = stop.message;
+        record.lost = stop.message === CONNECTION_CLOSED;
       }
     } else if (failure === null) {
       job.state = 'done';
@@ -368,6 +489,8 @@ export class Queue {
         }, retryDelay(record.autoRetries));
       } else {
         job.state = 'error';
+        // E.g. a retry the user started before reconnecting.
+        record.lost = message === CONNECTION_CLOSED;
       }
     }
     this.touch(record);

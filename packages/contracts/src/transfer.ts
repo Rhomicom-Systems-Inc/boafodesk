@@ -258,6 +258,14 @@ export interface RemoteHostAccess {
   sshConnectionLabel(connectionId: string): string | null;
   /** Called after an SSH connection ends, for any reason. */
   onSshConnectionClosed(listener: (connectionId: string) => void): () => void;
+  /**
+   * True when `closedId` is an SSH connection that has ended and `liveId` is
+   * a live, authenticated one to the same target: same host, port, user name
+   * and verified host key. `windowId` must have owned `closedId` when it
+   * ended and must own `liveId` now. Main checks this before moving queued
+   * transfers from one connection to the other.
+   */
+  sameSshTarget(closedId: string, liveId: string, windowId: number): boolean;
 }
 
 /** Saved SSH profiles, provided by packages/ssh as MainServices.sshProfiles (used by importers). */

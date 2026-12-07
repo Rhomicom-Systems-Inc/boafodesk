@@ -800,6 +800,16 @@ export const invokeChannels = {
     }),
     response: z.void(),
   },
+  /**
+   * Moves the unfinished jobs of an SFTP connection that ended to a new
+   * connection to the same server, where they resume. Main allows it only
+   * when `to` is live and has the same host, port, user name and host key as
+   * `from`. rebound is false when main refused.
+   */
+  'transfer:queue:rebind': {
+    request: z.object({ from: connectionIdSchema, to: connectionIdSchema }),
+    response: z.object({ rebound: z.boolean() }),
+  },
 
   // Remote file editing.
 

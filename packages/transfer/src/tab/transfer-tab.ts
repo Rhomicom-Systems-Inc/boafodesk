@@ -24,6 +24,9 @@ import '../transfer.css';
 
 export const TRANSFER_KIND_ID = 'transfer';
 
+/** How long to wait after a transfer finishes before listing its folder again. */
+const QUEUE_REFRESH_MS = 500;
+
 export interface TransferTabDeps {
   readonly connectSsh: ConnectSshWithoutShell;
   readonly api?: () => KentedeskApi;
@@ -204,17 +207,25 @@ class TransferTab implements TabInstance<TransferTabState> {
 
   private connect(target: TransferTarget, remoteDir?: string): void {
     const { localDir } = this.state;
+    // The connection this tab had before, whose unfinished transfers a new SFTP connection may take over.
+    const previous =
+      target.protocol === 'sftp' && this.state.target?.protocol === 'sftp'
+        ? this.state.connectionId
+        : undefined;
     this.state = {
       target,
       ...(localDir !== undefined ? { localDir } : {}),
       ...(remoteDir !== undefined ? { remoteDir } : {}),
     };
     this.context.stateChanged();
-    if (target.protocol === 'sftp') this.connectSftp(target);
+    if (target.protocol === 'sftp') this.connectSftp(target, previous);
     else void this.connectFtp(target);
   }
 
-  private connectSftp(target: Extract<TransferTarget, { protocol: 'sftp' }>): void {
+  private connectSftp(
+    target: Extract<TransferTarget, { protocol: 'sftp' }>,
+    previous: string | undefined,
+  ): void {
     const { status, promptHost } = this.connectingView(this.targetLabel(target));
     const abort = new AbortController();
     this.abort = abort;
@@ -236,6 +247,12 @@ class TransferTab implements TabInstance<TransferTabState> {
         }
         this.update({ connectionId });
         this.connected(connectionId, title);
+        // Main moves the old connection's queued transfers here only if it is the same server.
+        if (previous !== undefined && previous !== connectionId) {
+          this.api
+            .invoke('transfer:queue:rebind', { from: previous, to: connectionId })
+            .catch((error: unknown) => this.remotePane?.showError(error));
+        }
       },
       (error: unknown) => {
         if (this.disposed || abort.signal.aborted) return;
@@ -485,6 +502,7 @@ class TransferTab implements TabInstance<TransferTabState> {
     });
     this.localPane = local;
     this.remotePane = remote;
+    this.followQueue(connectionId, local, remote);
 
     const upload = button(t('upload'), () => enqueue('upload', local.selectedPaths()));
     const choose = button(t('chooseFolder'), () => void this.chooseLocal());
@@ -521,6 +539,45 @@ class TransferTab implements TabInstance<TransferTabState> {
     void queue.load();
     void this.openRemoteStart(connectionId, remote);
     void this.openLocalStart(local);
+  }
+
+  /**
+   * Lists a pane's folder again after transfers into it finish, so new files
+   * show without pressing Refresh. Finishes are grouped, so a batch of small
+   * files causes one listing, not one per file.
+   */
+  private followQueue(connectionId: string, local: FilePane, remote: FilePane): void {
+    const done = new Set<string>();
+    const stale = { local: false, remote: false };
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const relist = async (pane: FilePane): Promise<void> => {
+      const hadFocus = pane.element.contains(document.activeElement);
+      if ((await pane.refresh()) && hadFocus) pane.focus();
+    };
+    const flush = (): void => {
+      timer = null;
+      if (this.disposed || this.localPane !== local) return;
+      if (stale.local) void relist(local);
+      if (stale.remote) void relist(remote);
+      stale.local = false;
+      stale.remote = false;
+    };
+    const unsubscribe = this.api.on('transfer:queue', (change) => {
+      for (const job of change.jobs) {
+        if (job.connectionId !== connectionId || job.state !== 'done' || done.has(job.jobId)) {
+          continue;
+        }
+        done.add(job.jobId);
+        if (job.direction === 'upload') stale.remote = true;
+        else stale.local = true;
+        timer ??= setTimeout(flush, QUEUE_REFRESH_MS);
+      }
+      for (const jobId of change.removed) done.delete(jobId);
+    });
+    this.cleanup.push(() => {
+      unsubscribe();
+      if (timer !== null) clearTimeout(timer);
+    });
   }
 
   private async openRemoteStart(connectionId: string, remote: FilePane): Promise<void> {

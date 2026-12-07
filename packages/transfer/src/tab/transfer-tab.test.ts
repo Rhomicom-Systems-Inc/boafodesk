@@ -5,6 +5,7 @@ import {
   type ConnectSshWithoutShell,
   type TabContext,
   type TabInstance,
+  type TransferJob,
   type WorkbenchServices,
 } from '@kentedesk/contracts';
 import { newTransferTabCommand } from './commands';
@@ -171,6 +172,55 @@ describe('transfer tab', () => {
     ]);
   });
 
+  it('lists a folder again once transfers into it finish', async () => {
+    const fixture = setup({ projects: ['/home/me/project'] });
+    fixture.render({ target: { protocol: 'sftp', target: { profileId: 'p1' } } });
+    await flush();
+    const before = {
+      remote: fixture.api.requests('transfer:fs:list').length,
+      local: fixture.api.requests('transfer:local:list').length,
+    };
+    const job = (jobId: string, extra: Partial<TransferJob>): TransferJob => ({
+      jobId,
+      batchId: 'b1',
+      connectionId: 'ssh1',
+      server: 'alice@example.com:22',
+      direction: 'upload',
+      localPath: `/home/me/project/${jobId}`,
+      remotePath: `/home/alice/${jobId}`,
+      bytesTotal: 10,
+      bytesDone: 10,
+      rate: 0,
+      state: 'done',
+      attempts: 1,
+      ...extra,
+    });
+    // Two uploads finish, plus jobs that must not cause a listing.
+    fixture.api.emit('transfer:queue', {
+      jobs: [
+        job('a', {}),
+        job('b', {}),
+        job('c', { state: 'running' }),
+        job('d', { connectionId: 'other' }),
+      ],
+      removed: [],
+    });
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await flush();
+    expect(fixture.api.requests('transfer:fs:list').length).toBe(before.remote + 1);
+    expect(fixture.api.requests('transfer:local:list').length).toBe(before.local);
+
+    // A job already seen as done does not cause another listing. A download does, locally.
+    fixture.api.emit('transfer:queue', {
+      jobs: [job('a', {}), job('e', { direction: 'download' })],
+      removed: [],
+    });
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await flush();
+    expect(fixture.api.requests('transfer:fs:list').length).toBe(before.remote + 1);
+    expect(fixture.api.requests('transfer:local:list').length).toBe(before.local + 1);
+  });
+
   it('asks for a local folder when neither the saved one nor a project can be listed', async () => {
     const fixture = setup();
     fixture.api.handle('ssh:attach', () => ({
@@ -214,6 +264,30 @@ describe('transfer tab', () => {
     await flush();
     expect(fixture.api.requests('ftp:connect')).toHaveLength(1);
     expect(tab.serialize().connectionId).toBe('f2');
+  });
+
+  it("moves the old SFTP connection's transfers after Reconnect", async () => {
+    const fixture = setup();
+    fixture.api.handle('ssh:attach', () => null);
+    fixture.api.handle('transfer:queue:rebind', () => ({ rebound: true }));
+    const tab = fixture.render({
+      target: { protocol: 'sftp', target: { profileId: 'p1' } },
+      connectionId: 'ssh-old',
+    });
+    await flush();
+    buttonNamed(fixture.host, 'reconnect').click();
+    await flush();
+    expect(tab.serialize().connectionId).toBe('ssh1');
+    expect(fixture.api.requests('transfer:queue:rebind')).toEqual([
+      { from: 'ssh-old', to: 'ssh1' },
+    ]);
+  });
+
+  it('does not ask to move transfers for a first SFTP connection', async () => {
+    const fixture = setup();
+    fixture.render({ target: { protocol: 'sftp', target: { profileId: 'p1' } } });
+    await flush();
+    expect(fixture.api.requests('transfer:queue:rebind')).toEqual([]);
   });
 
   it('attaches to a live FTP connection and shows its pending prompt', async () => {

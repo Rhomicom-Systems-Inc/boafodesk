@@ -231,6 +231,27 @@ describe('transfer:queue:*', () => {
     ]);
   });
 
+  it('rebinds jobs only to a live connection main matched to the ended one', async () => {
+    harness = new Harness();
+    harness.engine.sameTargets.add('ssh-old>ssh-new@1');
+    expect(
+      await harness.invoke('transfer:queue:rebind', { from: 'ssh-old', to: 'ssh-new' }),
+    ).toEqual({ rebound: true });
+    expect(
+      await harness.invoke('transfer:queue:rebind', { from: 'ssh-old', to: 'ssh-other' }),
+    ).toEqual({ rebound: false });
+    expect(
+      await harness.invoke('transfer:queue:rebind', { from: 'ssh-new', to: 'ssh-old' }),
+    ).toEqual({ rebound: false });
+    // Main passes the asking window, so another window gets no match.
+    expect(
+      await harness.invoke('transfer:queue:rebind', { from: 'ssh-old', to: 'ssh-new' }, 2),
+    ).toEqual({ rebound: false });
+    expect(harness.engine.ofType('queueRebind')).toEqual([
+      { type: 'queueRebind', from: 'ssh-old', to: 'ssh-new' },
+    ]);
+  });
+
   it('keeps jobs of a crashed process as failed until they are removed', async () => {
     harness = new Harness();
     harness.engine.emit({

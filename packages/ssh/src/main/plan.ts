@@ -15,6 +15,7 @@ export interface HopInfo {
   readonly label: string;
   readonly host: string;
   readonly port: number;
+  readonly username: string;
   /** The profile whose secrets this hop uses, if any. */
   readonly profileId: string | undefined;
   /** Extra known_hosts files from UserKnownHostsFile in the config. */
@@ -163,6 +164,7 @@ export class PlanBuilder {
         label,
         host: source.host,
         port: source.port,
+        username,
         profileId: source.profileId,
         knownHostsFiles: source.knownHostsFiles,
       },

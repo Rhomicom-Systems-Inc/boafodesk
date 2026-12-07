@@ -83,9 +83,14 @@ export function createTestCertificate(options: TestCertificateOptions = {}): Tes
     return ip ? tlv(0x87, ip) : tlv(0x82, Buffer.from(entry, 'ascii'));
   });
   const subjectAltName = sequence(oid('2.5.29.17'), tlv(0x04, sequence(...altNames)));
+  // DER integers must be minimal: a leading zero byte followed by a byte below
+  // 0x80 is refused as padding. Setting the top byte to 0x40..0x7f avoids both
+  // that and a negative serial.
+  const serial = randomBytes(12);
+  serial[0] = ((serial[0] ?? 0) & 0x3f) | 0x40;
   const tbs = sequence(
     tlv(0xa0, integer(Buffer.from([2]))),
-    integer(randomBytes(12)),
+    integer(serial),
     ecdsaWithSha256,
     subject,
     sequence(utcTime(notBefore), utcTime(notAfter)),

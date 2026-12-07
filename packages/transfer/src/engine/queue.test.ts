@@ -8,7 +8,7 @@ import { createEngineHarness, type EngineHarness } from './test-support/harness'
 import { removeTree } from './test-support/ftp-server';
 import { MemoryServer, type ChunkInfo } from './test-support/memory-fs';
 import { QUEUE_EVENT_INTERVAL_MS, retryDelay } from './queue';
-import { PART_SUFFIX } from './transfer';
+import { PART_SUFFIX, UPLOAD_RESUME_MARGIN } from './transfer';
 import { isSafeName } from './safe-name';
 
 const SSH = 'ssh-1';
@@ -256,11 +256,11 @@ describe('queue: uploads', () => {
     expect(server.nodes.has('/up/src/linked-dir')).toBe(false);
   });
 
-  it('resumes from the remote size when the local file is unchanged, else restarts', async () => {
+  it('resumes a margin below the remote size when the local file is unchanged, else restarts', async () => {
     const file = join(local, 'big.bin');
-    await writeFile(file, bytes(600_000));
+    await writeFile(file, bytes(1_600_000));
     server.mkdirp('/up');
-    const g = gate((info) => info.op === 'write' && info.position >= 64 * 1024);
+    const g = gate((info) => info.op === 'write' && info.position >= 1_200_000);
     const add = (batchId: string): void =>
       h.send({
         type: 'queueAdd',
@@ -277,12 +277,12 @@ describe('queue: uploads', () => {
     g.release();
     await h.waitFor(() => job('b1').state === 'paused', 5000);
     const partial = server.readFile('/up/big.bin')?.length ?? 0;
-    expect(partial).toBeGreaterThan(0);
+    expect(partial).toBeGreaterThan(UPLOAD_RESUME_MARGIN);
     server.beforeChunk = null;
     h.send({ type: 'queueControl', action: 'resume' });
     await h.waitFor(() => job('b1').state === 'done', 5000);
-    expect(server.writes.map((w) => w.offset)).toEqual([0, partial]);
-    expect(server.readFile('/up/big.bin')?.equals(bytes(600_000))).toBe(true);
+    expect(server.writes.map((w) => w.offset)).toEqual([0, partial - UPLOAD_RESUME_MARGIN]);
+    expect(server.readFile('/up/big.bin')?.equals(bytes(1_600_000))).toBe(true);
 
     // A changed local file starts over.
     const g2 = gate((info) => info.op === 'write' && info.position >= 64 * 1024);
@@ -411,6 +411,125 @@ describe('queue: control', () => {
       ['error', 'Connection closed'],
       ['error', 'Connection closed'],
     ]);
+  });
+
+  it('keeps paused jobs paused when the SSH connection closes', async () => {
+    const g = await queueStalled(3);
+    const paused = job('b1', 2).jobId;
+    h.send({ type: 'queueControl', action: 'pause', jobIds: [paused] });
+    h.engine.connectionClosed(SSH);
+    g.release();
+    await h.waitFor(() => [0, 1].every((i) => job('b1', i).state === 'error'), 5000);
+    expect(h.jobs.get(paused)?.state).toBe('paused');
+  });
+
+  it('moves unfinished jobs of a closed SSH connection to a new one, where they resume', async () => {
+    server.writeFile('/done.bin', bytes(10));
+    h.send({
+      type: 'queueAdd',
+      batchId: 'b0',
+      connectionId: SSH,
+      server: 's',
+      direction: 'download',
+      sources: ['/done.bin'],
+      targetDir: local,
+    });
+    await h.waitFor(() => h.batch('b0')[0]?.state === 'done', 5000);
+    const g = await queueStalled(5);
+    const ids = h.batch('b1').map((j) => j.jobId);
+    const id = (i: number): string => ids[i] as string;
+    h.send({ type: 'queueControl', action: 'cancel', jobIds: [id(3)] });
+    h.send({ type: 'queueControl', action: 'pause', jobIds: [id(4)] });
+    h.engine.connectionClosed(SSH);
+    // The file of job 1 changes while the connection is down, so it starts again from zero.
+    server.writeFile('/f/1.bin', bytes(40_000, 77), 5_000);
+    // Jobs 0 and 1 are still stopping: they move once they have stopped.
+    h.send({ type: 'queueRebind', from: SSH, to: 'ssh-2' });
+    server.beforeChunk = null;
+    g.release();
+    await h.waitFor(() => [0, 1, 2].every((i) => h.jobs.get(id(i))?.state === 'done'), 5000);
+    expect([0, 1, 2].map((i) => h.jobs.get(id(i))?.connectionId)).toEqual([
+      'ssh-2',
+      'ssh-2',
+      'ssh-2',
+    ]);
+    expect(h.jobs.get(id(0))?.attempts).toBe(2);
+    expect(server.reads.filter((r) => r.path === '/f/0.bin').map((r) => r.offset)).toEqual([
+      0,
+      16 * 1024,
+    ]);
+    expect(server.reads.filter((r) => r.path === '/f/1.bin').map((r) => r.offset)).toEqual([0, 0]);
+    expect((await readFile(join(local, 'f', '1.bin'))).equals(bytes(40_000, 77))).toBe(true);
+    expect(h.jobs.get(id(3))).toMatchObject({ state: 'cancelled', connectionId: SSH });
+    expect(h.jobs.get(id(4))).toMatchObject({ state: 'paused', connectionId: 'ssh-2' });
+    expect(job('b0')).toMatchObject({ state: 'done', connectionId: SSH });
+
+    // Again, or from a connection the queue does not know: nothing changes.
+    const reads = server.reads.length;
+    h.send({ type: 'queueRebind', from: SSH, to: 'ssh-2' });
+    h.send({ type: 'queueRebind', from: 'ssh-unknown', to: 'ssh-2' });
+    await new Promise((resolve) => setTimeout(resolve, QUEUE_EVENT_INTERVAL_MS * 2));
+    expect(server.reads.length).toBe(reads);
+    expect(h.jobs.get(id(3))).toMatchObject({ state: 'cancelled', connectionId: SSH });
+    expect(h.jobs.get(id(4))?.state).toBe('paused');
+
+    h.send({ type: 'queueControl', action: 'resume', jobIds: [id(4)] });
+    await h.waitFor(() => h.jobs.get(id(4))?.state === 'done', 5000);
+  });
+
+  it('refuses a rebind from a connection that is still open', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const g = await queueStalled(3);
+    h.send({ type: 'queueRebind', from: SSH, to: 'ssh-2' });
+    expect(h.batch('b1').map((j) => j.connectionId)).toEqual([SSH, SSH, SSH]);
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+    g.release();
+  });
+
+  it('walks a folder again on the new connection when the old one closed mid-walk', async () => {
+    await h.engine.shutdown();
+    // The walk stops at /tree/b and never hears back, as on a connection that died.
+    let stall = true;
+    h = createEngineHarness({
+      openSftp: async () => {
+        const fs = await server.open();
+        const list = fs.list.bind(fs);
+        fs.list = (path) =>
+          stall && path === '/tree/b' ? new Promise(() => undefined) : list(path);
+        return fs;
+      },
+    });
+    h.send({ type: 'configure', maxConnectionsPerServer: 2, retries: 0 });
+    for (const name of ['a/1.bin', 'a/2.bin', 'b/3.bin', 'b/4.bin']) {
+      server.writeFile(`/tree/${name}`, bytes(1000, name.length + name.charCodeAt(2)));
+    }
+    h.send({
+      type: 'queueAdd',
+      batchId: 't',
+      connectionId: SSH,
+      server: 's',
+      direction: 'download',
+      sources: ['/tree'],
+      targetDir: local,
+    });
+    await h.waitFor(() => h.batch('t').length === 2 && h.batch('t').every(settled), 5000);
+    h.engine.connectionClosed(SSH);
+    stall = false;
+    h.send({ type: 'queueRebind', from: SSH, to: 'ssh-2' });
+    await h.waitFor(allSettled('t', 4), 5000);
+    const jobs = h.batch('t');
+    expect(jobs.map((j) => j.state)).toEqual(['done', 'done', 'done', 'done']);
+    expect(new Set(jobs.map((j) => j.localPath)).size).toBe(4);
+    expect(jobs.map((j) => j.connectionId)).toEqual([SSH, SSH, 'ssh-2', 'ssh-2']);
+    for (const name of ['a/1.bin', 'a/2.bin', 'b/3.bin', 'b/4.bin']) {
+      expect(await readFile(join(local, 'tree', name))).toEqual(
+        bytes(1000, name.length + name.charCodeAt(2)),
+      );
+    }
+    // A second rebind finds nothing left to walk or move.
+    h.send({ type: 'queueRebind', from: SSH, to: 'ssh-2' });
+    expect(h.batch('t')).toHaveLength(4);
   });
 
   it('answers a snapshot with every job', async () => {

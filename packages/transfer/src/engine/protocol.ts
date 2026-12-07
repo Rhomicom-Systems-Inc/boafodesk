@@ -91,6 +91,12 @@ export const engineRequestSchema = z.discriminatedUnion('type', [
     action: queueActionSchema,
     jobIds: z.array(id).max(100000).optional(),
   }),
+  /**
+   * Moves the unfinished jobs of an SSH connection that ended to a live one
+   * to the same server, where they resume. Main sends it only after checking
+   * that both reach the same host, port, user and host key.
+   */
+  z.object({ type: z.literal('queueRebind'), from: connectionIdSchema, to: connectionIdSchema }),
   /** Asks for a full `queue` event with every job. */
   z.object({ type: z.literal('queueSnapshot') }),
 ]);

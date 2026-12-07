@@ -150,6 +150,8 @@ export function registerSshMain(registry: MainRegistry, deps: SshMainDeps): Conn
     onCrash: (listener) => subscribe(crashListeners, listener),
     sshConnectionLabel: (connectionId) => connections.label(connectionId),
     onSshConnectionClosed: (listener) => subscribe(closedListeners, listener),
+    sameSshTarget: (closedId, liveId, windowId) =>
+      connections.sameTarget(closedId, liveId, windowId),
   };
   registry.provide('remoteHost', remoteHost);
 

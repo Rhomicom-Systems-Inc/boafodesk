@@ -8,7 +8,8 @@
     "./connect": "./src/renderer/connect.ts",
     "./host": "./src/host/index.ts",
     "./main": "./src/main.ts",
-    "./renderer": "./src/renderer.ts"
+    "./renderer": "./src/renderer.ts",
+    "./test-support/*": "./src/main/test-support/*.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
