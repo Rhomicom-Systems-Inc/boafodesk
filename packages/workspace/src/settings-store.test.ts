@@ -67,6 +67,16 @@ describe('SettingsFileStore', () => {
     expect(errors).toHaveLength(1);
   });
 
+  it('copies a broken file to settings.json.bak before writing a new one', async () => {
+    writeFileSync(file, '{oops');
+    const store = create();
+    await store.load();
+    store.set('updates.enabled', false);
+    await store.flush();
+    expect(readFileSync(`${file}.bak`, 'utf8')).toBe('{oops');
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ 'updates.enabled': false });
+  });
+
   it('validates set, refuses unknown keys and keeps keys it does not know', async () => {
     writeFileSync(file, JSON.stringify({ 'plugin.thing': 'kept' }));
     const store = create();

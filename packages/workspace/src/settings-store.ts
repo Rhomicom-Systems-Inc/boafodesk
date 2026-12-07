@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { copyFile, readFile } from 'node:fs/promises';
 import type { SettingDefinition, SettingsStore } from '@kentedesk/contracts';
 import { DebouncedWriter, writeFileAtomic } from './atomic-file';
 
@@ -30,6 +30,8 @@ export class SettingsFileStore implements SettingsStore {
   private readonly anyListeners = new Set<(key: string, value: unknown) => void>();
   private readonly writer: DebouncedWriter;
   private readonly onError: (error: unknown) => void;
+  /** False when a broken settings.json could not be backed up, so it must not be overwritten. */
+  private writable = true;
 
   constructor(private readonly options: SettingsFileOptions) {
     this.onError =
@@ -41,7 +43,11 @@ export class SettingsFileStore implements SettingsStore {
     );
   }
 
-  /** Reads settings.json. A missing file means defaults; a broken one is logged and ignored. */
+  /**
+   * Reads settings.json. A missing file means defaults. A broken one is
+   * logged, copied to settings.json.bak so the user can recover it, and
+   * ignored. If that copy fails the file is never overwritten in this run.
+   */
   async load(): Promise<void> {
     let text: string;
     try {
@@ -49,6 +55,7 @@ export class SettingsFileStore implements SettingsStore {
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
       this.onError(error);
+      await this.backUpBrokenFile();
       return;
     }
     try {
@@ -58,6 +65,16 @@ export class SettingsFileStore implements SettingsStore {
       }
       this.values = { ...(parsed as Record<string, unknown>) };
     } catch (error) {
+      this.onError(error);
+      await this.backUpBrokenFile();
+    }
+  }
+
+  private async backUpBrokenFile(): Promise<void> {
+    try {
+      await copyFile(this.options.file, `${this.options.file}.bak`);
+    } catch (error) {
+      this.writable = false;
       this.onError(error);
     }
   }
@@ -84,7 +101,7 @@ export class SettingsFileStore implements SettingsStore {
     const parsed = definition.schema.safeParse(value);
     if (!parsed.success) throw new Error(`Invalid value for setting ${key}`);
     this.values[key] = parsed.data;
-    this.writer.schedule();
+    if (this.writable) this.writer.schedule();
     for (const listener of this.listeners.get(key) ?? []) this.call(() => listener(parsed.data));
     for (const listener of this.anyListeners) this.call(() => listener(key, parsed.data));
   }
