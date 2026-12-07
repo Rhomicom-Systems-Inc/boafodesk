@@ -8,13 +8,53 @@ import type {
 
 export const OUTLINE_VIEW_ID = 'workspace.outline';
 
+export interface OutlineNode {
+  /** 1-based depth in the tree. */
+  readonly level: number;
+  /** Index of the parent symbol, or -1 at the top. */
+  readonly parent: number;
+  /** 1-based position among the siblings, and their count. */
+  readonly posInSet: number;
+  readonly setSize: number;
+}
+
+/**
+ * Turns the flat list of symbol levels into a tree. A symbol's parent is the
+ * nearest earlier symbol with a lower level, so a skipped level (a level 1
+ * heading followed by a level 3 one) still nests one step deeper.
+ */
+export function outlineTree(levels: readonly number[]): OutlineNode[] {
+  const parents: number[] = [];
+  const depths: number[] = [];
+  const stack: number[] = [];
+  levels.forEach((level, index) => {
+    while (stack.length > 0 && levels[stack[stack.length - 1]!]! >= level) stack.pop();
+    const parent = stack.length > 0 ? stack[stack.length - 1]! : -1;
+    parents.push(parent);
+    depths.push(parent < 0 ? 1 : depths[parent]! + 1);
+    stack.push(index);
+  });
+  const counts = new Map<number, number>();
+  const positions = parents.map((parent) => {
+    const position = (counts.get(parent) ?? 0) + 1;
+    counts.set(parent, position);
+    return position;
+  });
+  return levels.map((_, index) => ({
+    level: depths[index]!,
+    parent: parents[index]!,
+    posInSet: positions[index]!,
+    setSize: counts.get(parents[index]!)!,
+  }));
+}
+
 /** Subscribes to symbolsChanged() calls from any tab of the window. */
 export type SymbolsChangedSource = (listener: (tabId: string) => void) => () => void;
 
 /**
  * The outline of the active tab as a tree: one item per symbol, nested by
- * its level. Arrow keys move between items, Enter or a click moves the
- * cursor in the tab. Built with plain DOM so any tab kind can feed it.
+ * its level. Up and Down move between items, Left moves to the parent, and
+ * Enter or a click moves the cursor in the tab. Built with plain DOM so any tab kind can feed it.
  */
 export class OutlineView implements SidebarViewInstance {
   private readonly root: HTMLElement;
@@ -22,6 +62,7 @@ export class OutlineView implements SidebarViewInstance {
   private readonly empty: HTMLElement;
   private readonly unsubscribe: Array<() => void> = [];
   private symbols: readonly DocumentSymbol[] = [];
+  private nodes: readonly OutlineNode[] = [];
   private tabId: string | null = null;
   private focused = 0;
 
@@ -85,15 +126,17 @@ export class OutlineView implements SidebarViewInstance {
     this.tree.hidden = this.symbols.length === 0;
 
     const doc = this.root.ownerDocument;
-    const minLevel = Math.min(...this.symbols.map((s) => s.level));
+    this.nodes = outlineTree(this.symbols.map((symbol) => symbol.level));
     this.symbols.forEach((symbol, index) => {
+      const node = this.nodes[index]!;
       const item = doc.createElement('li');
       item.className = 'kd-outline-item';
       item.setAttribute('role', 'treeitem');
       item.dataset['index'] = String(index);
-      const level = symbol.level - minLevel + 1;
-      item.setAttribute('aria-level', String(level));
-      item.style.paddingInlineStart = `${8 + (level - 1) * 12}px`;
+      item.setAttribute('aria-level', String(node.level));
+      item.setAttribute('aria-setsize', String(node.setSize));
+      item.setAttribute('aria-posinset', String(node.posInSet));
+      item.style.paddingInlineStart = `${8 + (node.level - 1) * 12}px`;
       item.textContent = symbol.name;
       this.tree.append(item);
     });
@@ -137,6 +180,11 @@ export class OutlineView implements SidebarViewInstance {
       case 'ArrowUp':
         this.moveFocus(this.focused - 1);
         break;
+      case 'ArrowLeft': {
+        const parent = this.nodes[this.focused]?.parent ?? -1;
+        if (parent >= 0) this.moveFocus(parent);
+        break;
+      }
       case 'Home':
         this.moveFocus(0);
         break;
