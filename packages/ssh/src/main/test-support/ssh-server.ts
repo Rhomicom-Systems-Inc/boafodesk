@@ -50,6 +50,10 @@ export interface TestServerOptions {
 
 export interface TestServer {
   readonly port: number;
+  /** SFTP channels opened so far, across all clients. */
+  readonly sftpChannels: () => number;
+  /** Shell channels opened so far, across all clients. */
+  readonly shellChannels: () => number;
   readonly hostKey: TestHostKey;
   /** Every authentication method a client tried, in order. */
   readonly authAttempts: string[];
@@ -144,8 +148,21 @@ function serveSftp(sftp: SFTPWrapper, root: string): void {
       sftp.attrs(reqId, attrsOf(fs.fstatSync(fd)));
     }),
   );
-  sftp.on('FSETSTAT', (reqId) => sftp.status(reqId, STATUS_CODE.OK));
-  sftp.on('SETSTAT', (reqId) => sftp.status(reqId, STATUS_CODE.OK));
+  // Only the size is applied: resumed uploads cut the file to the resume offset.
+  sftp.on('FSETSTAT', (reqId, handle, attrs) =>
+    guard(reqId, () => {
+      const fd = files.get(handle.toString('hex'));
+      if (fd === undefined) return sftp.status(reqId, STATUS_CODE.FAILURE);
+      if (attrs.size !== undefined) fs.ftruncateSync(fd, attrs.size);
+      sftp.status(reqId, STATUS_CODE.OK);
+    }),
+  );
+  sftp.on('SETSTAT', (reqId, path, attrs) =>
+    guard(reqId, () => {
+      if (attrs.size !== undefined) fs.truncateSync(local(path), attrs.size);
+      sftp.status(reqId, STATUS_CODE.OK);
+    }),
+  );
   sftp.on('CLOSE', (reqId, handle) =>
     guard(reqId, () => {
       const key = handle.toString('hex');
@@ -216,12 +233,20 @@ function serveSftp(sftp: SFTPWrapper, root: string): void {
       sftp.status(reqId, STATUS_CODE.OK);
     }),
   );
+  // A channel cut off mid-transfer leaves its files open: close them.
+  sftp.on('close', () => {
+    for (const fd of files.values()) fs.closeSync(fd);
+    files.clear();
+    dirs.clear();
+  });
 }
 
 export async function startTestServer(options: TestServerOptions): Promise<TestServer> {
   const hostKey = options.hostKey ?? generateHostKey();
   const authAttempts: string[] = [];
   const clients = new Set<{ end(): void }>();
+  let sftpChannels = 0;
+  let shellChannels = 0;
   const server = new Server({ hostKeys: [hostKey.privateKey] }, (client) => {
     clients.add(client);
     client.on('close', () => clients.delete(client));
@@ -256,12 +281,14 @@ export async function startTestServer(options: TestServerOptions): Promise<TestS
         session.on('pty', (acceptPty) => acceptPty?.());
         session.on('window-change', (acceptChange) => acceptChange?.());
         session.on('shell', (acceptShell) => {
+          shellChannels += 1;
           const stream = acceptShell();
           stream.write('welcome\r\n');
           stream.on('data', (data: Buffer) => stream.write(`out:${data.toString()}`));
         });
         session.on('sftp', (acceptSftp, rejectSftp) => {
           if (!options.sftpRoot) return rejectSftp();
+          sftpChannels += 1;
           serveSftp(acceptSftp(), options.sftpRoot);
         });
       });
@@ -282,6 +309,8 @@ export async function startTestServer(options: TestServerOptions): Promise<TestS
     port,
     hostKey,
     authAttempts,
+    sftpChannels: () => sftpChannels,
+    shellChannels: () => shellChannels,
     close: () =>
       new Promise<void>((resolve) => {
         server.close(() => resolve());
