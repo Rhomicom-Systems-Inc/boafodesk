@@ -71,6 +71,14 @@ export class QuickPickModel<T> {
     this.update({ active: index });
   }
 
+  /**
+   * The item Enter should pick: the highlighted one, but nothing while the
+   * items still belong to an older query, so Enter never picks a stale item.
+   */
+  acceptable(): QuickPickItem<T> | null {
+    return this.current.loading ? null : this.selected();
+  }
+
   /** The highlighted item, or null. Its value may itself be null, so callers get the item. */
   selected(): QuickPickItem<T> | null {
     return this.current.items[this.current.active] ?? null;

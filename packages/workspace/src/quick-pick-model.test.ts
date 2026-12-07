@@ -23,6 +23,19 @@ describe('QuickPickModel', () => {
     expect(model.selected()?.value).toBe('a1');
   });
 
+  it('offers nothing to accept while the items belong to an older query', async () => {
+    const items = vi.fn((query: string) => [item(`${query}1`)]);
+    const model = new QuickPickModel({ placeholder: 'p', items }, () => {}, 50);
+    model.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(model.acceptable()?.value).toBe('1');
+    model.setQuery('new');
+    expect(model.selected()?.value).toBe('1');
+    expect(model.acceptable()).toBeNull();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(model.acceptable()?.value).toBe('new1');
+  });
+
   it('debounces typing', async () => {
     const items = vi.fn((query: string) => [item(query)]);
     const model = new QuickPickModel({ placeholder: 'p', items }, () => {}, 50);
