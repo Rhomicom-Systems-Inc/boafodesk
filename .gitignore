@@ -1,0 +1,12 @@
+# Private planning notes and agent working files. Never published.
+IDEA.md
+private/
+CLAUDE.md
+CLAUDE.local.md
+MEMORY.md
+.claude/
+
+# Tool output
+.codacy/
+graphify-out/
+output/
