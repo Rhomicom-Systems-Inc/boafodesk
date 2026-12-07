@@ -1,5 +1,10 @@
 import { defineProject } from 'vitest/config';
 
 export default defineProject({
-  test: { name: 'editor-md', include: ['src/**/*.test.ts'], passWithNoTests: true },
+  test: {
+    name: 'editor-md',
+    include: ['src/**/*.test.ts'],
+    environment: 'jsdom',
+    passWithNoTests: true,
+  },
 });
