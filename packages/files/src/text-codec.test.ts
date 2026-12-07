@@ -1,6 +1,12 @@
 import iconv from 'iconv-lite';
 import { describe, expect, it } from 'vitest';
-import { BinaryFileError, decodeText, encodeText, normalizeLineEndings } from './text-codec';
+import {
+  BinaryFileError,
+  EncodingLossError,
+  decodeText,
+  encodeText,
+  normalizeLineEndings,
+} from './text-codec';
 
 describe('decodeText', () => {
   it('reads plain UTF-8', () => {
@@ -96,6 +102,28 @@ describe('encodeText', () => {
       expect(decoded.text).toBe('café\nline two\n');
       expect(decoded.eol).toBe('crlf');
     }
+  });
+
+  it('refuses text the encoding cannot hold instead of writing "?"', () => {
+    expect(() => encodeText('price: 5 €, emoji 😀', 'windows-1252', false, 'lf')).toThrow(
+      "This file's encoding (windows-1252) can't hold some characters in the text. Use Save As to save it as UTF-8.",
+    );
+    expect(() => encodeText('Ω', 'iso-8859-1', false, 'lf')).toThrow(EncodingLossError);
+    expect(encodeText('5 €', 'windows-1252', false, 'lf')).toEqual(Buffer.from([0x35, 0x20, 0x80]));
+  });
+
+  it('refuses U+FFFD left by a wrong encoding guess', () => {
+    // 0x81 has no character in windows-1252, so decoding gives U+FFFD.
+    const text = iconv.decode(Buffer.from([0x61, 0x81]), 'windows-1252');
+    expect(text).toBe('a\uFFFD');
+    expect(() => encodeText(text, 'windows-1252', false, 'lf')).toThrow(EncodingLossError);
+    expect(encodeText(text, 'utf-8', false, 'lf').toString('utf8')).toBe(text);
+  });
+
+  it('refuses a lone surrogate in UTF-8', () => {
+    expect(() => encodeText('a\uD800b', 'utf-8', false, 'lf')).toThrow(
+      'The text has characters that cannot be saved as UTF-8.',
+    );
   });
 
   it('refuses an unknown encoding', () => {
