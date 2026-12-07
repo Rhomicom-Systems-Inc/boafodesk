@@ -1,0 +1,13 @@
+declare module '*.woff2?inline' {
+  const dataUrl: string;
+  export default dataUrl;
+}
+
+declare module '*.css?raw' {
+  const css: string;
+  export default css;
+}
+declare module '*.css?inline' {
+  const css: string;
+  export default css;
+}
