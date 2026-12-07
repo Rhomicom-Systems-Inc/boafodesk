@@ -1,6 +1,6 @@
 # Decision record 0007: M1 integration and review fixes
 
-Date: 2026-12-07. Status: accepted. Chosen by: lead agent and stream agents, during integration and code review. Owner should review: yes, items 1, 2, 3, 5, 6, 8, 11 and 14.
+Date: 2026-12-07. Status: accepted. Chosen by: lead agent and stream agents, during integration and code review. Owner should review: yes, items 1, 2, 3, 5, 6, 8, 11, 14 and 18.
 
 | # | Question | Options | Choice and reason |
 |---|----------|---------|-------------------|
