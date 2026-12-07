@@ -32,6 +32,8 @@
     "@kentedesk/ui": "workspace:*",
     "@kentedesk/vault": "workspace:*",
     "@kentedesk/workspace": "workspace:*",
+    "@xmldom/xmldom": "catalog:",
+    "basic-ftp": "catalog:",
     "better-sqlite3": "catalog:",
     "chardet": "catalog:",
     "chokidar": "catalog:",
@@ -40,6 +42,7 @@
     "ignore": "catalog:",
     "node-pty": "catalog:",
     "ssh2": "catalog:",
+    "yaml": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { CreateRemoteHostExtension } from '@kentedesk/contracts';
 import { Connection, type ConnectionHost } from './connection';
 import type { HostCall, HostEvent, HostReply, HostRequest } from './protocol';
 
@@ -18,7 +19,11 @@ export class RemoteHostService {
   private readonly waitingOwner = new Map<string, string>();
   private readonly transferOwner = new Map<string, string>();
 
-  constructor(private readonly emit: (event: HostEvent) => void) {}
+  constructor(
+    private readonly emit: (event: HostEvent) => void,
+    /** Code that runs beside the connections, such as the transfer engine (M3). */
+    readonly createExtension?: CreateRemoteHostExtension,
+  ) {}
 
   handle(request: HostRequest): void {
     switch (request.type) {
@@ -66,14 +71,15 @@ export class RemoteHostService {
         return;
       }
       case 'shutdown':
-        this.shutdown();
+        void this.shutdown();
         return;
     }
   }
 
   /** Closes every connection. */
-  shutdown(): void {
+  shutdown(): Promise<void> {
     for (const connection of [...this.connections.values()]) connection.disconnect();
+    return Promise.resolve();
   }
 
   get size(): number {

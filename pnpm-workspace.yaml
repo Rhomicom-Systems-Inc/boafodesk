@@ -54,6 +54,10 @@ catalog:
   node-pty: 1.1.0
   # SSH and SFTP (M2)
   ssh2: 1.17.0
+  # File transfer and importers (M3)
+  basic-ftp: 6.2.6
+  yaml: 2.9.1
+  '@xmldom/xmldom': 0.9.12
   # Types
   '@types/node': 26.6.11
   '@types/react': 19.3.3

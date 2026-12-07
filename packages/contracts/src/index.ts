@@ -6,3 +6,4 @@ export * from './document';
 export * from './testing';
 export * from './remote';
 export * from './terminal-view';
+export * from './transfer';
