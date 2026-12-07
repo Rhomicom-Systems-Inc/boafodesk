@@ -1,0 +1,9 @@
+Present=1
+HostName=deploy@build.example.com
+LogFileName=putty.log
+Protocol=ssh
+PortNumber=2200
+UserName=
+PublicKeyFile=C:\Users\me\keys\build.ppk
+ProxyMethod=0
+Compression=0

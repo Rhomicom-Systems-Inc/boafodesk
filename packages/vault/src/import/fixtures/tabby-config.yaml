@@ -1,0 +1,60 @@
+version: 3
+groups:
+  - id: 5b6c7d00-aaaa-bbbb-cccc-000000000001
+    name: Production
+  - id: 5b6c7d00-aaaa-bbbb-cccc-000000000002
+    name: Lab / Test
+profiles:
+  - id: local:cmd
+    type: local
+    name: Command Prompt
+    isBuiltin: true
+  - id: ssh:custom:bastion
+    type: ssh
+    name: Bastion
+    group: 5b6c7d00-aaaa-bbbb-cccc-000000000001
+    options:
+      host: bastion.example.com
+      port: 2222
+      user: jump
+      auth: publicKey
+      privateKeys:
+        - /home/me/.ssh/id_ed25519
+  - id: ssh:custom:db
+    type: ssh
+    name: Database
+    group: 5b6c7d00-aaaa-bbbb-cccc-000000000001
+    options:
+      host: db.internal
+      user: postgres
+      jumpHost: ssh:custom:bastion
+  - id: ssh:custom:lost
+    type: ssh
+    name: Lost jump
+    options:
+      host: lost.internal
+      jumpHost: ssh:custom:gone
+  - id: ssh:custom:lab
+    type: ssh
+    name: Lab 日本
+    group: 5b6c7d00-aaaa-bbbb-cccc-000000000002
+    options:
+      host: lab.example.com
+      port: '2022'
+      user: tester
+  - id: ssh:custom:nohost
+    type: ssh
+    name: No host
+    options:
+      user: nobody
+  - id: telnet:custom:old
+    type: telnet
+    name: Old switch
+    options:
+      host: switch.example.com
+  - id: serial:custom:usb
+    type: serial
+    name: USB serial
+    options:
+      port: /dev/ttyUSB0
+hotkeys: {}

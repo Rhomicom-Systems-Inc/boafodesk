@@ -1,11 +1,22 @@
+import { randomUUID } from 'node:crypto';
+import { homedir } from 'node:os';
 import { app, BrowserWindow, dialog, safeStorage } from 'electron';
-import type { IpcSender, MainModule } from '@kentedesk/contracts';
+import type { ImportSource, IpcSender, MainModule } from '@kentedesk/contracts';
 import { EXPORT_EXTENSION } from './formats';
+import { detectSources, runImport, type ImporterDeps } from './import/importer';
+import { listDirectory, pathKind, queryPuttyRegistry, readFileCapped } from './import/node-deps';
 import { SecretStoreError, VaultSecretStore } from './store';
 
 export { VaultSecretStore } from './store';
 
 const EXPORT_FILTERS = [{ name: 'Kentedesk secrets', extensions: [EXPORT_EXTENSION] }];
+
+const IMPORT_FILTERS: Record<ImportSource, Electron.FileFilter[]> = {
+  filezilla: [{ name: 'FileZilla site manager', extensions: ['xml'] }],
+  putty: [],
+  mobaxterm: [{ name: 'MobaXterm settings', extensions: ['ini'] }],
+  tabby: [{ name: 'Tabby config', extensions: ['yaml', 'yml'] }],
+};
 
 function senderWindow(sender: IpcSender): BrowserWindow | null {
   return BrowserWindow.fromId(sender.windowId);
@@ -33,6 +44,42 @@ export const mainModule: MainModule = {
         );
       }
     };
+
+    const importDeps = (): ImporterDeps => ({
+      platform: process.platform,
+      env: process.env,
+      home: homedir(),
+      readFile: readFileCapped,
+      listDir: listDirectory,
+      pathKind,
+      queryPuttyRegistry,
+      writers: () => ({
+        sshProfiles: registry.service('sshProfiles'),
+        transferSites: registry.service('transferSites'),
+      }),
+      newId: randomUUID,
+      async pickPath(source, sender) {
+        const options: Electron.OpenDialogOptions = {
+          // PuTTY keeps one file per session, so it can be a folder. Windows cannot pick both.
+          properties:
+            source === 'putty'
+              ? process.platform === 'win32'
+                ? ['openDirectory']
+                : ['openFile', 'openDirectory']
+              : ['openFile'],
+          filters: IMPORT_FILTERS[source],
+        };
+        const win = senderWindow(sender);
+        const result = win
+          ? await dialog.showOpenDialog(win, options)
+          : await dialog.showOpenDialog(options);
+        const [path] = result.filePaths;
+        return result.canceled || path === undefined ? null : path;
+      },
+    });
+
+    registry.handle('import:detect', () => detectSources(importDeps()));
+    registry.handle('import:run', (request, sender) => runImport(importDeps(), request, sender));
 
     registry.handle('vault:status', () => store.status());
 

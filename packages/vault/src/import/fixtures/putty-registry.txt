@@ -1,0 +1,21 @@
+
+HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions
+
+HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions\Default%20Settings
+    HostName    REG_SZ    
+    Protocol    REG_SZ    ssh
+    PortNumber    REG_DWORD    0x16
+
+HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions\My%20Server%20%E6%97%A5%E6%9C%AC
+    HostName    REG_SZ    admin@host.example.com
+    Protocol    REG_SZ    ssh
+    PortNumber    REG_DWORD    0x8a2
+    UserName    REG_SZ    
+    PublicKeyFile    REG_SZ    C:\Users\me\key.ppk
+    ProxyMethod    REG_DWORD    0x0
+
+HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions\Old%20router
+    HostName    REG_SZ    10.0.0.1
+    Protocol    REG_SZ    telnet
+    PortNumber    REG_DWORD    0x17
+
