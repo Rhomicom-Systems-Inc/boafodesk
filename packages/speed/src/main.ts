@@ -1,11 +1,13 @@
 import { join } from 'node:path';
-import { app } from 'electron';
+import { app, BrowserWindow, dialog, powerMonitor, type SaveDialogOptions } from 'electron';
 import type { MainModule, MainRegistry } from '@kentedesk/contracts';
+import { NetHostClient } from './main/net-host-client';
 import { createRunnerWindow } from './main/runner-window';
 import { registerSpeedMain } from './main/speed-main';
 
 function registerSpeed(registry: MainRegistry): void {
   const devUrl = process.env['ELECTRON_RENDERER_URL'];
+  const netHostPath = join(__dirname, 'net-host.js');
   registerSpeedMain(registry, {
     createRunner: () =>
       createRunnerWindow({
@@ -15,7 +17,26 @@ function registerSpeed(registry: MainRegistry): void {
             : { kind: 'file', path: join(__dirname, '../renderer/speed-runner.html') },
         preloadPath: join(__dirname, '../preload/speed-runner.js'),
       }),
-    netHostPath: join(__dirname, 'net-host.js'),
+    createNetHost: (onSamples) => new NetHostClient(netHostPath, onSamples),
+    windowIds: () => BrowserWindow.getAllWindows().map((win) => win.id),
+    onWindowClosed(listener) {
+      app.on('browser-window-created', (_event, win) => {
+        const windowId = win.id;
+        win.once('closed', () => listener(windowId));
+      });
+    },
+    async saveCsvPath(windowId, defaultName) {
+      const win = BrowserWindow.fromId(windowId);
+      const options: SaveDialogOptions = {
+        defaultPath: join(app.getPath('downloads'), defaultName),
+        filters: [{ name: 'CSV', extensions: ['csv'] }],
+      };
+      const result = win
+        ? await dialog.showSaveDialog(win, options)
+        : await dialog.showSaveDialog(options);
+      return result.canceled || !result.filePath ? null : result.filePath;
+    },
+    isOnBatteryPower: () => powerMonitor.isOnBatteryPower(),
   });
 }
 
