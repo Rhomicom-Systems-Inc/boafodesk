@@ -26,8 +26,11 @@ function fakeApi() {
       return active;
     },
     activeGroup: null,
-    groups: [],
-    addPanel({ id }: { id: string }) {
+    groups: [{ id: 'group-1' }],
+    addCalls: [] as unknown[],
+    addPanel(options: { id: string }) {
+      api.addCalls.push(options);
+      const { id } = options;
       const panel: FakePanel = {
         id,
         closed: false,
@@ -209,5 +212,23 @@ describe('WorkbenchController crash placeholders', () => {
     load?.click();
     expect(restore).toHaveBeenCalledTimes(1);
     expect(render).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('WorkbenchController opening tabs', () => {
+  it('resolves whenRestored after the session is restored', async () => {
+    const { controller } = await setup({ session: session('b1') });
+    await expect(controller.whenRestored()).resolves.toBeUndefined();
+    expect(controller.listTabs().map((tab) => tab.tabId)).toEqual(['tab-b1']);
+  });
+
+  it('opens a tab at the front of the first group when asked', async () => {
+    const { controller, api } = await setup({ session: null });
+    controller.openTab('text', undefined, undefined, undefined, true);
+    expect(api.addCalls.at(-1)).toMatchObject({
+      position: { referenceGroup: { id: 'group-1' }, direction: 'within', index: 0 },
+    });
+    controller.openTab('text');
+    expect(api.addCalls.at(-1)).not.toHaveProperty('position');
   });
 });

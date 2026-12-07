@@ -58,6 +58,10 @@ catalog:
   basic-ftp: 6.2.6
   yaml: 2.9.1
   '@xmldom/xmldom': 0.9.12
+  # Speed dashboard (M4)
+  '@cloudflare/speedtest': 1.17.0
+  '@m-lab/ndt7': 0.1.5
+  uplot: 1.6.32
   # Types
   '@types/node': 26.6.11
   '@types/react': 19.3.3

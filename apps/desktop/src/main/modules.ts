@@ -3,6 +3,7 @@ import { mainModule as editorCode } from '@kentedesk/editor-code/main';
 import { mainModule as editorMd } from '@kentedesk/editor-md/main';
 import { mainModule as files } from '@kentedesk/files/main';
 import { mainModule as search } from '@kentedesk/search/main';
+import { mainModule as speed } from '@kentedesk/speed/main';
 import { mainModule as ssh } from '@kentedesk/ssh/main';
 import { mainModule as terminal } from '@kentedesk/terminal/main';
 import { mainModule as transfer } from '@kentedesk/transfer/main';
@@ -25,4 +26,5 @@ export const mainModules: readonly MainModule[] = [
   editorMd,
   editorCode,
   search,
+  speed,
 ];

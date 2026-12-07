@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { app, dialog } from 'electron';
 import { registerLocalFileScheme } from '@kentedesk/files/main';
-import { initStorage } from '@kentedesk/storage/main';
+import { createSqlDatabase, initStorage } from '@kentedesk/storage/main';
 import { createWorkspaceMain } from '@kentedesk/workspace/main';
 import { IpcRouter } from './ipc';
 import { installMenu } from './menu';
@@ -67,6 +67,8 @@ if (process.argv.includes(SMOKE_FLAG)) {
       },
     );
     if (!storage) return;
+    registry.provide('database', createSqlDatabase(storage.db));
+    await registry.ready();
     const updater = setupUpdater(registry, windows, {
       isEnabled: () => workspace.settings.get<boolean>(UPDATES_ENABLED_KEY),
     });

@@ -206,6 +206,7 @@ export class Harness {
       },
       registerSetting: () => undefined,
       registerMigrations: () => undefined,
+      onReady: () => undefined,
       onShutdown: (listener) => {
         this.shutdown.push(listener);
       },

@@ -125,6 +125,7 @@ export class WorkbenchController {
   private connected = false;
   private restoreStarted = false;
   private restored = false;
+  private readonly restoredWaiters: Array<() => void> = [];
   private sessionTimer: ReturnType<typeof setTimeout> | null = null;
   private lastDirtyCount = 0;
   private lastSidebarView: string | null = null;
@@ -256,6 +257,7 @@ export class WorkbenchController {
       .finally(() => {
         this.restored = true;
         for (const tab of this.pendingAdopt.splice(0)) this.adopt(tab);
+        for (const resolve of this.restoredWaiters.splice(0)) resolve();
         // Main holds tabs sent to this window until it is told the listener exists.
         this.ipc.invoke('window:ready').catch(this.reportError);
       });
@@ -415,15 +417,27 @@ export class WorkbenchController {
     return all.filter((w) => w.windowId !== this.ipc.windowId);
   }
 
+  /** Resolves once restore() finished, whether or not it succeeded. */
+  whenRestored(): Promise<void> {
+    if (this.restored) return Promise.resolve();
+    return new Promise((resolve) => this.restoredWaiters.push(resolve));
+  }
+
   /** Opens a new tab of `kindId` and returns its id. Throws for an unknown kind or bad init. */
-  openTab(kindId: string, init?: unknown, title?: string, split?: 'right' | 'below'): string {
+  openTab(
+    kindId: string,
+    init?: unknown,
+    title?: string,
+    split?: 'right' | 'below',
+    first?: boolean,
+  ): string {
     const kind = this.config.kinds.get(kindId);
     if (!kind) throw new Error(this.t('unknownKind', { kind: kindId }));
     if (!this.api) throw new Error(this.t('notReady'));
     const state = kind.create(init as Partial<unknown> | undefined);
     const id = crypto.randomUUID();
     const tab = this.createRecord(id, kind.id, title ?? this.kindTitle(kind), state, null);
-    this.addPanel(tab, split);
+    this.addPanel(tab, split, first);
     return id;
   }
 
@@ -694,14 +708,22 @@ export class WorkbenchController {
     return tab;
   }
 
-  private addPanel(tab: OpenTab, split?: 'right' | 'below'): IDockviewPanel | undefined {
+  private addPanel(
+    tab: OpenTab,
+    split?: 'right' | 'below',
+    first?: boolean,
+  ): IDockviewPanel | undefined {
     const reference = split ? this.api?.activePanel : undefined;
+    const firstGroup = first && !split ? this.api?.groups[0] : undefined;
     return this.api?.addPanel<PanelParams>({
       id: tab.id,
       component: 'tab',
       title: tab.title,
       params: { tabId: tab.id },
       ...(reference ? { position: { referencePanel: reference, direction: split } } : {}),
+      ...(firstGroup
+        ? { position: { referenceGroup: firstGroup, direction: 'within' as const, index: 0 } }
+        : {}),
     });
   }
 
@@ -956,7 +978,8 @@ export class WorkbenchController {
   private createServices(): WorkbenchServices {
     return {
       openTab: (kindId, init, options) =>
-        this.openTab(kindId, init, options?.title, options?.split),
+        this.openTab(kindId, init, options?.title, options?.split, options?.first),
+      whenRestored: () => this.whenRestored(),
       openFile: (path, options) => this.openFile(path, options),
       activeTab: () => this.activeTab(),
       onActiveTabChange: (listener) => {

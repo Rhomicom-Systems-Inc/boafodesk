@@ -25,6 +25,7 @@
     "@kentedesk/editor-md": "workspace:*",
     "@kentedesk/files": "workspace:*",
     "@kentedesk/search": "workspace:*",
+    "@kentedesk/speed": "workspace:*",
     "@kentedesk/ssh": "workspace:*",
     "@kentedesk/storage": "workspace:*",
     "@kentedesk/terminal": "workspace:*",

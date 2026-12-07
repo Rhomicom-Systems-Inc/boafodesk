@@ -1,0 +1,26 @@
+{
+  "name": "@kentedesk/speed",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./host": "./src/host/index.ts",
+    "./main": "./src/main.ts",
+    "./renderer": "./src/renderer.ts",
+    "./runner": "./src/runner/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@cloudflare/speedtest": "catalog:",
+    "@kentedesk/contracts": "workspace:*",
+    "@m-lab/ndt7": "catalog:",
+    "uplot": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "electron": "catalog:"
+  }
+}

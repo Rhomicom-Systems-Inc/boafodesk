@@ -77,6 +77,27 @@ export interface MigrationDb {
   exec(sql: string): void;
 }
 
+export type SqlValue = string | number | bigint | Uint8Array | null;
+
+/** A prepared statement. Positional parameters bind to `?` in order. */
+export interface SqlStatement {
+  run(...params: SqlValue[]): { changes: number; lastInsertRowid: number | bigint };
+  /** The first row, or undefined. Rows are plain objects keyed by column name. */
+  get(...params: SqlValue[]): unknown;
+  all(...params: SqlValue[]): unknown[];
+}
+
+/**
+ * The app's SQLite database, for packages that keep their own tables
+ * (created through registerMigrations). Provided by the desktop app once the
+ * database is open and migrated. Calls are synchronous and run in main.
+ */
+export interface SqlDatabase extends MigrationDb {
+  prepare(sql: string): SqlStatement;
+  /** Runs `fn` in a transaction: committed if it returns, rolled back if it throws. */
+  transaction<T>(fn: () => T): T;
+}
+
 export interface Migration {
   /** Strictly increasing per owner, starting at 1. */
   readonly version: number;
@@ -92,6 +113,12 @@ export interface MainRegistry {
   registerSetting<T>(setting: SettingDefinition<T>): void;
   /** Database migrations owned by a package, applied in version order. */
   registerMigrations(owner: string, migrations: readonly Migration[]): void;
+  /**
+   * Called once after every module registered, the database is open and
+   * migrated and every service is provided, before windows are restored.
+   * Use it for work that starts with the app, such as a scheduler.
+   */
+  onReady(listener: () => void | Promise<void>): void;
   /** Called before the app quits. Use it to flush state and stop child processes. */
   onShutdown(listener: () => void | Promise<void>): void;
   /** Makes a service available to other main modules. One provider per name. */
@@ -153,6 +180,8 @@ export interface MainServices {
   sshProfiles: SshProfileWriter;
   /** Provided by packages/transfer (M3). */
   transferSites: TransferSiteWriter;
+  /** Provided by the desktop app after the database opens (M4). Use it from onReady on. */
+  database: SqlDatabase;
 }
 
 export interface MainModule {

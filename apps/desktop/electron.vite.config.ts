@@ -9,6 +9,7 @@ const workspacePackages = [
   '@kentedesk/editor-md',
   '@kentedesk/files',
   '@kentedesk/search',
+  '@kentedesk/speed',
   '@kentedesk/ssh',
   '@kentedesk/storage',
   '@kentedesk/terminal',
@@ -29,6 +30,8 @@ export default defineConfig({
           'pty-host': resolve(__dirname, '../../packages/terminal/src/pty-host.ts'),
           // Utility process for SSH connections, forwards, SFTP, FTP and the transfer queue.
           'remote-host': resolve(__dirname, 'src/main/remote-host.ts'),
+          // Utility process for live throughput, network probes and (M5) the IP scanner.
+          'net-host': resolve(__dirname, 'src/main/net-host.ts'),
           // The search package's worker thread, loaded by path at runtime.
           'search-worker': resolve(__dirname, '../../packages/search/src/worker.ts'),
         },
@@ -39,7 +42,11 @@ export default defineConfig({
     build: {
       externalizeDeps: { exclude: [...workspacePackages, 'zod'] },
       rollupOptions: {
-        input: { index: resolve(__dirname, 'src/preload/index.ts') },
+        input: {
+          index: resolve(__dirname, 'src/preload/index.ts'),
+          // Preload of the hidden speed-test page (packages/speed).
+          'speed-runner': resolve(__dirname, 'src/preload/speed-runner.ts'),
+        },
       },
     },
   },
@@ -49,7 +56,11 @@ export default defineConfig({
     resolve: { dedupe: ['react', 'react-dom'] },
     build: {
       rollupOptions: {
-        input: { index: resolve(__dirname, 'src/renderer/index.html') },
+        input: {
+          index: resolve(__dirname, 'src/renderer/index.html'),
+          // The hidden speed-test page (packages/speed).
+          'speed-runner': resolve(__dirname, 'src/renderer/speed-runner.html'),
+        },
       },
     },
   },
