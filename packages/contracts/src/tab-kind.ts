@@ -32,6 +32,12 @@ export interface TabInstance<State = unknown> {
   serialize(): State;
   /** Unmounts and frees resources. Must not end live sessions owned by main. */
   dispose(): void;
+  /**
+   * Called when the user closes the tab, before dispose. Ends what main holds
+   * for it, such as a pty session or an unsaved buffer. Never called when the
+   * tab moves to another window.
+   */
+  close?(): void | Promise<void>;
   focus?(): void;
   /** Called after the host element changes size. */
   layout?(width: number, height: number): void;

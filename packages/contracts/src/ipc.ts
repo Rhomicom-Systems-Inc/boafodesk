@@ -55,6 +55,11 @@ export const invokeChannels = {
     response: z.array(z.object({ windowId, title: z.string() })),
   },
   /** Move a tab to another window (or a new one when targetWindowId is absent). */
+  /** Sent once by a renderer after it subscribes to tab:adopt. Tabs sent to it before then are queued. */
+  'window:ready': {
+    request: z.void(),
+    response: z.void(),
+  },
   'tab:transfer': {
     request: z.object({ tab: serializedTabSchema, targetWindowId: windowId.optional() }),
     response: z.object({ windowId }),
@@ -70,6 +75,11 @@ export const invokeChannels = {
       text: z.string().max(64 * 1024 * 1024),
       dirty: z.boolean(),
     }),
+    response: z.void(),
+  },
+  /** Frees a buffer when its tab is closed. Not called when a tab moves. */
+  'buffer:delete': {
+    request: z.object({ bufferId: z.string().min(1).max(128) }),
     response: z.void(),
   },
   'pty:spawn': {
@@ -102,6 +112,11 @@ export const invokeChannels = {
     response: z.void(),
   },
   'updater:check': {
+    request: z.void(),
+    response: updateStatusSchema,
+  },
+  /** The last status main sent, for a window that starts listening late. */
+  'updater:getStatus': {
     request: z.void(),
     response: updateStatusSchema,
   },
