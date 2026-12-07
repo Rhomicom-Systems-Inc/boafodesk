@@ -413,6 +413,80 @@ describe('queue: control', () => {
     ]);
   });
 
+  it('keeps paused jobs paused when the SSH connection closes', async () => {
+    const g = await queueStalled(3);
+    const paused = job('b1', 2).jobId;
+    h.send({ type: 'queueControl', action: 'pause', jobIds: [paused] });
+    h.engine.connectionClosed(SSH);
+    g.release();
+    await h.waitFor(() => [0, 1].every((i) => job('b1', i).state === 'error'), 5000);
+    expect(h.jobs.get(paused)?.state).toBe('paused');
+  });
+
+  it('moves unfinished jobs of a closed SSH connection to a new one, where they resume', async () => {
+    server.writeFile('/done.bin', bytes(10));
+    h.send({
+      type: 'queueAdd',
+      batchId: 'b0',
+      connectionId: SSH,
+      server: 's',
+      direction: 'download',
+      sources: ['/done.bin'],
+      targetDir: local,
+    });
+    await h.waitFor(() => h.batch('b0')[0]?.state === 'done', 5000);
+    const g = await queueStalled(5);
+    const ids = h.batch('b1').map((j) => j.jobId);
+    const id = (i: number): string => ids[i] as string;
+    h.send({ type: 'queueControl', action: 'cancel', jobIds: [id(3)] });
+    h.send({ type: 'queueControl', action: 'pause', jobIds: [id(4)] });
+    h.engine.connectionClosed(SSH);
+    // The file of job 1 changes while the connection is down, so it starts again from zero.
+    server.writeFile('/f/1.bin', bytes(40_000, 77), 5_000);
+    // Jobs 0 and 1 are still stopping: they move once they have stopped.
+    h.send({ type: 'queueRebind', from: SSH, to: 'ssh-2' });
+    server.beforeChunk = null;
+    g.release();
+    await h.waitFor(() => [0, 1, 2].every((i) => h.jobs.get(id(i))?.state === 'done'), 5000);
+    expect([0, 1, 2].map((i) => h.jobs.get(id(i))?.connectionId)).toEqual([
+      'ssh-2',
+      'ssh-2',
+      'ssh-2',
+    ]);
+    expect(h.jobs.get(id(0))?.attempts).toBe(2);
+    expect(server.reads.filter((r) => r.path === '/f/0.bin').map((r) => r.offset)).toEqual([
+      0,
+      16 * 1024,
+    ]);
+    expect(server.reads.filter((r) => r.path === '/f/1.bin').map((r) => r.offset)).toEqual([0, 0]);
+    expect((await readFile(join(local, 'f', '1.bin'))).equals(bytes(40_000, 77))).toBe(true);
+    expect(h.jobs.get(id(3))).toMatchObject({ state: 'cancelled', connectionId: SSH });
+    expect(h.jobs.get(id(4))).toMatchObject({ state: 'paused', connectionId: 'ssh-2' });
+    expect(job('b0')).toMatchObject({ state: 'done', connectionId: SSH });
+
+    // Again, or from a connection the queue does not know: nothing changes.
+    const reads = server.reads.length;
+    h.send({ type: 'queueRebind', from: SSH, to: 'ssh-2' });
+    h.send({ type: 'queueRebind', from: 'ssh-unknown', to: 'ssh-2' });
+    await new Promise((resolve) => setTimeout(resolve, QUEUE_EVENT_INTERVAL_MS * 2));
+    expect(server.reads.length).toBe(reads);
+    expect(h.jobs.get(id(3))).toMatchObject({ state: 'cancelled', connectionId: SSH });
+    expect(h.jobs.get(id(4))?.state).toBe('paused');
+
+    h.send({ type: 'queueControl', action: 'resume', jobIds: [id(4)] });
+    await h.waitFor(() => h.jobs.get(id(4))?.state === 'done', 5000);
+  });
+
+  it('refuses a rebind from a connection that is still open', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const g = await queueStalled(3);
+    h.send({ type: 'queueRebind', from: SSH, to: 'ssh-2' });
+    expect(h.batch('b1').map((j) => j.connectionId)).toEqual([SSH, SSH, SSH]);
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+    g.release();
+  });
+
   it('answers a snapshot with every job', async () => {
     const g = await queueStalled(3);
     h.send({ type: 'queueSnapshot' });

@@ -58,6 +58,10 @@ interface JobRecord {
   blocked?: string;
   source?: SourceSnapshot;
   autoRetries: number;
+  /** True while the job is in error because its SSH connection closed, so a rebind may move it. */
+  lost?: boolean;
+  /** A rebind arrived while the job was still stopping: move it to this connection once it stops. */
+  moveTo?: string;
   /** True while the id sits in its connection's FIFO. */
   enqueued: boolean;
   controller?: AbortController;
@@ -190,7 +194,9 @@ export class Queue {
 
   /**
    * Ends every job of a connection that is not finished: `cancelled` when
-   * the user disconnected, `error` when the connection was lost.
+   * the user disconnected, `error` when the connection was lost. A lost
+   * connection leaves paused jobs paused, so they stay paused if a rebind
+   * moves them to a new connection.
    */
   endConnection(connectionId: string, state: 'error' | 'cancelled'): void {
     for (const record of this.jobs.values()) {
@@ -201,10 +207,46 @@ export class Queue {
           reason: 'closed',
           message: state === 'error' ? CONNECTION_CLOSED : undefined,
         });
-      } else if (current === 'queued' || current === 'paused') {
+      } else if (current === 'queued' || (current === 'paused' && state === 'cancelled')) {
         this.settle(record, state, state === 'error' ? CONNECTION_CLOSED : undefined);
+        if (state === 'error') record.lost = true;
       }
     }
+  }
+
+  /**
+   * Moves the unfinished jobs of a connection that ended to another one:
+   * queued and paused jobs, and jobs in error because the connection closed.
+   * Jobs in error go back to the queue with a fresh set of automatic
+   * retries, and resume where they stopped. A job still stopping moves once
+   * it has stopped, so it never runs on both connections. Done, cancelled
+   * and otherwise failed jobs stay. Moving twice, or from an unknown
+   * connection, changes nothing.
+   */
+  rebind(from: string, to: string): void {
+    if (from === to) return;
+    // The old connection's FIFO goes. Every job that waited in it moves or is no longer queued.
+    this.waiting.delete(from);
+    for (const record of this.jobs.values()) {
+      if (record.job.connectionId !== from) continue;
+      record.enqueued = false;
+      if (record.job.state === 'running') record.moveTo = to;
+      else this.move(record, to);
+    }
+    this.schedule();
+  }
+
+  private move(record: JobRecord, to: string): void {
+    const state = record.job.state;
+    if (state === 'done' || state === 'cancelled') return;
+    if (state === 'error' && !record.lost) return;
+    if (record.timer) clearTimeout(record.timer);
+    record.timer = undefined;
+    record.job.connectionId = to;
+    record.autoRetries = 0;
+    record.lost = undefined;
+    if (state === 'paused') this.touch(record);
+    else this.requeue(record);
   }
 
   /** Stops everything and sends nothing more. */
@@ -232,6 +274,7 @@ export class Queue {
   }
 
   private requeue(record: JobRecord): void {
+    record.lost = undefined;
     record.job.state = 'queued';
     record.job.error = undefined;
     record.job.rate = 0;
@@ -335,6 +378,9 @@ export class Queue {
     }
     if (this.lifetime.signal.aborted) return;
     this.finish(record, failure);
+    const moveTo = record.moveTo;
+    record.moveTo = undefined;
+    if (moveTo !== undefined) this.move(record, moveTo);
     this.schedule();
   }
 
@@ -349,6 +395,7 @@ export class Queue {
       else {
         job.state = stop.message ? 'error' : 'cancelled';
         if (stop.message) job.error = stop.message;
+        record.lost = stop.message === CONNECTION_CLOSED;
       }
     } else if (failure === null) {
       job.state = 'done';
@@ -368,6 +415,8 @@ export class Queue {
         }, retryDelay(record.autoRetries));
       } else {
         job.state = 'error';
+        // E.g. a retry the user started before reconnecting.
+        record.lost = message === CONNECTION_CLOSED;
       }
     }
     this.touch(record);

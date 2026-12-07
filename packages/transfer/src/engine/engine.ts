@@ -123,7 +123,25 @@ class TransferEngine implements RemoteHostExtension {
       case 'queueSnapshot':
         this.queue.snapshot();
         return;
+      case 'queueRebind':
+        this.rebind(request.from, request.to);
+        return;
     }
+  }
+
+  /** Moves the jobs of an SSH connection that ended to another SSH connection. */
+  private rebind(from: string, to: string): void {
+    if (from === to || this.ftpIds.has(from) || this.ftpIds.has(to)) {
+      console.error('Ignoring a queue rebind that does not join two SSH connections');
+      return;
+    }
+    // Jobs of a connection that is still open could be moving data on it.
+    if (this.connections.has(from)) {
+      console.error('Ignoring a queue rebind from a connection that is still open:', from);
+      return;
+    }
+    const connection = this.connection(to);
+    if (connection) this.queue.rebind(from, connection.id);
   }
 
   /** The connection for an id. SSH connections are picked up on first use. */
