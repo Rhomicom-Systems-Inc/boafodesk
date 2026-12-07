@@ -6,9 +6,46 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const showSaveDialog = vi.fn();
 
+interface FakeSession {
+  webRequest: { onBeforeRequest: ReturnType<typeof vi.fn> };
+  setPermissionRequestHandler: () => void;
+}
+const windows = vi.hoisted(() => ({
+  created: [] as { partition: unknown; session: unknown; destroyed: boolean }[],
+}));
+
 vi.mock('electron', () => ({
   app: { getLocale: () => 'en-US' },
-  BrowserWindow: { fromId: () => undefined },
+  BrowserWindow: class {
+    static fromId = () => undefined;
+    destroyed = false;
+    webContents: {
+      session: FakeSession;
+      setWindowOpenHandler: () => void;
+      printToPDF: () => Promise<Buffer>;
+    };
+    constructor(options: { webPreferences: { partition: unknown } }) {
+      const session: FakeSession = {
+        webRequest: { onBeforeRequest: vi.fn() },
+        setPermissionRequestHandler: () => undefined,
+      };
+      this.webContents = {
+        session,
+        setWindowOpenHandler: () => undefined,
+        printToPDF: async () => Buffer.from('PDF'),
+      };
+      windows.created.push({
+        partition: options.webPreferences.partition,
+        session,
+        destroyed: false,
+      });
+    }
+    loadFile = async () => undefined;
+    destroy = () => {
+      const entry = windows.created.find((w) => w.session === this.webContents.session);
+      if (entry) entry.destroyed = true;
+    };
+  },
   dialog: { showSaveDialog: (...args: unknown[]) => showSaveDialog(...args) },
 }));
 
@@ -86,5 +123,24 @@ describe('export:run', () => {
       call('export:run', { format: 'docx', html: 'x', documentPath: null, title: 't' }),
     ).rejects.toThrow('needs markdown');
     expect(showSaveDialog).not.toHaveBeenCalled();
+  });
+
+  it('gives every PDF export its own in-memory session and removes its listener', async () => {
+    windows.created.length = 0;
+    const call = setup(() => true);
+    for (const name of ['a.pdf', 'b.pdf']) {
+      showSaveDialog.mockResolvedValue({ canceled: false, filePath: join(dir, name) });
+      await call('export:run', { format: 'pdf', html: '<p>x</p>', documentPath: null, title: 't' });
+    }
+    expect(windows.created).toHaveLength(2);
+    const [first, second] = windows.created;
+    expect(first?.partition).toMatch(/^kd-export-[0-9a-f-]{36}$/);
+    expect(second?.partition).toMatch(/^kd-export-[0-9a-f-]{36}$/);
+    expect(first?.partition).not.toBe(second?.partition);
+    for (const entry of windows.created) {
+      const listener = (entry.session as FakeSession).webRequest.onBeforeRequest;
+      expect(listener.mock.calls.at(-1)).toEqual([null]);
+      expect(entry.destroyed).toBe(true);
+    }
   });
 });
