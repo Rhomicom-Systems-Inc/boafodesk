@@ -1,0 +1,2 @@
+GENERAL.TYPE:ethernet
+GENERAL.METERED:no (guessed)

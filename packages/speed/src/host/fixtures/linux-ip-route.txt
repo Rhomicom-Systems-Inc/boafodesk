@@ -1,0 +1,2 @@
+default via 192.168.1.1 dev wlp2s0 proto dhcp src 192.168.1.40 metric 600
+default via 10.0.0.1 dev enp3s0 proto dhcp src 10.0.0.12 metric 100
