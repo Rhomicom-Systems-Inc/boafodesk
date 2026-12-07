@@ -8,11 +8,11 @@ Pass mark (plan section 5, M0): on Windows and Linux AppImage an unsigned build 
 | --- | --- | --- |
 | macOS arm64 | Packaged, unsigned 0.0.1 finds 0.0.2, shows the notice, opens the GitHub release page, never downloads | PASS (local, 2026-12-07) |
 | macOS | Updates turned off in settings: no network request | PASS (local, 2026-12-07) |
-| Windows x64 (NSIS) | Unsigned 0.0.1 downloads 0.0.2, installs on restart, comes back as 0.0.2 | NOT RUN (needs the CI workflow) |
-| Linux x64 (AppImage) | Same as Windows | NOT RUN (needs the CI workflow) |
+| Windows x64 (NSIS) | Unsigned 0.0.1 downloads 0.0.2, installs on restart, comes back as 0.0.2 | PASS (CI run 47788770031, 2026-12-07) |
+| Linux x64 (AppImage) | Same as Windows | FAIL (CI run 47788770031, 2026-12-07): 0.0.2 downloads and the banner reaches `ready`, but after "Restart to update" the app does not close within 60 seconds |
 | Linux .deb and .rpm | Notify only, like macOS | Unit tests only |
 
-The Windows and AppImage test and its workflow were written on a Mac and have never run. Expect a first run to need fixes. The unit tests cover the policy on every platform.
+The first CI runs needed two fixes to the test setup: the Linux spike build now sets `executableName`, and the Windows check accepts the four-part version Windows reports (0.0.2.0). The AppImage restart is still open. One suspect is the app's `before-quit` handler, which waits for `registry.shutdown()` before quitting [Guess]. The unit tests cover the policy on every platform.
 
 ## How the updater behaves
 
