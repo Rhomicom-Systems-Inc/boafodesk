@@ -11,10 +11,11 @@ test.describe('app shell', () => {
     }));
 
     await expect(page.getByRole('heading', { level: 1, name: 'Kentedesk' })).toBeVisible();
-    await expect(page.getByRole('main')).toContainText(
+    await expect(page.getByRole('contentinfo')).toContainText(
       `${info.version} · ${info.platform}/${info.arch} · window `,
     );
-    await expect(page.getByRole('alert')).toHaveCount(0);
+    // The dock keeps an empty live region for its own announcements.
+    await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(0);
     await expect(page).toHaveTitle('Kentedesk');
   });
 
@@ -138,7 +139,7 @@ test.describe('app shell', () => {
   });
 
   test('has no WCAG 2.1 AA violations', async ({ page }) => {
-    await expect(page.getByRole('main')).toContainText('window');
+    await expect(page.getByRole('contentinfo')).toContainText('window');
 
     const results = await new AxeBuilder({ page })
       .withTags(wcagTags)

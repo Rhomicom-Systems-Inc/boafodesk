@@ -7,7 +7,7 @@ import { createAppI18n } from './i18n';
 import { rendererModules } from './modules';
 import { RendererRegistryImpl } from './registry';
 
-export const registry = new RendererRegistryImpl();
+const registry = new RendererRegistryImpl();
 registry.registerAll(rendererModules);
 
 const i18n = createAppI18n(registry);
@@ -18,7 +18,7 @@ if (!root) throw new Error('Missing #root element');
 createRoot(root).render(
   <StrictMode>
     <I18nProvider i18n={i18n}>
-      <App />
+      <App registry={registry} />
     </I18nProvider>
   </StrictMode>,
 );
