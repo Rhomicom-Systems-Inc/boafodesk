@@ -21,6 +21,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@kentedesk/storage": "workspace:*",
     "electron": "catalog:"
   }
 }

@@ -13,7 +13,7 @@ import {
 } from '@kentedesk/contracts';
 // @kentedesk/storage is not a dependency of this package, so tests reach its
 // source directly. Adding it as a devDependency would let them import it by name.
-import { applyMigrations, createSqlDatabase, openDatabase } from '../../../storage/src/index';
+import { applyMigrations, createSqlDatabase, openDatabase } from '@kentedesk/storage';
 import type { LiveSample } from '@kentedesk/contracts';
 import type { NetworkProbe } from '../host/protocol';
 import type { NetHostLink } from './net-host-client';
