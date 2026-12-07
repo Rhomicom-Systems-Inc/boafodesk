@@ -157,13 +157,14 @@ describe('TextDocument buffer sync', () => {
     expect(api.requests('buffer:set')).toEqual([{ bufferId: 'buf-1', text: 'typed', dirty: true }]);
   });
 
-  it('skips the backup when the text is over the buffer limit', async () => {
+  it('drops the old backup when the text is over the buffer limit', async () => {
     vi.useFakeTimers();
     const { doc } = open();
     await doc.load();
     doc.changed(() => 'a'.repeat(BUFFER_MAX_CHARS + 1));
     vi.advanceTimersByTime(BUFFER_SYNC_DELAY_MS);
     expect(api.channels()).not.toContain('buffer:set');
+    expect(api.requests('buffer:delete')).toEqual([{ bufferId: 'buf-1' }]);
     expect(doc.isDirty()).toBe(true);
   });
 

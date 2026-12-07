@@ -120,7 +120,13 @@ export class TextDocument {
     clearTimeout(this.timer);
     this.timer = null;
     const text = this.getText?.() ?? '';
-    if (text.length > BUFFER_MAX_CHARS) return;
+    if (text.length > BUFFER_MAX_CHARS) {
+      // An older, smaller backup would come back as the unsaved text on restore.
+      this.api
+        .invoke('buffer:delete', { bufferId: this.stateValue.bufferId })
+        .catch((error: unknown) => console.error('Could not drop the old backup:', error));
+      return;
+    }
     this.api
       .invoke('buffer:set', { bufferId: this.stateValue.bufferId, text, dirty: this.dirty })
       .catch((error: unknown) => console.error('Could not back up unsaved text:', error));
