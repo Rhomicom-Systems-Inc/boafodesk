@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { ExportFormat, MainRegistry } from '@kentedesk/contracts';
-import { app, BrowserWindow, dialog, type FileFilter } from 'electron';
+import { app, BrowserWindow, dialog, type FileFilter, type Session } from 'electron';
 import { inlineLocalImages } from './images';
 import {
   buildPandocArgs,
@@ -51,6 +51,21 @@ async function writeAtomic(path: string, data: string | Uint8Array): Promise<voi
   }
 }
 
+/** In-memory session shared by PDF exports. Electron keeps every partition until quit. */
+const PDF_PARTITION = 'kd-export';
+/** The temporary HTML files of PDF exports in progress, the only files their pages may load. */
+const pdfFileUrls = new Set<string>();
+const guardedSessions = new WeakSet<Session>();
+
+function guardPdfSession(session: Session): void {
+  if (guardedSessions.has(session)) return;
+  guardedSessions.add(session);
+  session.webRequest.onBeforeRequest((details, callback) => {
+    callback({ cancel: !(details.url.startsWith('data:') || pdfFileUrls.has(details.url)) });
+  });
+  session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+}
+
 async function renderPdf(html: string): Promise<Buffer> {
   const folder = await mkdtemp(join(tmpdir(), 'kd-export-'));
   const file = join(folder, 'document.html');
@@ -62,15 +77,13 @@ async function renderPdf(html: string): Promise<Buffer> {
       contextIsolation: true,
       javascript: false,
       nodeIntegration: false,
-      partition: `kd-export-${randomUUID()}`,
+      partition: PDF_PARTITION,
     },
   });
   const session = win.webContents.session;
+  pdfFileUrls.add(fileUrl);
   try {
-    session.webRequest.onBeforeRequest((details, callback) => {
-      callback({ cancel: !(details.url.startsWith('data:') || details.url === fileUrl) });
-    });
-    session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+    guardPdfSession(session);
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     await writeFile(file, html, 'utf8');
     await win.loadFile(file);
@@ -79,9 +92,10 @@ async function renderPdf(html: string): Promise<Buffer> {
       printBackground: true,
     });
   } finally {
-    session.webRequest.onBeforeRequest(null);
+    pdfFileUrls.delete(fileUrl);
     win.destroy();
     await rm(folder, { recursive: true, force: true });
+    await Promise.all([session.clearStorageData(), session.clearCache()]);
   }
 }
 

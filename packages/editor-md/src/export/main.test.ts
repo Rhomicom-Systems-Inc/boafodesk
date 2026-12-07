@@ -9,7 +9,11 @@ const showSaveDialog = vi.fn();
 interface FakeSession {
   webRequest: { onBeforeRequest: ReturnType<typeof vi.fn> };
   setPermissionRequestHandler: () => void;
+  clearStorageData: ReturnType<typeof vi.fn>;
+  clearCache: ReturnType<typeof vi.fn>;
 }
+/** One session per partition, as Electron gives. */
+const sessions = vi.hoisted(() => new Map<unknown, unknown>());
 const windows = vi.hoisted(() => ({
   created: [] as { partition: unknown; session: unknown; destroyed: boolean }[],
 }));
@@ -19,31 +23,35 @@ vi.mock('electron', () => ({
   BrowserWindow: class {
     static fromId = () => undefined;
     destroyed = false;
+    entry: { partition: unknown; session: unknown; destroyed: boolean };
     webContents: {
       session: FakeSession;
       setWindowOpenHandler: () => void;
       printToPDF: () => Promise<Buffer>;
     };
     constructor(options: { webPreferences: { partition: unknown } }) {
-      const session: FakeSession = {
-        webRequest: { onBeforeRequest: vi.fn() },
-        setPermissionRequestHandler: () => undefined,
-      };
+      const partition = options.webPreferences.partition;
+      if (!sessions.has(partition)) {
+        const fresh: FakeSession = {
+          webRequest: { onBeforeRequest: vi.fn() },
+          setPermissionRequestHandler: () => undefined,
+          clearStorageData: vi.fn(async () => undefined),
+          clearCache: vi.fn(async () => undefined),
+        };
+        sessions.set(partition, fresh);
+      }
+      const session = sessions.get(partition) as FakeSession;
       this.webContents = {
         session,
         setWindowOpenHandler: () => undefined,
         printToPDF: async () => Buffer.from('PDF'),
       };
-      windows.created.push({
-        partition: options.webPreferences.partition,
-        session,
-        destroyed: false,
-      });
+      this.entry = { partition, session, destroyed: false };
+      windows.created.push(this.entry);
     }
     loadFile = async () => undefined;
     destroy = () => {
-      const entry = windows.created.find((w) => w.session === this.webContents.session);
-      if (entry) entry.destroyed = true;
+      this.entry.destroyed = true;
     };
   },
   dialog: { showSaveDialog: (...args: unknown[]) => showSaveDialog(...args) },
@@ -125,7 +133,7 @@ describe('export:run', () => {
     expect(showSaveDialog).not.toHaveBeenCalled();
   });
 
-  it('gives every PDF export its own in-memory session and removes its listener', async () => {
+  it('shares one in-memory session across PDF exports and clears it after each', async () => {
     windows.created.length = 0;
     const call = setup(() => true);
     for (const name of ['a.pdf', 'b.pdf']) {
@@ -134,13 +142,25 @@ describe('export:run', () => {
     }
     expect(windows.created).toHaveLength(2);
     const [first, second] = windows.created;
-    expect(first?.partition).toMatch(/^kd-export-[0-9a-f-]{36}$/);
-    expect(second?.partition).toMatch(/^kd-export-[0-9a-f-]{36}$/);
-    expect(first?.partition).not.toBe(second?.partition);
-    for (const entry of windows.created) {
-      const listener = (entry.session as FakeSession).webRequest.onBeforeRequest;
-      expect(listener.mock.calls.at(-1)).toEqual([null]);
-      expect(entry.destroyed).toBe(true);
-    }
+    expect(first?.partition).toBe('kd-export');
+    expect(second?.session).toBe(first?.session);
+    const session = first?.session as FakeSession;
+    expect(session.webRequest.onBeforeRequest).toHaveBeenCalledTimes(1);
+    expect(session.clearStorageData).toHaveBeenCalledTimes(2);
+    expect(session.clearCache).toHaveBeenCalledTimes(2);
+    expect(windows.created.every((entry) => entry.destroyed)).toBe(true);
+
+    const guard = session.webRequest.onBeforeRequest.mock.calls[0]?.[0] as (
+      details: { url: string },
+      callback: (response: { cancel: boolean }) => void,
+    ) => void;
+    const cancelled = (url: string) => {
+      let result: boolean | undefined;
+      guard({ url }, (response) => (result = response.cancel));
+      return result;
+    };
+    expect(cancelled('data:image/png;base64,AA==')).toBe(false);
+    expect(cancelled('https://example.com/x.png')).toBe(true);
+    expect(cancelled('file:///etc/passwd')).toBe(true);
   });
 });
