@@ -14,7 +14,12 @@ interface QueuedTab {
  * renderer calls window:ready after it subscribes to tab:adopt. Until then
  * tabs wait in a queue.
  */
-export function registerWindowIpc(registry: MainRegistry, windows: WindowManager): void {
+export interface WindowIpc {
+  /** True once the window's renderer has called window:ready since it last loaded. */
+  isReady(windowId: number): boolean;
+}
+
+export function registerWindowIpc(registry: MainRegistry, windows: WindowManager): WindowIpc {
   const ready = new Set<number>();
   const queues = new Map<number, QueuedTab[]>();
   const tracked = new WeakSet<BrowserWindow>();
@@ -95,4 +100,6 @@ export function registerWindowIpc(registry: MainRegistry, windows: WindowManager
     target.focus();
     return { windowId: targetWindowId };
   });
+
+  return { isReady: (windowId) => ready.has(windowId) };
 }

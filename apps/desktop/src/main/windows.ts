@@ -1,17 +1,26 @@
 import { join } from 'node:path';
 import { BrowserWindow } from 'electron';
+import type { Bounds } from '@kentedesk/workspace/main';
 import type { RendererEntry } from './security';
+
+export interface WindowOptions {
+  /** Position and size; the default size centered when absent. */
+  readonly bounds?: Bounds | null;
+  readonly maximized?: boolean;
+  readonly fullScreen?: boolean;
+}
 
 /** Creates and tracks app windows. Every window uses the same hardened settings. */
 export class WindowManager {
   private readonly windows = new Map<number, BrowserWindow>();
+  private readonly createdListeners = new Set<(win: BrowserWindow) => void>();
 
   constructor(private readonly entry: RendererEntry) {}
 
-  create(): BrowserWindow {
+  create(options: WindowOptions = {}): BrowserWindow {
+    const bounds = options.bounds ?? null;
     const win = new BrowserWindow({
-      width: 1280,
-      height: 800,
+      ...(bounds ?? { width: 1280, height: 800 }),
       minWidth: 640,
       minHeight: 400,
       show: false,
@@ -29,7 +38,12 @@ export class WindowManager {
     const id = win.id;
     this.windows.set(id, win);
     win.on('closed', () => this.windows.delete(id));
-    win.once('ready-to-show', () => win.show());
+    win.once('ready-to-show', () => {
+      if (options.maximized) win.maximize();
+      win.show();
+      if (options.fullScreen) win.setFullScreen(true);
+    });
+    for (const listener of this.createdListeners) listener(win);
 
     if (this.entry.kind === 'dev') {
       void win.loadURL(this.entry.url);
@@ -37,6 +51,11 @@ export class WindowManager {
       void win.loadFile(this.entry.path);
     }
     return win;
+  }
+
+  /** Called for every window this manager creates, before its page loads. */
+  onCreated(listener: (win: BrowserWindow) => void): void {
+    this.createdListeners.add(listener);
   }
 
   get(windowId: number): BrowserWindow | undefined {

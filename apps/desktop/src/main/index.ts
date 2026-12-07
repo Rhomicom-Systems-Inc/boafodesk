@@ -1,12 +1,15 @@
 import { join } from 'node:path';
 import { app, dialog } from 'electron';
 import { initStorage } from '@kentedesk/storage/main';
+import { createWorkspaceMain } from '@kentedesk/workspace/main';
 import { IpcRouter } from './ipc';
+import { installMenu } from './menu';
 import { mainModules } from './modules';
 import { MainRegistryImpl } from './registry';
 import { createFrameGuard, installSecurity, resolveRendererEntry } from './security';
 import { runSmokeTest, SMOKE_FLAG } from './smoke';
-import { setupUpdater } from './updater';
+import { setupWindowSessions } from './session-windows';
+import { setupUpdater, UPDATES_ENABLED_KEY } from './updater';
 import { registerWindowIpc } from './window-ipc';
 import { WindowManager } from './windows';
 
@@ -29,7 +32,13 @@ registry.handle('app:info', () => ({
   locale: app.getLocale(),
 }));
 
-registerWindowIpc(registry, windows);
+const workspace = createWorkspaceMain({
+  userDataDir: app.getPath('userData'),
+  settingDefinitions: () => registry.settings,
+  windowIds: () => windows.all().map((win) => win.id),
+});
+const windowIpc = registerWindowIpc(registry, windows);
+const windowSessions = setupWindowSessions(registry, windows, windowIpc, workspace);
 
 if (process.argv.includes(SMOKE_FLAG)) {
   void runSmokeTest();
@@ -45,7 +54,8 @@ if (process.argv.includes(SMOKE_FLAG)) {
   });
 
   void app.whenReady().then(async () => {
-    await registry.registerAll(mainModules);
+    installMenu(process.platform, app.isPackaged);
+    await registry.registerAll([workspace.module, ...mainModules]);
     const storage = initStorage(
       registry,
       join(app.getPath('userData'), 'kentedesk.db'),
@@ -55,10 +65,15 @@ if (process.argv.includes(SMOKE_FLAG)) {
       },
     );
     if (!storage) return;
-    const updater = setupUpdater(registry, windows);
-    windows.create().once('show', () => updater.start());
+    const updater = setupUpdater(registry, windows, {
+      isEnabled: () => workspace.settings.get<boolean>(UPDATES_ENABLED_KEY),
+    });
+    windowSessions.restoreWindows();
+    const [first] = windows.all();
+    if (first) first.once('show', () => updater.start());
+    else updater.start();
     app.on('activate', () => {
-      if (windows.all().length === 0) windows.create();
+      if (windows.all().length === 0) windowSessions.restoreWindows();
     });
   });
 
@@ -71,7 +86,11 @@ if (process.argv.includes(SMOKE_FLAG)) {
     if (shuttingDown) return;
     shuttingDown = true;
     event.preventDefault();
-    void registry.shutdown().finally(() => app.quit());
+    // Renderers send their last edits first, then the stores write their files.
+    void windowSessions
+      .prepareQuit()
+      .then(() => registry.shutdown())
+      .finally(() => app.quit());
   });
 }
 
