@@ -110,12 +110,18 @@ describe('writeAsset', () => {
     expect(() => lstatSync(join(dir, 'assets'))).toThrow();
   });
 
-  it('checks the assets folder before creating it', async () => {
+  it('checks the document before creating the assets folder', async () => {
     const isAllowed = vi.fn(() => false);
     await expect(
       writeAsset(join(dir, 'n.md'), 'a.png', new Uint8Array([1]), isAllowed),
-    ).rejects.toThrow(/outside the allowed folders/);
-    expect(isAllowed).toHaveBeenCalledWith(join(dir, 'assets'));
+    ).rejects.toThrow(/outside the allowed files/);
+    expect(isAllowed).toHaveBeenCalledWith(join(dir, 'n.md'));
     expect(() => lstatSync(join(dir, 'assets'))).toThrow();
+  });
+
+  it('writes next to a file granted on its own, without its folder', async () => {
+    const onlyTheFile = (path: string) => path === join(dir, 'n.md');
+    const written = await writeAsset(join(dir, 'n.md'), 'a.png', new Uint8Array([1]), onlyTheFile);
+    expect(written.relativePath).toBe('assets/a.png');
   });
 });

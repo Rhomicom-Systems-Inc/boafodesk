@@ -59,9 +59,10 @@ export function numberedName(name: string, n: number): string {
  * slashes. Never overwrites a file: the name is claimed with an exclusive
  * create, so two pastes at once cannot collide.
  *
- * `documentPath` must be an existing file, and `isAllowed` must accept the
- * assets folder before it is created. Otherwise a granted folder passed as
- * the "document" would put the assets folder next to it, outside the grant.
+ * `documentPath` must be an existing file that `isAllowed` accepts. A granted
+ * folder passed as the "document" is refused, so assets only ever go next to
+ * a document the user chose. The assets folder itself may be outside the
+ * grants, as it is for a file opened without its folder.
  */
 export async function writeAsset(
   documentPath: string,
@@ -73,8 +74,8 @@ export async function writeAsset(
   const name = sanitizeAssetName(fileName);
   const document = await stat(documentPath);
   if (!document.isFile()) throw new Error('Assets can only be added next to a file');
+  if (!isAllowed(documentPath)) throw new Error('The document is outside the allowed files');
   const folder = join(dirname(documentPath), 'assets');
-  if (!isAllowed(folder)) throw new Error('The assets folder is outside the allowed folders');
   await mkdir(folder, { recursive: true });
   // A symlinked assets folder could point anywhere; only a real folder is used.
   const info = await lstat(folder);
