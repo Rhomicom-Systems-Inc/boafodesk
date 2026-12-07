@@ -15,11 +15,20 @@ export const EXPORT_CSP =
 /** Turns diagram source into SVG markup. Injectable so tests need no layout engine. */
 export type MermaidRenderer = (source: string, id: string) => Promise<string>;
 
+/**
+ * Runs a task that must not overlap other users of the shared diagram engine.
+ * The live preview passes its own queue so an export and a preview never
+ * render at the same time.
+ */
+export type ExclusiveRunner = <T>(task: () => Promise<T>) => Promise<T>;
+
 export interface HtmlOptions {
   title: string;
   /** CSS of a user theme, added after the built-in style. Pass it through sanitizeThemeCss first. */
   themeCss?: string;
   renderMermaid?: MermaidRenderer;
+  /** Wraps each diagram render of the built-in renderer. Defaults to running the task directly. */
+  exclusive?: ExclusiveRunner;
 }
 
 interface HastNode {
@@ -30,18 +39,52 @@ interface HastNode {
   children?: HastNode[];
 }
 
+/** Differs from the live preview's prefix: mermaid.render removes elements that carry its id. */
+export const EXPORT_MERMAID_ID_PREFIX = 'kd-export-mermaid-';
+
+/**
+ * Set on every export render, because the diagram engine is shared with the
+ * live preview. The secure list also covers the keys that could inject CSS.
+ */
+export const EXPORT_MERMAID_CONFIG = {
+  startOnLoad: false,
+  securityLevel: 'strict',
+  theme: 'default',
+  htmlLabels: false,
+  flowchart: { htmlLabels: false },
+  fontFamily: 'sans-serif',
+  secure: [
+    'secure',
+    'securityLevel',
+    'startOnLoad',
+    'maxTextSize',
+    'suppressErrorRendering',
+    'maxEdges',
+    'themeCSS',
+    'themeVariables',
+    'fontFamily',
+  ],
+} as const;
+
 let mermaidCounter = 0;
 
-export async function renderMermaidSvg(source: string, id: string): Promise<string> {
+const runDirectly: ExclusiveRunner = (task) => task();
+
+export async function renderMermaidSvg(
+  source: string,
+  id: string,
+  exclusive: ExclusiveRunner = runDirectly,
+): Promise<string> {
   const { default: mermaid } = await import('mermaid');
-  mermaid.initialize({
-    startOnLoad: false,
-    securityLevel: 'strict',
-    htmlLabels: false,
-    flowchart: { htmlLabels: false },
+  return exclusive(async () => {
+    mermaid.initialize({
+      ...EXPORT_MERMAID_CONFIG,
+      flowchart: { ...EXPORT_MERMAID_CONFIG.flowchart },
+      secure: [...EXPORT_MERMAID_CONFIG.secure],
+    });
+    const { svg } = await mermaid.render(id, source);
+    return svg;
   });
-  const { svg } = await mermaid.render(id, source);
-  return svg;
 }
 
 function isMermaidBlock(node: HastNode): HastNode | null {
@@ -80,7 +123,7 @@ async function replaceMermaid(
     }
     try {
       mermaidCounter += 1;
-      const svg = await render(textOf(code), `kd-mermaid-${mermaidCounter}`);
+      const svg = await render(textOf(code), `${EXPORT_MERMAID_ID_PREFIX}${mermaidCounter}`);
       const marker = diagramMarker(slots.nonce, slots.svgs.size);
       slots.svgs.set(marker, svg);
       children[index] = { type: 'raw', value: marker };
@@ -129,13 +172,41 @@ export function sanitizeBody(html: string): string {
   });
 }
 
-/** Drops @import rules and every url() that is not a data: URL, so a theme cannot load anything. */
+const CSS_COMMENT = /\/\*[\s\S]*?\*\//g;
+const CSS_ESCAPE = /\\(?:([0-9a-fA-F]{1,6})[ \t\n\r\f]?|(\r\n|[\s\S]))/g;
+/** Anything that can fetch a resource, except a url() with a data: target. */
+const CSS_FETCH =
+  /@import|image-set|cross-fade|\bsrc\s*\(|\belement\s*\(|url\s*\((?!\s*['"]?data:)/i;
+
+/** Resolves CSS escapes the way a browser does, so a hidden keyword can be seen. */
+function decodeCssEscapes(css: string): string {
+  return css.replace(CSS_ESCAPE, (_all, hex: string | undefined, other: string | undefined) => {
+    if (hex === undefined) return other === '\n' || other === '\r\n' ? '' : (other ?? '');
+    const code = Number.parseInt(hex, 16);
+    return code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)
+      ? '\ufffd'
+      : String.fromCodePoint(code);
+  });
+}
+
+/**
+ * Drops @import rules and every url() that is not a data: URL, so a theme
+ * cannot load anything. A sheet that still reaches a fetching construct once
+ * its escapes are decoded (for example "\75 rl(") is dropped whole.
+ */
 export function sanitizeThemeCss(css: string): string {
-  return css
+  const cleaned = css
+    .replace(CSS_COMMENT, '')
     .replace(/@import\s+[^;]*;?/gi, '')
     .replace(/url\(\s*(['"]?)(.*?)\1\s*\)/gi, (match, _quote: string, target: string) =>
       /^data:/i.test(target.trim()) ? match : 'none',
     );
+  return CSS_FETCH.test(decodeCssEscapes(cleaned)) ? '' : cleaned;
+}
+
+/** Escapes every "<" so theme CSS can never close its style element. */
+export function escapeCssForStyleElement(css: string): string {
+  return css.replace(/</g, '\\3c ');
 }
 
 function escapeHtml(text: string): string {
@@ -148,7 +219,9 @@ function escapeHtml(text: string): string {
 
 /** A complete, self-contained HTML document. */
 export async function markdownToHtml(markdown: string, options: HtmlOptions): Promise<string> {
-  const render = options.renderMermaid ?? renderMermaidSvg;
+  const { exclusive } = options;
+  const render: MermaidRenderer =
+    options.renderMermaid ?? ((source, id) => renderMermaidSvg(source, id, exclusive));
   const slots: DiagramSlots = { nonce: crypto.randomUUID(), svgs: new Map() };
   const file = await unified()
     .use(remarkParse)
@@ -165,7 +238,7 @@ export async function markdownToHtml(markdown: string, options: HtmlOptions): Pr
     body = body.replace(marker, () => filled);
   }
   const theme = options.themeCss
-    ? `<style>${options.themeCss.replace(/<\/style/gi, '')}</style>`
+    ? `<style>${escapeCssForStyleElement(options.themeCss)}</style>`
     : '';
   return `<!DOCTYPE html>
 <html lang="en">

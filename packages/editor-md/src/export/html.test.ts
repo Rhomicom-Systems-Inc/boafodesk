@@ -1,7 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { describe, expect, it } from 'vitest';
-import { EXPORT_CSP, markdownToHtml, sanitizeThemeCss } from './html';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+const mermaidMock = vi.hoisted(() => ({
+  initialize: vi.fn(),
+  render: vi.fn(async (id: string) => ({ svg: `<svg id="${id}"></svg>` })),
+}));
+vi.mock('mermaid', () => ({ default: mermaidMock }));
+
+import {
+  EXPORT_CSP,
+  EXPORT_MERMAID_ID_PREFIX,
+  markdownToHtml,
+  renderMermaidSvg,
+  sanitizeThemeCss,
+} from './html';
 import { embedKatexFonts } from './style';
 
 const stubMermaid = async (source: string): Promise<string> =>
@@ -79,7 +91,96 @@ describe('markdownToHtml', () => {
   });
 });
 
+describe('diagram ids and configuration', () => {
+  beforeEach(() => {
+    mermaidMock.initialize.mockClear();
+    mermaidMock.render.mockClear();
+  });
+
+  it('uses an id prefix that differs from the live preview', async () => {
+    const ids: string[] = [];
+    await render('```mermaid\nA\n```\n\n```mermaid\nB\n```\n', {
+      renderMermaid: async (_source, id) => {
+        ids.push(id);
+        return '<svg></svg>';
+      },
+    });
+    expect(EXPORT_MERMAID_ID_PREFIX).toBe('kd-export-mermaid-');
+    expect(ids).toHaveLength(2);
+    for (const id of ids) expect(id.startsWith('kd-export-mermaid-')).toBe(true);
+    expect(new Set(ids).size).toBe(2);
+  });
+
+  it('sets the full strict configuration on every render', async () => {
+    await renderMermaidSvg('graph TD; A-->B', 'kd-export-mermaid-1');
+    await renderMermaidSvg('graph TD; A-->C', 'kd-export-mermaid-2');
+    expect(mermaidMock.initialize).toHaveBeenCalledTimes(2);
+    const config = mermaidMock.initialize.mock.calls[1]?.[0] as Record<string, unknown>;
+    expect(config).toMatchObject({
+      startOnLoad: false,
+      securityLevel: 'strict',
+      htmlLabels: false,
+      flowchart: { htmlLabels: false },
+      theme: 'default',
+    });
+    expect(config['secure']).toEqual(
+      expect.arrayContaining(['securityLevel', 'themeCSS', 'themeVariables', 'fontFamily']),
+    );
+  });
+
+  it('runs the render inside the exclusive runner when one is given', async () => {
+    const events: string[] = [];
+    mermaidMock.render.mockImplementationOnce(async (id: string) => {
+      events.push('render');
+      return { svg: `<svg id="${id}"></svg>` };
+    });
+    const exclusive = async <T>(task: () => Promise<T>): Promise<T> => {
+      events.push('start');
+      const value = await task();
+      events.push('end');
+      return value;
+    };
+    await markdownToHtml('```mermaid\nA\n```\n', { title: 'Doc', exclusive });
+    expect(events).toEqual(['start', 'render', 'end']);
+  });
+});
+
+describe('theme CSS in the style element', () => {
+  it('escapes every "<" so the style element cannot be closed', async () => {
+    const html = await render('x', { themeCss: 'a::after{content:"<</style/style><script>"}' });
+    const doc = parse(html);
+    expect(doc.querySelectorAll('script')).toHaveLength(0);
+    const styles = [...doc.querySelectorAll('style')];
+    const theme = styles[styles.length - 1]?.textContent ?? '';
+    expect(theme).toContain('\\3c \\3c /style/style>');
+    expect(theme).not.toContain('<');
+    expect(html.match(/<\/style/gi)).toHaveLength(3);
+  });
+});
+
 describe('sanitizeThemeCss', () => {
+  it.each([
+    ['an escaped url', 'a{background:\\75 rl(https://x.test/a.png)}'],
+    ['an escaped url with a hex letter', 'a{background:\\000075rl(https://x.test/a.png)}'],
+    ['a plain backslash escape', 'a{background:u\\rl(https://x.test/a.png)}'],
+    ['an escaped import', '\\40 import "https://x.test/a.css";'],
+    ['image-set', 'a{background:image-set("https://x.test/a.png" 1x)}'],
+    ['an escaped image-set', 'a{background:\\69mage-set("https://x.test/a.png" 1x)}'],
+    ['a prefixed image-set', 'a{background:-webkit-image-set("https://x.test/a.png" 1x)}'],
+    ['a comment inside import', '@import/**/"https://x.test/a.css";'],
+  ])('drops a sheet with %s', (_name, css) => {
+    expect(sanitizeThemeCss(css)).toBe('');
+  });
+
+  it('neutralizes an upper-case url without dropping the sheet', () => {
+    expect(sanitizeThemeCss('a{background:URL(https://x.test/a.png)}')).toBe('a{background:none}');
+  });
+
+  it('keeps ordinary rules, data URLs and escapes in strings', () => {
+    const css = 'a::before{content:"\\201C"}\nb{background:url(data:image/png;base64,AAA)}';
+    expect(sanitizeThemeCss(css)).toBe(css);
+  });
+
   it('drops imports and url values that are not data URLs', () => {
     const css = sanitizeThemeCss(
       '@import url("https://x.test/a.css");\n@import "b.css";\nbody{background:url(https://x.test/a.png)}\nh1{background:url("data:image/png;base64,AAA")}',

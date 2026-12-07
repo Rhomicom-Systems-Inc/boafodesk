@@ -5,7 +5,7 @@ import type {
   KentedeskApi,
   RendererRegistry,
 } from '@kentedesk/contracts';
-import { markdownToHtml, sanitizeThemeCss } from './html';
+import { markdownToHtml, sanitizeThemeCss, type ExclusiveRunner } from './html';
 
 const NAMESPACE = 'editor-md-export';
 const PANDOC_URL = 'https://pandoc.org';
@@ -37,7 +37,11 @@ async function userThemeCss(context: CommandContext): Promise<string | undefined
   }
 }
 
-async function exportActive(context: CommandContext, format: ExportFormat): Promise<void> {
+async function exportActive(
+  context: CommandContext,
+  format: ExportFormat,
+  exclusive: ExclusiveRunner | undefined,
+): Promise<void> {
   const tab = context.activeTab();
   const instance = tab?.instance;
   if (tab?.kindId !== 'markdown' || !instance?.getText) return;
@@ -57,7 +61,11 @@ async function exportActive(context: CommandContext, format: ExportFormat): Prom
       format === 'docx' || format === 'epub'
         ? { markdown }
         : {
-            html: await markdownToHtml(markdown, { title, themeCss: await userThemeCss(context) }),
+            html: await markdownToHtml(markdown, {
+              title,
+              themeCss: await userThemeCss(context),
+              exclusive,
+            }),
           };
     const { path } = await api().invoke('export:run', { format, documentPath, title, ...request });
     context.showStatus(path === null ? null : context.translate(`${NAMESPACE}:exported`, { path }));
@@ -67,16 +75,29 @@ async function exportActive(context: CommandContext, format: ExportFormat): Prom
   }
 }
 
-function exportCommand(id: string, key: string, format: ExportFormat): Command {
+function exportCommand(
+  id: string,
+  key: string,
+  format: ExportFormat,
+  exclusive: ExclusiveRunner | undefined,
+): Command {
   return {
     id,
     titleKey: `${NAMESPACE}:${key}`,
     enabled: (context) => context.activeTab()?.kindId === 'markdown',
-    run: (context) => exportActive(context, format),
+    run: (context) => exportActive(context, format, exclusive),
   };
 }
 
-export function registerExportRenderer(registry: RendererRegistry): void {
+export interface ExportRendererOptions {
+  /** Runs diagram renders one at a time with the live preview's. Defaults to running directly. */
+  exclusive?: ExclusiveRunner;
+}
+
+export function registerExportRenderer(
+  registry: RendererRegistry,
+  options: ExportRendererOptions = {},
+): void {
   registry.registerTranslations(NAMESPACE, 'en', {
     exportHtml: 'Export as HTML',
     exportPdf: 'Export as PDF',
@@ -88,8 +109,16 @@ export function registerExportRenderer(registry: RendererRegistry): void {
     pandocMissing:
       'Word and EPUB export need pandoc, which is not installed. Get it from {{url}} and try again.',
   });
-  registry.registerCommand(exportCommand('markdown.exportHtml', 'exportHtml', 'html'));
-  registry.registerCommand(exportCommand('markdown.exportPdf', 'exportPdf', 'pdf'));
-  registry.registerCommand(exportCommand('markdown.exportDocx', 'exportDocx', 'docx'));
-  registry.registerCommand(exportCommand('markdown.exportEpub', 'exportEpub', 'epub'));
+  registry.registerCommand(
+    exportCommand('markdown.exportHtml', 'exportHtml', 'html', options.exclusive),
+  );
+  registry.registerCommand(
+    exportCommand('markdown.exportPdf', 'exportPdf', 'pdf', options.exclusive),
+  );
+  registry.registerCommand(
+    exportCommand('markdown.exportDocx', 'exportDocx', 'docx', options.exclusive),
+  );
+  registry.registerCommand(
+    exportCommand('markdown.exportEpub', 'exportEpub', 'epub', options.exclusive),
+  );
 }
