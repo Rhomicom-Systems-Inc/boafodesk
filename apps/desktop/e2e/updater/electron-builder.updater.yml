@@ -27,3 +27,5 @@ nsis:
   perMachine: false
 linux:
   target: [AppImage]
+  # The package name, @kentedesk/desktop, is not a valid file name.
+  executableName: kentedesk
