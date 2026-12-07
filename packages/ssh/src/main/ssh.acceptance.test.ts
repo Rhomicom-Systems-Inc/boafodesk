@@ -1,9 +1,19 @@
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync, existsSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer, get as httpGet, type Server as HttpServer } from 'node:http';
 import { connect as netConnect, type AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
-import type { SshProfile } from '@kentedesk/contracts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { RemoteHostExtensionContext, SshProfile } from '@kentedesk/contracts';
 import { Harness } from './test-support/harness';
 import {
   generateHostKey,
@@ -60,6 +70,13 @@ function trust(h: Harness, ...servers: TestServer[]): void {
     join(h.userData, 'known_hosts'),
     servers.map((s) => knownHostsLine(s.port, s.hostKey)).join(''),
   );
+}
+
+/** An empty folder for a test server's SFTP root, removed after the test. */
+function emptyFolder(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'kd-ssh-root-'));
+  cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
 }
 
 async function httpServer(body: string): Promise<number> {
@@ -502,5 +519,140 @@ describe('SSH acceptance', () => {
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(h.hostConnections).toBe(0);
     expect(await h.invoke('ssh:attach', { connectionId }, 2)).toBeNull();
+  });
+
+  it('connects without a shell: prompts and host keys as usual, no shell channel, write ignored, attach works', async () => {
+    const target = await server({ users: { alice: { password: 'pw' } }, sftpRoot: emptyFolder() });
+    const h = harness();
+    await h.invoke('ssh:profiles:save', {
+      profile: profile('t', target.port, 'alice', {
+        forwards: [
+          { type: 'local', bindHost: '127.0.0.1', bindPort: 0, destHost: 'x', destPort: 1 },
+        ],
+      }),
+    });
+    const { connectionId } = await h.invoke('ssh:connect', {
+      target: { profileId: 't' },
+      cols: 80,
+      rows: 24,
+      shell: false,
+    });
+    const hostKey = await h.waitFor('ssh:prompt', (p) => p.connectionId === connectionId);
+    expect(hostKey.prompt.kind).toBe('host-key-unknown');
+    await h.invoke('ssh:answer', {
+      connectionId,
+      promptId: hostKey.promptId,
+      answer: { kind: 'host-key', accept: true },
+    });
+    const password = await h.waitFor(
+      'ssh:prompt',
+      (p) => p.connectionId === connectionId && p.prompt.kind === 'password',
+    );
+    await h.invoke('ssh:answer', {
+      connectionId,
+      promptId: password.promptId,
+      answer: { kind: 'secret', value: 'pw', save: true },
+    });
+    await h.waitFor('ssh:status', (s) => s.connectionId === connectionId && s.state === 'ready');
+    await h.waitFor('ssh:profilesChanged');
+    expect(h.secrets.values.get('ssh:t:password')).toBe('pw');
+
+    const connect = h.posted.find((r) => r.type === 'connect');
+    expect(connect).toMatchObject({ plan: { shell: false, forwards: [] } });
+    expect(target.shellChannels()).toBe(0);
+
+    await h.invoke('ssh:write', { connectionId, data: 'ls\n' });
+    await h.invoke('ssh:resize', { connectionId, cols: 100, rows: 40 });
+    expect(h.posted.filter((r) => r.type === 'write' || r.type === 'resize')).toEqual([]);
+    expect(h.events.filter((e) => e.channel === 'ssh:data')).toEqual([]);
+    expect(await h.invoke('ssh:forward:list', { connectionId })).toEqual([]);
+
+    const attached = await h.invoke('ssh:attach', { connectionId }, 2);
+    expect(attached).toEqual({ scrollback: '', state: 'ready', pendingPrompt: null });
+    expect(await h.invoke('sftp:realpath', { connectionId, path: '.' })).toEqual({ path: '/' });
+    await h.invoke('ssh:disconnect', { connectionId }, 2);
+    await h.waitFor('ssh:status', (s) => s.connectionId === connectionId && s.state === 'closed');
+  });
+
+  it('provides remoteHost: transfer messages both ways, labels, closed connections and crashes', async () => {
+    const target = await server({ users: { alice: { password: 'pw' } }, sftpRoot: emptyFolder() });
+    const received: unknown[] = [];
+    let context: RemoteHostExtensionContext | null = null;
+    const closedInHost: string[] = [];
+    const h = harness({
+      extension: (ctx) => {
+        context = ctx;
+        return {
+          handle: (message) => {
+            received.push(message);
+            ctx.emit({ echo: message });
+          },
+          connectionClosed: (id) => closedInHost.push(id),
+          shutdown: async () => undefined,
+        };
+      },
+    });
+    trust(h, target);
+    await h.invoke('ssh:profiles:save', {
+      profile: profile('t', target.port, 'alice'),
+      password: 'pw',
+    });
+    const remote = h.provided.remoteHost;
+    if (!remote) throw new Error('remoteHost was not provided');
+
+    const events: unknown[] = [];
+    const offEvents = remote.onTransferEvent((event) => events.push(event));
+    remote.postTransfer({ op: 'hello' });
+    expect(received).toEqual([{ op: 'hello' }]);
+    await vi.waitFor(() => expect(events).toEqual([{ echo: { op: 'hello' } }]));
+    offEvents();
+
+    const closed: string[] = [];
+    remote.onSshConnectionClosed((id) => closed.push(id));
+    const connectionId = await connectReady(h, 't');
+    expect(remote.sshConnectionLabel(connectionId)).toBe(`alice@127.0.0.1:${target.port}`);
+    expect(remote.sshConnectionLabel('missing')).toBeNull();
+    const fs = await (context as RemoteHostExtensionContext | null)?.openSftp(connectionId);
+    expect(await fs?.realpath('.')).toBe('/');
+
+    await h.invoke('ssh:disconnect', { connectionId });
+    await vi.waitFor(() => expect(closed).toEqual([connectionId]));
+    expect(closedInHost).toEqual([connectionId]);
+    expect(remote.sshConnectionLabel(connectionId)).toBeNull();
+
+    const crashes: number[] = [];
+    remote.onCrash(() => crashes.push(1));
+    const second = await connectReady(h, 't');
+    h.crash();
+    expect(crashes).toEqual([1]);
+    expect(closed).toEqual([connectionId, second]);
+  });
+
+  it('provides sshProfiles: adds profiles with secrets, or without them when the vault is locked', async () => {
+    const h = harness();
+    const writer = h.provided.sshProfiles;
+    if (!writer) throw new Error('sshProfiles was not provided');
+    const result = await writer.add(profile('p1', 22, 'alice'), {
+      password: 'secret-1',
+      passphrase: 'secret-2',
+    });
+    expect(result).toEqual({ secretsSaved: 2 });
+    expect(h.secrets.values.get('ssh:p1:password')).toBe('secret-1');
+    expect(h.secrets.values.get('ssh:p1:passphrase')).toBe('secret-2');
+    await h.waitFor('ssh:profilesChanged');
+    expect(await writer.list()).toMatchObject([
+      { id: 'p1', hasPassword: true, hasPassphrase: true },
+    ]);
+    await expect(writer.add(profile('p1', 22, 'bob'), {})).rejects.toThrow(/already exists/);
+
+    h.secrets.unlocked = false;
+    expect(await writer.add(profile('p2', 22, 'bob'), { password: 'secret-3' })).toEqual({
+      secretsSaved: 0,
+    });
+    expect(h.secrets.values.has('ssh:p2:password')).toBe(false);
+    expect((await writer.list()).find((p) => p.id === 'p2')).toMatchObject({
+      hasPassword: false,
+    });
+    expect(readFileSync(join(h.userData, 'ssh-profiles.json'), 'utf8')).not.toContain('secret-');
   });
 });

@@ -136,7 +136,14 @@ describe('ConnectionManager', () => {
     return { manager, posted, sent };
   }
 
-  const plan = { hops: [], keepaliveIntervalMs: 0, cols: 80, rows: 24, forwards: [] };
+  const plan = {
+    hops: [],
+    keepaliveIntervalMs: 0,
+    cols: 80,
+    rows: 24,
+    forwards: [],
+    shell: true,
+  };
   const hops = [
     { label: 'u@h:22', host: 'h', port: 22, profileId: undefined, knownHostsFiles: [] },
   ];
