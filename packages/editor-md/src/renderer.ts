@@ -1,9 +1,11 @@
 import { type KentedeskApi, LARGE_FILE_BYTES, type RendererModule } from '@kentedesk/contracts';
 import { markdownCommands } from './commands';
+import { registerExportRenderer } from './export/renderer';
+import { runMermaidExclusive } from './live/mermaid';
 import { remoteImagesSetting, themeSetting } from './settings';
 import { installSpikeHook } from './spike/hook';
 import { restoreMarkdownState } from './state';
-import { markdownTabKind } from './tab-kind';
+import { controllerOf, markdownTabKind } from './tab-kind';
 
 export { markdownTabKind } from './tab-kind';
 
@@ -86,6 +88,10 @@ export const rendererModule: RendererModule = {
           return null;
         }
       },
+    });
+    registerExportRenderer(registry, {
+      exclusive: runMermaidExclusive,
+      ready: (instance) => controllerOf(instance)?.loaded === true,
     });
     if (typeof window !== 'undefined') installSpikeHook(window);
   },

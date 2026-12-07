@@ -30,7 +30,11 @@
     "@kentedesk/ui": "workspace:*",
     "@kentedesk/workspace": "workspace:*",
     "better-sqlite3": "catalog:",
+    "chardet": "catalog:",
+    "chokidar": "catalog:",
     "electron-updater": "catalog:",
+    "iconv-lite": "catalog:",
+    "ignore": "catalog:",
     "node-pty": "catalog:",
     "zod": "catalog:"
   },

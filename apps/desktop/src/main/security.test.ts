@@ -188,8 +188,12 @@ describe('openExternalSafe', () => {
 });
 
 describe('content security policy', () => {
-  it('allows nothing remote', () => {
-    expect(CONTENT_SECURITY_POLICY).not.toMatch(/https?:|wss?:|\*|unsafe-eval/);
+  it('allows nothing remote except https images', () => {
+    const directives = CONTENT_SECURITY_POLICY.split(';').map((d) => d.trim());
+    expect(directives).toContain("img-src 'self' data: blob: kd-file: https:");
+    const others = directives.filter((d) => !d.startsWith('img-src '));
+    expect(others.join('; ')).not.toMatch(/https?:|wss?:|\*|unsafe-eval/);
+    expect(CONTENT_SECURITY_POLICY).not.toMatch(/http:|wss?:|\*|unsafe-eval/);
     expect(CONTENT_SECURITY_POLICY).toContain("default-src 'self'");
     expect(CONTENT_SECURITY_POLICY).toContain("script-src 'self';");
   });

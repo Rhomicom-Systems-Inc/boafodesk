@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { app, dialog } from 'electron';
+import { registerLocalFileScheme } from '@kentedesk/files/main';
 import { initStorage } from '@kentedesk/storage/main';
 import { createWorkspaceMain } from '@kentedesk/workspace/main';
 import { IpcRouter } from './ipc';
@@ -19,6 +20,7 @@ const rendererEntry = resolveRendererEntry({
   indexHtmlPath: join(__dirname, '../renderer/index.html'),
 });
 installSecurity(rendererEntry);
+registerLocalFileScheme();
 
 const windows = new WindowManager(rendererEntry);
 const router = new IpcRouter(windows, createFrameGuard(rendererEntry));

@@ -1,7 +1,17 @@
 import type { RendererModule } from '@kentedesk/contracts';
+import { rendererModule as editorCode } from '@kentedesk/editor-code/renderer';
 import { rendererModule as editorMd } from '@kentedesk/editor-md/renderer';
+import { rendererModule as files } from '@kentedesk/files/renderer';
+import { rendererModule as search } from '@kentedesk/search/renderer';
 import { rendererModule as terminal } from '@kentedesk/terminal/renderer';
 import { rendererModule as workspace } from '@kentedesk/workspace/renderer';
 
 /** Renderer-side modules, registered in this order at startup. */
-export const rendererModules: readonly RendererModule[] = [workspace, terminal, editorMd];
+export const rendererModules: readonly RendererModule[] = [
+  workspace,
+  files,
+  terminal,
+  editorMd,
+  editorCode,
+  search,
+];
