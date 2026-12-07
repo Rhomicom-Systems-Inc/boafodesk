@@ -465,13 +465,16 @@ export function mountSshTab(
     if (connectionId) {
       const attached = await attach(connectionId);
       if (attached || disposed) return;
-      setConnectionId(undefined);
       if (!autoReconnect()) {
+        // The saved state keeps the old id, so the next restore shows this
+        // placeholder again instead of treating the tab as new and connecting.
+        connectionId = undefined;
         overlay = { kind: 'placeholder', reason: 'detached' };
         updateTitle();
         renderOverlay();
         return;
       }
+      setConnectionId(undefined);
     }
     await connect();
   }

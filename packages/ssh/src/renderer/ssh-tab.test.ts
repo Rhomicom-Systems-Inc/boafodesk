@@ -230,7 +230,8 @@ describe('SSH tab', () => {
 
     expect(h.host.textContent).toContain('This session is no longer running.');
     expect(h.fake.callsTo('ssh:connect')).toHaveLength(0);
-    expect(tab.serialize().connectionId).toBeUndefined();
+    // Still saved as a restored tab, so a later restore shows the placeholder again.
+    expect(tab.serialize().connectionId).toBe('old');
 
     const button = [...h.host.querySelectorAll('button')].find(
       (b) => b.textContent === 'Reconnect',
@@ -239,6 +240,23 @@ describe('SSH tab', () => {
     await flush();
     expect(h.fake.callsTo('ssh:connect')).toHaveLength(1);
     expect(tab.serialize().connectionId).toBe('c2');
+  });
+
+  it('stays a placeholder when its saved state is restored again', async () => {
+    const first = harness();
+    first.fake.handlers.set('ssh:attach', () => null);
+    const firstTab = first.mount(
+      sshTabStateSchema.parse({ target: { host: 'h' }, title: 'h', connectionId: 'old' }),
+    );
+    await flush();
+    const saved = firstTab.serialize();
+
+    const second = harness();
+    second.fake.handlers.set('ssh:attach', () => null);
+    second.mount(sshTabStateSchema.parse(saved));
+    await flush();
+    expect(second.host.textContent).toContain('This session is no longer running.');
+    expect(second.fake.callsTo('ssh:connect')).toHaveLength(0);
   });
 
   it('reconnects on its own only when the setting is on', async () => {

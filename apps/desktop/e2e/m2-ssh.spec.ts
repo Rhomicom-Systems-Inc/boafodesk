@@ -158,6 +158,9 @@ test('connects, saves a password, uploads through the sidebar and stores no secr
   // A second run connects with the saved password and asks nothing.
   const second = await launch();
   try {
+    // The restored tab waits for the user, also after launch() reloads the page.
+    const restored = second.page.locator('[data-tab-kind="ssh"]').first();
+    await expect(restored.getByText(/This session is no longer running/)).toBeVisible();
     await connectSession(second.page);
     await expect.poll(() => sshText(second.page), { timeout: 20_000 }).toContain('welcome');
     await expect(second.page.getByRole('button', { name: 'Continue' })).toHaveCount(0);
