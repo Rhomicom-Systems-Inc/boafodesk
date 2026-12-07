@@ -5,6 +5,7 @@ import { IpcRouter } from './ipc';
 import { mainModules } from './modules';
 import { MainRegistryImpl } from './registry';
 import { createFrameGuard, installSecurity, resolveRendererEntry } from './security';
+import { runSmokeTest, SMOKE_FLAG } from './smoke';
 import { WindowManager } from './windows';
 
 const rendererEntry = resolveRendererEntry({
@@ -26,7 +27,9 @@ registry.handle('app:info', () => ({
   locale: app.getLocale(),
 }));
 
-if (!app.requestSingleInstanceLock()) {
+if (process.argv.includes(SMOKE_FLAG)) {
+  void runSmokeTest();
+} else if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => {
