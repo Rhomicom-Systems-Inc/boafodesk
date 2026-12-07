@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import type { KentedeskApi, WorkbenchServices } from '@kentedesk/contracts';
+import type { ActiveTab, KentedeskApi, WorkbenchServices } from '@kentedesk/contracts';
 import { unavailableWorkbenchServices } from '@kentedesk/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FindInFilesView, SEARCH_DEBOUNCE_MS } from './find-view';
 
 type Listener = (payload: never) => void;
 
-function setup(folders: string[] = ['/work/app']) {
+function setup(folders: string[] = ['/work/app'], tabs: ActiveTab[] = []) {
   const calls: { channel: string; request: unknown }[] = [];
   const listeners = new Map<string, Listener>();
   const opened: { path: string; location: unknown }[] = [];
@@ -16,8 +16,14 @@ function setup(folders: string[] = ['/work/app']) {
       calls.push({ channel, request });
       if (channel === 'search:start') return Promise.resolve({ searchId: `s${calls.length}` });
       if (channel === 'dialog:message') return Promise.resolve({ response: dialogAnswer });
-      if (channel === 'search:replace')
-        return Promise.resolve({ filesChanged: 1, replacements: 2 });
+      if (channel === 'search:replace') {
+        return Promise.resolve({
+          filesChanged: 1,
+          replacements: 2,
+          failed: [{ path: '/work/app/bad.ts', message: 'denied' }],
+          skipped: [{ path: '/work/app/old.ts', reason: 'changed' }],
+        });
+      }
       return Promise.resolve(undefined);
     },
     on: (channel: string, listener: Listener) => {
@@ -27,6 +33,7 @@ function setup(folders: string[] = ['/work/app']) {
   } as unknown as KentedeskApi;
   const services: WorkbenchServices = unavailableWorkbenchServices({
     translate: (key, values) => (values ? `${key} ${JSON.stringify(values)}` : key),
+    listTabs: () => tabs,
     openFile: (path, options) => {
       opened.push({ path, location: options?.location });
       return Promise.resolve();
@@ -73,6 +80,71 @@ async function flush(): Promise<void> {
   await vi.advanceTimersByTimeAsync(0);
 }
 
+async function searchTwoFiles(t: ReturnType<typeof setup>) {
+  t.type(QUERY, 'foo');
+  await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS);
+  for (const name of ['a', 'b']) {
+    t.emit('search:result', {
+      searchId: 's1',
+      path: `/work/app/${name}.ts`,
+      mtimeMs: 5,
+      matches: [{ line: 1, column: 1, length: 3, preview: 'foo', previewOffset: 0 }],
+    });
+  }
+  t.emit('search:done', {
+    searchId: 's1',
+    filesSearched: 2,
+    truncated: false,
+    skipped: [],
+    skippedCount: 0,
+  });
+  await flush();
+}
+
+const replaceButton = (t: ReturnType<typeof setup>) =>
+  Array.from(t.host.querySelectorAll('button')).find(
+    (b) => b.textContent === 'search:replaceAll',
+  ) as HTMLButtonElement;
+
+describe('FindInFilesView replace safety', () => {
+  it('leaves out files with unsaved changes and says so', async () => {
+    const dirtyTab = {
+      tabId: 't',
+      kindId: 'text',
+      title: 'a',
+      instance: { getPath: () => '/work/app/a.ts', isDirty: () => true },
+    } as unknown as ActiveTab;
+    const t = setup(['/work/app'], [dirtyTab]);
+    await searchTwoFiles(t);
+    replaceButton(t).click();
+    await flush();
+    const replace = t.calls.find((c) => c.channel === 'search:replace');
+    expect(replace?.request).toMatchObject({ files: [{ path: '/work/app/b.ts', mtimeMs: 5 }] });
+    expect(t.host.querySelector('.kd-search-problems')?.textContent).toContain('skip_unsaved');
+  });
+
+  it('shows failed and skipped files returned by main', async () => {
+    const t = setup();
+    await searchTwoFiles(t);
+    replaceButton(t).click();
+    await flush();
+    await flush();
+    const text = t.host.querySelector('.kd-search-problems')?.textContent ?? '';
+    expect(text).toContain('denied');
+    expect(text).toContain('skip_changed');
+  });
+
+  it('cuts a long replacement in the confirm dialog', async () => {
+    const t = setup();
+    await searchTwoFiles(t);
+    t.type('[aria-label="search:replaceLabel"]', 'x'.repeat(5000));
+    replaceButton(t).click();
+    await flush();
+    const dialog = t.calls.find((c) => c.channel === 'dialog:message');
+    expect((dialog?.request as { message: string }).message.length).toBeLessThan(1000);
+  });
+});
+
 describe('FindInFilesView', () => {
   it('starts a search after the debounce and cancels the previous one', async () => {
     const t = setup();
@@ -102,9 +174,16 @@ describe('FindInFilesView', () => {
     t.emit('search:result', {
       searchId,
       path: '/work/app/src/a.ts',
+      mtimeMs: 1,
       matches: [{ line: 3, column: 5, length: 6, preview: '  a needle here', previewOffset: 4 }],
     });
-    t.emit('search:done', { searchId, filesSearched: 4, truncated: false });
+    t.emit('search:done', {
+      searchId,
+      filesSearched: 4,
+      truncated: false,
+      skipped: [],
+      skippedCount: 0,
+    });
     await flush();
     const rows = t.host.querySelectorAll('[role="treeitem"]');
     expect(rows).toHaveLength(2);
@@ -119,7 +198,13 @@ describe('FindInFilesView', () => {
     const t = setup();
     t.type(QUERY, 'x');
     await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS);
-    t.emit('search:done', { searchId: 's1', filesSearched: 0, truncated: false });
+    t.emit('search:done', {
+      searchId: 's1',
+      filesSearched: 0,
+      truncated: false,
+      skipped: [],
+      skippedCount: 0,
+    });
     await flush();
     expect(t.host.querySelector('[role="status"]')?.textContent).toBe('search:noResults');
   });
@@ -132,6 +217,8 @@ describe('FindInFilesView', () => {
       searchId: 's1',
       filesSearched: 0,
       truncated: false,
+      skipped: [],
+      skippedCount: 0,
       error: 'bad regex',
     });
     await flush();
@@ -147,6 +234,7 @@ describe('FindInFilesView', () => {
     t.emit('search:result', {
       searchId: 's1',
       path: '/work/app/a.ts',
+      mtimeMs: 1,
       matches: [
         { line: 1, column: 1, length: 1, preview: 'n', previewOffset: 0 },
         { line: 2, column: 1, length: 1, preview: 'n', previewOffset: 0 },
@@ -175,9 +263,16 @@ describe('FindInFilesView', () => {
     t.emit('search:result', {
       searchId: 's1',
       path: '/work/app/a.ts',
+      mtimeMs: 77,
       matches: [{ line: 1, column: 1, length: 3, preview: 'foo', previewOffset: 0 }],
     });
-    t.emit('search:done', { searchId: 's1', filesSearched: 1, truncated: false });
+    t.emit('search:done', {
+      searchId: 's1',
+      filesSearched: 1,
+      truncated: false,
+      skipped: [],
+      skippedCount: 0,
+    });
     await flush();
     t.type('[aria-label="search:replaceLabel"]', 'bar');
     const button = Array.from(t.host.querySelectorAll('button')).find(
@@ -194,7 +289,10 @@ describe('FindInFilesView', () => {
     button.click();
     await flush();
     const replace = t.calls.find((c) => c.channel === 'search:replace');
-    expect(replace?.request).toMatchObject({ replacement: 'bar', paths: ['/work/app/a.ts'] });
+    expect(replace?.request).toMatchObject({
+      replacement: 'bar',
+      files: [{ path: '/work/app/a.ts', mtimeMs: 77 }],
+    });
     expect(t.calls.filter((c) => c.channel === 'search:start')).toHaveLength(2);
   });
 

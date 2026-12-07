@@ -55,6 +55,13 @@ export const rendererModule: RendererModule = {
       replaceConfirm: 'Replace {{results}} in {{files}} with "{{replacement}}"?',
       replaceConfirmDetail: 'The files on disk change. This cannot be undone.',
       replaced: 'Replaced {{results}} in {{files}}.',
+      problemsLabel: 'Files not searched or changed',
+      problemLine: '{{path}}: {{reason}}',
+      moreSkipped: '{{count}} more files were skipped.',
+      skip_timeout: 'The pattern took too long on this file, so it was skipped.',
+      skip_changed: 'Changed on disk since the search, so it was not replaced.',
+      skip_unsaved: 'Has unsaved changes in an open tab, so it was not replaced.',
+      skip_notText: 'Not a UTF-8 text file, so it was not replaced.',
     });
 
     registry.registerSidebarView({
