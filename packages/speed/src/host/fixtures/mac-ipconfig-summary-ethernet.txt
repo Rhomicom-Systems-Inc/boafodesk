@@ -1,0 +1,11 @@
+<dictionary> {
+  IPv4 : <array> {
+    0 : <dictionary> {
+      ConfigMethod : DHCP
+      Router : 10.0.0.1
+    }
+  }
+  InterfaceType : Ethernet
+  LinkStatusActive : TRUE
+  NetworkID : 4D1F0C2A-6B7E-4E0B-9A51-3C2E7F1D8B20
+}

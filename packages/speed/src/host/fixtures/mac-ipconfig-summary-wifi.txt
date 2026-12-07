@@ -1,0 +1,20 @@
+<dictionary> {
+  BSSID : <redacted>
+  IPv4 : <array> {
+    0 : <dictionary> {
+      Addresses : <array> {
+        0 : 192.168.1.23
+      }
+      ConfigMethod : DHCP
+      Router : 192.168.1.1
+      SubnetMasks : <array> {
+        0 : 255.255.255.0
+      }
+    }
+  }
+  InterfaceType : WiFi
+  LinkStatusActive : TRUE
+  NetworkID : <redacted>
+  SSID : <redacted>
+  Security : WPA2_PSK
+}
