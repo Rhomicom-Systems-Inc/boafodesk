@@ -350,6 +350,11 @@ export class FileTree implements SidebarViewInstance {
       case 'Enter':
         this.activate(node);
         break;
+      case ' ':
+        // Space acts like Enter, except inside a type-ahead name such as "my file".
+        if (this.typingAhead()) handled = this.typeAhead(event, visible, index);
+        else this.activate(node);
+        break;
       default:
         handled = this.typeAhead(event, visible, index);
     }
@@ -359,9 +364,12 @@ export class FileTree implements SidebarViewInstance {
     }
   }
 
+  private typingAhead(): boolean {
+    return this.typed !== '' && Date.now() - this.typedAt <= TYPE_AHEAD_RESET_MS;
+  }
+
   private typeAhead(event: KeyboardEvent, visible: TreeNode[], index: number): boolean {
     if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) return false;
-    if (event.key === ' ' && this.typed === '') return false;
     const now = Date.now();
     this.typed = now - this.typedAt > TYPE_AHEAD_RESET_MS ? event.key : this.typed + event.key;
     this.typedAt = now;
