@@ -9,7 +9,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAX_ASSET_BYTES, numberedName, sanitizeAssetName, writeAsset } from './assets';
 
 describe('sanitizeAssetName', () => {
@@ -55,9 +55,12 @@ describe('numberedName', () => {
 
 describe('writeAsset', () => {
   let dir: string;
+  const allowAll = () => true;
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'kd-assets-'));
+    writeFileSync(join(dir, 'n.md'), '');
+    writeFileSync(join(dir, 'notes.md'), '');
   });
 
   afterEach(() => {
@@ -66,8 +69,8 @@ describe('writeAsset', () => {
 
   it('writes into the assets folder and picks a free name', async () => {
     const doc = join(dir, 'notes.md');
-    const first = await writeAsset(doc, 'shot.png', new Uint8Array([1, 2]));
-    const second = await writeAsset(doc, 'shot.png', new Uint8Array([3]));
+    const first = await writeAsset(doc, 'shot.png', new Uint8Array([1, 2]), allowAll);
+    const second = await writeAsset(doc, 'shot.png', new Uint8Array([3]), allowAll);
     expect(first.relativePath).toBe('assets/shot.png');
     expect(second.relativePath).toBe('assets/shot-1.png');
     expect([...readFileSync(join(dir, 'assets', 'shot.png'))]).toEqual([1, 2]);
@@ -77,19 +80,42 @@ describe('writeAsset', () => {
   it('refuses a symlinked assets folder', async () => {
     mkdirSync(join(dir, 'elsewhere'));
     symlinkSync(join(dir, 'elsewhere'), join(dir, 'assets'));
-    await expect(writeAsset(join(dir, 'n.md'), 'a.png', new Uint8Array([1]))).rejects.toThrow();
+    await expect(
+      writeAsset(join(dir, 'n.md'), 'a.png', new Uint8Array([1]), allowAll),
+    ).rejects.toThrow();
     expect(lstatSync(join(dir, 'assets')).isSymbolicLink()).toBe(true);
   });
 
   it('refuses data over the size limit', async () => {
     const big = new Uint8Array(MAX_ASSET_BYTES + 1);
-    await expect(writeAsset(join(dir, 'n.md'), 'a.png', big)).rejects.toThrow(/too large/);
+    await expect(writeAsset(join(dir, 'n.md'), 'a.png', big, allowAll)).rejects.toThrow(
+      /too large/,
+    );
   });
 
   it('never overwrites an existing file', async () => {
     mkdirSync(join(dir, 'assets'));
     writeFileSync(join(dir, 'assets', 'a.png'), 'old');
-    await writeAsset(join(dir, 'n.md'), 'a.png', new Uint8Array([1]));
+    await writeAsset(join(dir, 'n.md'), 'a.png', new Uint8Array([1]), allowAll);
     expect(readFileSync(join(dir, 'assets', 'a.png'), 'utf8')).toBe('old');
+  });
+
+  it('refuses a document that is a folder or missing, before creating anything', async () => {
+    mkdirSync(join(dir, 'project'));
+    const data = new Uint8Array([1]);
+    await expect(writeAsset(join(dir, 'project'), 'a.png', data, allowAll)).rejects.toThrow(
+      /next to a file/,
+    );
+    await expect(writeAsset(join(dir, 'missing.md'), 'a.png', data, allowAll)).rejects.toThrow();
+    expect(() => lstatSync(join(dir, 'assets'))).toThrow();
+  });
+
+  it('checks the assets folder before creating it', async () => {
+    const isAllowed = vi.fn(() => false);
+    await expect(
+      writeAsset(join(dir, 'n.md'), 'a.png', new Uint8Array([1]), isAllowed),
+    ).rejects.toThrow(/outside the allowed folders/);
+    expect(isAllowed).toHaveBeenCalledWith(join(dir, 'assets'));
+    expect(() => lstatSync(join(dir, 'assets'))).toThrow();
   });
 });

@@ -138,7 +138,12 @@ export const mainModule: MainModule = {
 
     registry.handle('file:writeAsset', async (request) => {
       requireAllowed(request.documentPath);
-      const written = await writeAsset(request.documentPath, request.fileName, request.data);
+      const written = await writeAsset(
+        request.documentPath,
+        request.fileName,
+        request.data,
+        (path) => access.isAllowed(path),
+      );
       // Lets the image show even when only the document itself was granted.
       access.grant(written.absolutePath);
       return { relativePath: written.relativePath };
