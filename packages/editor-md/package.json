@@ -9,11 +9,13 @@
     "./renderer": "./src/renderer.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "generate:corpus": "node scripts/generate-corpus.mjs"
   },
   "dependencies": {
     "@kentedesk/contracts": "workspace:*",
-    "@milkdown/kit": "catalog:"
+    "@milkdown/kit": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "jsdom": "catalog:"

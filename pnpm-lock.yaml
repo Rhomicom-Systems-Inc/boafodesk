@@ -237,6 +237,9 @@ importers:
       '@milkdown/kit':
         specifier: 'catalog:'
         version: 7.24.0(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3)(typescript@6.0.3)
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       jsdom:
         specifier: 'catalog:'
