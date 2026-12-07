@@ -1,0 +1,45 @@
+{
+  "name": "@kentedesk/desktop",
+  "productName": "Kentedesk",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Markdown and code editor, terminals, SSH and file transfer, speed dashboard and IP scanner in one desktop app.",
+  "author": "Rhomicom Systems Inc.",
+  "homepage": "https://github.com/Rhomicom-Systems-Inc/kentedesk",
+  "license": "Apache-2.0",
+  "main": "out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.web.json"
+  },
+  "dependencies": {
+    "@kentedesk/contracts": "workspace:*",
+    "@kentedesk/editor-md": "workspace:*",
+    "@kentedesk/storage": "workspace:*",
+    "@kentedesk/terminal": "workspace:*",
+    "@kentedesk/ui": "workspace:*",
+    "@kentedesk/workspace": "workspace:*",
+    "better-sqlite3": "catalog:",
+    "electron-updater": "catalog:",
+    "node-pty": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "catalog:",
+    "@electron/fuses": "catalog:",
+    "@playwright/test": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "electron": "catalog:",
+    "electron-builder": "catalog:",
+    "electron-vite": "catalog:",
+    "i18next": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-i18next": "catalog:",
+    "vite": "catalog:"
+  }
+}

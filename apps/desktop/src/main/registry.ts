@@ -1,0 +1,43 @@
+import type { MainModule, MainRegistry, Migration, SettingDefinition } from '@kentedesk/contracts';
+import type { IpcRouter } from './ipc';
+
+/** Collects what each package contributes on the main side. */
+export class MainRegistryImpl implements MainRegistry {
+  readonly settings = new Map<string, SettingDefinition>();
+  readonly migrations = new Map<string, readonly Migration[]>();
+  private readonly shutdownListeners: Array<() => void | Promise<void>> = [];
+
+  constructor(private readonly router: IpcRouter) {}
+
+  handle: MainRegistry['handle'] = (channel, handler) => this.router.handle(channel, handler);
+
+  send: MainRegistry['send'] = (windowId, channel, payload) =>
+    this.router.send(windowId, channel, payload);
+
+  registerSetting<T>(setting: SettingDefinition<T>): void {
+    if (this.settings.has(setting.key)) throw new Error(`Duplicate setting: ${setting.key}`);
+    this.settings.set(setting.key, setting as SettingDefinition);
+  }
+
+  registerMigrations(owner: string, migrations: readonly Migration[]): void {
+    if (this.migrations.has(owner)) throw new Error(`Duplicate migration owner: ${owner}`);
+    this.migrations.set(owner, migrations);
+  }
+
+  onShutdown(listener: () => void | Promise<void>): void {
+    this.shutdownListeners.push(listener);
+  }
+
+  async registerAll(modules: readonly MainModule[]): Promise<void> {
+    for (const mod of modules) {
+      await mod.register(this);
+    }
+  }
+
+  async shutdown(): Promise<void> {
+    const results = await Promise.allSettled(this.shutdownListeners.map((l) => l()));
+    for (const r of results) {
+      if (r.status === 'rejected') console.error('Shutdown listener failed:', r.reason);
+    }
+  }
+}

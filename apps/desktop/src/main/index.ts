@@ -1,0 +1,59 @@
+import { app, type WebFrameMain } from 'electron';
+import { IpcRouter } from './ipc';
+import { mainModules } from './modules';
+import { MainRegistryImpl } from './registry';
+import { WindowManager } from './windows';
+
+const windows = new WindowManager();
+
+function isTrustedFrame(frame: WebFrameMain | null): boolean {
+  if (!frame || frame.parent !== null) return false;
+  const devUrl = process.env['ELECTRON_RENDERER_URL'];
+  if (devUrl && !app.isPackaged) return frame.url.startsWith(devUrl);
+  return frame.url.startsWith('file://');
+}
+
+const router = new IpcRouter(windows, isTrustedFrame);
+const registry = new MainRegistryImpl(router);
+
+registry.handle('app:info', () => ({
+  name: app.getName(),
+  version: app.getVersion(),
+  platform: process.platform,
+  arch: process.arch,
+  locale: app.getLocale(),
+}));
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    const [first] = windows.all();
+    if (first) {
+      if (first.isMinimized()) first.restore();
+      first.focus();
+    }
+  });
+
+  void app.whenReady().then(async () => {
+    await registry.registerAll(mainModules);
+    windows.create();
+    app.on('activate', () => {
+      if (windows.all().length === 0) windows.create();
+    });
+  });
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit();
+  });
+
+  let shuttingDown = false;
+  app.on('before-quit', (event) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    event.preventDefault();
+    void registry.shutdown().finally(() => app.quit());
+  });
+}
+
+export { windows, registry };

@@ -1,0 +1,43 @@
+import type {
+  Command,
+  RendererModule,
+  RendererRegistry,
+  SettingDefinition,
+  TabKind,
+  TranslationResources,
+} from '@kentedesk/contracts';
+
+/** Collects what each package contributes on the renderer side. */
+export class RendererRegistryImpl implements RendererRegistry {
+  readonly tabKinds = new Map<string, TabKind<unknown>>();
+  readonly commands = new Map<string, Command>();
+  readonly settings = new Map<string, SettingDefinition>();
+  readonly translations: Array<{
+    namespace: string;
+    language: string;
+    resources: TranslationResources;
+  }> = [];
+
+  registerTabKind<State>(kind: TabKind<State>): void {
+    if (this.tabKinds.has(kind.id)) throw new Error(`Duplicate tab kind: ${kind.id}`);
+    this.tabKinds.set(kind.id, kind as TabKind<unknown>);
+  }
+
+  registerCommand(command: Command): void {
+    if (this.commands.has(command.id)) throw new Error(`Duplicate command: ${command.id}`);
+    this.commands.set(command.id, command);
+  }
+
+  registerSetting<T>(setting: SettingDefinition<T>): void {
+    if (this.settings.has(setting.key)) throw new Error(`Duplicate setting: ${setting.key}`);
+    this.settings.set(setting.key, setting as SettingDefinition);
+  }
+
+  registerTranslations(namespace: string, language: string, resources: TranslationResources): void {
+    this.translations.push({ namespace, language, resources });
+  }
+
+  registerAll(modules: readonly RendererModule[]): void {
+    for (const mod of modules) mod.register(this);
+  }
+}
