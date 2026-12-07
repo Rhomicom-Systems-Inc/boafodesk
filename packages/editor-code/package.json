@@ -1,0 +1,31 @@
+{
+  "name": "@kentedesk/editor-code",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./main": "./src/main.ts",
+    "./renderer": "./src/renderer.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "catalog:",
+    "@codemirror/commands": "catalog:",
+    "@codemirror/language": "catalog:",
+    "@codemirror/language-data": "catalog:",
+    "@codemirror/search": "catalog:",
+    "@codemirror/state": "catalog:",
+    "@codemirror/view": "catalog:",
+    "@kentedesk/contracts": "workspace:*",
+    "@kentedesk/files": "workspace:*",
+    "@lezer/highlight": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "electron": "catalog:",
+    "jsdom": "catalog:"
+  }
+}

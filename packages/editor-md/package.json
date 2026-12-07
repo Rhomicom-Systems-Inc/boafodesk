@@ -13,11 +13,30 @@
     "generate:corpus": "node scripts/generate-corpus.mjs"
   },
   "dependencies": {
+    "@codemirror/commands": "catalog:",
+    "@codemirror/lang-markdown": "catalog:",
+    "@codemirror/language": "catalog:",
+    "@codemirror/language-data": "catalog:",
+    "@codemirror/state": "catalog:",
+    "@codemirror/view": "catalog:",
     "@kentedesk/contracts": "workspace:*",
+    "@kentedesk/files": "workspace:*",
+    "@lezer/highlight": "catalog:",
     "@milkdown/kit": "catalog:",
+    "dompurify": "catalog:",
+    "katex": "catalog:",
+    "mermaid": "catalog:",
+    "rehype-katex": "catalog:",
+    "rehype-stringify": "catalog:",
+    "remark-gfm": "catalog:",
+    "remark-math": "catalog:",
+    "remark-parse": "catalog:",
+    "remark-rehype": "catalog:",
+    "unified": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "jsdom": "catalog:"
+    "jsdom": "catalog:",
+    "electron": "catalog:"
   }
 }

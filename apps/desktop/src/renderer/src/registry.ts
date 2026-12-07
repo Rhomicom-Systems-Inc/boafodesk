@@ -1,8 +1,10 @@
 import type {
   Command,
+  FileHandler,
   RendererModule,
   RendererRegistry,
   SettingDefinition,
+  SidebarView,
   TabKind,
   TranslationResources,
 } from '@kentedesk/contracts';
@@ -12,6 +14,8 @@ export class RendererRegistryImpl implements RendererRegistry {
   readonly tabKinds = new Map<string, TabKind<unknown>>();
   readonly commands = new Map<string, Command>();
   readonly settings = new Map<string, SettingDefinition>();
+  readonly fileHandlers: FileHandler[] = [];
+  readonly sidebarViews = new Map<string, SidebarView>();
   readonly translations: Array<{
     namespace: string;
     language: string;
@@ -35,6 +39,15 @@ export class RendererRegistryImpl implements RendererRegistry {
 
   registerTranslations(namespace: string, language: string, resources: TranslationResources): void {
     this.translations.push({ namespace, language, resources });
+  }
+
+  registerFileHandler(handler: FileHandler): void {
+    this.fileHandlers.push(handler);
+  }
+
+  registerSidebarView(view: SidebarView): void {
+    if (this.sidebarViews.has(view.id)) throw new Error(`Duplicate sidebar view: ${view.id}`);
+    this.sidebarViews.set(view.id, view);
   }
 
   registerAll(modules: readonly RendererModule[]): void {

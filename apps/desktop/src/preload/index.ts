@@ -1,7 +1,8 @@
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import {
   isEventChannel,
   isInvokeChannel,
+  preloadOnlyChannels,
   type EventChannel,
   type EventPayload,
   type KentedeskApi,
@@ -12,7 +13,9 @@ const windowId: unknown = ipcRenderer.sendSync(WINDOW_ID_CHANNEL);
 
 const api: KentedeskApi = {
   invoke(channel, ...args) {
-    if (!isInvokeChannel(channel)) return Promise.reject(new Error('Unknown IPC channel'));
+    if (!isInvokeChannel(channel) || preloadOnlyChannels.has(channel)) {
+      return Promise.reject(new Error('Unknown IPC channel'));
+    }
     return ipcRenderer.invoke(channel, args[0]);
   },
   on<C extends EventChannel>(channel: C, listener: (payload: EventPayload<C>) => void) {
@@ -23,6 +26,16 @@ const api: KentedeskApi = {
     return () => {
       ipcRenderer.removeListener(channel, wrapped);
     };
+  },
+  async grantDroppedFiles(files) {
+    const paths: string[] = [];
+    for (const file of files) {
+      // Returns '' for File objects a page made itself, so only real drops count.
+      const path = file instanceof File ? webUtils.getPathForFile(file) : '';
+      if (path) paths.push(path);
+    }
+    if (paths.length > 0) await ipcRenderer.invoke('file:grantDropped', { paths });
+    return paths;
   },
   windowId: typeof windowId === 'number' ? windowId : -1,
   platform: process.platform,

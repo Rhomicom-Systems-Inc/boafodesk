@@ -1,4 +1,9 @@
-import type { RendererRegistry, TabContext, TabKind } from '@kentedesk/contracts';
+import {
+  unavailableWorkbenchServices,
+  type RendererRegistry,
+  type TabContext,
+  type TabKind,
+} from '@kentedesk/contracts';
 import { describe, expect, it } from 'vitest';
 import { rendererModule } from './renderer';
 import { getLiveEditor, markdownTabKind, setBufferText } from './tab-kind';
@@ -8,6 +13,9 @@ function context(titles: string[] = []): TabContext {
     tabId: 't1',
     setTitle: (title) => titles.push(title),
     setDirty: () => {},
+    symbolsChanged: () => {},
+    stateChanged: () => {},
+    services: unavailableWorkbenchServices(),
     t: (key) => key,
   };
 }
@@ -64,6 +72,8 @@ describe('markdownTabKind', () => {
       registerCommand: () => {},
       registerSetting: () => {},
       registerTranslations: () => {},
+      registerFileHandler: () => {},
+      registerSidebarView: () => {},
     };
     rendererModule.register(registry);
     expect(kinds.map((k) => k.id)).toEqual(['markdown']);

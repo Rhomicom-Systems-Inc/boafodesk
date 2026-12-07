@@ -7,6 +7,7 @@ import type {
   InvokeResponse,
 } from './ipc';
 import type { TabKind } from './tab-kind';
+import type { CommandContext, FileHandler, SidebarView } from './workbench';
 
 /**
  * Each package registers what it contributes through its own `register()`
@@ -21,7 +22,9 @@ export interface Command {
   readonly titleKey: string;
   /** Electron accelerator syntax, e.g. "CmdOrCtrl+Shift+T". */
   readonly keybinding?: string;
-  run(): void | Promise<void>;
+  /** Hides the command from the palette and ignores its keybinding when false. */
+  enabled?(context: CommandContext): boolean;
+  run(context: CommandContext): void | Promise<void>;
 }
 
 export interface SettingDefinition<T = unknown> {
@@ -42,6 +45,8 @@ export interface RendererRegistry {
   registerSetting<T>(setting: SettingDefinition<T>): void;
   /** Adds strings for `namespace` in `language` (BCP 47, e.g. "en"). */
   registerTranslations(namespace: string, language: string, resources: TranslationResources): void;
+  registerFileHandler(handler: FileHandler): void;
+  registerSidebarView(view: SidebarView): void;
 }
 
 export interface RendererModule {
@@ -81,6 +86,36 @@ export interface MainRegistry {
   registerMigrations(owner: string, migrations: readonly Migration[]): void;
   /** Called before the app quits. Use it to flush state and stop child processes. */
   onShutdown(listener: () => void | Promise<void>): void;
+  /** Makes a service available to other main modules. One provider per name. */
+  provide<K extends keyof MainServices>(name: K, service: MainServices[K]): void;
+  /** Looks up a service. Throws if no module provided it. Call it when handling a request, not during register(). */
+  service<K extends keyof MainServices>(name: K): MainServices[K];
+}
+
+/**
+ * Decides which files and folders renderers may read and write. A renderer
+ * can only reach a path the user chose in a dialog, dropped on a window, or
+ * that lies inside an open project folder. Provided by packages/files.
+ */
+export interface PathAccess {
+  /** True if `path` (absolute) is inside a granted file or folder. */
+  isAllowed(path: string): boolean;
+  /** Adds a file or folder chosen by the user. Persisted across restarts. */
+  grant(path: string): void;
+  /** The open project folders, absolute. */
+  projectFolders(): readonly string[];
+}
+
+/** Holds settings registered with registerSetting. Provided by packages/workspace. */
+export interface SettingsStore {
+  get<T>(key: string): T;
+  set(key: string, value: unknown): void;
+  onChange(key: string, listener: (value: unknown) => void): () => void;
+}
+
+export interface MainServices {
+  paths: PathAccess;
+  settings: SettingsStore;
 }
 
 export interface MainModule {

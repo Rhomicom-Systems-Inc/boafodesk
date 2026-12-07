@@ -75,11 +75,16 @@ function licenseText(licenses) {
   return String(licenses ?? 'UNKNOWN');
 }
 
+// Packages whose package.json has no license field, checked by hand against
+// the license file they ship. Keyed by exact name@version, so an upgrade has
+// to be checked again.
+const REVIEWED = new Map([['khroma@2.1.0', 'MIT']]);
+
 function findOffenders(packages) {
   const offenders = [];
   for (const [id, info] of Object.entries(packages)) {
     if (info.private === true) continue;
-    const license = licenseText(info.licenses);
+    const license = REVIEWED.get(id) ?? licenseText(info.licenses);
     if (!isAllowed(license)) {
       const at = id.lastIndexOf('@');
       offenders.push({ name: id.slice(0, at), version: id.slice(at + 1), license });

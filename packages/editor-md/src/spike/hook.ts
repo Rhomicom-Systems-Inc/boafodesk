@@ -1,4 +1,4 @@
-import type { TabInstance } from '@kentedesk/contracts';
+import { unavailableWorkbenchServices, type TabInstance } from '@kentedesk/contracts';
 import { type Node, Schema } from '@milkdown/kit/prose/model';
 import { EditorState, TextSelection } from '@milkdown/kit/prose/state';
 import { EditorView } from '@milkdown/kit/prose/view';
@@ -116,6 +116,9 @@ export function installSpikeHook(win: Window): void {
         tabId: 'spike',
         setTitle: () => undefined,
         setDirty: () => undefined,
+        symbolsChanged: () => undefined,
+        stateChanged: () => undefined,
+        services: unavailableWorkbenchServices(),
         t: (key) => key,
       });
       const started = performance.now();

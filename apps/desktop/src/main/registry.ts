@@ -1,4 +1,10 @@
-import type { MainModule, MainRegistry, Migration, SettingDefinition } from '@kentedesk/contracts';
+import type {
+  MainModule,
+  MainRegistry,
+  MainServices,
+  Migration,
+  SettingDefinition,
+} from '@kentedesk/contracts';
 import type { IpcRouter } from './ipc';
 
 /** Collects what each package contributes on the main side. */
@@ -6,6 +12,7 @@ export class MainRegistryImpl implements MainRegistry {
   readonly settings = new Map<string, SettingDefinition>();
   readonly migrations = new Map<string, readonly Migration[]>();
   private readonly shutdownListeners: Array<() => void | Promise<void>> = [];
+  private readonly services = new Map<keyof MainServices, unknown>();
 
   constructor(private readonly router: IpcRouter) {}
 
@@ -26,6 +33,16 @@ export class MainRegistryImpl implements MainRegistry {
 
   onShutdown(listener: () => void | Promise<void>): void {
     this.shutdownListeners.push(listener);
+  }
+
+  provide<K extends keyof MainServices>(name: K, service: MainServices[K]): void {
+    if (this.services.has(name)) throw new Error(`Duplicate service: ${name}`);
+    this.services.set(name, service);
+  }
+
+  service<K extends keyof MainServices>(name: K): MainServices[K] {
+    if (!this.services.has(name)) throw new Error(`No module provides the service: ${name}`);
+    return this.services.get(name) as MainServices[K];
   }
 
   async registerAll(modules: readonly MainModule[]): Promise<void> {

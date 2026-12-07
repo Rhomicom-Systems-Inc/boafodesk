@@ -1,10 +1,11 @@
 import type { DockviewApi } from 'dockview-react';
-import type {
-  InvokeResponse,
-  KentedeskApi,
-  SerializedTab,
-  TabContext,
-  TabKind,
+import {
+  unavailableWorkbenchServices,
+  type InvokeResponse,
+  type KentedeskApi,
+  type SerializedTab,
+  type TabContext,
+  type TabKind,
 } from '@kentedesk/contracts';
 import { restoreTab, serializeTab, type TabRecord } from './serialize';
 import type { Translate } from './translate';
@@ -185,6 +186,9 @@ export class WorkbenchController {
       setDirty: (dirty) => {
         this.api?.getPanel(tab.id)?.api.updateParameters({ tabId: tab.id, dirty });
       },
+      symbolsChanged: () => undefined,
+      stateChanged: () => undefined,
+      services: unavailableWorkbenchServices(),
       t: (key, values) => this.translate(kind.id, key, values),
     };
     try {

@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import type { DocumentSymbol, TextLocation, WorkbenchServices } from './workbench';
 
 /**
  * A tab kind is one kind of tab (markdown, code, terminal, ssh, ...). Every
@@ -41,12 +42,30 @@ export interface TabInstance<State = unknown> {
   focus?(): void;
   /** Called after the host element changes size. */
   layout?(width: number, height: number): void;
+  /** True while the tab has changes that are not saved to a file. */
+  isDirty?(): boolean;
+  /** Saves to the tab's file, asking for a path if it has none. Resolves false if cancelled or failed. */
+  save?(): Promise<boolean>;
+  /** The whole text, for kinds that hold a document. */
+  getText?(): string;
+  /** The file the tab shows, or null for an untitled document. */
+  getPath?(): string | null;
+  /** Outline entries (headings, functions). Call context.symbolsChanged() when they change. */
+  getSymbols?(): readonly DocumentSymbol[];
+  /** Moves the cursor to a location and scrolls it into view. */
+  reveal?(location: TextLocation): void;
 }
 
 export interface TabContext {
   readonly tabId: string;
   setTitle(title: string): void;
   setDirty(dirty: boolean): void;
+  /** Tells the workbench that getSymbols() would now return something else. */
+  symbolsChanged(): void;
+  /** Tells the workbench the tab's state changed, so the session file is written again. */
+  stateChanged(): void;
+  /** Workbench services for this window. */
+  readonly services: WorkbenchServices;
   /** Translate a key in the kind's own namespace. */
   t(key: string, values?: Record<string, string | number>): string;
 }

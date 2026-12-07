@@ -60,6 +60,10 @@ class FakeRegistry implements MainRegistry {
     this.settings.push(setting.key);
   };
   registerMigrations(): void {}
+  provide(): void {}
+  service(): never {
+    throw new Error('No services in this test');
+  }
   onShutdown(listener: () => void | Promise<void>): void {
     this.shutdown.push(listener);
   }
