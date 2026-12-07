@@ -83,7 +83,23 @@ function killRelaunchedApp(): void {
 }
 
 async function launch(userDataDir: string): Promise<ElectronApplication> {
-  return electron.launch({ executablePath, args: [`--user-data-dir=${userDataDir}`] });
+  const app = await electron.launch({ executablePath, args: [`--user-data-dir=${userDataDir}`] });
+  // The updater logs to the console. Pass it through so a failed CI run shows what happened.
+  const pid = app.process().pid;
+  app.process().stdout?.on('data', (data: Buffer) => process.stdout.write(`[app ${pid}] ${data}`));
+  app.process().stderr?.on('data', (data: Buffer) => process.stdout.write(`[app ${pid}] ${data}`));
+  return app;
+}
+
+function logProcesses(): void {
+  if (isWindows) return;
+  const lines = execFileSync('ps', ['-eo', 'pid=,ppid=,stat=,args='], { encoding: 'utf8' });
+  console.log(
+    lines
+      .split('\n')
+      .filter((l) => /Kentedesk|\.mount_|kentedesk/.test(l))
+      .join('\n'),
+  );
 }
 
 test.beforeAll(async () => {
@@ -116,7 +132,10 @@ test('0.0.1 updates itself to 0.0.2', async () => {
 
   const closed = first.waitForEvent('close', { timeout: 60_000 });
   await notice.getByRole('button', { name: 'Restart to update' }).click();
-  await closed;
+  await closed.catch((error: unknown) => {
+    logProcesses();
+    throw error;
+  });
 
   if (isWindows) {
     await expect
