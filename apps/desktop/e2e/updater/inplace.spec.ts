@@ -121,7 +121,7 @@ test('0.0.1 updates itself to 0.0.2', async () => {
   if (isWindows) {
     await expect
       .poll(() => windowsFileVersion(executablePath), { timeout: 180_000, intervals: [2_000] })
-      .toBe('0.0.2');
+      .toMatch(/^0\.0\.2(\.0)?$/); // Windows reports four parts: 0.0.2.0
   }
   // Give the relaunched copy time to start, then stop it.
   await new Promise((resolve) => setTimeout(resolve, 10_000));
