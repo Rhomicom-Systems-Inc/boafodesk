@@ -28,6 +28,8 @@ import { ScrollbackBuffer } from './scrollback';
 export const DEFAULT_SCROLLBACK_LIMIT = 256 * 1024;
 /** How long a connection whose window closed waits for another window to attach. */
 export const DETACHED_GRACE_MS = 10_000;
+/** Ended connections whose target is remembered, so queued transfers can move to a new one. */
+export const REMEMBERED_ENDED = 64;
 
 export interface ManagerDeps {
   /** Sends a request to the remote-host process. */
@@ -69,6 +71,20 @@ interface ConnectionRecord {
   refused: boolean;
   /** Secrets the user asked to save, kept until remote-host confirms they worked. */
   readonly pendingSaves: Map<string, { profileId: string; kind: SecretKind; value: string }>;
+  /** Type and base64 of the target hop's host key, once main accepted it. */
+  targetKey: string | null;
+}
+
+/** Who a connection talks to: the target hop and the host key main accepted for it. */
+interface TargetIdentity {
+  readonly host: string;
+  readonly port: number;
+  readonly username: string;
+  readonly key: string;
+}
+
+function sameIdentity(a: TargetIdentity, b: TargetIdentity): boolean {
+  return a.host === b.host && a.port === b.port && a.username === b.username && a.key === b.key;
 }
 
 interface PendingCall {
@@ -101,6 +117,8 @@ export class ConnectionManager {
   private readonly connections = new Map<string, ConnectionRecord>();
   private readonly calls = new Map<string, PendingCall>();
   private readonly transfers = new Map<string, TransferRecord>();
+  /** Targets of recently ended connections, oldest first. */
+  private readonly ended = new Map<string, TargetIdentity>();
 
   constructor(private readonly deps: ManagerDeps) {}
 
@@ -118,6 +136,7 @@ export class ConnectionManager {
       forwards: [],
       refused: false,
       pendingSaves: new Map(),
+      targetKey: null,
     };
     this.connections.set(id, record);
     // Started after the caller returns the id, so the renderer knows it before events arrive.
@@ -146,6 +165,47 @@ export class ConnectionManager {
   label(id: string): string | null {
     const hops = this.connections.get(id)?.hops;
     return hops?.[hops.length - 1]?.label ?? null;
+  }
+
+  /**
+   * True when `closedId` ended, `liveId` is ready (authenticated), and both
+   * reached the same target hop with the same verified host key.
+   */
+  sameTarget(closedId: string, liveId: string): boolean {
+    if (closedId === liveId || this.connections.has(closedId)) return false;
+    const before = this.ended.get(closedId);
+    const record = this.connections.get(liveId);
+    if (!before || !record || record.state !== 'ready') return false;
+    const now = this.identity(record);
+    return now !== null && sameIdentity(before, now);
+  }
+
+  private identity(record: ConnectionRecord): TargetIdentity | null {
+    const hop = record.hops[record.hops.length - 1];
+    if (!hop || record.targetKey === null) return null;
+    return { host: hop.host, port: hop.port, username: hop.username, key: record.targetKey };
+  }
+
+  /** Remembers the accepted host key when it belongs to the target hop. */
+  private keyAccepted(
+    record: ConnectionRecord,
+    hopIndex: number,
+    keyType: string,
+    key: Uint8Array,
+  ): void {
+    if (hopIndex !== record.hops.length - 1) return;
+    record.targetKey = `${keyType} ${Buffer.from(key).toString('base64')}`;
+  }
+
+  private remember(record: ConnectionRecord): void {
+    const identity = this.identity(record);
+    if (!identity) return;
+    this.ended.set(record.id, identity);
+    while (this.ended.size > REMEMBERED_ENDED) {
+      const oldest = this.ended.keys().next().value;
+      if (oldest === undefined) break;
+      this.ended.delete(oldest);
+    }
   }
 
   attach(id: string, windowId: number): AttachResult | null {
@@ -252,6 +312,9 @@ export class ConnectionManager {
         } catch (error) {
           reply = { kind: 'hostKey', accept: false };
           this.refuse(record, hop.label, `Cannot save the host key: ${describe(error)}`);
+        }
+        if (reply.kind === 'hostKey' && reply.accept) {
+          this.keyAccepted(record, head.hopIndex, head.hostKey.keyType, head.hostKey.key);
         }
       }
     }
@@ -387,6 +450,7 @@ export class ConnectionManager {
         return;
       case 'closed':
         this.connections.delete(record.id);
+        this.remember(record);
         if (!record.refused) {
           this.toWindow(record, 'ssh:status', {
             connectionId: record.id,
@@ -541,6 +605,7 @@ export class ConnectionManager {
       return;
     }
     if (verdict.result === 'match') {
+      this.keyAccepted(record, event.hopIndex, event.keyType, event.key);
       reply(true);
       return;
     }

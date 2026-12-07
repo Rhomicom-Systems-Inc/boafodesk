@@ -574,7 +574,7 @@ describe('SSH acceptance', () => {
     await h.waitFor('ssh:status', (s) => s.connectionId === connectionId && s.state === 'closed');
   });
 
-  it('provides remoteHost: transfer messages both ways, labels, closed connections and crashes', async () => {
+  it('provides remoteHost: transfer messages both ways, labels, closed connections, targets and crashes', async () => {
     const target = await server({ users: { alice: { password: 'pw' } }, sftpRoot: emptyFolder() });
     const received: unknown[] = [];
     let context: RemoteHostExtensionContext | null = null;
@@ -623,6 +623,9 @@ describe('SSH acceptance', () => {
     const crashes: number[] = [];
     remote.onCrash(() => crashes.push(1));
     const second = await connectReady(h, 't');
+    // The new connection reaches the same server with the same host key.
+    expect(remote.sameSshTarget(connectionId, second)).toBe(true);
+    expect(remote.sameSshTarget(second, connectionId)).toBe(false);
     h.crash();
     expect(crashes).toEqual([1]);
     expect(closed).toEqual([connectionId, second]);

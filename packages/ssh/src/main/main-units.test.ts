@@ -145,7 +145,14 @@ describe('ConnectionManager', () => {
     shell: true,
   };
   const hops = [
-    { label: 'u@h:22', host: 'h', port: 22, profileId: undefined, knownHostsFiles: [] },
+    {
+      label: 'u@h:22',
+      host: 'h',
+      port: 22,
+      username: 'u',
+      profileId: undefined,
+      knownHostsFiles: [],
+    },
   ];
 
   it('accepts input only from the attached window', () => {
@@ -218,6 +225,57 @@ describe('ConnectionManager', () => {
         channel === 'ssh:status' && (payload as { state: string }).state === 'error',
     );
     expect(errors).toHaveLength(1);
+  });
+
+  it('matches a live connection to an ended one by target and verified host key', async () => {
+    const { manager } = setup();
+    const key = new Uint8Array([1, 2, 3]);
+    const connect = async (hopList = hops, hostKey = key, ready = true): Promise<string> => {
+      const id = manager.open(plan, hopList, 1);
+      manager.onHostEvent({
+        type: 'hostKey',
+        id,
+        requestId: `k-${id}`,
+        hopIndex: 0,
+        keyType: 'ssh-ed25519',
+        key: hostKey,
+      });
+      const prompt = manager.attach(id, 1)?.pendingPrompt;
+      if (prompt) await manager.answer(id, prompt.promptId, { kind: 'host-key', accept: true }, 1);
+      if (ready) manager.onHostEvent({ type: 'status', id, state: 'ready' });
+      return id;
+    };
+    const first = await connect();
+    const second = await connect();
+    // The old connection must have ended.
+    expect(manager.sameTarget(first, second)).toBe(false);
+    manager.onHostEvent({ type: 'closed', id: first });
+    expect(manager.sameTarget(first, second)).toBe(true);
+    expect(manager.sameTarget(second, first)).toBe(false);
+    expect(manager.sameTarget('unknown', second)).toBe(false);
+    expect(manager.sameTarget(first, first)).toBe(false);
+
+    const otherUser = await connect([
+      {
+        label: 'v@h:22',
+        host: 'h',
+        port: 22,
+        username: 'v',
+        profileId: undefined,
+        knownHostsFiles: [],
+      },
+    ]);
+    expect(manager.sameTarget(first, otherUser)).toBe(false);
+    const notReady = await connect(hops, key, false);
+    expect(manager.sameTarget(first, notReady)).toBe(false);
+    // A server that now shows another key, accepted after the old entry went away.
+    rmSync(join(root, 'known_hosts'));
+    const otherKey = await connect(hops, new Uint8Array([9, 9, 9]));
+    expect(manager.sameTarget(first, otherKey)).toBe(false);
+    // No key was ever checked for this one.
+    const unchecked = manager.open(plan, hops, 1);
+    manager.onHostEvent({ type: 'status', id: unchecked, state: 'ready' });
+    expect(manager.sameTarget(first, unchecked)).toBe(false);
   });
 
   it('fails every connection and call when the host process crashes', async () => {
