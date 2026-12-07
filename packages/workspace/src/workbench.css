@@ -259,6 +259,15 @@
   overflow: hidden;
 }
 
+.kd-placeholder {
+  padding: 16px;
+}
+
+.kd-placeholder button:focus-visible {
+  outline: 2px solid #6ea8fe;
+  outline-offset: 2px;
+}
+
 .kd-tab-host[data-tab-kind='terminal'] {
   padding: 4px;
   box-sizing: border-box;

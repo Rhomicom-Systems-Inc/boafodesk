@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -68,5 +68,46 @@ describe('SessionStore', () => {
     const saved = JSON.parse(readFileSync(file, 'utf8')) as { windows: unknown[] };
     expect(saved.windows).toHaveLength(1);
     expect([...store.referencedBufferIds()]).toEqual(['b']);
+  });
+
+  it('moves a broken file to session.json.bak before writing a new one', async () => {
+    writeFileSync(file, 'old broken');
+    writeFileSync(`${file}.bak`, 'older broken');
+    const store = create();
+    expect(await store.load()).toBe('invalid');
+    expect(store.loadedMtimeMs).toBeNull();
+    expect(readFileSync(`${file}.bak`, 'utf8')).toBe('old broken');
+    expect(existsSync(file)).toBe(false);
+    store.attach(1);
+    await store.flush();
+    expect(readFileSync(`${file}.bak`, 'utf8')).toBe('old broken');
+    expect(await create().load()).toBe('loaded');
+  });
+
+  it('records the mtime of a loaded file', async () => {
+    const first = create();
+    first.attach(1);
+    await first.flush();
+    const second = create();
+    await second.load();
+    expect(second.loadedMtimeMs).toBeGreaterThan(0);
+  });
+
+  it('saves tabs on their way to a window with that window, or as a new window', async () => {
+    const store = create();
+    store.attach(1);
+    store.attach(2);
+    store.updateSession(1, session('a'));
+    const moved = session('m').tabs;
+    store.addTabs(1, moved);
+    store.addTabs(2, session('n').tabs);
+    store.addPendingWindow(session('o').tabs);
+    expect(store.get(1)?.session?.tabs.map((t) => t.id)).toEqual(['t-a', 't-m']);
+    expect(store.get(2)?.session?.tabs.map((t) => t.id)).toEqual(['t-n']);
+    await store.flush();
+    const next = create();
+    expect(await next.load()).toBe('loaded');
+    expect([...next.referencedBufferIds()].sort()).toEqual(['a', 'm', 'n', 'o']);
+    expect(next.takePending()).toHaveLength(3);
   });
 });

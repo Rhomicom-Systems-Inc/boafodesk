@@ -1,7 +1,9 @@
-import { readdir, readFile, rm } from 'node:fs/promises';
+import { readdir, readFile, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { DebouncedWriter, writeFileAtomic } from './atomic-file';
+
+export { collectBufferIds } from './buffer-ids';
 
 export interface BufferEntry {
   readonly text: string;
@@ -44,8 +46,8 @@ const BACKUP_SUFFIX = '.json';
 export class BufferStore {
   private readonly buffers = new Map<string, BufferEntry>();
   private readonly writers = new Map<string, DebouncedWriter>();
-  /** Buffers read from backups at startup, the only ones cleanup may remove. */
-  private readonly loaded = new Set<string>();
+  /** Buffers read from backups at startup, with each backup's mtime. Only these may be cleaned up. */
+  private readonly loaded = new Map<string, number>();
   private readonly delayMs: number;
   private readonly onError: (error: unknown) => void;
 
@@ -101,10 +103,12 @@ export class BufferStore {
       const bufferId = name.slice(0, -BACKUP_SUFFIX.length);
       if (!isValidBufferId(bufferId)) continue;
       try {
-        const parsed = backupSchema.parse(JSON.parse(await readFile(join(dir, name), 'utf8')));
+        const path = join(dir, name);
+        const parsed = backupSchema.parse(JSON.parse(await readFile(path, 'utf8')));
         if (parsed.bufferId !== bufferId) throw new Error(`Backup ${name} names another buffer`);
+        const { mtimeMs } = await stat(path);
         this.buffers.set(bufferId, { text: parsed.text, dirty: parsed.dirty });
-        this.loaded.add(bufferId);
+        this.loaded.set(bufferId, mtimeMs);
       } catch (error) {
         this.onError(error);
       }
@@ -113,13 +117,18 @@ export class BufferStore {
 
   /**
    * Removes buffers loaded from backups that no saved tab refers to, for
-   * example the buffer of a tab whose window was closed. Buffers created in
-   * this run are never removed here.
+   * example the buffer of a tab whose window was closed. Only backups older
+   * than `sessionMtimeMs`, the last write of the session file that lists the
+   * tabs, are removed: a newer backup may belong to a tab the session never
+   * saw. Buffers created in this run are never removed here.
    */
-  async removeUnreferenced(referenced: ReadonlySet<string>): Promise<string[]> {
+  async removeUnreferenced(
+    referenced: ReadonlySet<string>,
+    sessionMtimeMs: number,
+  ): Promise<string[]> {
     const removed: string[] = [];
-    for (const bufferId of [...this.loaded]) {
-      if (referenced.has(bufferId)) continue;
+    for (const [bufferId, mtimeMs] of [...this.loaded]) {
+      if (referenced.has(bufferId) || mtimeMs > sessionMtimeMs) continue;
       this.delete(bufferId);
       removed.push(bufferId);
     }
@@ -154,25 +163,4 @@ export class BufferStore {
     }
     return writer;
   }
-}
-
-/**
- * Every `bufferId` string found anywhere in tab states. Tab states are owned
- * by their kinds, so the walk does not assume a shape.
- */
-export function collectBufferIds(states: readonly unknown[]): Set<string> {
-  const found = new Set<string>();
-  const visit = (value: unknown, depth: number): void => {
-    if (depth > 20 || value === null || typeof value !== 'object') return;
-    if (Array.isArray(value)) {
-      for (const item of value) visit(item, depth + 1);
-      return;
-    }
-    for (const [key, child] of Object.entries(value)) {
-      if (key === 'bufferId' && typeof child === 'string') found.add(child);
-      else visit(child, depth + 1);
-    }
-  };
-  for (const state of states) visit(state, 0);
-  return found;
 }

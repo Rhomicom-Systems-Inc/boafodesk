@@ -417,6 +417,14 @@ export const invokeChannels = {
     request: z.void(),
     response: z.object({ enabled: z.boolean() }),
   },
+  /**
+   * True once after the window was closed from the crash dialog in the last
+   * run: the renderer then shows its tabs as placeholders that run no kind code.
+   */
+  'window:getCrashed': {
+    request: z.void(),
+    response: z.object({ crashed: z.boolean() }),
+  },
 } as const;
 
 /** One-way events sent from main to a renderer. */

@@ -70,9 +70,12 @@ export function QuickPick({ request, t }: QuickPickProps) {
       case 'PageUp':
         current.move(-10);
         break;
-      case 'Enter':
-        if (state.active >= 0) pick(state.active);
+      case 'Enter': {
+        // Ignored while loading: the list still shows the last query's items.
+        const item = current.acceptable();
+        if (item) request.resolve(item.value);
         break;
+      }
       case 'Escape':
         request.resolve(null);
         break;

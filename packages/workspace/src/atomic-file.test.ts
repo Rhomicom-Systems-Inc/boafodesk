@@ -2,7 +2,12 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DebouncedWriter, writeFileAtomic } from './atomic-file';
+import {
+  DebouncedWriter,
+  MAX_WRITE_RETRIES,
+  renameWithRetry,
+  writeFileAtomic,
+} from './atomic-file';
 
 let dir: string;
 beforeEach(() => {
@@ -78,5 +83,51 @@ describe('DebouncedWriter', () => {
     await writer.flush();
     expect(errors).toHaveLength(1);
     expect(readFileSync(file, 'utf8')).toBe('ok');
+  });
+
+  it('tries a failed write again after the delay, a limited number of times', async () => {
+    vi.useFakeTimers();
+    const write = vi.fn(async () => {
+      throw new Error('locked');
+    });
+    const errors: unknown[] = [];
+    const writer = new DebouncedWriter(100, write, (error) => errors.push(error));
+    writer.schedule();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(writer.pending).toBe(true);
+    await vi.advanceTimersByTimeAsync(100 * (MAX_WRITE_RETRIES + 3));
+    expect(write).toHaveBeenCalledTimes(MAX_WRITE_RETRIES + 1);
+    expect(errors).toHaveLength(MAX_WRITE_RETRIES + 1);
+    expect(writer.pending).toBe(false);
+  });
+});
+
+function errno(code: string): NodeJS.ErrnoException {
+  return Object.assign(new Error(code), { code });
+}
+
+describe('renameWithRetry', () => {
+  it('retries transient errors and then succeeds', async () => {
+    const rename = vi
+      .fn<(from: string, to: string) => Promise<void>>()
+      .mockRejectedValueOnce(errno('EPERM'))
+      .mockRejectedValueOnce(errno('EBUSY'))
+      .mockResolvedValueOnce(undefined);
+    await renameWithRetry('a', 'b', rename, [0, 0, 0]);
+    expect(rename).toHaveBeenCalledTimes(3);
+  });
+
+  it('gives up after the last retry and does not retry other errors', async () => {
+    const locked = vi.fn(async () => {
+      throw errno('EACCES');
+    });
+    await expect(renameWithRetry('a', 'b', locked, [0, 0])).rejects.toThrow('EACCES');
+    expect(locked).toHaveBeenCalledTimes(3);
+    const missing = vi.fn(async () => {
+      throw errno('ENOENT');
+    });
+    await expect(renameWithRetry('a', 'b', missing, [0, 0])).rejects.toThrow('ENOENT');
+    expect(missing).toHaveBeenCalledTimes(1);
   });
 });

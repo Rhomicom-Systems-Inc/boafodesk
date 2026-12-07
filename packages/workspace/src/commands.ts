@@ -57,10 +57,11 @@ export function createWorkbenchCommands(controller: WorkbenchController): Comman
       id: 'workspace.closeTab',
       titleKey: 'workspace:command.closeTab',
       keybinding: 'CmdOrCtrl+W',
-      enabled: () => active() !== null,
+      // Without a tab it closes the window, through the same prompts as the close button.
       async run() {
         const tab = active();
         if (tab) await controller.requestClose(tab.tabId);
+        else await controller.confirmWindowClose();
       },
     },
     {

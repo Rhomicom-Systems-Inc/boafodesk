@@ -5,6 +5,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -97,7 +98,7 @@ describe('BufferStore', () => {
     const second = store();
     await second.load();
     second.set('created-now', 'c', true);
-    const removed = await second.removeUnreferenced(new Set(['kept']));
+    const removed = await second.removeUnreferenced(new Set(['kept']), Date.now() + 60_000);
     expect(removed).toEqual(['orphan']);
     expect(second.get('orphan')).toBeNull();
     expect(second.get('created-now')).not.toBeNull();
@@ -106,6 +107,28 @@ describe('BufferStore', () => {
     expect(JSON.parse(readFileSync(join(backups, 'kept.json'), 'utf8'))).toMatchObject({
       text: 'a',
     });
+  });
+});
+
+describe('BufferStore cleanup', () => {
+  it('keeps unreferenced backups written after the session file', async () => {
+    const first = store();
+    first.set('old', 'a', true);
+    first.set('recent', 'b', true);
+    await first.flush();
+    const sessionMtime = Date.now() - 60_000;
+    // The old backup predates the session; the recent one does not.
+    utimesSync(
+      join(backups, 'old.json'),
+      new Date(sessionMtime - 1000),
+      new Date(sessionMtime - 1000),
+    );
+
+    const second = store();
+    await second.load();
+    const removed = await second.removeUnreferenced(new Set(), sessionMtime);
+    expect(removed).toEqual(['old']);
+    expect(second.get('recent')).toEqual({ text: 'b', dirty: true });
   });
 });
 
