@@ -313,8 +313,7 @@
   cursor: pointer;
 }
 
-.kd-tab-button:hover,
-.kd-tab-button:focus-visible {
+.kd-tab-button:hover {
   background: #3a3d44;
 }
 

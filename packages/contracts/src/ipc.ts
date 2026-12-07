@@ -28,6 +28,19 @@ import {
   transferJobSchema,
   transferSiteSchema,
 } from './transfer';
+import {
+  historyQuerySchema,
+  liveSampleSchema,
+  meteredModeSchema,
+  networkIdSchema,
+  schedulerStatusSchema,
+  speedHistorySchema,
+  speedNetworkSchema,
+  speedProviderIdSchema,
+  speedProviderInfoSchema,
+  speedResultSchema,
+  speedTestStatusSchema,
+} from './speed';
 
 /**
  * Every IPC channel between a renderer and main is declared here, with a zod
@@ -852,6 +865,91 @@ export const invokeChannels = {
     request: z.object({ source: importSourceSchema, file: z.enum(['default', 'pick']) }),
     response: importResultSchema.nullable(),
   },
+
+  // ---- Speed dashboard (packages/speed, M4) ----
+
+  'speed:providers': {
+    request: z.void(),
+    response: z.array(speedProviderInfoSchema),
+  },
+  /** Records that the user accepted the provider's privacy notice. */
+  'speed:consent': {
+    request: z.object({ provider: speedProviderIdSchema }),
+    response: z.void(),
+  },
+  /**
+   * Starts a manual test. Rejects when the provider has no consent or cannot
+   * run, or when a test is already running. Progress comes as speed:test.
+   */
+  'speed:test:start': {
+    request: z.object({ provider: speedProviderIdSchema }),
+    response: z.object({ testId: z.string() }),
+  },
+  'speed:test:cancel': {
+    request: z.object({ testId: z.string().min(1).max(128) }),
+    response: z.void(),
+  },
+  /** The running test, or null. For tabs that open while a test runs. */
+  'speed:test:current': {
+    request: z.void(),
+    response: speedTestStatusSchema.nullable(),
+  },
+  /**
+   * Starts sending speed:live to the sender's window and returns the samples
+   * of the last 5 minutes. Main samples OS counters only while some window
+   * holds a subscription.
+   */
+  'speed:live:subscribe': {
+    request: z.void(),
+    response: z.object({ subscriptionId: z.string(), samples: z.array(liveSampleSchema) }),
+  },
+  'speed:live:unsubscribe': {
+    request: z.object({ subscriptionId: z.string().min(1).max(128) }),
+    response: z.void(),
+  },
+  'speed:history': {
+    request: historyQuerySchema,
+    response: speedHistorySchema,
+  },
+  /** Asks where to save, then writes the results as CSV. path is null if cancelled. */
+  'speed:export': {
+    request: historyQuerySchema,
+    response: z.object({ path: absPath.nullable() }),
+  },
+  /** Every network with results or seen by the app, and the one in use now (null if unknown). */
+  'speed:networks:list': {
+    request: z.void(),
+    response: z.object({
+      networks: z.array(speedNetworkSchema),
+      currentId: networkIdSchema.nullable(),
+    }),
+  },
+  /** name: a string renames, null goes back to the detected label, absent keeps it. */
+  'speed:networks:update': {
+    request: z.object({
+      id: networkIdSchema,
+      name: z.string().min(1).max(128).nullable().optional(),
+      metered: meteredModeSchema.optional(),
+    }),
+    response: speedNetworkSchema,
+  },
+  /** Moves every result of `from` to `into` and deletes `from`, e.g. after a router swap. */
+  'speed:networks:merge': {
+    request: z.object({ from: networkIdSchema, into: networkIdSchema }),
+    response: z.void(),
+  },
+  'speed:scheduler:status': {
+    request: z.void(),
+    response: schedulerStatusSchema,
+  },
+  /**
+   * True for the first call after the app started, when speed.dashboardOnStartup
+   * is on. That window opens the dashboard as its first tab.
+   */
+  'speed:startup': {
+    request: z.void(),
+    response: z.object({ openDashboard: z.boolean() }),
+  },
 } as const;
 
 /** One-way events sent from main to a renderer. */
@@ -946,6 +1044,18 @@ export const eventChannels = {
     state: remoteEditStateSchema,
     message: z.string().optional(),
   }),
+
+  // ---- M4 ----
+
+  /** Progress of the running test. Sent to every window. */
+  'speed:test': speedTestStatusSchema,
+  /** A test finished and its result is in history. Sent to every window. */
+  'speed:result': z.object({ result: speedResultSchema }),
+  /** New live samples, about once a second. Sent to subscribed windows only. */
+  'speed:live': z.object({ samples: z.array(liveSampleSchema) }),
+  'speed:scheduler': schedulerStatusSchema,
+  /** Networks were added, renamed, re-marked or merged, or the current network changed. */
+  'speed:networksChanged': z.object({}),
 } as const;
 
 /** Channels only the preload may call. KentedeskApi.invoke refuses them. */

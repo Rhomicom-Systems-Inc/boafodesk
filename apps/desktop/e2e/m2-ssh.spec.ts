@@ -75,7 +75,7 @@ async function launch(): Promise<{ app: ElectronApplication; page: Page }> {
 
 function sshText(page: Page): Promise<string> {
   return page
-    .locator('[data-tab-kind="ssh"] .xterm-rows')
+    .locator('[data-tab-kind="ssh"]:visible .xterm-rows')
     .first()
     .evaluate((el) => (el.textContent ?? '').replace(/\u00a0/g, ' '));
 }

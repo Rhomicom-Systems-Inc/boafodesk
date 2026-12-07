@@ -116,7 +116,7 @@ async function addTextTab(app: ElectronApplication, page: Page, title: string): 
 }
 
 async function moveTab(page: Page, title: string, item: string): Promise<void> {
-  await page.getByRole('button', { name: `Actions for ${title}` }).click();
+  await page.getByTitle(`Actions for ${title}`, { exact: true }).click();
   await page.getByRole('menuitem', { name: item }).click();
 }
 
@@ -174,8 +174,8 @@ test('terminal and unsaved text tabs move between windows without losing state',
     await expect(second.getByRole('img', { name: 'Unsaved changes' })).toBeVisible();
 
     // And back to the first window, using only the keyboard.
-    await second.getByRole('button', { name: 'Actions for Text' }).focus();
-    await second.keyboard.press('Enter');
+    await second.getByRole('tab', { name: /^Text/ }).focus();
+    await second.keyboard.press('Shift+F10');
     const backItem = second.getByRole('menuitem', { name: `Move to window ${firstId}` });
     await expect(second.getByRole('menuitem', { name: 'Move to new window' })).toBeFocused();
     await expect(backItem).toBeVisible();
@@ -202,7 +202,7 @@ test('closing a terminal tab ends its shell, and quitting ends the rest', async 
     await page.getByRole('button', { name: 'New Terminal' }).click();
     await runInTerminal(page, 'echo pid-$$');
     const [, closedPid] = await waitForOutput(page, /pid-(\d+)/);
-    await page.getByRole('button', { name: 'Close Terminal' }).click();
+    await page.getByRole('tab', { name: /^Terminal/ }).press('Delete');
     await expect.poll(() => processAlive(closedPid!), { timeout: 5_000 }).toBe(false);
 
     await page.getByRole('button', { name: 'New Terminal' }).click();

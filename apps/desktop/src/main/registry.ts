@@ -11,6 +11,7 @@ import type { IpcRouter } from './ipc';
 export class MainRegistryImpl implements MainRegistry {
   readonly settings = new Map<string, SettingDefinition>();
   readonly migrations = new Map<string, readonly Migration[]>();
+  private readonly readyListeners: Array<() => void | Promise<void>> = [];
   private readonly shutdownListeners: Array<() => void | Promise<void>> = [];
   private readonly services = new Map<keyof MainServices, unknown>();
 
@@ -31,6 +32,10 @@ export class MainRegistryImpl implements MainRegistry {
     this.migrations.set(owner, migrations);
   }
 
+  onReady(listener: () => void | Promise<void>): void {
+    this.readyListeners.push(listener);
+  }
+
   onShutdown(listener: () => void | Promise<void>): void {
     this.shutdownListeners.push(listener);
   }
@@ -48,6 +53,17 @@ export class MainRegistryImpl implements MainRegistry {
   async registerAll(modules: readonly MainModule[]): Promise<void> {
     for (const mod of modules) {
       await mod.register(this);
+    }
+  }
+
+  /** Runs the onReady listeners in order. A failing listener is logged and does not stop the others. */
+  async ready(): Promise<void> {
+    for (const listener of this.readyListeners.splice(0)) {
+      try {
+        await listener();
+      } catch (error) {
+        console.error('Ready listener failed:', error);
+      }
     }
   }
 

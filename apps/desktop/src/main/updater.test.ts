@@ -60,6 +60,7 @@ class FakeRegistry implements MainRegistry {
   service(): never {
     throw new Error('No services in this test');
   }
+  onReady(): void {}
   onShutdown(listener: () => void | Promise<void>): void {
     this.shutdown.push(listener);
   }

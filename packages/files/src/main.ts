@@ -29,16 +29,16 @@ import { FileWatchers } from './watchers';
 export { PathAccessService, canonicalPath, isInside } from './paths';
 
 /**
- * Lets renderers load local images through `kd-file://local/<path>`. Must be
- * called before the app is ready. The scheme is secure (no mixed-content
- * warnings) but not CORS-enabled, so pages cannot read the bytes back with
- * fetch.
+ * Lets renderers load local images through `kd-file://local/<path>`. Pass it
+ * to the app's one protocol.registerSchemesAsPrivileged call, before the app
+ * is ready: a second call replaces the first. The scheme is secure (no
+ * mixed-content warnings) but not CORS-enabled, so pages cannot read the
+ * bytes back with fetch.
  */
-export function registerLocalFileScheme(): void {
-  protocol.registerSchemesAsPrivileged([
-    { scheme: LOCAL_FILE_SCHEME, privileges: { standard: true, secure: true } },
-  ]);
-}
+export const LOCAL_FILE_SCHEME_PRIVILEGES = {
+  scheme: LOCAL_FILE_SCHEME,
+  privileges: { standard: true, secure: true },
+} as const;
 
 const ALL_FILES: FileFilter = { name: 'All files', extensions: ['*'] };
 

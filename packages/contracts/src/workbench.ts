@@ -10,12 +10,15 @@ export interface WorkbenchServices {
   /**
    * Opens a new tab of `kindId`. `init` goes to the kind's create(). Returns the
    * tab id. `split` opens it in a new group to the right of or below the active tab.
+   * `first` puts it at the front of the window's first group instead.
    */
   openTab(
     kindId: string,
     init?: unknown,
-    options?: { title?: string; split?: 'right' | 'below' },
+    options?: { title?: string; split?: 'right' | 'below'; first?: boolean },
   ): string;
+  /** Resolves once the window's saved tabs are restored (or restoring failed). */
+  whenRestored(): Promise<void>;
   /**
    * Opens a file in the right tab kind (see FileHandler), or focuses the tab
    * that already shows it. Rejects if no handler accepts the file.
