@@ -1,4 +1,4 @@
-import { lstat, mkdir, open, rm } from 'node:fs/promises';
+import { lstat, mkdir, open, rm, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 /** Image types the app writes as assets and serves to renderers. */
@@ -58,15 +58,23 @@ export function numberedName(name: string, n: number): string {
  * unused name. Returns the path relative to the document, with forward
  * slashes. Never overwrites a file: the name is claimed with an exclusive
  * create, so two pastes at once cannot collide.
+ *
+ * `documentPath` must be an existing file, and `isAllowed` must accept the
+ * assets folder before it is created. Otherwise a granted folder passed as
+ * the "document" would put the assets folder next to it, outside the grant.
  */
 export async function writeAsset(
   documentPath: string,
   fileName: string,
   data: Uint8Array,
+  isAllowed: (path: string) => boolean,
 ): Promise<{ absolutePath: string; relativePath: string }> {
   if (data.byteLength > MAX_ASSET_BYTES) throw new Error('The image is too large');
   const name = sanitizeAssetName(fileName);
+  const document = await stat(documentPath);
+  if (!document.isFile()) throw new Error('Assets can only be added next to a file');
   const folder = join(dirname(documentPath), 'assets');
+  if (!isAllowed(folder)) throw new Error('The assets folder is outside the allowed folders');
   await mkdir(folder, { recursive: true });
   // A symlinked assets folder could point anywhere; only a real folder is used.
   const info = await lstat(folder);

@@ -9,7 +9,12 @@ import {
   type InvokeResponse,
   type KentedeskApi,
 } from '@kentedesk/contracts';
-import { BUFFER_SYNC_DELAY_MS, TextDocument, type DocumentCallbacks } from './document';
+import {
+  BUFFER_MAX_CHARS,
+  BUFFER_SYNC_DELAY_MS,
+  TextDocument,
+  type DocumentCallbacks,
+} from './document';
 
 type Handler = (request: unknown) => unknown;
 
@@ -152,6 +157,16 @@ describe('TextDocument buffer sync', () => {
     expect(api.requests('buffer:set')).toEqual([{ bufferId: 'buf-1', text: 'typed', dirty: true }]);
   });
 
+  it('skips the backup when the text is over the buffer limit', async () => {
+    vi.useFakeTimers();
+    const { doc } = open();
+    await doc.load();
+    doc.changed(() => 'a'.repeat(BUFFER_MAX_CHARS + 1));
+    vi.advanceTimersByTime(BUFFER_SYNC_DELAY_MS);
+    expect(api.channels()).not.toContain('buffer:set');
+    expect(doc.isDirty()).toBe(true);
+  });
+
   it('flushes pending text on dispose without deleting the buffer', async () => {
     vi.useFakeTimers();
     const { doc } = open();
@@ -202,6 +217,17 @@ describe('TextDocument save', () => {
     expect(await doc.save('new')).toEqual({ ok: false, reason: 'changed-on-disk' });
     expect(doc.isDirty()).toBe(true);
     expect(doc.state.diskMtimeMs).toBe(100);
+  });
+
+  it('reports text the encoding cannot hold as a failed save and stays dirty', async () => {
+    api.answer('file:write', () => ({ ok: false, reason: 'unencodable' }));
+    const { doc } = open();
+    await doc.load();
+    doc.changed(() => 'Ω');
+    const result = await doc.save('Ω');
+    expect(result).toMatchObject({ ok: false, reason: 'failed' });
+    expect(result.ok === false && result.message).toMatch(/UTF-8/);
+    expect(doc.isDirty()).toBe(true);
   });
 
   it('overwrites without the mtime check when asked', async () => {

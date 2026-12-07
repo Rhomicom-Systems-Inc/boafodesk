@@ -253,7 +253,7 @@ export const invokeChannels = {
     }),
     response: z.discriminatedUnion('ok', [
       z.object({ ok: z.literal(true), mtimeMs: z.number(), size: z.number() }),
-      z.object({ ok: z.literal(false), reason: z.enum(['changed-on-disk']) }),
+      z.object({ ok: z.literal(false), reason: z.enum(['changed-on-disk', 'unencodable']) }),
     ]),
   },
   /** Starts sending file:changed for `path` to the sender's window. */

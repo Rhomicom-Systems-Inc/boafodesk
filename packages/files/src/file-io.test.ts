@@ -9,10 +9,12 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
+import iconv from 'iconv-lite';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { writeFileAtomic } from './atomic-write';
 import { readTextFile, statPath, writeTextFile } from './file-io';
+import { EncodingLossError } from './text-codec';
 
 let dir: string;
 
@@ -109,6 +111,26 @@ describe('readTextFile and writeTextFile', () => {
     expect(await writeTextFile(request)).toEqual({ ok: false, reason: 'changed-on-disk' });
     expect(readFileSync(path, 'utf8')).toBe('a');
     expect((await writeTextFile({ ...request, expectedMtimeMs: null })).ok).toBe(true);
+  });
+
+  it('refuses text the encoding cannot hold and leaves the file alone', async () => {
+    const path = join(dir, 'latin.txt');
+    const latin = iconv.encode('Le café est très bon. Déjà vu, à côté.\n'.repeat(20), 'latin1');
+    writeFileSync(path, latin);
+    const read = await readTextFile(path);
+    expect(read.encoding).not.toBe('utf-8');
+    await expect(
+      writeTextFile({
+        path,
+        text: read.text + ' €5 😀',
+        encoding: read.encoding,
+        bom: read.bom,
+        eol: read.eol,
+        expectedMtimeMs: read.mtimeMs,
+      }),
+    ).rejects.toThrow(EncodingLossError);
+    expect(readFileSync(path)).toEqual(latin);
+    expect(readdirSync(dir)).toEqual(['latin.txt']);
   });
 
   it('refuses when the file was deleted since it was read', async () => {

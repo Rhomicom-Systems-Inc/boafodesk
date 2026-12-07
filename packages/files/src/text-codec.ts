@@ -88,20 +88,47 @@ export function normalizeLineEndings(raw: string): { text: string; eol: Eol } {
   return { text: raw.replace(/\r\n?/g, '\n'), eol: crlf > 0 && crlf >= lf ? 'crlf' : 'lf' };
 }
 
-/** Turns editor text (LF) into file bytes with the given line ends, encoding and BOM. */
+/** The text holds characters the file's encoding cannot store. Nothing is written. */
+export class EncodingLossError extends Error {
+  constructor(readonly encoding: string) {
+    super(
+      isUtf8Name(encoding)
+        ? 'The text has characters that cannot be saved as UTF-8.'
+        : `This file's encoding (${encoding}) can't hold some characters in the text. Use Save As to save it as UTF-8.`,
+    );
+    this.name = 'EncodingLossError';
+  }
+}
+
+/**
+ * Turns editor text (LF) into file bytes with the given line ends, encoding
+ * and BOM. The bytes are decoded again and compared with the text, and an
+ * EncodingLossError is thrown on any difference, so characters the encoding
+ * cannot hold are never replaced by "?" on disk. This also catches U+FFFD
+ * that a wrong encoding guess put into the text when the file was opened.
+ */
 export function encodeText(text: string, encoding: string, bom: boolean, eol: Eol): Buffer {
   const name = encoding.toLowerCase();
   if (!iconv.encodingExists(name)) throw new Error(`Unknown encoding: ${encoding}`);
   const lines = eol === 'crlf' ? text.replace(/\r?\n/g, '\r\n') : text;
-  const body =
-    name === 'utf-8' || name === 'utf8' ? Buffer.from(lines, 'utf8') : iconv.encode(lines, name);
+  const utf8 = isUtf8Name(name);
+  const body = utf8 ? Buffer.from(lines, 'utf8') : iconv.encode(lines, name);
+  const back = utf8 ? body.toString('utf8') : iconv.decode(body, name, { stripBOM: false });
+  // Single-byte tables map U+FFFD back to a byte with no character, so the
+  // round trip alone would pass and merge different unknown bytes into one.
+  const replaced = !utf8 && !name.startsWith('utf') && lines.includes('\uFFFD');
+  if (back !== lines || replaced) throw new EncodingLossError(name);
   const mark = bom ? bomFor(name) : null;
   return mark ? Buffer.concat([mark, body]) : body;
 }
 
+function isUtf8Name(encoding: string): boolean {
+  return encoding === 'utf-8' || encoding === 'utf8';
+}
+
 /** The BOM for encodings that have one. Other encodings are written without. */
 function bomFor(encoding: string): Buffer | null {
-  if (encoding === 'utf-8' || encoding === 'utf8') return UTF8_BOM;
+  if (isUtf8Name(encoding)) return UTF8_BOM;
   if (encoding === 'utf-16le' || encoding === 'utf16le') return UTF16LE_BOM;
   if (encoding === 'utf-16be' || encoding === 'utf16be') return UTF16BE_BOM;
   return null;

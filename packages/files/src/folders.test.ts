@@ -42,7 +42,7 @@ describe('listFolder', () => {
     symlinkSync(join(root, 'outside'), join(project, 'out-link'));
     symlinkSync(join(project, 'sub'), join(project, 'sub-link'));
     symlinkSync(join(project, 'missing'), join(project, 'broken-link'));
-    access = new PathAccessService(join(root, 'userData'), false);
+    access = new PathAccessService(join(root, 'userData'));
     access.addProject(project);
   });
 

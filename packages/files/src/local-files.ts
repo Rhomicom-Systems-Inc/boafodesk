@@ -24,11 +24,13 @@ function plain(status: number): Response {
 export async function serveLocalFile(url: string, access: PathAccess): Promise<Response> {
   const raw = pathFromLocalFileUrl(url);
   if (raw === null) return plain(404);
-  const path = resolve(raw);
-  const extension = extensionOf(path);
+  const extension = extensionOf(raw);
   if (!Object.hasOwn(IMAGE_CONTENT_TYPES, extension)) return plain(403);
   const contentType = IMAGE_CONTENT_TYPES[extension] as string;
-  if (!access.isAllowed(path)) return plain(403);
+  // Checked before anything touches the disk: a Markdown file may point at a
+  // network share, and opening one can leak the user's credentials.
+  if (!access.isAllowed(raw)) return plain(403);
+  const path = resolve(raw);
 
   let size: number;
   try {

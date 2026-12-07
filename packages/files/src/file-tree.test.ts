@@ -186,6 +186,18 @@ describe('FileTree', () => {
     expect(showStatus).toHaveBeenCalledWith(expect.stringContaining('files:openFailed'));
   });
 
+  it('opens folders and files with Space', async () => {
+    tree.focus();
+    press(' ');
+    await settle();
+    expect(item('/p').getAttribute('aria-expanded')).toBe('true');
+    press('End');
+    press('ArrowUp');
+    expect(document.activeElement).toBe(item('/p/README.md'));
+    press(' ');
+    expect(openFile).toHaveBeenCalledWith('/p/README.md');
+  });
+
   it('opens folders and files on click', async () => {
     item('/p').querySelector<HTMLElement>('.kd-files-row')?.click();
     await settle();
@@ -219,6 +231,9 @@ describe('FileTree', () => {
     expect(document.activeElement).toBe(item('/p/README.md'));
     press('e');
     expect(document.activeElement).toBe(item('/p/README.md'));
+    // Space in the middle of a typed name is part of the name, not "open".
+    press(' ');
+    expect(openFile).not.toHaveBeenCalled();
     now.mockReturnValue(20_000);
     press('q');
     expect(document.activeElement).toBe(item('/q'));

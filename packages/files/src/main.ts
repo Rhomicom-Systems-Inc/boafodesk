@@ -22,6 +22,7 @@ import { readTextFile, statPath, writeTextFile } from './file-io';
 import { listFolder } from './folders';
 import { serveLocalFile } from './local-files';
 import { PathAccessService } from './paths';
+import { EncodingLossError } from './text-codec';
 import { listThemes, readTheme } from './themes';
 import { FileWatchers } from './watchers';
 
@@ -133,12 +134,22 @@ export const mainModule: MainModule = {
 
     registry.handle('file:write', async (request) => {
       requireAllowed(request.path);
-      return writeTextFile(request);
+      try {
+        return await writeTextFile(request);
+      } catch (error) {
+        if (error instanceof EncodingLossError) return { ok: false, reason: 'unencodable' };
+        throw error;
+      }
     });
 
     registry.handle('file:writeAsset', async (request) => {
       requireAllowed(request.documentPath);
-      const written = await writeAsset(request.documentPath, request.fileName, request.data);
+      const written = await writeAsset(
+        request.documentPath,
+        request.fileName,
+        request.data,
+        (path) => access.isAllowed(path),
+      );
       // Lets the image show even when only the document itself was granted.
       access.grant(written.absolutePath);
       return { relativePath: written.relativePath };
@@ -192,10 +203,19 @@ function registerWatching(registry: MainRegistry, requireAllowed: (path: string)
     const win = BrowserWindow.fromId(windowId);
     if (!win) return;
     tracked.add(windowId);
-    win.once('closed', () => {
+    const stop = (): void => {
       tracked.delete(windowId);
       watchers.unwatchWindow(windowId);
+    };
+    // A new page or a crashed renderer has none of the old page's documents,
+    // so its watches would never be released. The new page watches again.
+    const { webContents } = win;
+    webContents.on('did-start-navigation', (details) => {
+      if (details.isMainFrame && !details.isSameDocument) watchers.unwatchWindow(windowId);
     });
+    webContents.on('render-process-gone', () => watchers.unwatchWindow(windowId));
+    webContents.once('destroyed', stop);
+    win.once('closed', stop);
   };
 
   registry.handle('file:watch', (request: InvokeRequest<'file:watch'>, sender) => {

@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { localFileUrl } from '@kentedesk/contracts';
 import { serveLocalFile, SVG_CSP } from './local-files';
 import { PathAccessService } from './paths';
@@ -21,7 +21,7 @@ beforeEach(() => {
   writeFileSync(join(project, 'notes.md'), '# hi');
   writeFileSync(join(root, 'secret', 'photo.png'), 'p');
   symlinkSync(join(root, 'secret', 'photo.png'), join(project, 'link.png'));
-  access = new PathAccessService(join(root, 'userData'), false);
+  access = new PathAccessService(join(root, 'userData'));
   access.addProject(project);
 });
 
@@ -65,5 +65,17 @@ describe('serveLocalFile', () => {
       404,
     );
     expect((await serveLocalFile('kd-file://other/x.png', access)).status).toBe(404);
+  });
+
+  it('refuses a network share without touching it', async () => {
+    const realpath = vi.fn((p: string) => p);
+    const windows = new PathAccessService(join(root, 'userData'), {
+      rules: { platform: 'win32', realpath },
+    });
+    windows.addProject('C:\\work');
+    realpath.mockClear();
+    const url = localFileUrl('\\\\attacker\\share\\a.png');
+    expect((await serveLocalFile(url, windows)).status).toBe(403);
+    expect(realpath).not.toHaveBeenCalled();
   });
 });
