@@ -181,26 +181,56 @@ function TabHeader({ api, params }: IDockviewPanelHeaderProps<PanelParams>) {
   const { t } = controller;
   const [title, setTitle] = useState(api.title ?? '');
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const actionsRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     const sub = api.onDidTitleChange((event) => setTitle(event.title));
     return () => sub.dispose();
   }, [api]);
 
+  const close = useCallback(
+    () => void controller.requestClose(params.tabId).catch(controller.reportError),
+    [controller, params.tabId],
+  );
+
+  // A role="tab" element must not hold focusable controls, so the actions and
+  // close icons are mouse-only and the tab itself takes the keyboard:
+  // Delete closes it, Shift+F10 or the context menu key opens its menu.
+  useEffect(() => {
+    const tab = rootRef.current?.closest<HTMLElement>('[role="tab"]');
+    if (!tab) return;
+    tab.setAttribute('aria-keyshortcuts', 'Delete Shift+F10');
+    const onKeyDown = (event: globalThis.KeyboardEvent): void => {
+      if (event.key === 'Delete') {
+        event.preventDefault();
+        close();
+      } else if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
+        event.preventDefault();
+        setMenuAnchor(actionsRef.current);
+      }
+    };
+    tab.addEventListener('keydown', onKeyDown);
+    return () => {
+      tab.removeEventListener('keydown', onKeyDown);
+      tab.removeAttribute('aria-keyshortcuts');
+    };
+  }, [close]);
+
   const closeMenu = useCallback((returnFocus: boolean) => {
     setMenuAnchor(null);
-    if (returnFocus) buttonRef.current?.focus();
+    if (returnFocus) rootRef.current?.closest<HTMLElement>('[role="tab"]')?.focus();
   }, []);
 
   const stop = (event: { stopPropagation(): void }): void => event.stopPropagation();
 
   return (
     <div
+      ref={rootRef}
       className="kd-tab"
       onContextMenu={(event) => {
         event.preventDefault();
-        setMenuAnchor(buttonRef.current);
+        setMenuAnchor(actionsRef.current);
       }}
     >
       <span className="kd-tab-title">{title}</span>
@@ -209,32 +239,30 @@ function TabHeader({ api, params }: IDockviewPanelHeaderProps<PanelParams>) {
           ●
         </span>
       )}
-      <button
-        ref={buttonRef}
-        type="button"
+      <span
+        ref={actionsRef}
         className="kd-tab-button"
-        aria-label={t('tabActions', { title })}
-        aria-haspopup="menu"
-        aria-expanded={menuAnchor !== null}
+        aria-hidden="true"
+        title={t('tabActions', { title })}
         onPointerDown={stop}
         onMouseDown={stop}
         onClick={(event) => {
-          const button = event.currentTarget;
-          setMenuAnchor((open) => (open ? null : button));
+          const icon = event.currentTarget;
+          setMenuAnchor((open) => (open ? null : icon));
         }}
       >
         ⋮
-      </button>
-      <button
-        type="button"
+      </span>
+      <span
         className="kd-tab-button"
-        aria-label={t('closeTabNamed', { title })}
+        aria-hidden="true"
+        title={t('closeTabNamed', { title })}
         onPointerDown={stop}
         onMouseDown={stop}
-        onClick={() => void controller.requestClose(params.tabId).catch(controller.reportError)}
+        onClick={close}
       >
         ×
-      </button>
+      </span>
       {menuAnchor && <TabMenu anchor={menuAnchor} tabId={params.tabId} onDone={closeMenu} />}
     </div>
   );
