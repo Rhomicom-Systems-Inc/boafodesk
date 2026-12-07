@@ -55,9 +55,9 @@ th{border-bottom:2px solid var(--ink)}
 <body>
 <header class="band"><div class="wrap">
 <h1>Kentedesk: a foundation stage, then five releases to 1.0</h1>
-<p class="lede">Final draft, 2026-12-07. Built from scratch on open-source libraries. Section 3 lists what the owner still has to do, section 8 how the owner and Claude work together.</p>
+<p class="lede">Final draft, 2026-12-07. Built from scratch on open-source libraries, unsigned until M5. Section 3 lists what the owner still has to do, section 8 how the owner and Claude work together.</p>
 <div class="track" id="track"></div>
-<p class="legend">Bullets are the parallel work streams, one agent and one worktree each. M0 ships nothing to users. It proves packaging, signing and the editor engine first.</p>
+<p class="legend">Bullets are the parallel work streams, one agent and one worktree each. M0 ships nothing to users. It proves packaging, the updater and the editor engine first.</p>
 </div></header>
 <nav class="scroll" id="nav" aria-label="Sections"></nav>
 <main class="band"><div class="wrap" id="doc"><pre id="raw" style="white-space:pre-wrap">Loading plan...</pre></div></main>
@@ -90,10 +90,10 @@ Kentedesk is written from scratch. Every line of code is either ours or comes fr
 | Item | Needed by | Owner action |
 |------|-----------|--------------|
 | GitHub organization and empty `kentedesk` repo | Before the first push | Create both, push `main` |
-| Apple Developer Program, organization account | M0 signing spike | Enroll Rhomicom Systems Tech. Ltd. A D-U-N-S number is required and enrollment can take weeks |
-| Windows OV code-signing certificate in a cloud HSM | v0.2 | Buy one (roughly $200 to $500 a year [Likely]). Microsoft's Artifact Signing does not appear to cover Ghana [Likely] |
-| Signing secrets in GitHub Actions | M0 (macOS), M2 (Windows) | Add them as repository secrets. Agents never see or handle them |
-| Trademark search for "Kentedesk" | Before v1.0 | Search in Ghana and main markets. The npm name, GitHub repo name and .com were free on 2026-12-07 [Verified] |
+| Apple Developer Program, organization account | Start of M5 | Enroll Rhomicom Systems Inc. ($99 a year). Apple needs a D-U-N-S number for the company, and enrollment can take weeks, so apply about a month before M5 |
+| Windows code signing | Start of M5 | Rhomicom Systems Inc. is a US company, so Microsoft's Artifact Signing should be open to it (about $10 a month [Likely]; Microsoft checks the company's identity first). Fallback: an OV certificate in a cloud HSM, roughly $200 to $500 a year [Likely] |
+| Signing secrets in GitHub Actions | M5 | Add them as repository secrets. Agents never see or handle them |
+| Trademark search for "Kentedesk" | Before v1.0 | Search the USPTO and Ghana registers. The npm name, GitHub repo name and .com were free on 2026-12-07 [Verified] |
 | IEEE OUI list redistribution terms | M5 | Confirm. Until then the app downloads the list on first use |
 
 ## 4. Architecture
@@ -147,7 +147,8 @@ docs/                   decisions, plan, user and contributor guides
 - Custom CSS themes and exported HTML cannot load remote resources.
 - Terminal: OSC 52 clipboard writes off by default, warning before pasting multiple lines.
 - SSH: unknown host keys need explicit approval, changed keys are blocked with a clear warning. Plain FTP shows a warning.
-- Updates: signed on macOS and Windows and verified by the updater. AppImage updates are checked against the release's published hash [Likely]. Flatpak, .deb and .rpm update through their package managers.
+- Updates before M5: builds are unsigned (section 5, "Unsigned until M5"). Windows and AppImage updates install in place and are checked against the SHA-512 hash in the release metadata, fetched over HTTPS. That proves the file is the one on GitHub Releases, not who built it. macOS cannot install updates in place without a signed app [Likely], so the app shows a notice with a download link instead.
+- Updates from M5: signed on macOS and Windows and verified by the updater. Flatpak, .deb and .rpm update through their package managers.
 
 ### Credentials
 
@@ -186,18 +187,28 @@ docs/                   decisions, plan, user and contributor guides
 
 M0 ships nothing to users. Every later milestone ends with a tagged release that installs and runs on all targets in section 6, with its acceptance checks passing in CI.
 
+### Unsigned until M5
+
+Releases v0.1 to v0.4 ship unsigned, to keep costs at zero until the product is ready for wider use. What that means for users:
+
+- macOS: the first launch is blocked. The user opens System Settings, Privacy and Security, and chooses Open Anyway [Likely]. Updates come as a notice with a download link.
+- Windows: SmartScreen shows "Windows protected your PC". The user chooses More info, then Run anyway. Auto-update works.
+- Linux: no difference.
+
+These releases are aimed at testers and early users who accept the warnings. Signing arrives in M5.
+
 ### M0: Foundation
 
 - Monorepo with a pnpm catalog for dependency versions, lint, format, typecheck, Vitest, Playwright, CI on every target.
 - Electron skeleton with the security settings in section 4, typed IPC, i18n, per-package `register()`.
 - Storage package with schema and migration framework.
 - Installers for every target, with node-pty and better-sqlite3 loading on each.
-- macOS signing and notarization wired to CI secrets (works as soon as the Apple account exists).
+- macOS builds ad-hoc signed (no Apple account needed), which Apple Silicon requires before an app will run at all [Likely].
 - `LICENSE`, `NOTICE`, `README.md`, `SECURITY.md`, `CONTRIBUTING.md` with DCO, CI license check, axe accessibility checks in Playwright.
 - Spikes, each with a pass mark:
   - Milkdown: a corpus of 200 Markdown files round-trips with zero unintended changes, p95 keystroke latency under 50 ms in a 1,000-line file with tables, math and diagrams, and IME composition (Japanese, Chinese) works. If it fails, the fallback is our own ProseMirror schema on Milkdown's lower layers, or a CodeMirror 6 live-preview mode that hides syntax outside the cursor's block.
   - Multi-window: move a terminal and an unsaved editor tab between windows without losing state.
-  - Updater: a signed build updates itself to the next signed build on macOS.
+  - Updater: on Windows and Linux AppImage an unsigned build updates itself to the next one; on macOS the app detects the new release and opens its download page.
 
 Exit: all spikes pass or have an agreed fallback, and installers load native modules on all eight target combinations.
 
@@ -208,7 +219,7 @@ Exit: all spikes pass or have an agreed fallback, and installers load native mod
 - Code: CodeMirror 6 with multiple cursors, column selection, syntax highlighting, command palette, go to anything, find and replace across files with regex, distraction-free mode, project folders.
 - File basics: watch open files and prompt on external changes, detect encoding and BOM, keep CRLF or LF as found.
 - Files over 5 MB open in the code editor even when they are Markdown.
-- Signed macOS release with auto-update.
+- Unsigned macOS release with an update notice.
 
 Acceptance: a 50 MB log file shows first content in under 3 seconds; restart with unsaved edits in three tabs across two windows restores all of them byte for byte; an external edit to an open file triggers the prompt; the spike corpus still round-trips cleanly.
 
@@ -220,7 +231,7 @@ Acceptance: a 50 MB log file shows first content in under 3 seconds; restart wit
 - Quick-connect bar, saved session tree, OpenSSH config import.
 - SFTP sidebar that follows the terminal's folder when the remote shell reports it (OSC 7), with a one-click snippet to enable that and a manual sync button.
 - Vault package: safeStorage storage for passwords and passphrases, master-password vault.
-- Signed Windows x64 and ARM64 releases with auto-update.
+- Windows x64 and ARM64 releases with auto-update (unsigned).
 - Restore: local terminals in their last folder with scrollback, remote tabs as placeholders.
 
 Acceptance: connect through a jump host with keyboard-interactive auth, reject a changed host key, forward a port and fetch through it, upload a file in the sidebar. Scan the user-data folder for every test password and find none.
@@ -243,9 +254,12 @@ Acceptance: queue 500 files of mixed sizes per protocol, cut the network mid-tra
 
 Acceptance: a LibreSpeed container returns results that reach history and the chart; one year of synthetic history (about 9,000 tests) renders each view in under 500 ms.
 
-### M5: IP scanner and 1.0
+### M5: IP scanner, signing and 1.0
 
 - Scanner with every feature in section 4.
+- Code signing and Apple notarization for macOS, code signing for Windows x64 and ARM64, with the secrets held in GitHub Actions.
+- In-place auto-update on macOS, now that builds are signed.
+- A signed 0.9 release candidate first, so the update to 1.0 is tested signed to signed.
 - Linux packages: AppImage, .deb, .rpm, and a Flatpak without local terminals for Flathub.
 - User guide, contributor guide, release checklist.
 
@@ -319,7 +333,7 @@ Before the lead hands over a milestone:
 
 ### Pace
 
-One milestone per working session. Running all six in one session would leave the owner a review of the whole product at once, and M0 needs the Apple account and signing secrets before its signing spike can pass. The lead stops at the end of each milestone with its PRs open.
+One milestone per working session. Running all six in one session would leave the owner a review of the whole product at once. The lead stops at the end of each milestone with its PRs open.
 
 ## 9. Risks
 
@@ -328,7 +342,9 @@ One milestone per working session. Running all six in one session would leave th
 | Copied or GPL code slips in | License claims against a public repo | Section 2 rules, CI license check, DCO, lead review of every diff |
 | Milkdown fails the spike | Editor feels unfinished | Pass marks set in M0, ProseMirror or CodeMirror fallback |
 | Native module breaks on one target | Blocked release | Built and loaded on every target from M0 |
-| Apple or Windows signing delayed | Unsigned early releases | Start enrollment and purchase now; signing is wired in M0 so it works the day secrets arrive |
+| Unsigned builds until M5 | macOS blocks the first launch until the user approves it in System Settings; Windows SmartScreen warns; macOS has no in-place updates | Install guide with screenshots per OS, SHA-256 checksums on every release, update notice with download link on macOS |
+| Keychain prompts on macOS before signing | Ad-hoc signatures change with every build, so macOS may ask again for Keychain access after each update [Likely] | Explain the prompt in the install guide; the problem goes away with signing in M5 |
+| Signing accounts take time | M5 delayed | Apply for the Apple account and Windows signing about a month before M5 starts |
 | Remote shell does not report its folder | SFTP sidebar out of sync | OSC 7 snippet and manual sync button |
 | macOS Local Network permission denied | Scanner and LAN SSH fail silently | Usage text, denied-state screen |
 | Decisions made without the owner pile up | Surprises at review | Decision records per choice, listed in every milestone report |
@@ -338,12 +354,12 @@ One milestone per working session. Running all six in one session would leave th
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
 <script>
 {
-const T=[['M0','foundation','Foundation',['CI and packaging','Signing and updater','Storage','Editor spike','Multi-window spike']],
+const T=[['M0','foundation','Foundation',['CI and packaging','Updater (unsigned)','Storage','Editor spike','Multi-window spike']],
 ['M1','v0.1','Editor workbench',['Workspace and restore','Markdown editor','Code editor and search','File basics']],
 ['M2','v0.2','Terminals, SSH, keychain',['Terminal','SSH','Vault','SFTP sidebar']],
 ['M3','v0.3','File transfer',['Queue and pool','FTP and FTPS','Remote editing','Importers']],
 ['M4','v0.4','Speed dashboard',['Providers and scheduler','History and charts']],
-['M5','v1.0','IP scanner and 1.0',['Scanner','Linux packaging and docs']]];
+['M5','v1.0','Scanner, signing, 1.0',['Scanner','Signing and notarization','Linux packaging and docs']]];
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 document.getElementById('track').innerHTML=T.map((m,i)=>`<div class="st${i?'':' m0'}"><b>${m[0]}</b><span class="v">${m[1]}</span><div class="t">${esc(m[2])}</div><ul>${m[3].map(s=>`<li>${esc(s)}</li>`).join('')}</ul></div>`).join('');
 const src=document.getElementById('md').textContent,doc=document.getElementById('doc');
