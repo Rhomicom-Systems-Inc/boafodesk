@@ -3,7 +3,7 @@ import type { Node } from '@milkdown/kit/prose/model';
 import { NodeSelection, TextSelection } from '@milkdown/kit/prose/state';
 import type { EditorView, NodeView, ViewMutationRecord } from '@milkdown/kit/prose/view';
 import { resolveImageSource } from '../image-path';
-import { BLOCKED_REMOTE_ATTR, sanitizeHtml } from '../sanitize';
+import { BLOCKED_REMOTE_ATTR, sanitizeHtml, sanitizeSvg } from '../sanitize';
 import type { LiveFeatures } from './features';
 import { renderMermaid } from './mermaid';
 
@@ -234,7 +234,7 @@ export function codeBlockView(
       (result) => {
         if (destroyed || drawn !== source) return;
         if ('svg' in result) {
-          diagram.innerHTML = result.svg;
+          diagram.replaceChildren(sanitizeSvg(result.svg, doc.defaultView ?? window));
           diagram.setAttribute('role', 'img');
           diagram.setAttribute('aria-label', features.t('diagram'));
           dom.classList.add('kd-diagram-ok');
