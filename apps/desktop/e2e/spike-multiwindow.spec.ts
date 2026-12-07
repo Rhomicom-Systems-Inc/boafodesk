@@ -1,0 +1,159 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { _electron as electron, expect, test, type Page } from '@playwright/test';
+
+/**
+ * M0 multi-window spike: a terminal tab and an unsaved text tab move between
+ * windows without losing state. Launches the built app (run `pnpm build` first).
+ */
+
+const appDir = resolve(__dirname, '..');
+
+function windowIdOf(page: Page): Promise<number> {
+  return page.evaluate(
+    () => (window as unknown as { kentedesk: { windowId: number } }).kentedesk.windowId,
+  );
+}
+
+function terminalText(page: Page): Promise<string> {
+  return page
+    .locator('[data-tab-kind="terminal"] .xterm-rows')
+    .first()
+    .evaluate((el) => (el.textContent ?? '').replace(/\u00a0/g, ' '));
+}
+
+async function waitForOutput(page: Page, pattern: RegExp): Promise<RegExpMatchArray> {
+  let match: RegExpMatchArray | null = null;
+  await expect
+    .poll(
+      async () => {
+        match = (await terminalText(page)).match(pattern);
+        return match !== null;
+      },
+      { timeout: 20_000 },
+    )
+    .toBe(true);
+  if (!match) throw new Error(`No match for ${pattern}`);
+  return match;
+}
+
+async function runInTerminal(page: Page, command: string): Promise<void> {
+  await page.locator('[data-tab-kind="terminal"] .xterm').first().click();
+  await page.keyboard.type(command);
+  await page.keyboard.press('Enter');
+}
+
+function processAlive(pid: string): boolean {
+  try {
+    return execFileSync('ps', ['-o', 'pid=', '-p', pid], { encoding: 'utf8' }).trim().length > 0;
+  } catch {
+    // ps exits non-zero when no process has that id.
+    return false;
+  }
+}
+
+async function launch() {
+  const userData = mkdtempSync(join(tmpdir(), 'kentedesk-e2e-'));
+  const app = await electron.launch({ args: ['.', `--user-data-dir=${userData}`], cwd: appDir });
+  return { app, userData };
+}
+
+async function moveTab(page: Page, title: string, item: string): Promise<void> {
+  await page.getByRole('button', { name: `Actions for ${title}` }).click();
+  await page.getByRole('menuitem', { name: item }).click();
+}
+
+test('terminal and unsaved text tabs move between windows without losing state', async () => {
+  test.setTimeout(120_000);
+  const { app, userData } = await launch();
+  try {
+    const first = await app.firstWindow();
+    await first.waitForLoadState('domcontentloaded');
+    const firstId = await windowIdOf(first);
+
+    // Terminal: capture the shell PID and some output.
+    await first.getByRole('button', { name: 'New Terminal' }).click();
+    await expect(first.locator('[data-tab-kind="terminal"] .xterm')).toBeVisible();
+    await runInTerminal(first, 'echo pid-$$');
+    const [, pid] = await waitForOutput(first, /pid-(\d+)/);
+    await runInTerminal(first, 'echo spike-$((6*7))');
+    await waitForOutput(first, /spike-42/);
+
+    // Text tab with unsaved text.
+    await first.getByRole('button', { name: 'New Text' }).click();
+    const editor = first.getByRole('textbox', { name: 'Text editor' });
+    await expect(editor).toBeEnabled();
+    await editor.click();
+    await editor.pressSequentially('unsaved spike text');
+    await expect(first.getByRole('img', { name: 'Unsaved changes' })).toBeVisible();
+
+    // Move the terminal to a new window.
+    const secondPromise = app.waitForEvent('window');
+    await moveTab(first, 'Terminal', 'Move to new window');
+    const second = await secondPromise;
+    await second.waitForLoadState('domcontentloaded');
+    const secondId = await windowIdOf(second);
+    expect(secondId).not.toBe(firstId);
+    await expect(first.locator('[data-tab-kind="terminal"]')).toHaveCount(0);
+
+    // Move the text tab to that window too.
+    await moveTab(first, 'Text', `Move to window ${secondId}`);
+    await expect(first.locator('[data-tab-kind="text"]')).toHaveCount(0);
+
+    // The terminal kept its output and its shell.
+    await waitForOutput(second, /spike-42/);
+    await second.getByRole('tab', { name: /^Terminal/ }).click();
+    await runInTerminal(second, 'echo again-$$');
+    const [, pidAfter] = await waitForOutput(second, /again-(\d+)/);
+    expect(pidAfter).toBe(pid);
+
+    // The text tab kept its unsaved text.
+    await second.getByRole('tab', { name: /^Text/ }).click();
+    const movedEditor = second.getByRole('textbox', { name: 'Text editor' });
+    await expect(movedEditor).toHaveValue('unsaved spike text');
+    await expect(second.getByRole('img', { name: 'Unsaved changes' })).toBeVisible();
+
+    // And back to the first window, using only the keyboard.
+    await second.getByRole('button', { name: 'Actions for Text' }).focus();
+    await second.keyboard.press('Enter');
+    const backItem = second.getByRole('menuitem', { name: `Move to window ${firstId}` });
+    await expect(second.getByRole('menuitem', { name: 'Move to new window' })).toBeFocused();
+    await expect(backItem).toBeVisible();
+    await second.keyboard.press('ArrowDown');
+    await expect(backItem).toBeFocused();
+    await second.keyboard.press('Enter');
+    await expect(second.locator('[data-tab-kind="text"]')).toHaveCount(0);
+    await expect(first.getByRole('textbox', { name: 'Text editor' })).toHaveValue(
+      'unsaved spike text',
+    );
+    await expect(second.locator('[data-tab-kind="terminal"]')).toHaveCount(1);
+  } finally {
+    await app.close();
+    rmSync(userData, { recursive: true, force: true });
+  }
+});
+
+test('closing a terminal tab ends its shell, and quitting ends the rest', async () => {
+  test.skip(process.platform === 'win32', 'Uses ps to check the shell process');
+  test.setTimeout(60_000);
+  const { app, userData } = await launch();
+  try {
+    const page = await app.firstWindow();
+    await page.getByRole('button', { name: 'New Terminal' }).click();
+    await runInTerminal(page, 'echo pid-$$');
+    const [, closedPid] = await waitForOutput(page, /pid-(\d+)/);
+    await page.getByRole('button', { name: 'Close Terminal' }).click();
+    await expect.poll(() => processAlive(closedPid!), { timeout: 5_000 }).toBe(false);
+
+    await page.getByRole('button', { name: 'New Terminal' }).click();
+    await runInTerminal(page, 'echo pid-$$');
+    const [, openPid] = await waitForOutput(page, /pid-(\d+)/);
+    await app.close();
+    await expect.poll(() => processAlive(openPid!), { timeout: 5_000 }).toBe(false);
+  } finally {
+    await app.close();
+    rmSync(userData, { recursive: true, force: true });
+  }
+});
