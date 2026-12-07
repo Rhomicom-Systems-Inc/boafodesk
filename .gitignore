@@ -10,3 +10,16 @@ MEMORY.md
 .codacy/
 graphify-out/
 output/
+
+# Dependencies and build output
+node_modules/
+out/
+dist/
+release/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+.DS_Store
+.env
+.env.*

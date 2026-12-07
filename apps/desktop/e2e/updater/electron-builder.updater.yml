@@ -1,0 +1,29 @@
+# Test-only packaging config for the updater spike. Production packaging lives in
+# apps/desktop/electron-builder.yml. The generic provider over plain http is only for a
+# local server on 127.0.0.1; releases use the github provider over https.
+appId: com.rhomicom.kentedesk.updaterspike
+productName: Kentedesk
+directories:
+  output: release/updater-spike/${version}
+files:
+  - out/**
+  - package.json
+electronVersion: 45.6.1
+npmRebuild: false
+# package.json says "catalog:", which electron-builder cannot read as a version.
+extraMetadata:
+  dependencies:
+    electron-updater: 6.8.11
+publish:
+  provider: generic
+  url: http://127.0.0.1:8765/
+mac:
+  target: [zip]
+  identity: null
+win:
+  target: [nsis]
+nsis:
+  oneClick: true
+  perMachine: false
+linux:
+  target: [AppImage]

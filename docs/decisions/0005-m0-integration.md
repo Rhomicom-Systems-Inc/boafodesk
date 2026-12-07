@@ -1,0 +1,15 @@
+# Decision record 0005: M0 integration
+
+Date: 2026-12-07. Status: accepted. Chosen by: lead agent. Owner should review: yes, items 1, 6, 7 and 8.
+
+| # | Question | Options | Choice and reason |
+|---|----------|---------|-------------------|
+| 1 | How stream branches that edit the same files reach `milestone/m0` | Each branch on `milestone/m0` with conflicts left for merge time, or stacked branches | Stacked: `feature/m0-storage`, then `feature/m0-shell-security`, `chore/m0-packaging-ci`, `feature/m0-spike-updater` and `feature/m0-spike-multiwindow`, each on the one before. Five of them edit `apps/desktop/src/main/index.ts`, and three edit `App.tsx`. Conflicts were resolved once, by the lead. Merge their PRs in that order with merge commits, not squash, so each later PR shrinks to its own commits. `docs/m0-repo-docs` and `feature/m0-spike-milkdown` sit on `milestone/m0` and merge in any order |
+| 2 | Contract changes found during the streams | Keep local workarounds, or change the contracts | Added `window:ready`, `buffer:delete`, `updater:getStatus` and `TabInstance.close?()`. Without them, closed text tabs stayed in memory, a window could miss an update notice sent before it listened, and readiness hid inside `window:list` |
+| 3 | Two translation helpers (the workbench's own lookup and i18next in `packages/ui`) | Keep both, or one | One: the workbench translates through the app's i18next instance. The update notice strings moved into `packages/ui/src/locales/en.json` |
+| 4 | Dev server URL in a packaged app | Load it if set, or ignore it | Ignore it. `WindowManager` loads whatever `resolveRendererEntry` chose, and that function ignores `ELECTRON_RENDERER_URL` when the app is packaged |
+| 5 | Where end-to-end tests run in CI | Linux with xvfb, macOS | macOS only for now. Electron's sandbox on Ubuntu 24.04 runners needs extra setup or `--no-sandbox`, which the tests should not depend on |
+| 6 | Testing the packaged app with Playwright | Leave a debug fuse on in a test build, attach another way, or test the unpackaged build | For M0, Playwright tests the built but unpackaged app. The packaged app is checked by `--smoke-test` in CI on all six targets. The plan asks for packaged end-to-end tests, so M1 should add a test-only build or another way to attach |
+| 7 | Milkdown after the spike | Keep it, or switch to our own schema on its lower layers | Keep it. Round trip and latency passed. Synthetic IME input failed in 7 of 656 cases against 0 of 240 for plain ProseMirror, so the first M1 task is a manual check with real input methods. See `docs/spikes/milkdown.md` |
+| 8 | Renderer-only libraries listed as runtime dependencies (about 41 MB of the app archive) | Move them to devDependencies now, or later | Later. It changes every package's dependency list and needs a packaging run on all targets to confirm nothing breaks |
+| 9 | Any window can attach to a terminal session whose id it knows | Restrict attach to moves main started, or accept for M0 | Accept for M0. Ids are random UUIDs, and only the app's own trusted frames can call `pty:attach`. Revisit when sessions are restored after restart |

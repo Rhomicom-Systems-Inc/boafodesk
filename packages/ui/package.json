@@ -1,0 +1,23 @@
+{
+  "name": "@kentedesk/ui",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./locales/en.json": "./src/locales/en.json"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@kentedesk/contracts": "workspace:*",
+    "i18next": "catalog:",
+    "react-i18next": "catalog:",
+    "react": "catalog:"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:"
+  }
+}

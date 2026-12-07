@@ -1,0 +1,39 @@
+{
+  "name": "kentedesk-monorepo",
+  "private": true,
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@10.18.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @kentedesk/desktop dev",
+    "build": "pnpm --filter @kentedesk/desktop build",
+    "typecheck": "pnpm -r --parallel typecheck",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "pnpm --filter @kentedesk/desktop test:e2e",
+    "postinstall": "node scripts/postinstall.mjs",
+    "package": "pnpm --filter @kentedesk/desktop package",
+    "package:mac": "pnpm --filter @kentedesk/desktop package:mac",
+    "package:win": "pnpm --filter @kentedesk/desktop package:win",
+    "package:linux": "pnpm --filter @kentedesk/desktop package:linux",
+    "license-check": "node scripts/license-check.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "catalog:",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "eslint-plugin-react-hooks": "catalog:",
+    "globals": "catalog:",
+    "jsdom": "catalog:",
+    "license-checker-rseidelsohn": "catalog:",
+    "prettier": "catalog:",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:",
+    "vitest": "catalog:"
+  }
+}

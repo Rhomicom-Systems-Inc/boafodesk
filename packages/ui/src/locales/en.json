@@ -1,0 +1,13 @@
+{
+  "app": {
+    "name": "Kentedesk",
+    "info": "{{version}} · {{platform}}/{{arch}} · window {{windowId}}"
+  },
+  "updater": {
+    "available": "Version {{version}} is available.",
+    "download": "Download",
+    "ready": "Version {{version}} is ready to install.",
+    "restart": "Restart to update",
+    "error": "Could not check for updates: {{message}}"
+  }
+}

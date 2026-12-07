@@ -1,0 +1,24 @@
+{
+  "name": "@kentedesk/terminal",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./main": "./src/main.ts",
+    "./renderer": "./src/renderer.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@kentedesk/contracts": "workspace:*",
+    "@xterm/xterm": "catalog:",
+    "@xterm/addon-fit": "catalog:",
+    "node-pty": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "electron": "catalog:"
+  }
+}

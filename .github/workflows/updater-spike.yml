@@ -1,0 +1,68 @@
+# M0 updater spike: an unsigned 0.0.1 updates itself to 0.0.2 on Windows (NSIS) and Linux
+# (AppImage). Both builds use a generic provider on http://127.0.0.1, served by the test.
+# See docs/spikes/updater.md.
+name: Updater spike
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inplace-update:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      KD_UPDATER_PORT: '8765'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm build
+
+      - name: Prepare Linux for AppImage and Electron
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfuse2t64 xvfb
+          # Ubuntu 24.04 blocks the unprivileged user namespaces Chromium's sandbox needs.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Package 0.0.1 and 0.0.2
+        working-directory: apps/desktop
+        run: |
+          node e2e/updater/build.mjs 0.0.1
+          node e2e/updater/build.mjs 0.0.2
+
+      - name: Run the in-place update test (Linux)
+        if: runner.os == 'Linux'
+        working-directory: apps/desktop
+        run: xvfb-run -a pnpm exec playwright test --config e2e/updater/playwright.config.ts inplace.spec.ts
+
+      - name: Run the in-place update test (Windows)
+        if: runner.os == 'Windows'
+        working-directory: apps/desktop
+        run: pnpm exec playwright test --config e2e/updater/playwright.config.ts inplace.spec.ts
+
+      - name: Upload test output
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: updater-spike-${{ matrix.os }}
+          path: |
+            apps/desktop/test-results/
+            apps/desktop/release/updater-spike/*/*.yml
+          if-no-files-found: ignore
