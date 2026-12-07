@@ -1,21 +1,21 @@
 import { join } from 'node:path';
-import { app, dialog, type WebFrameMain } from 'electron';
+import { app, dialog } from 'electron';
 import { initStorage } from '@kentedesk/storage/main';
 import { IpcRouter } from './ipc';
 import { mainModules } from './modules';
 import { MainRegistryImpl } from './registry';
+import { createFrameGuard, installSecurity, resolveRendererEntry } from './security';
 import { WindowManager } from './windows';
 
-const windows = new WindowManager();
+const rendererEntry = resolveRendererEntry({
+  devUrl: process.env['ELECTRON_RENDERER_URL'],
+  isPackaged: app.isPackaged,
+  indexHtmlPath: join(__dirname, '../renderer/index.html'),
+});
+installSecurity(rendererEntry);
 
-function isTrustedFrame(frame: WebFrameMain | null): boolean {
-  if (!frame || frame.parent !== null) return false;
-  const devUrl = process.env['ELECTRON_RENDERER_URL'];
-  if (devUrl && !app.isPackaged) return frame.url.startsWith(devUrl);
-  return frame.url.startsWith('file://');
-}
-
-const router = new IpcRouter(windows, isTrustedFrame);
+const windows = new WindowManager(rendererEntry);
+const router = new IpcRouter(windows, createFrameGuard(rendererEntry));
 const registry = new MainRegistryImpl(router);
 
 registry.handle('app:info', () => ({
