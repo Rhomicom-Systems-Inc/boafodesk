@@ -8,7 +8,7 @@ import { createEngineHarness, type EngineHarness } from './test-support/harness'
 import { removeTree } from './test-support/ftp-server';
 import { MemoryServer, type ChunkInfo } from './test-support/memory-fs';
 import { QUEUE_EVENT_INTERVAL_MS, retryDelay } from './queue';
-import { PART_SUFFIX } from './transfer';
+import { PART_SUFFIX, UPLOAD_RESUME_MARGIN } from './transfer';
 import { isSafeName } from './safe-name';
 
 const SSH = 'ssh-1';
@@ -256,11 +256,11 @@ describe('queue: uploads', () => {
     expect(server.nodes.has('/up/src/linked-dir')).toBe(false);
   });
 
-  it('resumes from the remote size when the local file is unchanged, else restarts', async () => {
+  it('resumes a margin below the remote size when the local file is unchanged, else restarts', async () => {
     const file = join(local, 'big.bin');
-    await writeFile(file, bytes(600_000));
+    await writeFile(file, bytes(1_600_000));
     server.mkdirp('/up');
-    const g = gate((info) => info.op === 'write' && info.position >= 64 * 1024);
+    const g = gate((info) => info.op === 'write' && info.position >= 1_200_000);
     const add = (batchId: string): void =>
       h.send({
         type: 'queueAdd',
@@ -277,12 +277,12 @@ describe('queue: uploads', () => {
     g.release();
     await h.waitFor(() => job('b1').state === 'paused', 5000);
     const partial = server.readFile('/up/big.bin')?.length ?? 0;
-    expect(partial).toBeGreaterThan(0);
+    expect(partial).toBeGreaterThan(UPLOAD_RESUME_MARGIN);
     server.beforeChunk = null;
     h.send({ type: 'queueControl', action: 'resume' });
     await h.waitFor(() => job('b1').state === 'done', 5000);
-    expect(server.writes.map((w) => w.offset)).toEqual([0, partial]);
-    expect(server.readFile('/up/big.bin')?.equals(bytes(600_000))).toBe(true);
+    expect(server.writes.map((w) => w.offset)).toEqual([0, partial - UPLOAD_RESUME_MARGIN]);
+    expect(server.readFile('/up/big.bin')?.equals(bytes(1_600_000))).toBe(true);
 
     // A changed local file starts over.
     const g2 = gate((info) => info.op === 'write' && info.position >= 64 * 1024);

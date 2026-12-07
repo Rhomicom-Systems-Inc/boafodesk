@@ -12,6 +12,14 @@ export const PART_SUFFIX = '.kdpart';
 /** A failure that another attempt cannot fix, so it is not retried automatically. */
 export class PermanentError extends Error {}
 
+/**
+ * How far an upload steps back from the remote size before it resumes. SFTP
+ * keeps several writes in flight (up to 512 KB) and a server may complete
+ * them out of order, so after a cut the file can end with a gap below its
+ * size. Every gap lies within the writes that were in flight.
+ */
+export const UPLOAD_RESUME_MARGIN = 1024 * 1024;
+
 /** Size and modification time of a job's source when its first attempt started. */
 export interface SourceSnapshot {
   size: number;
@@ -94,8 +102,9 @@ async function* readLocal(
 
 /**
  * Uploads a local file. A later attempt continues from the remote file's
- * size if that is smaller than the local file and the local file's size and
- * time are unchanged since the first attempt. If the server reports a size
+ * size, less UPLOAD_RESUME_MARGIN, if that size is smaller than the local
+ * file and the local file's size and time are unchanged since the first
+ * attempt. If the server reports a size
  * afterwards, it must match the local file.
  */
 export async function upload(
@@ -113,7 +122,9 @@ export async function upload(
   let offset = 0;
   if (task.source && task.source.size === current.size && task.source.mtimeMs === current.mtimeMs) {
     const remote = await fs.stat(task.remotePath);
-    if (remote && remote.type === 'file' && remote.size < current.size) offset = remote.size;
+    if (remote && remote.type === 'file' && remote.size < current.size) {
+      offset = Math.max(0, remote.size - UPLOAD_RESUME_MARGIN);
+    }
   }
   task.source = current;
   let sent = offset;
