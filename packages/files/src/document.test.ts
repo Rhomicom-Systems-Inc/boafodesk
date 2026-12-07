@@ -219,6 +219,17 @@ describe('TextDocument save', () => {
     expect(doc.state.diskMtimeMs).toBe(100);
   });
 
+  it('reports text the encoding cannot hold as a failed save and stays dirty', async () => {
+    api.answer('file:write', () => ({ ok: false, reason: 'unencodable' }));
+    const { doc } = open();
+    await doc.load();
+    doc.changed(() => 'Ω');
+    const result = await doc.save('Ω');
+    expect(result).toMatchObject({ ok: false, reason: 'failed' });
+    expect(result.ok === false && result.message).toMatch(/UTF-8/);
+    expect(doc.isDirty()).toBe(true);
+  });
+
   it('overwrites without the mtime check when asked', async () => {
     api.answer('file:write', () => ({ ok: true, mtimeMs: 300, size: 3 }));
     const { doc } = open();

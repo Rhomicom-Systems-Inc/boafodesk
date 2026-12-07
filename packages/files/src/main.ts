@@ -22,6 +22,7 @@ import { readTextFile, statPath, writeTextFile } from './file-io';
 import { listFolder } from './folders';
 import { serveLocalFile } from './local-files';
 import { PathAccessService } from './paths';
+import { EncodingLossError } from './text-codec';
 import { listThemes, readTheme } from './themes';
 import { FileWatchers } from './watchers';
 
@@ -133,7 +134,12 @@ export const mainModule: MainModule = {
 
     registry.handle('file:write', async (request) => {
       requireAllowed(request.path);
-      return writeTextFile(request);
+      try {
+        return await writeTextFile(request);
+      } catch (error) {
+        if (error instanceof EncodingLossError) return { ok: false, reason: 'unencodable' };
+        throw error;
+      }
     });
 
     registry.handle('file:writeAsset', async (request) => {

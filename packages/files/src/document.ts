@@ -5,6 +5,13 @@ export const BUFFER_SYNC_DELAY_MS = 150;
 /** Main refuses buffer:set above this many characters, so larger text is not backed up. */
 export const BUFFER_MAX_CHARS = 64 * 1024 * 1024;
 
+/** Same wording as main's EncodingLossError, which does not cross IPC. */
+function unencodableMessage(encoding: string): string {
+  return /^utf-?8$/i.test(encoding)
+    ? 'The text has characters that cannot be saved as UTF-8.'
+    : `This file's encoding (${encoding}) can't hold some characters in the text. Use Save As to save it as UTF-8.`;
+}
+
 export type ExternalChange = EventPayload<'file:changed'>;
 
 export type SaveResult =
@@ -199,7 +206,14 @@ export class TextDocument {
         eol: this.stateValue.eol,
         expectedMtimeMs,
       });
-      if (!result.ok) return { ok: false, reason: result.reason };
+      if (!result.ok) {
+        if (result.reason === 'changed-on-disk') return { ok: false, reason: result.reason };
+        return {
+          ok: false,
+          reason: 'failed',
+          message: unencodableMessage(this.stateValue.encoding),
+        };
+      }
       this.updateState({ path, diskMtimeMs: result.mtimeMs });
       // Text typed while the write ran is not on disk: keep it dirty and backed up.
       if (this.edits === editsAtStart) {
