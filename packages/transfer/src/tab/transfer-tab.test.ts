@@ -5,6 +5,7 @@ import {
   type ConnectSshWithoutShell,
   type TabContext,
   type TabInstance,
+  type TransferJob,
   type WorkbenchServices,
 } from '@kentedesk/contracts';
 import { newTransferTabCommand } from './commands';
@@ -169,6 +170,55 @@ describe('transfer tab', () => {
     expect(fixture.api.requests('transfer:fs:list')).toEqual([
       { connectionId: 'ssh1', path: '/home/alice' },
     ]);
+  });
+
+  it('lists a folder again once transfers into it finish', async () => {
+    const fixture = setup({ projects: ['/home/me/project'] });
+    fixture.render({ target: { protocol: 'sftp', target: { profileId: 'p1' } } });
+    await flush();
+    const before = {
+      remote: fixture.api.requests('transfer:fs:list').length,
+      local: fixture.api.requests('transfer:local:list').length,
+    };
+    const job = (jobId: string, extra: Partial<TransferJob>): TransferJob => ({
+      jobId,
+      batchId: 'b1',
+      connectionId: 'ssh1',
+      server: 'alice@example.com:22',
+      direction: 'upload',
+      localPath: `/home/me/project/${jobId}`,
+      remotePath: `/home/alice/${jobId}`,
+      bytesTotal: 10,
+      bytesDone: 10,
+      rate: 0,
+      state: 'done',
+      attempts: 1,
+      ...extra,
+    });
+    // Two uploads finish, plus jobs that must not cause a listing.
+    fixture.api.emit('transfer:queue', {
+      jobs: [
+        job('a', {}),
+        job('b', {}),
+        job('c', { state: 'running' }),
+        job('d', { connectionId: 'other' }),
+      ],
+      removed: [],
+    });
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await flush();
+    expect(fixture.api.requests('transfer:fs:list').length).toBe(before.remote + 1);
+    expect(fixture.api.requests('transfer:local:list').length).toBe(before.local);
+
+    // A job already seen as done does not cause another listing. A download does, locally.
+    fixture.api.emit('transfer:queue', {
+      jobs: [job('a', {}), job('e', { direction: 'download' })],
+      removed: [],
+    });
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await flush();
+    expect(fixture.api.requests('transfer:fs:list').length).toBe(before.remote + 1);
+    expect(fixture.api.requests('transfer:local:list').length).toBe(before.local + 1);
   });
 
   it('asks for a local folder when neither the saved one nor a project can be listed', async () => {
