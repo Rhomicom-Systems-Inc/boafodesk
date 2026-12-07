@@ -201,6 +201,9 @@ export function setupUpdater(
 
   registry.handle('updater:check', () => check());
 
+  // A window that starts listening after a status change asks for it.
+  registry.handle('updater:getStatus', () => current);
+
   registry.handle('updater:install', () => {
     if (mode !== 'auto' || current.state !== 'ready') {
       throw new Error('No update is ready to install');
@@ -217,18 +220,6 @@ export function setupUpdater(
     if (!isAllowedDownloadUrl(url)) throw new Error('Download link is not allowed');
     console.info('[updater] Opening download page', url);
     await shell.openExternal(url);
-  });
-
-  // A window opened after a status change still learns about the pending update.
-  app.on('browser-window-created', (_event, win) => {
-    win.webContents.on('did-finish-load', () => {
-      if (current.state === 'idle') return;
-      try {
-        registry.send(win.id, 'updater:status', current);
-      } catch (error) {
-        console.error('[updater] Cannot send status to new window', win.id, error);
-      }
-    });
   });
 
   const stop = (): void => {

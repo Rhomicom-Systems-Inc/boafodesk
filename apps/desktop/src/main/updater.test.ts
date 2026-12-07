@@ -1,4 +1,3 @@
-import { EventEmitter } from 'node:events';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -192,6 +191,7 @@ describe('setupUpdater', () => {
     expect(registry.settings).toEqual(['updates.enabled']);
     expect([...registry.handlers.keys()].sort()).toEqual([
       'updater:check',
+      'updater:getStatus',
       'updater:install',
       'updater:openDownload',
     ]);
@@ -308,17 +308,13 @@ describe('setupUpdater', () => {
     expect(mocks.updater.checkForUpdates).toHaveBeenCalledTimes(2);
   });
 
-  it('sends the current status to a window that loads later', () => {
+  it('returns the current status to a window that asks later', async () => {
     setPlatform('darwin');
     const registry = new FakeRegistry();
     setupUpdater(registry, windows, { isEnabled: () => true });
     mocks.updater.emit('update-available', { version: '0.0.2' });
-    const contents = new EventEmitter();
-    mocks.app.emit('browser-window-created', {}, { id: 7, webContents: contents });
-    contents.emit('did-finish-load');
-    expect(registry.sent.at(-1)).toEqual({
-      windowId: 7,
-      payload: expect.objectContaining({ state: 'available', version: '0.0.2' }),
-    });
+    await expect(registry.invoke('updater:getStatus')).resolves.toEqual(
+      expect.objectContaining({ state: 'available', version: '0.0.2' }),
+    );
   });
 });

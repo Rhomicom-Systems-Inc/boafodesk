@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { UpdateStatus } from '@kentedesk/contracts';
+import { useTranslation } from '@kentedesk/ui';
 
 let userAskedToCheck = false;
 const askListeners = new Set<() => void>();
@@ -25,6 +26,7 @@ const bannerStyle = {
 
 /** A small, non-modal banner that reports update status from main. */
 export function UpdateNotice() {
+  const { t } = useTranslation();
   const [status, setStatus] = useState<UpdateStatus>({ state: 'idle' });
   const [asked, setAsked] = useState(userAskedToCheck);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -32,10 +34,19 @@ export function UpdateNotice() {
   useEffect(() => {
     const onAsk = () => setAsked(true);
     askListeners.add(onAsk);
+    let live = false;
     const unsubscribe = window.kentedesk.on('updater:status', (next) => {
+      live = true;
       setActionError(null);
       setStatus(next);
     });
+    // Main may have sent a status before this listener existed.
+    window.kentedesk
+      .invoke('updater:getStatus')
+      .then((initial) => {
+        if (!live) setStatus(initial);
+      })
+      .catch((e: unknown) => console.error('Cannot read update status:', e));
     return () => {
       askListeners.delete(onAsk);
       unsubscribe();
@@ -53,10 +64,10 @@ export function UpdateNotice() {
   if (status.state === 'available') {
     content = (
       <>
-        <span>Version {status.version} is available.</span>
+        <span>{t('updater.available', { version: status.version })}</span>
         {status.downloadUrl && (
           <button type="button" onClick={() => run('updater:openDownload')}>
-            Download
+            {t('updater.download')}
           </button>
         )}
       </>
@@ -64,14 +75,14 @@ export function UpdateNotice() {
   } else if (status.state === 'ready') {
     content = (
       <>
-        <span>Version {status.version} is ready to install.</span>
+        <span>{t('updater.ready', { version: status.version })}</span>
         <button type="button" onClick={() => run('updater:install')}>
-          Restart to update
+          {t('updater.restart')}
         </button>
       </>
     );
   } else if (status.state === 'error' && asked) {
-    content = <span>Could not check for updates: {status.message}</span>;
+    content = <span>{t('updater.error', { message: status.message })}</span>;
   }
 
   return (
