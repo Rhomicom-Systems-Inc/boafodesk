@@ -1,5 +1,6 @@
 import createDOMPurify, { type Config, type DOMPurify } from 'dompurify';
 import { resolveImageSource } from './image-path';
+import { sanitizeThemeCss } from './theme-css';
 
 /** How images inside raw HTML are treated. */
 export interface HtmlImageOptions {
@@ -102,4 +103,52 @@ export function sanitizeHtml(
   } finally {
     current = { documentPath: null, remoteAllowed: false };
   }
+}
+
+const SVG_CONFIG: Config = {
+  USE_PROFILES: { svg: true, svgFilters: true },
+  // foreignObject would bring HTML back in. Scripts never belong in a diagram.
+  FORBID_TAGS: ['foreignObject', 'script'],
+  ALLOW_DATA_ATTR: false,
+  RETURN_DOM_FRAGMENT: true,
+};
+
+/** A `url(` that points somewhere other than a fragment of the same SVG. */
+const OUTSIDE_URL = /url\(\s*['"]?\s*(?!#)/i;
+
+const svgPurifiers = new WeakMap<Window, DOMPurify>();
+
+function getSvgPurifier(win: FullWindow): DOMPurify {
+  const existing = svgPurifiers.get(win);
+  if (existing) return existing;
+  const created = createDOMPurify(win);
+  created.addHook('uponSanitizeElement', (node, data) => {
+    if (data.tagName === 'style') node.textContent = sanitizeThemeCss(node.textContent ?? '');
+  });
+  created.addHook('afterSanitizeAttributes', (node) => {
+    if (!(node instanceof win.Element)) return;
+    for (const { name, value } of [...node.attributes]) {
+      const lower = name.toLowerCase();
+      if (lower === 'style') {
+        node.setAttribute(name, sanitizeThemeCss(value));
+      } else if ((lower === 'href' || lower === 'xlink:href') && !value.trim().startsWith('#')) {
+        node.removeAttribute(name);
+      } else if (OUTSIDE_URL.test(value)) {
+        node.removeAttribute(name);
+      }
+    }
+  });
+  svgPurifiers.set(win, created);
+  return created;
+}
+
+/**
+ * Cleans a diagram's SVG before it goes into the page. Diagram sources
+ * come from untrusted Markdown, so nothing in the result may run code or
+ * load anything: no scripts or HTML islands, links only to fragments of
+ * the same SVG, and style sheets cleaned like a user theme (no imports,
+ * no remote URLs).
+ */
+export function sanitizeSvg(svg: string, win: Window = window): DocumentFragment {
+  return getSvgPurifier(win as FullWindow).sanitize(svg, SVG_CONFIG) as unknown as DocumentFragment;
 }
