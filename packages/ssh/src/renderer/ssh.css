@@ -1,0 +1,298 @@
+.kd-ssh {
+  --kd-ssh-text: #e6e6e6;
+  --kd-ssh-muted: #b8b8b8;
+  --kd-ssh-bg: #1e1f22;
+  --kd-ssh-surface: #2b2d31;
+  --kd-ssh-hover: #3a3d44;
+  --kd-ssh-border: #444;
+  --kd-ssh-accent: #6ea8fe;
+  --kd-ssh-accent-bg: #2f5fa8;
+  --kd-ssh-danger: #ff7b72;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  color: var(--kd-ssh-text);
+  background: var(--kd-ssh-bg);
+  font:
+    13px system-ui,
+    sans-serif;
+}
+
+.kd-ssh-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--kd-ssh-border);
+}
+
+.kd-ssh-status {
+  flex: 1;
+  color: var(--kd-ssh-muted);
+}
+
+.kd-ssh-screen {
+  flex: 1;
+  min-height: 0;
+}
+
+.kd-ssh-forwards {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--kd-ssh-border);
+  max-height: 40%;
+  overflow: auto;
+}
+
+.kd-ssh-forward-list,
+.kd-ssh-rows {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+}
+
+.kd-ssh-forward-item,
+.kd-ssh-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: flex-end;
+  padding: 2px 0;
+}
+
+.kd-ssh-forward-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: flex-end;
+}
+
+.kd-ssh-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+  background: rgb(0 0 0 / 55%);
+  overflow: auto;
+}
+
+.kd-ssh-overlay[hidden],
+.kd-ssh-forwards[hidden] {
+  display: none;
+}
+
+.kd-ssh-panel {
+  width: min(480px, 100%);
+  box-sizing: border-box;
+  padding: 14px 16px;
+  color: var(--kd-ssh-text);
+  background: var(--kd-ssh-surface);
+  border: 1px solid var(--kd-ssh-border);
+  border-radius: 6px;
+}
+
+.kd-ssh-danger {
+  border-color: var(--kd-ssh-danger);
+}
+
+.kd-ssh-danger .kd-ssh-panel-title {
+  color: var(--kd-ssh-danger);
+}
+
+.kd-ssh-panel-title,
+.kd-ssh-heading {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.kd-ssh-panel-body p {
+  margin: 0 0 8px;
+}
+
+.kd-ssh-panel-buttons {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.kd-ssh-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 10px;
+  margin: 0 0 8px;
+}
+
+.kd-ssh-facts dt {
+  color: var(--kd-ssh-muted);
+}
+
+.kd-ssh-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.kd-ssh-mono {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+.kd-ssh-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 8px;
+}
+
+.kd-ssh-field label {
+  color: var(--kd-ssh-muted);
+}
+
+.kd-ssh input[type='text'],
+.kd-ssh input[type='password'],
+.kd-ssh select {
+  box-sizing: border-box;
+  min-width: 0;
+  font: inherit;
+  color: inherit;
+  background: var(--kd-ssh-bg);
+  border: 1px solid var(--kd-ssh-border);
+  border-radius: 4px;
+  padding: 4px 6px;
+}
+
+.kd-ssh input[aria-invalid='true'] {
+  border-color: var(--kd-ssh-danger);
+}
+
+.kd-ssh input:disabled {
+  opacity: 0.5;
+}
+
+.kd-ssh-check {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.kd-ssh-button {
+  font: inherit;
+  color: inherit;
+  background: var(--kd-ssh-surface);
+  border: 1px solid var(--kd-ssh-border);
+  border-radius: 4px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+
+.kd-ssh-button:hover:not(:disabled) {
+  background: var(--kd-ssh-hover);
+}
+
+.kd-ssh-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.kd-ssh-primary {
+  background: var(--kd-ssh-accent-bg);
+  border-color: var(--kd-ssh-accent);
+}
+
+.kd-ssh input:focus-visible,
+.kd-ssh select:focus-visible,
+.kd-ssh-button:focus-visible,
+.kd-ssh-item:focus-visible {
+  outline: 2px solid var(--kd-ssh-accent);
+  outline-offset: 1px;
+}
+
+.kd-ssh-error {
+  color: var(--kd-ssh-danger);
+}
+
+.kd-ssh-error:empty {
+  display: none;
+}
+
+.kd-ssh-muted,
+.kd-ssh-hint {
+  color: var(--kd-ssh-muted);
+}
+
+.kd-ssh-editor {
+  overflow: auto;
+  padding: 12px 16px;
+}
+
+.kd-ssh-form {
+  max-width: 640px;
+}
+
+.kd-ssh-group {
+  margin: 0 0 12px;
+  border: 1px solid var(--kd-ssh-border);
+  border-radius: 6px;
+}
+
+.kd-ssh-inline {
+  display: flex;
+  gap: 6px;
+}
+
+.kd-ssh-inline input {
+  flex: 1;
+}
+
+.kd-ssh-sessions {
+  background: transparent;
+}
+
+.kd-ssh-tree {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+}
+
+.kd-ssh-item {
+  display: flex;
+  gap: 4px;
+  align-items: baseline;
+  padding: 3px 8px;
+  cursor: default;
+  white-space: nowrap;
+}
+
+.kd-ssh-item:hover {
+  background: var(--kd-ssh-hover);
+}
+
+.kd-ssh-item[aria-selected='true'] {
+  background: var(--kd-ssh-accent-bg);
+}
+
+.kd-ssh-twisty {
+  display: inline-block;
+  width: 10px;
+  color: var(--kd-ssh-muted);
+}
+
+.kd-ssh-item-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kd-ssh-item-detail {
+  color: var(--kd-ssh-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
