@@ -356,6 +356,15 @@ export function registerTransferMain(registry: MainRegistry, deps: TransferMainD
     });
   });
 
+  // A reconnected transfer tab asks for this. Main decides on its own whether
+  // the two connections reach the same server, so a renderer cannot move jobs
+  // to a server they were not meant for.
+  registry.handle('transfer:queue:rebind', (request) => {
+    if (!link.sameSshTarget(request.from, request.to)) return { rebound: false };
+    link.post({ type: 'queueRebind', from: request.from, to: request.to });
+    return { rebound: true };
+  });
+
   // ---- Remote editing ----
 
   registry.handle('transfer:edit:open', (request, sender) => {
