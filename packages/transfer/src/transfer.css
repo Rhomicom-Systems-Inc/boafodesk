@@ -169,3 +169,202 @@
 .kd-sftp-transfer progress {
   width: 100%;
 }
+
+/* ---- Transfer tab ---- */
+
+.kd-transfer {
+  --kd-sftp-warning: #f0b429;
+  --kd-sftp-warning-bg: #3d3214;
+  overflow: auto;
+  padding: 6px;
+  gap: 6px;
+  background: #1e1f22;
+}
+
+.kd-transfer [hidden] {
+  display: none;
+}
+
+.kd-transfer-heading {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.kd-transfer select.kd-sftp-input {
+  flex: 0 0 auto;
+}
+
+.kd-transfer select:focus-visible,
+.kd-transfer-list:focus-visible,
+.kd-transfer-queue-list:focus-visible,
+.kd-transfer-job:focus-visible {
+  outline: 2px solid var(--kd-sftp-accent);
+  outline-offset: 1px;
+}
+
+.kd-transfer-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kd-transfer-port {
+  width: 6em;
+  flex: 0 0 auto;
+}
+
+.kd-transfer-form,
+.kd-transfer-start,
+.kd-transfer-connecting,
+.kd-transfer-prompt,
+.kd-transfer-placeholder {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kd-transfer-start {
+  max-width: 60em;
+}
+
+.kd-transfer-targets {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.kd-transfer-target {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--kd-sftp-border);
+}
+
+.kd-transfer-warning {
+  margin: 0;
+  padding: 6px;
+  color: var(--kd-sftp-warning);
+  background: var(--kd-sftp-warning-bg);
+  border: 1px solid var(--kd-sftp-warning);
+  border-radius: 4px;
+}
+
+.kd-transfer-prompt {
+  padding: 8px;
+  background: var(--kd-sftp-surface);
+  border: 1px solid var(--kd-sftp-border);
+  border-radius: 4px;
+}
+
+.kd-transfer-prompt.kd-transfer-warning {
+  background: var(--kd-sftp-warning-bg);
+}
+
+.kd-transfer-problems {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.kd-transfer-details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 8px;
+  margin: 0;
+  color: var(--kd-sftp-text);
+}
+
+.kd-transfer-details dd {
+  margin: 0;
+}
+
+.kd-transfer-mono {
+  font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}
+
+.kd-transfer-panes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  flex: 2;
+  min-height: 0;
+}
+
+.kd-transfer-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  min-height: 0;
+  padding: 4px;
+  border: 1px solid var(--kd-sftp-border);
+  border-radius: 4px;
+}
+
+.kd-transfer-table {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.kd-transfer-columns {
+  display: flex;
+  gap: 8px;
+  padding: 2px 6px;
+  color: var(--kd-sftp-muted);
+  border-bottom: 1px solid var(--kd-sftp-border);
+}
+
+.kd-transfer-col-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.kd-transfer-col-size {
+  width: 6em;
+  text-align: right;
+}
+
+.kd-transfer-col-modified {
+  width: 11em;
+}
+
+.kd-transfer-queue {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-height: 6em;
+  padding: 4px;
+  border: 1px solid var(--kd-sftp-border);
+  border-radius: 4px;
+}
+
+.kd-transfer-queue-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.kd-transfer-job {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.kd-transfer-job progress {
+  width: 8em;
+}
+
+.kd-transfer-job-file {
+  flex: 1;
+  min-width: 8em;
+}
+
+.kd-transfer-job-server,
+.kd-transfer-queue-summary {
+  color: var(--kd-sftp-muted);
+}
