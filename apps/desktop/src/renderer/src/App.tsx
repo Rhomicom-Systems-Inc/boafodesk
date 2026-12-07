@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { InvokeResponse } from '@kentedesk/contracts';
 import { useTranslation } from '@kentedesk/ui';
+import { UpdateNotice } from './UpdateNotice';
 
 export function App() {
   const { t } = useTranslation();
@@ -16,6 +17,7 @@ export function App() {
 
   return (
     <main>
+      <UpdateNotice />
       <h1>{t('app.name')}</h1>
       {error && <p role="alert">{error}</p>}
       {info && (
