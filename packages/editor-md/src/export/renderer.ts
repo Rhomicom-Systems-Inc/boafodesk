@@ -4,6 +4,7 @@ import type {
   ExportFormat,
   KentedeskApi,
   RendererRegistry,
+  TabInstance,
 } from '@kentedesk/contracts';
 import { markdownToHtml, sanitizeThemeCss, type ExclusiveRunner } from './html';
 
@@ -37,14 +38,24 @@ async function userThemeCss(context: CommandContext): Promise<string | undefined
   }
 }
 
+/** The active tab's instance when it is a Markdown document that can be exported. */
+function exportable(
+  context: CommandContext,
+  ready: ExportRendererOptions['ready'],
+): TabInstance | undefined {
+  const tab = context.activeTab();
+  const instance = tab?.instance;
+  if (tab?.kindId !== 'markdown' || !instance?.getText) return undefined;
+  return ready && !ready(instance) ? undefined : instance;
+}
+
 async function exportActive(
   context: CommandContext,
   format: ExportFormat,
-  exclusive: ExclusiveRunner | undefined,
+  options: ExportRendererOptions,
 ): Promise<void> {
-  const tab = context.activeTab();
-  const instance = tab?.instance;
-  if (tab?.kindId !== 'markdown' || !instance?.getText) return;
+  const instance = exportable(context, options.ready);
+  if (!instance?.getText) return;
   const markdown = instance.getText();
   const documentPath = instance.getPath?.() ?? null;
   const title = titleFromPath(documentPath);
@@ -64,7 +75,7 @@ async function exportActive(
             html: await markdownToHtml(markdown, {
               title,
               themeCss: await userThemeCss(context),
-              exclusive,
+              exclusive: options.exclusive,
             }),
           };
     const { path } = await api().invoke('export:run', { format, documentPath, title, ...request });
@@ -79,19 +90,21 @@ function exportCommand(
   id: string,
   key: string,
   format: ExportFormat,
-  exclusive: ExclusiveRunner | undefined,
+  options: ExportRendererOptions,
 ): Command {
   return {
     id,
     titleKey: `${NAMESPACE}:${key}`,
-    enabled: (context) => context.activeTab()?.kindId === 'markdown',
-    run: (context) => exportActive(context, format, exclusive),
+    enabled: (context) => exportable(context, options.ready) !== undefined,
+    run: (context) => exportActive(context, format, options),
   };
 }
 
 export interface ExportRendererOptions {
   /** Runs diagram renders one at a time with the live preview's. Defaults to running directly. */
   exclusive?: ExclusiveRunner;
+  /** False while the tab's text is not loaded, so an empty document is not exported. */
+  ready?: (instance: TabInstance) => boolean;
 }
 
 export function registerExportRenderer(
@@ -109,16 +122,8 @@ export function registerExportRenderer(
     pandocMissing:
       'Word and EPUB export need pandoc, which is not installed. Get it from {{url}} and try again.',
   });
-  registry.registerCommand(
-    exportCommand('markdown.exportHtml', 'exportHtml', 'html', options.exclusive),
-  );
-  registry.registerCommand(
-    exportCommand('markdown.exportPdf', 'exportPdf', 'pdf', options.exclusive),
-  );
-  registry.registerCommand(
-    exportCommand('markdown.exportDocx', 'exportDocx', 'docx', options.exclusive),
-  );
-  registry.registerCommand(
-    exportCommand('markdown.exportEpub', 'exportEpub', 'epub', options.exclusive),
-  );
+  registry.registerCommand(exportCommand('markdown.exportHtml', 'exportHtml', 'html', options));
+  registry.registerCommand(exportCommand('markdown.exportPdf', 'exportPdf', 'pdf', options));
+  registry.registerCommand(exportCommand('markdown.exportDocx', 'exportDocx', 'docx', options));
+  registry.registerCommand(exportCommand('markdown.exportEpub', 'exportEpub', 'epub', options));
 }

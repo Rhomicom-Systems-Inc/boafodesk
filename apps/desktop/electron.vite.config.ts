@@ -24,6 +24,8 @@ export default defineConfig({
           index: resolve(__dirname, 'src/main/index.ts'),
           // The terminal package's utility process, loaded by path at runtime.
           'pty-host': resolve(__dirname, '../../packages/terminal/src/pty-host.ts'),
+          // The search package's worker thread, loaded by path at runtime.
+          'search-worker': resolve(__dirname, '../../packages/search/src/worker.ts'),
         },
       },
     },
