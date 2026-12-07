@@ -16,7 +16,12 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "pnpm --filter @kentedesk/desktop test:e2e",
-    "postinstall": "node scripts/postinstall.mjs"
+    "postinstall": "node scripts/postinstall.mjs",
+    "package": "pnpm --filter @kentedesk/desktop package",
+    "package:mac": "pnpm --filter @kentedesk/desktop package:mac",
+    "package:win": "pnpm --filter @kentedesk/desktop package:win",
+    "package:linux": "pnpm --filter @kentedesk/desktop package:linux",
+    "license-check": "node scripts/license-check.mjs"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
