@@ -381,6 +381,28 @@ export const invokeChannels = {
     request: z.void(),
     response: z.void(),
   },
+
+  // ---- Workspace additions (M1) ----
+
+  /** Closes the sender's window without asking. The renderer has already dealt with unsaved tabs. */
+  'window:close': {
+    request: z.void(),
+    response: z.void(),
+  },
+  /** Answers window:flush once the renderer has sent its pending buffers and session. */
+  'window:flushed': {
+    request: z.void(),
+    response: z.void(),
+  },
+  /** Turns distraction-free mode on or off for the sender's window (full screen plus hidden chrome). */
+  'window:setDistractionFree': {
+    request: z.object({ enabled: z.boolean() }),
+    response: z.void(),
+  },
+  'window:getDistractionFree': {
+    request: z.void(),
+    response: z.object({ enabled: z.boolean() }),
+  },
 } as const;
 
 /** One-way events sent from main to a renderer. */
@@ -412,6 +434,15 @@ export const eventChannels = {
     truncated: z.boolean(),
     error: z.string().optional(),
   }),
+
+  // ---- Workspace additions (M1) ----
+
+  /** Main is about to quit: send pending buffers and the session, then call window:flushed. */
+  'window:flush': z.object({}),
+  /** The user closes a window that has unsaved tabs while other windows stay open. The renderer asks what to do. */
+  'window:confirmClose': z.object({}),
+  /** Distraction-free mode changed outside the renderer, e.g. the user left full screen. */
+  'window:distractionFree': z.object({ enabled: z.boolean() }),
 } as const;
 
 /** Channels only the preload may call. KentedeskApi.invoke refuses them. */
