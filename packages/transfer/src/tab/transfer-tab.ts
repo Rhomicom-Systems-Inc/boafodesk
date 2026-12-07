@@ -204,17 +204,25 @@ class TransferTab implements TabInstance<TransferTabState> {
 
   private connect(target: TransferTarget, remoteDir?: string): void {
     const { localDir } = this.state;
+    // The connection this tab had before, whose unfinished transfers a new SFTP connection may take over.
+    const previous =
+      target.protocol === 'sftp' && this.state.target?.protocol === 'sftp'
+        ? this.state.connectionId
+        : undefined;
     this.state = {
       target,
       ...(localDir !== undefined ? { localDir } : {}),
       ...(remoteDir !== undefined ? { remoteDir } : {}),
     };
     this.context.stateChanged();
-    if (target.protocol === 'sftp') this.connectSftp(target);
+    if (target.protocol === 'sftp') this.connectSftp(target, previous);
     else void this.connectFtp(target);
   }
 
-  private connectSftp(target: Extract<TransferTarget, { protocol: 'sftp' }>): void {
+  private connectSftp(
+    target: Extract<TransferTarget, { protocol: 'sftp' }>,
+    previous: string | undefined,
+  ): void {
     const { status, promptHost } = this.connectingView(this.targetLabel(target));
     const abort = new AbortController();
     this.abort = abort;
@@ -236,6 +244,12 @@ class TransferTab implements TabInstance<TransferTabState> {
         }
         this.update({ connectionId });
         this.connected(connectionId, title);
+        // Main moves the old connection's queued transfers here only if it is the same server.
+        if (previous !== undefined && previous !== connectionId) {
+          this.api
+            .invoke('transfer:queue:rebind', { from: previous, to: connectionId })
+            .catch((error: unknown) => this.remotePane?.showError(error));
+        }
       },
       (error: unknown) => {
         if (this.disposed || abort.signal.aborted) return;

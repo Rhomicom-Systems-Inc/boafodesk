@@ -216,6 +216,30 @@ describe('transfer tab', () => {
     expect(tab.serialize().connectionId).toBe('f2');
   });
 
+  it("moves the old SFTP connection's transfers after Reconnect", async () => {
+    const fixture = setup();
+    fixture.api.handle('ssh:attach', () => null);
+    fixture.api.handle('transfer:queue:rebind', () => ({ rebound: true }));
+    const tab = fixture.render({
+      target: { protocol: 'sftp', target: { profileId: 'p1' } },
+      connectionId: 'ssh-old',
+    });
+    await flush();
+    buttonNamed(fixture.host, 'reconnect').click();
+    await flush();
+    expect(tab.serialize().connectionId).toBe('ssh1');
+    expect(fixture.api.requests('transfer:queue:rebind')).toEqual([
+      { from: 'ssh-old', to: 'ssh1' },
+    ]);
+  });
+
+  it('does not ask to move transfers for a first SFTP connection', async () => {
+    const fixture = setup();
+    fixture.render({ target: { protocol: 'sftp', target: { profileId: 'p1' } } });
+    await flush();
+    expect(fixture.api.requests('transfer:queue:rebind')).toEqual([]);
+  });
+
   it('attaches to a live FTP connection and shows its pending prompt', async () => {
     const fixture = setup();
     fixture.api.handle('ftp:attach', () => ({
