@@ -14,7 +14,8 @@
   },
   "dependencies": {
     "@kentedesk/contracts": "workspace:*",
-    "@milkdown/kit": "catalog:"
+    "@milkdown/kit": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "jsdom": "catalog:"
