@@ -137,16 +137,8 @@ async function axeViolations(page: Page): Promise<Violations> {
   return results.violations;
 }
 
-/**
- * Rules the transfer tab breaks today. color-contrast: size and date text in
- * a selected row is #b8b8b8 on #2f5fa8 (3.18:1). label-content-name-mismatch:
- * file and queue rows carry an aria-label that does not contain their visible
- * text in order.
- */
-const KNOWN_AXE_RULES = ['color-contrast', 'label-content-name-mismatch'];
-
 function option(list: Locator, name: string): Locator {
-  return list.getByRole('option', { name: new RegExp(`^${name.replace(/\./g, '\\.')},`) });
+  return list.getByRole('option', { name: new RegExp(`^${name.replace(/\./g, '\\.')} `) });
 }
 
 test('uploads and downloads over FTPS through the queue and keeps no secret on disk', async () => {
@@ -192,14 +184,14 @@ test('uploads and downloads over FTPS through the queue and keeps no secret on d
       .getByRole('button', { name: 'Choose folder' })
       .click();
     await expect(option(localList, 'big.bin')).toBeVisible();
-    await expect(localList.getByRole('option', { name: /^docs, folder/ })).toBeVisible();
+    await expect(localList.getByRole('option', { name: /^docs\/ / })).toBeVisible();
 
     // Upload three files and the folder in one go.
     await option(localList, 'big.bin').click();
     for (const name of ['notes.txt', 'readme.md']) {
       await option(localList, name).click({ modifiers: [mod] });
     }
-    await localList.getByRole('option', { name: /^docs, folder/ }).click({ modifiers: [mod] });
+    await localList.getByRole('option', { name: /^docs\/ / }).click({ modifiers: [mod] });
     await tab
       .getByRole('toolbar', { name: 'Local file actions' })
       .getByRole('button', { name: 'Upload', exact: true })
@@ -209,7 +201,7 @@ test('uploads and downloads over FTPS through the queue and keeps no secret on d
     for (const name of ['big.bin', 'notes.txt', 'readme.md', 'a.txt', 'b.bin']) {
       await expect(
         queue.getByRole('option', {
-          name: new RegExp(`^${name.replace('.', '\\.')}, Upload, .*, Done,`),
+          name: new RegExp(`^${name.replace('.', '\\.')} Upload .* Done$`),
         }),
       ).toBeVisible({ timeout: 60_000 });
     }
@@ -227,21 +219,19 @@ test('uploads and downloads over FTPS through the queue and keeps no secret on d
       .getByRole('button', { name: 'Download', exact: true })
       .click();
     await expect(
-      queue.getByRole('option', { name: /^from-server\.bin, Download, .*, Done,/ }),
+      queue.getByRole('option', { name: /^from-server\.bin Download .* Done$/ }),
     ).toBeVisible({ timeout: 30_000 });
     expect(sha256(join(localDir, 'from-server.bin'))).toBe(await server.hash('/from-server.bin'));
     await refresh(tab, 'Local files');
     await expect(option(localList, 'from-server.bin')).toBeVisible();
 
-    // Axe on the connected tab with both panes and a full queue. The two rules
-    // the tab breaks today are checked strictly by the fixme test below, so
-    // here they are only attached to the report and any other rule fails.
+    // Axe on the connected tab with both panes, a selected row and a full queue.
     const violations = await axeViolations(page);
     await test.info().attach('axe-violations.json', {
       body: JSON.stringify(violations, null, 2),
       contentType: 'application/json',
     });
-    expect(violations.filter((violation) => !KNOWN_AXE_RULES.includes(violation.id))).toEqual([]);
+    expect(violations).toEqual([]);
 
     // The accepted fingerprint is stored for this host and port.
     const certificates = readFileSync(join(userData, 'ftp-certificates.json'), 'utf8');
@@ -275,38 +265,5 @@ test('uploads and downloads over FTPS through the queue and keeps no secret on d
     for (const needle of encodings) {
       expect(bytes.includes(needle), `${path} holds the password`).toBe(false);
     }
-  }
-});
-
-test.fixme('the connected transfer tab has no WCAG 2.1 AA violations', async () => {
-  // fixme: selected rows fail color-contrast and rows fail label-content-name-mismatch (see KNOWN_AXE_RULES).
-  writeFileSync(join(localDir, 'notes.txt'), 'notes for the server\n');
-  const { app, page } = await launch();
-  try {
-    const tab = await quickConnect(page);
-    await answerPassword(tab);
-    await tab
-      .getByRole('form', { name: 'Check the server certificate' })
-      .getByRole('button', { name: 'Accept and connect' })
-      .click();
-    await stubFolderDialog(app, localDir);
-    await tab
-      .getByRole('toolbar', { name: 'Local file actions' })
-      .getByRole('button', { name: 'Choose folder' })
-      .click();
-    const localList = tab.getByRole('listbox', { name: 'Local files' });
-    await option(localList, 'notes.txt').click();
-    await tab
-      .getByRole('toolbar', { name: 'Local file actions' })
-      .getByRole('button', { name: 'Upload', exact: true })
-      .click();
-    await expect(
-      tab
-        .getByRole('listbox', { name: 'Transfer queue' })
-        .getByRole('option', { name: /^notes\.txt, Upload, .*, Done,/ }),
-    ).toBeVisible({ timeout: 30_000 });
-    expect(await axeViolations(page)).toEqual([]);
-  } finally {
-    await app.close();
   }
 });

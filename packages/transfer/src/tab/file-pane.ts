@@ -229,9 +229,7 @@ export class FilePane {
   }
 
   private entryElement(entry: RemoteEntry, index: number): HTMLLIElement {
-    const { t } = this.options;
     const folder = isFolder(entry);
-    const kind = t(`type.${entry.type}`);
     const modified = entry.mtimeMs > 0 ? new Date(entry.mtimeMs).toLocaleString() : '';
     const size = entry.type === 'file' ? formatSize(entry.size) : '';
     const item = el(
@@ -242,10 +240,9 @@ export class FilePane {
         draggable: 'true',
         'aria-selected': String(this.selected.has(entry.name)),
         tabindex: index === this.focusIndex ? '0' : '-1',
-        'aria-label': folder
-          ? t('itemLabelFolder', { name: entry.name, kind, modified })
-          : t('itemLabelFile', { name: entry.name, kind, size, modified }),
       },
+      // The row's text is its accessible name, so what is read matches what is
+      // shown. A folder's name ends with "/".
       el(
         'span',
         { class: 'kd-sftp-name kd-transfer-col-name' },
