@@ -15,7 +15,7 @@ All code is our own or comes from open-source libraries used under their license
 | 1 | Approach | Original app built from scratch on open-source libraries |
 | 2 | Name | Kentedesk |
 | 3 | License | Apache-2.0 |
-| 4 | Repository | Standalone repo in a Rhomicom GitHub organization, not linked to Rhomicom ERP |
+| 4 | Repository and owner | Rhomicom Systems Inc. (rhomicom.com), a Ghanaian-owned company registered in the US. Standalone repo in its GitHub organization, not linked to Rhomicom ERP |
 | 5 | Desktop shell | Electron + TypeScript |
 | 6 | UI framework | React + TypeScript |
 | 7 | Build tooling | pnpm, electron-vite, electron-builder |
@@ -41,8 +41,8 @@ All code is our own or comes from open-source libraries used under their license
 | 27 | Remote tabs on restart | Placeholders with Reconnect, auto-reconnect only by opt-in |
 | 28 | Installers | macOS universal .dmg, Windows 11 x64 and ARM64, Linux AppImage, .deb, .rpm, Flatpak |
 | 29 | Flathub build | Ships without local terminals. AppImage, .deb and .rpm are the full builds |
-| 30 | Code signing | macOS and Windows, in place from the first releases. Windows uses an OV certificate in a cloud HSM |
-| 31 | Updates | Automatic from GitHub Releases, can be turned off |
+| 30 | Code signing | Deferred to M5 to avoid costs until the app is ready. Releases v0.1 to v0.4 are unsigned. Signing for macOS and Windows under Rhomicom Systems Inc. arrives in M5 |
+| 31 | Updates | Automatic from GitHub Releases, can be turned off. On macOS, a download notice until builds are signed in M5 |
 | 32 | Telemetry | None |
 | 33 | Languages | English, translation-ready from day one |
 | 34 | Plugin API | Not in 1.0. Internal module seams allow one later |
