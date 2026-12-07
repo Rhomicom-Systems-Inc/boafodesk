@@ -47,6 +47,8 @@ export class TextDocument {
   private watching: string | null = null;
   private offChanged: (() => void) | null = null;
   private disposed = false;
+  /** Counts edits, so a save can tell whether the user typed while it ran. */
+  private edits = 0;
 
   constructor(
     state: DocumentState,
@@ -97,6 +99,7 @@ export class TextDocument {
   changed(getText: () => string): void {
     if (this.disposed) return;
     this.getText = getText;
+    this.edits++;
     this.setDirty(true);
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = setTimeout(() => this.flush(), BUFFER_SYNC_DELAY_MS);
@@ -183,6 +186,7 @@ export class TextDocument {
     text: string,
     expectedMtimeMs: number | null,
   ): Promise<SaveResult> {
+    const editsAtStart = this.edits;
     try {
       const result = await this.api.invoke('file:write', {
         path,
@@ -193,10 +197,13 @@ export class TextDocument {
         expectedMtimeMs,
       });
       if (!result.ok) return { ok: false, reason: result.reason };
-      this.cancelSync();
       this.updateState({ path, diskMtimeMs: result.mtimeMs });
-      await this.api.invoke('buffer:delete', { bufferId: this.stateValue.bufferId });
-      this.setDirty(false);
+      // Text typed while the write ran is not on disk: keep it dirty and backed up.
+      if (this.edits === editsAtStart) {
+        this.cancelSync();
+        await this.api.invoke('buffer:delete', { bufferId: this.stateValue.bufferId });
+        this.setDirty(false);
+      }
       await this.watch();
       return { ok: true };
     } catch (error) {
@@ -223,6 +230,11 @@ export class TextDocument {
       this.callbacks.onExternalChange(change);
     });
     await this.api.invoke('file:watch', { path });
+    if (this.disposed) {
+      // Disposed while the request ran: dispose() could not stop this watch.
+      await this.api.invoke('file:unwatch', { path });
+      return;
+    }
     this.watching = path;
   }
 

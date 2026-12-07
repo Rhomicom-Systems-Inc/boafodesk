@@ -1,0 +1,112 @@
+import { isUtf8 } from 'node:buffer';
+import chardet from 'chardet';
+import iconv from 'iconv-lite';
+import type { Eol } from '@kentedesk/contracts';
+
+/** How much of the file is checked for NUL bytes and given to encoding detection. */
+const BINARY_SAMPLE_BYTES = 8 * 1024;
+const DETECT_SAMPLE_BYTES = 64 * 1024;
+
+const UTF8_BOM = Buffer.from([0xef, 0xbb, 0xbf]);
+const UTF16LE_BOM = Buffer.from([0xff, 0xfe]);
+const UTF16BE_BOM = Buffer.from([0xfe, 0xff]);
+
+export interface DecodedText {
+  /** Text with LF line endings. */
+  readonly text: string;
+  readonly encoding: string;
+  readonly bom: boolean;
+  readonly eol: Eol;
+}
+
+export class BinaryFileError extends Error {
+  constructor() {
+    super('The file looks binary, so it is not opened as text');
+    this.name = 'BinaryFileError';
+  }
+}
+
+/**
+ * Turns file bytes into editor text. The encoding comes from the byte order
+ * mark if there is one, then UTF-8 if the bytes are valid UTF-8, then a
+ * guess from a sample. Files with NUL bytes near the start are treated as
+ * binary and refused, unless a UTF-16 BOM explains them.
+ */
+export function decodeText(bytes: Buffer): DecodedText {
+  let encoding: string;
+  let bom = true;
+  let body: Buffer;
+  if (startsWith(bytes, UTF8_BOM)) {
+    encoding = 'utf-8';
+    body = bytes.subarray(UTF8_BOM.length);
+  } else if (startsWith(bytes, UTF16LE_BOM)) {
+    encoding = 'utf-16le';
+    body = bytes.subarray(UTF16LE_BOM.length);
+  } else if (startsWith(bytes, UTF16BE_BOM)) {
+    encoding = 'utf-16be';
+    body = bytes.subarray(UTF16BE_BOM.length);
+  } else {
+    bom = false;
+    body = bytes;
+    encoding = '';
+  }
+  if (encoding !== 'utf-16le' && encoding !== 'utf-16be') {
+    if (body.subarray(0, BINARY_SAMPLE_BYTES).includes(0)) throw new BinaryFileError();
+  }
+  if (encoding === '') encoding = isUtf8(body) ? 'utf-8' : detectEncoding(body);
+
+  const raw =
+    encoding === 'utf-8'
+      ? body.toString('utf8')
+      : iconv.decode(body, encoding, { stripBOM: false });
+  const { text, eol } = normalizeLineEndings(raw);
+  return { text, encoding, bom, eol };
+}
+
+/** A guess for bytes that are not valid UTF-8. Falls back to UTF-8 when unsure. */
+export function detectEncoding(bytes: Buffer): string {
+  const guess = chardet.detect(bytes.subarray(0, DETECT_SAMPLE_BYTES));
+  if (guess === null) return 'utf-8';
+  const name = guess.toLowerCase();
+  return iconv.encodingExists(name) ? name : 'utf-8';
+}
+
+/**
+ * Converts CRLF and lone CR to LF. Reports CRLF when the file has at least
+ * as many CRLF as lone LF line ends, so a mixed file is saved with the more
+ * common one.
+ */
+export function normalizeLineEndings(raw: string): { text: string; eol: Eol } {
+  // Most files have no CR at all; skip the scan and the copy for them.
+  if (raw.indexOf('\r') === -1) return { text: raw, eol: 'lf' };
+  let crlf = 0;
+  let lf = 0;
+  for (let i = raw.indexOf('\n'); i !== -1; i = raw.indexOf('\n', i + 1)) {
+    if (i > 0 && raw.charCodeAt(i - 1) === 13) crlf++;
+    else lf++;
+  }
+  return { text: raw.replace(/\r\n?/g, '\n'), eol: crlf > 0 && crlf >= lf ? 'crlf' : 'lf' };
+}
+
+/** Turns editor text (LF) into file bytes with the given line ends, encoding and BOM. */
+export function encodeText(text: string, encoding: string, bom: boolean, eol: Eol): Buffer {
+  const name = encoding.toLowerCase();
+  if (!iconv.encodingExists(name)) throw new Error(`Unknown encoding: ${encoding}`);
+  const lines = eol === 'crlf' ? text.replace(/\r?\n/g, '\r\n') : text;
+  const body =
+    name === 'utf-8' || name === 'utf8' ? Buffer.from(lines, 'utf8') : iconv.encode(lines, name);
+  const mark = bom ? bomFor(name) : null;
+  return mark ? Buffer.concat([mark, body]) : body;
+}
+
+/** The BOM for encodings that have one. Other encodings are written without. */
+function bomFor(encoding: string): Buffer | null {
+  if (encoding === 'utf-8' || encoding === 'utf8') return UTF8_BOM;
+  if (encoding === 'utf-16le' || encoding === 'utf16le') return UTF16LE_BOM;
+  if (encoding === 'utf-16be' || encoding === 'utf16be') return UTF16BE_BOM;
+  return null;
+}
+
+function startsWith(bytes: Buffer, prefix: Buffer): boolean {
+  return bytes.length >= prefix.length && bytes.subarray(0, prefix.length).equals(prefix);
+}
