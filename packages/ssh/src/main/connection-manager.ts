@@ -83,6 +83,13 @@ interface TargetIdentity {
   readonly key: string;
 }
 
+/** What main keeps about an ended connection, for a later rebind. */
+interface EndedConnection {
+  readonly identity: TargetIdentity;
+  /** The window the connection was attached to when it ended, if any. */
+  readonly windowId: number | null;
+}
+
 function sameIdentity(a: TargetIdentity, b: TargetIdentity): boolean {
   return a.host === b.host && a.port === b.port && a.username === b.username && a.key === b.key;
 }
@@ -118,7 +125,7 @@ export class ConnectionManager {
   private readonly calls = new Map<string, PendingCall>();
   private readonly transfers = new Map<string, TransferRecord>();
   /** Targets of recently ended connections, oldest first. */
-  private readonly ended = new Map<string, TargetIdentity>();
+  private readonly ended = new Map<string, EndedConnection>();
 
   constructor(private readonly deps: ManagerDeps) {}
 
@@ -168,16 +175,18 @@ export class ConnectionManager {
   }
 
   /**
-   * True when `closedId` ended, `liveId` is ready (authenticated), and both
-   * reached the same target hop with the same verified host key.
+   * True when `closedId` ended, `liveId` is ready (authenticated), both
+   * reached the same target hop with the same verified host key, and
+   * `windowId` owned `closedId` when it ended and owns `liveId` now.
    */
-  sameTarget(closedId: string, liveId: string): boolean {
+  sameTarget(closedId: string, liveId: string, windowId: number): boolean {
     if (closedId === liveId || this.connections.has(closedId)) return false;
     const before = this.ended.get(closedId);
     const record = this.connections.get(liveId);
     if (!before || !record || record.state !== 'ready') return false;
+    if (before.windowId !== windowId || record.windowId !== windowId) return false;
     const now = this.identity(record);
-    return now !== null && sameIdentity(before, now);
+    return now !== null && sameIdentity(before.identity, now);
   }
 
   private identity(record: ConnectionRecord): TargetIdentity | null {
@@ -200,7 +209,7 @@ export class ConnectionManager {
   private remember(record: ConnectionRecord): void {
     const identity = this.identity(record);
     if (!identity) return;
-    this.ended.set(record.id, identity);
+    this.ended.set(record.id, { identity, windowId: record.windowId });
     while (this.ended.size > REMEMBERED_ENDED) {
       const oldest = this.ended.keys().next().value;
       if (oldest === undefined) break;

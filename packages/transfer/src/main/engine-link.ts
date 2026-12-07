@@ -103,9 +103,12 @@ export class EngineLink {
     return this.deps.remoteHost().sshConnectionLabel(connectionId);
   }
 
-  /** True when `closedId` ended and the live `liveId` reaches the same SSH target and host key. */
-  sameSshTarget(closedId: string, liveId: string): boolean {
-    return this.deps.remoteHost().sameSshTarget(closedId, liveId);
+  /**
+   * True when `closedId` ended and the live `liveId` reaches the same SSH
+   * target and host key, and `windowId` owned both.
+   */
+  sameSshTarget(closedId: string, liveId: string, windowId: number): boolean {
+    return this.deps.remoteHost().sameSshTarget(closedId, liveId, windowId);
   }
 
   /** Runs a file operation in the engine and resolves with its value. Errors carry the engine's message. */

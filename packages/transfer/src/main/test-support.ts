@@ -74,7 +74,7 @@ export type EngineScript = (request: EngineRequest, engine: FakeEngine) => void;
 export class FakeEngine implements RemoteHostAccess {
   readonly received: EngineRequest[] = [];
   readonly sshLabels = new Map<string, string>();
-  /** Pairs "closedId>liveId" that sameSshTarget accepts. */
+  /** Entries "closedId>liveId@windowId" that sameSshTarget accepts. */
   readonly sameTargets = new Set<string>();
   script: EngineScript = () => undefined;
   private readonly eventListeners = new Set<(event: unknown) => void>();
@@ -106,8 +106,8 @@ export class FakeEngine implements RemoteHostAccess {
     return () => this.sshClosedListeners.delete(listener);
   }
 
-  sameSshTarget(closedId: string, liveId: string): boolean {
-    return this.sameTargets.has(`${closedId}>${liveId}`);
+  sameSshTarget(closedId: string, liveId: string, windowId: number): boolean {
+    return this.sameTargets.has(`${closedId}>${liveId}@${windowId}`);
   }
 
   /** Sends an event to main on a later turn, as the process would. */

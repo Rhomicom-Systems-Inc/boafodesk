@@ -248,12 +248,19 @@ describe('ConnectionManager', () => {
     const first = await connect();
     const second = await connect();
     // The old connection must have ended.
-    expect(manager.sameTarget(first, second)).toBe(false);
+    expect(manager.sameTarget(first, second, 1)).toBe(false);
     manager.onHostEvent({ type: 'closed', id: first });
-    expect(manager.sameTarget(first, second)).toBe(true);
-    expect(manager.sameTarget(second, first)).toBe(false);
-    expect(manager.sameTarget('unknown', second)).toBe(false);
-    expect(manager.sameTarget(first, first)).toBe(false);
+    expect(manager.sameTarget(first, second, 1)).toBe(true);
+    // Only the window that owned both may move the jobs.
+    expect(manager.sameTarget(first, second, 2)).toBe(false);
+    manager.attach(second, 2);
+    expect(manager.sameTarget(first, second, 2)).toBe(false);
+    expect(manager.sameTarget(first, second, 1)).toBe(false);
+    manager.attach(second, 1);
+    expect(manager.sameTarget(first, second, 1)).toBe(true);
+    expect(manager.sameTarget(second, first, 1)).toBe(false);
+    expect(manager.sameTarget('unknown', second, 1)).toBe(false);
+    expect(manager.sameTarget(first, first, 1)).toBe(false);
 
     const otherUser = await connect([
       {
@@ -265,17 +272,41 @@ describe('ConnectionManager', () => {
         knownHostsFiles: [],
       },
     ]);
-    expect(manager.sameTarget(first, otherUser)).toBe(false);
+    expect(manager.sameTarget(first, otherUser, 1)).toBe(false);
     const notReady = await connect(hops, key, false);
-    expect(manager.sameTarget(first, notReady)).toBe(false);
+    expect(manager.sameTarget(first, notReady, 1)).toBe(false);
     // A server that now shows another key, accepted after the old entry went away.
     rmSync(join(root, 'known_hosts'));
     const otherKey = await connect(hops, new Uint8Array([9, 9, 9]));
-    expect(manager.sameTarget(first, otherKey)).toBe(false);
+    expect(manager.sameTarget(first, otherKey, 1)).toBe(false);
     // No key was ever checked for this one.
     const unchecked = manager.open(plan, hops, 1);
     manager.onHostEvent({ type: 'status', id: unchecked, state: 'ready' });
-    expect(manager.sameTarget(first, unchecked)).toBe(false);
+    expect(manager.sameTarget(first, unchecked, 1)).toBe(false);
+  });
+
+  it('does not match an ended connection that no window owned', async () => {
+    const { manager } = setup();
+    const connect = async (): Promise<string> => {
+      const id = manager.open(plan, hops, 1);
+      manager.onHostEvent({
+        type: 'hostKey',
+        id,
+        requestId: `k-${id}`,
+        hopIndex: 0,
+        keyType: 'ssh-ed25519',
+        key: new Uint8Array([1, 2, 3]),
+      });
+      const prompt = manager.attach(id, 1)?.pendingPrompt;
+      if (prompt) await manager.answer(id, prompt.promptId, { kind: 'host-key', accept: true }, 1);
+      manager.onHostEvent({ type: 'status', id, state: 'ready' });
+      return id;
+    };
+    const first = await connect();
+    manager.detachWindow(1);
+    manager.onHostEvent({ type: 'closed', id: first });
+    const second = await connect();
+    expect(manager.sameTarget(first, second, 1)).toBe(false);
   });
 
   it('fails every connection and call when the host process crashes', async () => {

@@ -624,8 +624,9 @@ describe('SSH acceptance', () => {
     remote.onCrash(() => crashes.push(1));
     const second = await connectReady(h, 't');
     // The new connection reaches the same server with the same host key.
-    expect(remote.sameSshTarget(connectionId, second)).toBe(true);
-    expect(remote.sameSshTarget(second, connectionId)).toBe(false);
+    expect(remote.sameSshTarget(connectionId, second, 1)).toBe(true);
+    expect(remote.sameSshTarget(connectionId, second, 2)).toBe(false);
+    expect(remote.sameSshTarget(second, connectionId, 1)).toBe(false);
     h.crash();
     expect(crashes).toEqual([1]);
     expect(closed).toEqual([connectionId, second]);

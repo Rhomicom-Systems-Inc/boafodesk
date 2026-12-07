@@ -357,10 +357,11 @@ export function registerTransferMain(registry: MainRegistry, deps: TransferMainD
   });
 
   // A reconnected transfer tab asks for this. Main decides on its own whether
-  // the two connections reach the same server, so a renderer cannot move jobs
-  // to a server they were not meant for.
-  registry.handle('transfer:queue:rebind', (request) => {
-    if (!link.sameSshTarget(request.from, request.to)) return { rebound: false };
+  // the two connections reach the same server and both belong to the asking
+  // window, so a renderer cannot move jobs to a server they were not meant
+  // for, or onto another window's connection.
+  registry.handle('transfer:queue:rebind', (request, sender) => {
+    if (!link.sameSshTarget(request.from, request.to, sender.windowId)) return { rebound: false };
     link.post({ type: 'queueRebind', from: request.from, to: request.to });
     return { rebound: true };
   });

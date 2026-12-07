@@ -96,3 +96,4 @@ Date: 2026-12-07. Status: accepted. Chosen by: the stream agents (sections 1 to 
 | 6.8 | File and queue row names for screen readers | A separate label, or the visible text | The visible text, so what is read matches what is shown. The words "file" and "modified" are no longer read |
 | 6.9 | Panes after transfers finish | Refresh by hand, or list again | List the folder again, grouped over 500 ms |
 | 6.10 | Size and date text in a selected row | Keep the muted color, or the row color | The row color. The muted color was 3.18:1 on the selection background |
+| 6.11 | Which window may move jobs to a new connection | Any window, or the owner | Chosen by the owner after review: only the window that owned the old connection when it ended and owns the new one now. A connection that ended while no window held it cannot be used |
