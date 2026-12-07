@@ -91,17 +91,6 @@ async function launch(userDataDir: string): Promise<ElectronApplication> {
   return app;
 }
 
-function logProcesses(): void {
-  if (isWindows) return;
-  const lines = execFileSync('ps', ['-eo', 'pid=,ppid=,stat=,args='], { encoding: 'utf8' });
-  console.log(
-    lines
-      .split('\n')
-      .filter((l) => /Kentedesk|\.mount_|kentedesk/.test(l))
-      .join('\n'),
-  );
-}
-
 test.beforeAll(async () => {
   for (const version of ['0.0.1', '0.0.2']) {
     expect(existsSync(releaseDir(version)), `build ${version} first`).toBe(true);
@@ -130,12 +119,17 @@ test('0.0.1 updates itself to 0.0.2', async () => {
   expect(server.requests).toContain(feed);
   console.log('Requests so far:', server.requests);
 
-  const closed = first.waitForEvent('close', { timeout: 60_000 });
+  // Wait for the process to exit, not for Playwright's 'close' event. On Linux the old
+  // AppImage's FUSE mount helper keeps the app's output pipes open while the relaunched
+  // version runs, so 'close' only fires once the test stops that copy.
+  const exited = new Promise<void>((resolve) => first.process().once('exit', () => resolve()));
   await notice.getByRole('button', { name: 'Restart to update' }).click();
-  await closed.catch((error: unknown) => {
-    logProcesses();
-    throw error;
-  });
+  await Promise.race([
+    exited,
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('0.0.1 did not exit within 60 seconds')), 60_000),
+    ),
+  ]);
 
   if (isWindows) {
     await expect
