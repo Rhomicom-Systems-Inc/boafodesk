@@ -248,9 +248,21 @@ importers:
       better-sqlite3:
         specifier: 'catalog:'
         version: 13.2.0
+      chardet:
+        specifier: 'catalog:'
+        version: 2.2.0
+      chokidar:
+        specifier: 'catalog:'
+        version: 6.0.0
       electron-updater:
         specifier: 'catalog:'
         version: 6.8.11
+      iconv-lite:
+        specifier: 'catalog:'
+        version: 0.7.3
+      ignore:
+        specifier: 'catalog:'
+        version: 7.0.17
       node-pty:
         specifier: 'catalog:'
         version: 1.1.0

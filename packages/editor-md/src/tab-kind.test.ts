@@ -327,7 +327,7 @@ describe('renderer module', () => {
     expect(commands.find((c) => c.id === 'markdown.toggleSourceMode')?.keybinding).toBe(
       'CmdOrCtrl+/',
     );
-    for (const command of commands) expect(command.titleKey).toMatch(/^editor-md:/);
+    for (const command of commands) expect(command.titleKey).toMatch(/^editor-md(-export)?:/);
     const handler = handlers[0]!;
     expect(handler).toMatchObject({ kindId: 'markdown', priority: 10 });
     expect(handler.extensions).toContain('mkdn');
