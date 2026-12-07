@@ -22,6 +22,9 @@ export function initStorage(
 ): Storage | undefined {
   let storage: Storage | undefined;
   try {
+    if (host.migrations.has('storage')) {
+      throw new Error('The migration owner "storage" is reserved for the storage package.');
+    }
     storage = openDatabase(filePath);
     const all = new Map(host.migrations);
     all.set('storage', storageMigrations);

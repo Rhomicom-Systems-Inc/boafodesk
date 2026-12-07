@@ -179,4 +179,14 @@ describe('initStorage', () => {
     expect(initStorage(host, ':memory:', (m) => messages.push(m))).toBeUndefined();
     expect(messages[0]).toMatch(/could not open its database/);
   });
+
+  it('refuses a module that registers the reserved storage owner', () => {
+    const messages: string[] = [];
+    const host = {
+      migrations: new Map([['storage', [create(1, 'x')]]]),
+      onShutdown: () => undefined,
+    };
+    expect(initStorage(host, ':memory:', (m) => messages.push(m))).toBeUndefined();
+    expect(messages[0]).toMatch(/reserved/);
+  });
 });
