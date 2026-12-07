@@ -38,6 +38,8 @@ export interface ManagerDeps {
   /** Called after a password or passphrase was saved for a profile. */
   onSecretSaved(profileId: string, kind: SecretKind): Promise<void>;
   newId(): string;
+  /** Called after a connection ended for any reason, including a remote-host crash. */
+  onClosed?(id: string): void;
   detachGraceMs?: number;
   scrollbackLimit?: number;
 }
@@ -58,6 +60,8 @@ interface ConnectionRecord {
   state: SshConnectionState;
   readonly scrollback: ScrollbackBuffer;
   readonly hops: readonly HopInfo[];
+  /** False for a connection without a shell (SFTP only). */
+  readonly shell: boolean;
   /** Prompts in arrival order; the first is the one shown. */
   readonly prompts: PendingPrompt[];
   forwards: ActiveForward[];
@@ -109,6 +113,7 @@ export class ConnectionManager {
       state: 'connecting',
       scrollback: new ScrollbackBuffer(this.deps.scrollbackLimit ?? DEFAULT_SCROLLBACK_LIMIT),
       hops,
+      shell: plan.shell,
       prompts: [],
       forwards: [],
       refused: false,
@@ -127,6 +132,7 @@ export class ConnectionManager {
           state: 'error',
           message: describe(error),
         });
+        this.deps.onClosed?.(id);
       }
     });
     return id;
@@ -134,6 +140,12 @@ export class ConnectionManager {
 
   has(id: string): boolean {
     return this.connections.has(id);
+  }
+
+  /** "user@host:port" of the target hop of a live connection, or null. */
+  label(id: string): string | null {
+    const hops = this.connections.get(id)?.hops;
+    return hops?.[hops.length - 1]?.label ?? null;
   }
 
   attach(id: string, windowId: number): AttachResult | null {
@@ -163,12 +175,12 @@ export class ConnectionManager {
   }
 
   write(id: string, data: string, windowId: number): void {
-    this.requireAttached(id, windowId);
+    if (!this.requireAttached(id, windowId).shell) return;
     this.deps.post({ type: 'write', id, data });
   }
 
   resize(id: string, cols: number, rows: number, windowId: number): void {
-    this.requireAttached(id, windowId);
+    if (!this.requireAttached(id, windowId).shell) return;
     this.deps.post({ type: 'resize', id, cols, rows });
   }
 
@@ -322,6 +334,9 @@ export class ConnectionManager {
         this.deps.send(transfer.windowId, 'sftp:progress', event.progress);
         return;
       }
+      case 'transfer':
+        // Handled by the RemoteHostAccess service, not by connections.
+        return;
       default:
         break;
     }
@@ -372,12 +387,14 @@ export class ConnectionManager {
         return;
       case 'closed':
         this.connections.delete(record.id);
-        if (record.refused) return;
-        this.toWindow(record, 'ssh:status', {
-          connectionId: record.id,
-          state: event.error !== undefined ? 'error' : 'closed',
-          ...(event.error !== undefined ? { message: event.error } : {}),
-        });
+        if (!record.refused) {
+          this.toWindow(record, 'ssh:status', {
+            connectionId: record.id,
+            state: event.error !== undefined ? 'error' : 'closed',
+            ...(event.error !== undefined ? { message: event.error } : {}),
+          });
+        }
+        this.deps.onClosed?.(record.id);
         return;
     }
   }
@@ -392,7 +409,9 @@ export class ConnectionManager {
         message: error,
       });
     }
+    const ended = [...this.connections.keys()];
     this.connections.clear();
+    for (const id of ended) this.deps.onClosed?.(id);
     for (const pending of this.calls.values()) pending.reject(new Error(error));
     this.calls.clear();
     for (const [transferId, transfer] of this.transfers) {

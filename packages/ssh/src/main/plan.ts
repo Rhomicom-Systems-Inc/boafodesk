@@ -169,7 +169,8 @@ export class PlanBuilder {
     };
   }
 
-  async build(target: SshTarget, cols: number, rows: number): Promise<BuiltPlan> {
+  /** `shell` false builds a plan for SFTP only: no shell, and the profile's forwards are left out. */
+  async build(target: SshTarget, cols: number, rows: number, shell = true): Promise<BuiltPlan> {
     let source: HopSource;
     let jumps: readonly JumpHost[];
     let proxyCommand: string | undefined;
@@ -204,7 +205,8 @@ export class PlanBuilder {
         keepaliveIntervalMs: keepAlive * 1000,
         cols,
         rows,
-        forwards: forwards.map((spec) => ({ forwardId: this.deps.newId(), spec })),
+        forwards: shell ? forwards.map((spec) => ({ forwardId: this.deps.newId(), spec })) : [],
+        shell,
       },
       hops: hops.map((h) => h.info),
       title,

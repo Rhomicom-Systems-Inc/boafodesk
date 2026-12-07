@@ -1,11 +1,18 @@
 import { randomUUID } from 'node:crypto';
-import type { CreateRemoteHostExtension } from '@kentedesk/contracts';
+import type {
+  CreateRemoteHostExtension,
+  RemoteFs,
+  RemoteHostExtension,
+} from '@kentedesk/contracts';
 import { Connection, type ConnectionHost } from './connection';
 import type { HostCall, HostEvent, HostReply, HostRequest } from './protocol';
 
 function describe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
+
+/** How long shutdown waits for the extension to stop its work. */
+export const EXTENSION_SHUTDOWN_MS = 2_000;
 
 /**
  * Everything the remote-host process does, without Electron: it receives
@@ -18,6 +25,7 @@ export class RemoteHostService {
   /** Which connection each waiting question belongs to, to cancel them when it closes. */
   private readonly waitingOwner = new Map<string, string>();
   private readonly transferOwner = new Map<string, string>();
+  private extension: RemoteHostExtension | null = null;
 
   constructor(
     private readonly emit: (event: HostEvent) => void,
@@ -70,16 +78,51 @@ export class RemoteHostService {
         if (owner) this.connections.get(owner)?.cancelTransfer(request.transferId);
         return;
       }
+      case 'transfer':
+        this.ensureExtension()?.handle(request.message);
+        return;
       case 'shutdown':
         void this.shutdown();
         return;
     }
   }
 
-  /** Closes every connection. */
-  shutdown(): Promise<void> {
+  /**
+   * Closes every connection, then gives the extension up to
+   * EXTENSION_SHUTDOWN_MS to finish.
+   */
+  async shutdown(): Promise<void> {
     for (const connection of [...this.connections.values()]) connection.disconnect();
-    return Promise.resolve();
+    const extension = this.extension;
+    if (!extension) return;
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, EXTENSION_SHUTDOWN_MS);
+    });
+    try {
+      await Promise.race([extension.shutdown(), timeout]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * Creates the extension on the first transfer message, so SSH keeps working
+   * even if the extension cannot start.
+   */
+  private ensureExtension(): RemoteHostExtension | null {
+    if (this.extension || !this.createExtension) return this.extension;
+    this.extension = this.createExtension({
+      emit: (event) => this.emit({ type: 'transfer', event }),
+      openSftp: (connectionId) => this.openSftp(connectionId),
+    });
+    return this.extension;
+  }
+
+  private openSftp(connectionId: string): Promise<RemoteFs> {
+    const connection = this.connections.get(connectionId);
+    if (!connection) return Promise.reject(new Error('Unknown SSH connection'));
+    return connection.openSftpFs();
   }
 
   get size(): number {
@@ -109,6 +152,12 @@ export class RemoteHostService {
 
   private onClosed(id: string): void {
     this.connections.delete(id);
+    try {
+      this.extension?.connectionClosed(id);
+    } catch (error) {
+      // The connection's own events must still reach main.
+      console.error('remote-host: extension failed on connectionClosed:', describe(error));
+    }
     for (const [requestId, owner] of this.waitingOwner) {
       if (owner !== id) continue;
       this.waitingOwner.delete(requestId);

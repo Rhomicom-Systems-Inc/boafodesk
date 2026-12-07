@@ -2,12 +2,13 @@ import { readFile } from 'node:fs/promises';
 import type { Duplex } from 'node:stream';
 import { StringDecoder } from 'node:string_decoder';
 import type { ActiveForward, ForwardSpec, TransferProgress } from '@kentedesk/contracts';
-import { Client, type ClientChannel } from 'ssh2';
+import { Client, type ClientChannel, type SFTPWrapper } from 'ssh2';
 import { HopAuthenticator } from './auth';
 import { ForwardManager } from './forwards';
 import { expandProxyCommand, startProxyCommand, type ProxyProcess } from './proxy-command';
 import type { ConnectPlan, HopPlan, HostEvent, HostReply, Question } from './protocol';
 import { ProgressReporter, SftpService, TransferCancelled } from './sftp';
+import { SftpFs } from './sftp-fs';
 
 /** Time allowed to reach a server and agree on keys, not counting time spent waiting for the user. */
 const HANDSHAKE_TIMEOUT_MS = 30_000;
@@ -54,6 +55,9 @@ export class Connection {
   private shell: ClientChannel | null = null;
   private forwards: ForwardManager | null = null;
   private sftp: SftpService | null = null;
+  /** The target hop once authenticated, for extra SFTP channels. */
+  private target: Client | null = null;
+  private readonly channels = new Set<SftpFs>();
   private readonly transfers = new Map<string, AbortController>();
   private ended = false;
   private cancelled = false;
@@ -90,13 +94,17 @@ export class Connection {
       }
       const target = this.clients[this.clients.length - 1];
       if (!target || this.ended) return;
-      this.shell = await openShell(target, this.plan.cols, this.plan.rows);
-      this.attachShell(this.shell);
+      if (this.plan.shell) {
+        this.shell = await openShell(target, this.plan.cols, this.plan.rows);
+        this.attachShell(this.shell);
+      }
+      this.target = target;
       this.forwards = new ForwardManager(target, (forwards) =>
         this.host.emit({ type: 'forwards', id: this.id, forwards }),
       );
       this.sftp = new SftpService(target);
       this.status('ready');
+      if (!this.plan.shell) return;
       for (const { forwardId, spec } of this.plan.forwards) {
         await this.forwards.start(forwardId, spec);
       }
@@ -123,6 +131,23 @@ export class Connection {
 
   stopForward(forwardId: string): Promise<void> {
     return this.requireForwards().stop(forwardId);
+  }
+
+  /** Opens a new SFTP channel of its own, for the transfer engine. */
+  async openSftpFs(): Promise<SftpFs> {
+    const client = this.target;
+    if (!client || this.ended) throw new Error('The connection is not ready');
+    const sftp = await new Promise<SFTPWrapper>((resolve, reject) =>
+      client.sftp((error, channel) => (error ? reject(error) : resolve(channel))),
+    );
+    const fs = new SftpFs(sftp, client);
+    if (this.ended) {
+      await fs.close();
+      throw new Error('The connection closed');
+    }
+    this.channels.add(fs);
+    sftp.once('close', () => this.channels.delete(fs));
+    return fs;
   }
 
   requireSftp(): SftpService {
@@ -327,6 +352,8 @@ export class Connection {
     for (const controller of this.transfers.values()) controller.abort();
     this.forwards?.closeAll();
     this.sftp?.close();
+    for (const channel of this.channels) void channel.close();
+    this.channels.clear();
     this.shell?.close();
     for (const client of [...this.clients].reverse()) client.end();
     this.proxy?.kill();
