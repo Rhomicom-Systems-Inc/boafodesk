@@ -154,6 +154,11 @@
   color: var(--kd-sftp-muted);
 }
 
+/* The muted color is too faint on the selection background. */
+.kd-sftp-item[aria-selected='true'] .kd-sftp-size {
+  color: inherit;
+}
+
 .kd-sftp-transfer {
   display: flex;
   flex-direction: column;

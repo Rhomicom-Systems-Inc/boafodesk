@@ -130,10 +130,8 @@ export class QueuePanel {
     const direction = this.t(job.direction === 'upload' ? 'upload' : 'download');
     const state = this.t(`job.${job.state}`);
     const total = job.bytesTotal;
-    const progress = el('progress', {
-      max: String(total ?? 1),
-      'aria-label': this.t('progressOf', { file }),
-    });
+    // The text after the bar says the same, so the bar is hidden from screen readers.
+    const progress = el('progress', { max: String(total ?? 1), 'aria-hidden': 'true' });
     if (total !== null) progress.value = Math.min(job.bytesDone, total);
     else progress.removeAttribute('value');
     const done =
@@ -149,8 +147,8 @@ export class QueuePanel {
         class: `kd-sftp-item kd-transfer-job kd-transfer-job-${job.state}`,
         'aria-selected': String(this.selected.has(job.jobId)),
         tabindex: index === this.focusIndex ? '0' : '-1',
-        'aria-label': this.t('jobLabel', { file, direction, server: job.server, state, done }),
       },
+      // The row's text is its accessible name, so what is read matches what is shown.
       el('span', { class: 'kd-sftp-name kd-transfer-job-file', title: job.remotePath }, file),
       el('span', { class: 'kd-transfer-job-direction' }, direction),
       el('span', { class: 'kd-transfer-job-server' }, job.server),
