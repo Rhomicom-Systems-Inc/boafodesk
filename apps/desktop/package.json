@@ -25,9 +25,12 @@
     "@kentedesk/editor-md": "workspace:*",
     "@kentedesk/files": "workspace:*",
     "@kentedesk/search": "workspace:*",
+    "@kentedesk/ssh": "workspace:*",
     "@kentedesk/storage": "workspace:*",
     "@kentedesk/terminal": "workspace:*",
+    "@kentedesk/transfer": "workspace:*",
     "@kentedesk/ui": "workspace:*",
+    "@kentedesk/vault": "workspace:*",
     "@kentedesk/workspace": "workspace:*",
     "better-sqlite3": "catalog:",
     "chardet": "catalog:",
@@ -36,6 +39,7 @@
     "iconv-lite": "catalog:",
     "ignore": "catalog:",
     "node-pty": "catalog:",
+    "ssh2": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

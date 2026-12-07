@@ -114,9 +114,32 @@ export interface SettingsStore {
   onChange(key: string, listener: (value: unknown) => void): () => void;
 }
 
+/**
+ * Stores passwords, passphrases and tokens. Provided by packages/vault.
+ * Values are encrypted at rest with the OS key store (safeStorage) or with the
+ * master-password vault. Nothing here is ever sent to a renderer.
+ */
+export interface SecretStore {
+  /** False when secrets cannot be read or saved now: the vault is locked, or no backend exists. */
+  available(): boolean;
+  get(key: string): Promise<string | null>;
+  set(key: string, value: string): Promise<void>;
+  delete(key: string): Promise<void>;
+  /** Deletes every secret whose key starts with `prefix`, e.g. "ssh:<profileId>:". */
+  deletePrefix(prefix: string): Promise<void>;
+  /**
+   * Encrypts data that is not a secret by itself but may contain one, such as
+   * terminal scrollback. Throws when available() is false.
+   */
+  seal(data: string): Uint8Array;
+  /** Reverses seal(). Throws if the data was not sealed on this machine or by this vault. */
+  unseal(data: Uint8Array): string;
+}
+
 export interface MainServices {
   paths: PathAccess;
   settings: SettingsStore;
+  secrets: SecretStore;
 }
 
 export interface MainModule {

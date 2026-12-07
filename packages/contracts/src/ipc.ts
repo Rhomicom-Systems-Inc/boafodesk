@@ -1,5 +1,21 @@
 import { z } from 'zod';
 import { eolSchema } from './document';
+import {
+  activeForwardSchema,
+  connectionIdSchema,
+  forwardSpecSchema,
+  hostKeyMismatchSchema,
+  profileIdSchema,
+  remoteEntrySchema,
+  shellInfoSchema,
+  sshConnectionStateSchema,
+  sshProfileSchema,
+  sshPromptAnswerSchema,
+  sshPromptSchema,
+  sshTargetSchema,
+  transferProgressSchema,
+  vaultStatusSchema,
+} from './remote';
 
 /**
  * Every IPC channel between a renderer and main is declared here, with a zod
@@ -148,13 +164,30 @@ export const invokeChannels = {
     request: z.object({ bufferId: z.string().min(1).max(128) }),
     response: z.void(),
   },
+  /**
+   * Starts a local shell. With restoreId, main looks up what it saved for that
+   * terminal on the last quit (folder and scrollback), starts the shell in that
+   * folder, returns the old scrollback once and deletes the saved copy.
+   */
   'pty:spawn': {
     request: z.object({
       cols: z.number().int().min(1).max(1000),
       rows: z.number().int().min(1).max(1000),
       cwd: z.string().max(4096).optional(),
+      /** An id from pty:shells. Absent or unknown means the default shell. */
+      shellId: z.string().min(1).max(256).optional(),
+      /** Stable id of the terminal tab, kept across restarts. Main saves folder and scrollback under it on quit. */
+      restoreId: z.string().min(1).max(128).optional(),
     }),
-    response: z.object({ sessionId }),
+    response: z.object({
+      sessionId,
+      restored: z.object({ scrollback: z.string(), cwd: z.string() }).nullable(),
+    }),
+  },
+  /** Shells found on this machine: the default, zsh, bash, PowerShell, WSL distributions. */
+  'pty:shells': {
+    request: z.void(),
+    response: z.array(shellInfoSchema),
   },
   /** Attach a renderer to a live pty session, e.g. after a tab moved windows. */
   'pty:attach': {
@@ -425,6 +458,196 @@ export const invokeChannels = {
     request: z.void(),
     response: z.object({ crashed: z.boolean() }),
   },
+
+  // ---- SSH (packages/ssh, M2). Secrets never come back to a renderer. ----
+
+  'ssh:profiles:list': {
+    request: z.void(),
+    response: z.array(sshProfileSchema),
+  },
+  /**
+   * Creates or updates a profile. For password and passphrase: a string saves
+   * it to the SecretStore, null deletes the saved one, absent keeps it.
+   */
+  'ssh:profiles:save': {
+    request: z.object({
+      profile: sshProfileSchema,
+      password: z.string().max(4096).nullable().optional(),
+      passphrase: z.string().max(4096).nullable().optional(),
+    }),
+    response: sshProfileSchema,
+  },
+  /** Deletes a profile and its saved secrets. */
+  'ssh:profiles:delete': {
+    request: z.object({ id: profileIdSchema }),
+    response: z.void(),
+  },
+  /** Imports Host entries from ~/.ssh/config (with Include). Main reads the file itself. */
+  'ssh:config:import': {
+    request: z.void(),
+    response: z.object({
+      imported: z.number().int().nonnegative(),
+      skipped: z.array(z.object({ host: z.string(), reason: z.string() })),
+    }),
+  },
+  /**
+   * Starts a connection and a shell on it. Returns at once; progress comes as
+   * ssh:status, questions as ssh:prompt, output as ssh:data.
+   */
+  'ssh:connect': {
+    request: z.object({
+      target: sshTargetSchema,
+      cols: z.number().int().min(1).max(1000),
+      rows: z.number().int().min(1).max(1000),
+    }),
+    response: z.object({ connectionId: connectionIdSchema, title: z.string() }),
+  },
+  'ssh:answer': {
+    request: z.object({
+      connectionId: connectionIdSchema,
+      promptId: z.string().min(1).max(128),
+      answer: sshPromptAnswerSchema,
+    }),
+    response: z.void(),
+  },
+  /** Attaches a renderer to a live connection. Null if it no longer exists. */
+  'ssh:attach': {
+    request: z.object({ connectionId: connectionIdSchema }),
+    response: z
+      .object({
+        scrollback: z.string(),
+        state: sshConnectionStateSchema,
+        /** A prompt still waiting for an answer, so a moved tab can show it. */
+        pendingPrompt: z.object({ promptId: z.string(), prompt: sshPromptSchema }).nullable(),
+      })
+      .nullable(),
+  },
+  'ssh:write': {
+    request: z.object({ connectionId: connectionIdSchema, data: z.string().max(1024 * 1024) }),
+    response: z.void(),
+  },
+  'ssh:resize': {
+    request: z.object({
+      connectionId: connectionIdSchema,
+      cols: z.number().int().min(1).max(1000),
+      rows: z.number().int().min(1).max(1000),
+    }),
+    response: z.void(),
+  },
+  'ssh:disconnect': {
+    request: z.object({ connectionId: connectionIdSchema }),
+    response: z.void(),
+  },
+  'ssh:forward:start': {
+    request: z.object({ connectionId: connectionIdSchema, spec: forwardSpecSchema }),
+    response: activeForwardSchema,
+  },
+  'ssh:forward:stop': {
+    request: z.object({ connectionId: connectionIdSchema, forwardId: z.string().min(1).max(128) }),
+    response: z.void(),
+  },
+  'ssh:forward:list': {
+    request: z.object({ connectionId: connectionIdSchema }),
+    response: z.array(activeForwardSchema),
+  },
+  /** Removes a host's entries from Kentedesk's own known_hosts file. ~/.ssh/known_hosts is never written. */
+  'ssh:knownHosts:forget': {
+    request: z.object({
+      host: z.string().min(1).max(255),
+      port: z.number().int().min(1).max(65535),
+    }),
+    response: z.object({ removed: z.number().int().nonnegative() }),
+  },
+
+  // ---- SFTP on an SSH connection (served by packages/ssh, used by packages/transfer) ----
+
+  /** Resolves a remote path. "." is the login folder. */
+  'sftp:realpath': {
+    request: z.object({ connectionId: connectionIdSchema, path: z.string().min(1).max(4096) }),
+    response: z.object({ path: z.string() }),
+  },
+  'sftp:list': {
+    request: z.object({ connectionId: connectionIdSchema, path: z.string().min(1).max(4096) }),
+    response: z.object({ path: z.string(), entries: z.array(remoteEntrySchema) }),
+  },
+  /**
+   * Uploads local files or folders into remoteDir. Every local path must pass
+   * PathAccess (chosen in a dialog or dropped). Progress comes as sftp:progress.
+   */
+  'sftp:upload': {
+    request: z.object({
+      connectionId: connectionIdSchema,
+      localPaths: z.array(absPath).min(1).max(1000),
+      remoteDir: z.string().min(1).max(4096),
+    }),
+    response: z.object({ transferId: z.string() }),
+  },
+  /** Asks for a local folder, then downloads the remote files or folders into it. Null if cancelled. */
+  'sftp:download': {
+    request: z.object({
+      connectionId: connectionIdSchema,
+      remotePaths: z.array(z.string().min(1).max(4096)).min(1).max(1000),
+    }),
+    response: z.object({ transferId: z.string().nullable() }),
+  },
+  'sftp:cancel': {
+    request: z.object({ transferId: z.string().min(1).max(128) }),
+    response: z.void(),
+  },
+  'sftp:mkdir': {
+    request: z.object({ connectionId: connectionIdSchema, path: z.string().min(1).max(4096) }),
+    response: z.void(),
+  },
+  'sftp:rename': {
+    request: z.object({
+      connectionId: connectionIdSchema,
+      from: z.string().min(1).max(4096),
+      to: z.string().min(1).max(4096),
+    }),
+    response: z.void(),
+  },
+  /** Deletes a file, or a folder with everything in it. */
+  'sftp:delete': {
+    request: z.object({ connectionId: connectionIdSchema, path: z.string().min(1).max(4096) }),
+    response: z.void(),
+  },
+
+  // ---- Vault (packages/vault). Main never sends a secret to a renderer. ----
+
+  'vault:status': {
+    request: z.void(),
+    response: vaultStatusSchema,
+  },
+  /** Creates the master-password vault and moves saved secrets into it. */
+  'vault:create': {
+    request: z.object({ password: z.string().min(8).max(1024) }),
+    response: vaultStatusSchema,
+  },
+  'vault:unlock': {
+    request: z.object({ password: z.string().min(1).max(1024) }),
+    response: z.object({ ok: z.boolean(), status: vaultStatusSchema }),
+  },
+  'vault:lock': {
+    request: z.void(),
+    response: vaultStatusSchema,
+  },
+  'vault:changePassword': {
+    request: z.object({
+      oldPassword: z.string().min(1).max(1024),
+      newPassword: z.string().min(8).max(1024),
+    }),
+    response: z.object({ ok: z.boolean() }),
+  },
+  /** Asks for a file and writes every secret to it, encrypted with `passphrase`. Null path if cancelled. */
+  'vault:export': {
+    request: z.object({ passphrase: z.string().min(8).max(1024) }),
+    response: z.object({ path: absPath.nullable() }),
+  },
+  /** Asks for an export file and merges its secrets in. ok is false for a wrong passphrase. */
+  'vault:import': {
+    request: z.object({ passphrase: z.string().min(1).max(1024) }),
+    response: z.object({ ok: z.boolean(), imported: z.number().int().nonnegative() }),
+  },
 } as const;
 
 /** One-way events sent from main to a renderer. */
@@ -470,6 +693,30 @@ export const eventChannels = {
   'window:confirmClose': z.object({}),
   /** Distraction-free mode changed outside the renderer, e.g. the user left full screen. */
   'window:distractionFree': z.object({ enabled: z.boolean() }),
+
+  // ---- M2 ----
+
+  'ssh:data': z.object({ connectionId: connectionIdSchema, data: z.string() }),
+  'ssh:status': z.object({
+    connectionId: connectionIdSchema,
+    state: sshConnectionStateSchema,
+    /** The hop being set up, "user@host:port". */
+    hop: z.string().optional(),
+    message: z.string().optional(),
+    hostKeyMismatch: hostKeyMismatchSchema.optional(),
+  }),
+  'ssh:prompt': z.object({
+    connectionId: connectionIdSchema,
+    promptId: z.string().min(1).max(128),
+    prompt: sshPromptSchema,
+  }),
+  'ssh:forwards': z.object({
+    connectionId: connectionIdSchema,
+    forwards: z.array(activeForwardSchema),
+  }),
+  'ssh:profilesChanged': z.object({}),
+  'sftp:progress': transferProgressSchema,
+  'vault:changed': vaultStatusSchema,
 } as const;
 
 /** Channels only the preload may call. KentedeskApi.invoke refuses them. */

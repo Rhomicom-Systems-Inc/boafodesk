@@ -416,14 +416,14 @@ export class WorkbenchController {
   }
 
   /** Opens a new tab of `kindId` and returns its id. Throws for an unknown kind or bad init. */
-  openTab(kindId: string, init?: unknown, title?: string): string {
+  openTab(kindId: string, init?: unknown, title?: string, split?: 'right' | 'below'): string {
     const kind = this.config.kinds.get(kindId);
     if (!kind) throw new Error(this.t('unknownKind', { kind: kindId }));
     if (!this.api) throw new Error(this.t('notReady'));
     const state = kind.create(init as Partial<unknown> | undefined);
     const id = crypto.randomUUID();
     const tab = this.createRecord(id, kind.id, title ?? this.kindTitle(kind), state, null);
-    this.addPanel(tab);
+    this.addPanel(tab, split);
     return id;
   }
 
@@ -694,12 +694,14 @@ export class WorkbenchController {
     return tab;
   }
 
-  private addPanel(tab: OpenTab): IDockviewPanel | undefined {
+  private addPanel(tab: OpenTab, split?: 'right' | 'below'): IDockviewPanel | undefined {
+    const reference = split ? this.api?.activePanel : undefined;
     return this.api?.addPanel<PanelParams>({
       id: tab.id,
       component: 'tab',
       title: tab.title,
       params: { tabId: tab.id },
+      ...(reference ? { position: { referencePanel: reference, direction: split } } : {}),
     });
   }
 
@@ -953,7 +955,8 @@ export class WorkbenchController {
 
   private createServices(): WorkbenchServices {
     return {
-      openTab: (kindId, init, options) => this.openTab(kindId, init, options?.title),
+      openTab: (kindId, init, options) =>
+        this.openTab(kindId, init, options?.title, options?.split),
       openFile: (path, options) => this.openFile(path, options),
       activeTab: () => this.activeTab(),
       onActiveTabChange: (listener) => {

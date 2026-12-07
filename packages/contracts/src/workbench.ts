@@ -7,8 +7,15 @@ import type { TabInstance } from './tab-kind';
  * workbench directly: they receive this object.
  */
 export interface WorkbenchServices {
-  /** Opens a new tab of `kindId`. `init` goes to the kind's create(). Returns the tab id. */
-  openTab(kindId: string, init?: unknown, options?: { title?: string }): string;
+  /**
+   * Opens a new tab of `kindId`. `init` goes to the kind's create(). Returns the
+   * tab id. `split` opens it in a new group to the right of or below the active tab.
+   */
+  openTab(
+    kindId: string,
+    init?: unknown,
+    options?: { title?: string; split?: 'right' | 'below' },
+  ): string;
   /**
    * Opens a file in the right tab kind (see FileHandler), or focuses the tab
    * that already shows it. Rejects if no handler accepts the file.

@@ -93,8 +93,10 @@ function registerTerminal(registry: MainRegistry): void {
       sessions.remove(id);
       throw error;
     }
-    return { sessionId: id };
+    return { sessionId: id, restored: null };
   });
+
+  registry.handle('pty:shells', () => [{ id: 'default', name: 'Default shell' }]);
 
   registry.handle('pty:attach', (request, sender) => {
     const scrollback = sessions.attach(request.sessionId, sender.windowId);
