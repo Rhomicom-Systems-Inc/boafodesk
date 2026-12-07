@@ -107,7 +107,11 @@ export class PlanBuilder {
     username: string | undefined,
     resolved: ResolvedHost | null,
   ): HopSource {
-    const files = resolved?.identityFiles.map((f) => expandHome(f, this.deps.homedir)) ?? [];
+    // The config lists the default key names when it sets none. As ssh does,
+    // skip files that are not there instead of reporting each one.
+    const files = (resolved?.identityFiles ?? [])
+      .map((f) => expandHome(f, this.deps.homedir))
+      .filter((path) => this.deps.exists(path));
     return {
       host: resolved?.hostName ?? alias,
       port: port ?? resolved?.port ?? 22,
