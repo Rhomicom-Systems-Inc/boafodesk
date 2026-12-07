@@ -194,5 +194,8 @@ describe('Milkdown round-trip corpus', { timeout: CORPUS_TIMEOUT_MS }, () => {
     }
     const damaged = report.edit.filter((r) => r.status === 'meaning differs');
     expect(damaged.map((r) => `${r.file}: ${r.detail ?? ''}`)).toEqual([]);
+    // Reference links and blank-line runs next to the edit stay as written.
+    const moved = report.edit.filter((r) => r.status === 'outside normalized');
+    expect(moved.map((r) => `${r.file}: ${r.detail ?? ''}`)).toEqual([]);
   });
 });
