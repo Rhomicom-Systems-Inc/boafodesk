@@ -2,7 +2,14 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirro
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { syntaxHighlighting } from '@codemirror/language';
 import { languages } from '@codemirror/language-data';
-import { Compartment, EditorState, type Extension, RangeSetBuilder } from '@codemirror/state';
+import {
+  Compartment,
+  EditorState,
+  type Extension,
+  RangeSetBuilder,
+  StateEffect,
+  StateField,
+} from '@codemirror/state';
 import {
   Decoration,
   type DecorationSet,
@@ -12,7 +19,7 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import { classHighlighter } from '@lezer/highlight';
-import type { LiveFeatures } from '../live/features';
+import type { ImageLink, LiveFeatures } from '../live/features';
 
 export interface SourceEditorOptions {
   /** Called right after each change the user makes. Not called for setText. */
@@ -35,6 +42,8 @@ export interface SourceEditor {
   /** Moves the cursor to a 1-based line and column and scrolls it into view. */
   reveal(line: number, column?: number): void;
   setFocusMode(on: boolean): void;
+  /** Inserts links to saved images at the selection. */
+  insertImages(images: readonly ImageLink[]): void;
   focus(): void;
   /** The element that scrolls. */
   readonly scroller: HTMLElement;
@@ -77,41 +86,86 @@ function imageFiles(list: FileList | null | undefined): File[] {
   return Array.from(list ?? []).filter((file) => file.type.startsWith('image/'));
 }
 
-function imageMarkdown(images: ReadonlyArray<{ src: string; alt: string }>): string {
+function imageMarkdown(images: readonly ImageLink[]): string {
   return images.map((image) => `![${image.alt}](${image.src})`).join('\n');
 }
 
-function imageHandlers(features: SourceEditorOptions['features']): Extension {
-  const insertAt =
-    (view: EditorView, pos: number | null) =>
-    (images: ReadonlyArray<{ src: string; alt: string }>) => {
-      if (images.length === 0) return;
-      const text = imageMarkdown(images);
-      const from = pos ?? view.state.selection.main.from;
-      const to = pos ?? view.state.selection.main.to;
-      view.dispatch({
-        changes: { from, to, insert: text },
-        selection: { anchor: from + text.length },
-        scrollIntoView: true,
-      });
-    };
-  return EditorView.domEventHandlers({
-    paste: (event, view) => {
-      const files = imageFiles(event.clipboardData?.files);
-      if (files.length === 0 || !features?.handleImageFiles) return false;
-      const handled = features.handleImageFiles(files, 'paste', insertAt(view, null));
-      if (handled) event.preventDefault();
-      return handled;
-    },
-    drop: (event, view) => {
-      const files = imageFiles(event.dataTransfer?.files);
-      if (files.length === 0 || !features?.handleImageFiles) return false;
-      const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
-      const handled = features.handleImageFiles(files, 'drop', insertAt(view, pos));
-      if (handled) event.preventDefault();
-      return handled;
-    },
+/** Inserts image links at `pos`, or over the selection when `pos` is null. */
+function insertImageLinks(
+  view: EditorView,
+  pos: number | null,
+  images: readonly ImageLink[],
+): void {
+  if (images.length === 0) return;
+  const text = imageMarkdown(images);
+  const from = pos ?? view.state.selection.main.from;
+  const to = pos ?? view.state.selection.main.to;
+  view.dispatch({
+    changes: { from, to, insert: text },
+    selection: { anchor: from + text.length },
+    scrollIntoView: true,
   });
+}
+
+const addDrop = StateEffect.define<{ id: number; pos: number }>();
+const removeDrop = StateEffect.define<number>();
+
+/** Drop positions waiting for their images to be saved, by drop id, moved along with each edit. */
+const drops = StateField.define<ReadonlyMap<number, number>>({
+  create: () => new Map(),
+  update: (value, tr) => {
+    const effects = tr.effects.filter((e) => e.is(addDrop) || e.is(removeDrop));
+    if (!tr.docChanged && effects.length === 0) return value;
+    const next = new Map<number, number>();
+    for (const [id, pos] of value) next.set(id, tr.changes.mapPos(pos));
+    for (const effect of effects) {
+      if (effect.is(addDrop)) next.set(effect.value.id, effect.value.pos);
+      else if (effect.is(removeDrop)) next.delete(effect.value);
+    }
+    return next;
+  },
+});
+
+let nextDrop = 0;
+
+function imageHandlers(
+  features: SourceEditorOptions['features'],
+  isDestroyed: () => boolean,
+): Extension {
+  return [
+    drops,
+    EditorView.domEventHandlers({
+      paste: (event, view) => {
+        const files = imageFiles(event.clipboardData?.files);
+        if (files.length === 0 || !features?.handleImageFiles) return false;
+        const handled = features.handleImageFiles(files, 'paste', (images) => {
+          if (isDestroyed()) return false;
+          insertImageLinks(view, null, images);
+          return true;
+        });
+        if (handled) event.preventDefault();
+        return handled;
+      },
+      drop: (event, view) => {
+        const files = imageFiles(event.dataTransfer?.files);
+        if (files.length === 0 || !features?.handleImageFiles) return false;
+        const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
+        const id = ++nextDrop;
+        const handled = features.handleImageFiles(files, 'drop', (images) => {
+          if (isDestroyed()) return false;
+          const mapped = view.state.field(drops).get(id) ?? null;
+          view.dispatch({ effects: removeDrop.of(id) });
+          insertImageLinks(view, mapped, images);
+          return true;
+        });
+        if (handled) {
+          event.preventDefault();
+          if (pos !== null) view.dispatch({ effects: addDrop.of({ id, pos }) });
+        }
+        return handled;
+      },
+    }),
+  ];
 }
 
 /** The Markdown source editor: plain text with Markdown coloring. */
@@ -121,6 +175,7 @@ export function createSourceEditor(
   options: SourceEditorOptions = {},
 ): SourceEditor {
   let silent = false;
+  let destroyed = false;
   const focus = new Compartment();
   const view = new EditorView({
     parent: host,
@@ -138,7 +193,7 @@ export function createSourceEditor(
           spellcheck: 'true',
         }),
         focus.of(options.focusMode ? focusLines : []),
-        imageHandlers(options.features),
+        imageHandlers(options.features, () => destroyed),
         EditorView.updateListener.of((update) => {
           if (update.docChanged && !silent) options.onChange?.();
           if (update.docChanged || update.selectionSet) options.onSelectionChange?.();
@@ -176,9 +231,13 @@ export function createSourceEditor(
       });
     },
     setFocusMode: (on) => view.dispatch({ effects: focus.reconfigure(on ? focusLines : []) }),
+    insertImages: (images) => insertImageLinks(view, null, images),
     focus: () => view.focus(),
     scroller: view.scrollDOM,
     view,
-    destroy: () => view.destroy(),
+    destroy: () => {
+      destroyed = true;
+      view.destroy();
+    },
   };
 }

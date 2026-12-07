@@ -118,6 +118,12 @@ export function markdownCommands(getApi: () => KentedeskApi): Command[] {
     tableCommand('markdown.deleteRow', 'deleteRow', proseCommand(deleteRow)),
     tableCommand('markdown.deleteColumn', 'deleteColumn', proseCommand(deleteColumn)),
     {
+      id: 'markdown.allowRemoteImages',
+      titleKey: 'editor-md:allowRemoteImagesCommand',
+      enabled: (context) => activeController(context)?.hasBlockedRemoteImages() ?? false,
+      run: (context) => activeController(context)?.allowRemoteImages(),
+    },
+    {
       id: 'markdown.chooseTheme',
       titleKey: 'editor-md:chooseTheme',
       run: async (context) => {

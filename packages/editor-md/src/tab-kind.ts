@@ -1,12 +1,13 @@
-import type {
-  DocumentState,
-  DocumentSymbol,
-  KentedeskApi,
-  TabContext,
-  TabInstance,
-  TabKind,
-  TextLocation,
-  WorkbenchServices,
+import {
+  type DocumentState,
+  type DocumentSymbol,
+  type KentedeskApi,
+  LARGE_FILE_BYTES,
+  type TabContext,
+  type TabInstance,
+  type TabKind,
+  type TextLocation,
+  type WorkbenchServices,
 } from '@kentedesk/contracts';
 import { type ExternalChange, type SaveResult, TextDocument } from '@kentedesk/files/renderer';
 import { createMarkdownEditor, type MarkdownEditor } from './editor';
@@ -18,7 +19,8 @@ import {
   relativePath,
   remoteImagesAllowed,
 } from './image-path';
-import type { LiveFeatures } from './live/features';
+import type { ImageLink, LiveFeatures } from './live/features';
+import { insertImages } from './live/paste';
 import { liveCursorLine, revealLiveLine } from './live/position';
 import { remoteImagesSetting } from './settings';
 import { createSourceEditor, type SourceEditor } from './source/source-editor';
@@ -51,6 +53,14 @@ export function getLiveEditor(bufferId: string): MarkdownEditor | undefined {
   return liveEditors.get(bufferId);
 }
 
+/** True if `text` is too large for the live editor, which only handles files up to LARGE_FILE_BYTES. */
+export function tooLargeForLive(text: string): boolean {
+  if (text.length > LARGE_FILE_BYTES) return true;
+  // A UTF-16 code unit takes at most 3 bytes in UTF-8, so shorter text needs no count.
+  if (text.length * 3 <= LARGE_FILE_BYTES) return false;
+  return new TextEncoder().encode(text).length > LARGE_FILE_BYTES;
+}
+
 /** Resolves once the live editor of `bufferId` that was last unmounted is fully destroyed. */
 export function editorClosed(bufferId: string): Promise<void> {
   return closing.get(bufferId) ?? Promise.resolve();
@@ -59,6 +69,12 @@ export function editorClosed(bufferId: string): Promise<void> {
 /** What the commands reach in a Markdown tab. */
 export interface MarkdownController {
   readonly mode: EditorMode;
+  /**
+   * False until the document is loaded and shown, and for good after a
+   * failed load. Until then getText() is not the document's text, so
+   * export and similar commands must not run.
+   */
+  readonly loaded: boolean;
   toggleSourceMode(): Promise<void>;
   toggleFocusMode(): void;
   toggleTypewriterMode(): void;
@@ -66,6 +82,10 @@ export interface MarkdownController {
   liveEditor(): MarkdownEditor | null;
   /** The source editor, or null in live mode or while loading. */
   sourceEditor(): SourceEditor | null;
+  /** True if the live view shows a remote image that is not allowed to load. */
+  hasBlockedRemoteImages(): boolean;
+  /** Lets remote images load for this document. */
+  allowRemoteImages(): void;
 }
 
 const controllers = new WeakMap<object, MarkdownController>();
@@ -141,6 +161,9 @@ function renderMarkdownTab(
   host.append(root);
 
   let disposed = false;
+  let loaded = false;
+  /** Counts mounts, so a late image insert can tell that the editor it came from is gone. */
+  let surfaceGeneration = 0;
   let live: MarkdownEditor | null = null;
   let source: SourceEditor | null = null;
   let lastText = '';
@@ -329,15 +352,26 @@ function renderMarkdownTab(
         services.showStatus(t('saveBeforeImages'));
         return true;
       }
-      saveImages(files, how, documentPath).then(
-        (images) => {
-          if (!disposed) insert(images);
-        },
-        (error: unknown) =>
+      const generation = surfaceGeneration;
+      saveImages(files, how, documentPath)
+        .then(async (images) => {
+          if (disposed || images.length === 0) return;
+          // The editor that took the paste or drop inserts at its mapped position if it is still shown.
+          if (generation === surfaceGeneration && insert(images)) return;
+          if (switching) await switching;
+          if (!disposed) insertAtSelection(images);
+        })
+        .catch((error: unknown) =>
           services.showStatus(t('imageSaveFailed', { message: messageOf(error) })),
-      );
+        );
       return true;
     },
+  };
+
+  /** Inserts images at the selection of whichever editor is shown now. */
+  const insertAtSelection = (images: readonly ImageLink[]) => {
+    if (live) insertImages(live.view, null, images);
+    else if (source) source.insertImages(images);
   };
 
   // ---- Surfaces ----
@@ -381,6 +415,7 @@ function renderMarkdownTab(
 
   const mount = async (mode: EditorMode, text: string): Promise<void> => {
     lastText = text;
+    surfaceGeneration++;
     root.classList.toggle('kd-md-source-mode', mode === 'source');
     if (mode === 'source') {
       scroller.style.overflow = 'hidden';
@@ -426,6 +461,9 @@ function renderMarkdownTab(
         .destroy()
         .catch((error: unknown) => console.error('Markdown editor failed to close:', error));
       closing.set(bufferId, done);
+      void done.finally(() => {
+        if (closing.get(bufferId) === done) closing.delete(bufferId);
+      });
       await done;
     }
     scroller.replaceChildren();
@@ -443,7 +481,15 @@ function renderMarkdownTab(
     .load()
     .then(async ({ text }) => {
       if (disposed) return;
+      if (tabState.mode === 'live' && tooLargeForLive(text)) {
+        // Large files open in source mode: the live editor is too slow at this size.
+        tabState.mode = 'source';
+        context.stateChanged();
+        services.showStatus(t('largeFileSourceMode'));
+      }
       await mount(tabState.mode, text);
+      if (disposed) return;
+      loaded = true;
       scheduleSymbols();
     })
     .catch((error: unknown) => {
@@ -477,6 +523,8 @@ function renderMarkdownTab(
 
   function showExternalChange(change: ExternalChange): void {
     if (disposed) return;
+    // Show the empty alert first, then fill it, so screen readers announce the new content.
+    bar.hidden = false;
     const text = ownerDocument.createElement('span');
     text.className = 'kd-md-bar-text';
     if (change.change === 'deleted') {
@@ -497,8 +545,14 @@ function renderMarkdownTab(
         barButton(t('keepMine'), () => keepMine(change.mtimeMs)),
       );
     }
-    bar.hidden = false;
   }
+
+  /** Saving before the document loaded, or after it failed to, would write an empty file. */
+  const canSave = (): boolean => {
+    if (loaded) return true;
+    services.showStatus(t('notLoaded'));
+    return false;
+  };
 
   const finishSave = async (result: SaveResult, text: string): Promise<boolean> => {
     let outcome = result;
@@ -532,8 +586,14 @@ function renderMarkdownTab(
       await ready;
       if (disposed) return;
       const text = getText();
-      pendingCursor = currentCursor();
       const next: EditorMode = tabState.mode === 'live' ? 'source' : 'live';
+      if (next === 'live' && tooLargeForLive(text)) {
+        services.showStatus(t('largeFileSourceMode'));
+        return;
+      }
+      pendingCursor = currentCursor();
+      // Keep the text readable (save, export) while neither editor is mounted.
+      lastText = text;
       await unmount();
       if (disposed) return;
       tabState.mode = next;
@@ -576,8 +636,14 @@ function renderMarkdownTab(
       centerCursor();
       context.stateChanged();
     },
+    get loaded() {
+      return loaded;
+    },
     liveEditor: () => live,
     sourceEditor: () => source,
+    hasBlockedRemoteImages: () =>
+      live !== null && scroller.querySelector('.kd-image-allow') !== null,
+    allowRemoteImages,
   };
 
   const instance: TabInstance<MarkdownTabState> = {
@@ -622,10 +688,12 @@ function renderMarkdownTab(
     },
     isDirty: () => doc.isDirty(),
     save: async () => {
+      if (!canSave()) return false;
       const text = getText();
       return finishSave(await doc.save(text), text);
     },
     saveAs: async () => {
+      if (!canSave()) return false;
       const text = getText();
       return finishSave(await doc.saveAs(text, 'markdown'), text);
     },

@@ -10,12 +10,14 @@ import {
   unavailableWorkbenchServices,
   type WorkbenchServices,
 } from '@kentedesk/contracts';
+import { LARGE_FILE_BYTES } from '@kentedesk/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MemoryApi } from './memory-api';
 import { rendererModule } from './renderer';
 import {
   controllerOf,
   createMarkdownTabKind,
+  editorClosed,
   getLiveEditor,
   type MarkdownTabState,
   WORD_COUNT_ITEM,
@@ -94,6 +96,37 @@ async function renderLive(h: Harness, text: string, path: string | null = null) 
   const instance = render(h, state);
   await waitFor(() => getLiveEditor(state.bufferId) !== undefined);
   return { state, instance, editor: getLiveEditor(state.bufferId)! };
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+function fileResult(text: string) {
+  return {
+    text,
+    encoding: 'utf-8',
+    bom: false,
+    eol: 'lf',
+    mtimeMs: 100,
+    size: text.length,
+  } as const;
+}
+
+function imageEvent(type: 'paste' | 'drop'): Event {
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  const file = new File([new Uint8Array([1])], 'pic.png', { type: 'image/png' });
+  const data = { files: [file], types: ['Files'], getData: () => '' };
+  Object.defineProperty(event, type === 'paste' ? 'clipboardData' : 'dataTransfer', {
+    value: data,
+  });
+  return event;
 }
 
 afterEach(async () => {
@@ -303,6 +336,161 @@ describe('markdown tab', () => {
     );
     const call = h.api.calls.find((c) => c.channel === 'file:writeAsset');
     expect(call?.request).toMatchObject({ documentPath: '/docs/e.md' });
+  });
+
+  it('does not save before the document has loaded', async () => {
+    const h = harness();
+    const read = deferred<ReturnType<typeof fileResult>>();
+    h.api.handle('file:read', () => read.promise);
+    const writes: unknown[] = [];
+    h.api.handle('file:write', (request) => {
+      writes.push(request);
+      return { ok: true, mtimeMs: 1, size: 0 };
+    });
+    const instance = render(h, h.kind.create({ path: '/docs/slow.md' }));
+    expect(controllerOf(instance)!.loaded).toBe(false);
+    expect(await instance.save?.()).toBe(false);
+    expect(await instance.saveAs?.()).toBe(false);
+    expect(writes).toEqual([]);
+    expect(h.messages).toContain('notLoaded');
+    read.resolve(fileResult('# Kept\n'));
+    await waitFor(() => controllerOf(instance)!.loaded);
+    expect(instance.getText?.()).toBe('# Kept\n');
+  });
+
+  it('never saves after the document failed to load', async () => {
+    const h = harness();
+    h.api.handle('file:read', () => Promise.reject(new Error('denied')));
+    const writes: unknown[] = [];
+    h.api.handle('file:write', (request) => {
+      writes.push(request);
+      return { ok: true, mtimeMs: 1, size: 0 };
+    });
+    const instance = render(h, h.kind.create({ path: '/docs/locked.md' }));
+    await waitFor(() => document.querySelector('.kd-md-error') !== null);
+    expect(await instance.save?.()).toBe(false);
+    expect(writes).toEqual([]);
+    expect(controllerOf(instance)!.loaded).toBe(false);
+  });
+
+  it('opens files over the size limit in source mode only', async () => {
+    const h = harness();
+    const text = 'a'.repeat(LARGE_FILE_BYTES + 1);
+    h.api.handle('file:read', () => fileResult(text));
+    const instance = render(h, h.kind.create({ path: '/docs/big.md' }));
+    const controller = controllerOf(instance)!;
+    await waitFor(() => controller.loaded);
+    expect(controller.mode).toBe('source');
+    expect(controller.liveEditor()).toBeNull();
+    expect(h.messages).toContain('largeFileSourceMode');
+    await controller.toggleSourceMode();
+    expect(controller.mode).toBe('source');
+    expect(controller.sourceEditor()?.getText().length).toBe(text.length);
+  });
+
+  it('keeps the text readable while switching modes and forgets the closed editor', async () => {
+    const h = harness();
+    const { state, instance, editor } = await renderLive(h, 'start\n');
+    editor.view.dispatch(editor.view.state.tr.insertText('edited ', 1));
+    const controller = controllerOf(instance)!;
+    const switching = controller.toggleSourceMode();
+    let during: string | undefined;
+    let closingPromise: Promise<void> | undefined;
+    for (let i = 0; i < 1000 && during === undefined; i++) {
+      if (!controller.liveEditor() && !controller.sourceEditor()) {
+        during = instance.getText?.();
+        closingPromise = editorClosed(state.bufferId);
+      }
+      await Promise.resolve();
+    }
+    expect(during).toBe('edited start\n');
+    await switching;
+    expect(editorClosed(state.bufferId)).not.toBe(closingPromise);
+  });
+
+  it('puts a dropped image where it was dropped, after edits made meanwhile', async () => {
+    const h = harness();
+    const { instance } = await renderLive(h, 'abcdef\n', '/docs/f.md');
+    const write = deferred<{ relativePath: string }>();
+    h.api.handle('file:writeAsset', () => write.promise);
+    const controller = controllerOf(instance)!;
+    await controller.toggleSourceMode();
+    const source = controller.sourceEditor()!;
+    source.view.posAtCoords = () => 3;
+    source.view.contentDOM.dispatchEvent(imageEvent('drop'));
+    source.view.dispatch({ changes: { from: 0, insert: 'XY' } });
+    write.resolve({ relativePath: 'assets/pic.png' });
+    await waitFor(() => source.getText().includes('!['));
+    expect(source.getText()).toBe('XYabc![pic](assets/pic.png)def\n');
+  });
+
+  it('maps a live drop through edits made meanwhile', async () => {
+    const h = harness();
+    const { editor } = await renderLive(h, 'abcdef\n', '/docs/g.md');
+    const write = deferred<{ relativePath: string }>();
+    h.api.handle('file:writeAsset', () => write.promise);
+    const { view } = editor;
+    view.posAtCoords = () => ({ pos: 4, inside: -1, affinity: 0 });
+    view.dom.dispatchEvent(imageEvent('drop'));
+    view.dispatch(view.state.tr.insertText('XY', 1));
+    write.resolve({ relativePath: 'assets/pic.png' });
+    await waitFor(() => editor.getMarkdown().includes('!['));
+    expect(editor.getMarkdown()).toBe('XYabc![pic](assets/pic.png)def\n');
+  });
+
+  it('inserts an image into the current editor when the mode changed meanwhile', async () => {
+    const h = harness();
+    const { instance } = await renderLive(h, 'text\n', '/docs/h.md');
+    const write = deferred<{ relativePath: string }>();
+    h.api.handle('file:writeAsset', () => write.promise);
+    const controller = controllerOf(instance)!;
+    await controller.toggleSourceMode();
+    controller.sourceEditor()!.view.contentDOM.dispatchEvent(imageEvent('paste'));
+    await controller.toggleSourceMode();
+    write.resolve({ relativePath: 'assets/pic.png' });
+    await waitFor(() => (instance.getText?.() ?? '').includes('!['));
+    expect(controller.mode).toBe('live');
+    expect(instance.getText?.()).toMatch(/!\[[^\]]*\]\(assets\/pic\.png\)/);
+  });
+
+  it('offers a command for blocked remote images', async () => {
+    const h = harness();
+    const { instance } = await renderLive(h, '![logo](https://img.test/logo.png)\n');
+    const commands: Command[] = [];
+    rendererModule.register({
+      registerTabKind: () => {},
+      registerCommand: (command) => commands.push(command),
+      registerSetting: () => {},
+      registerTranslations: () => {},
+      registerFileHandler: () => {},
+      registerSidebarView: () => {},
+    });
+    const allow = commands.find((c) => c.id === 'markdown.allowRemoteImages')!;
+    const context = unavailableWorkbenchServices({
+      activeTab: () => ({ tabId: 't1', kindId: 'markdown', title: 'x', instance }),
+    });
+    expect(allow.enabled?.(context)).toBe(true);
+    await allow.run(context);
+    expect(document.querySelector('.kd-image-allow')).toBeNull();
+    expect(document.querySelector('.kd-image img')?.getAttribute('src')).toBe(
+      'https://img.test/logo.png',
+    );
+    expect(allow.enabled?.(context)).toBe(false);
+  });
+
+  it('shows the outside-change alert before filling it', async () => {
+    const h = harness();
+    await renderLive(h, 'old\n', '/docs/i.md');
+    const bar = document.querySelector<HTMLElement>('.kd-md-bar')!;
+    const hiddenWhenFilled: boolean[] = [];
+    const fill = bar.replaceChildren.bind(bar);
+    bar.replaceChildren = (...nodes) => {
+      hiddenWhenFilled.push(bar.hidden === true);
+      fill(...nodes);
+    };
+    h.api.emit('file:changed', { path: '/docs/i.md', change: 'changed', mtimeMs: 200 });
+    expect(hiddenWhenFilled).toEqual([false]);
+    expect(bar.textContent).toContain('changedOnDisk');
   });
 });
 
