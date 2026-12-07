@@ -7,6 +7,7 @@ import { MainRegistryImpl } from './registry';
 import { createFrameGuard, installSecurity, resolveRendererEntry } from './security';
 import { runSmokeTest, SMOKE_FLAG } from './smoke';
 import { setupUpdater } from './updater';
+import { registerWindowIpc } from './window-ipc';
 import { WindowManager } from './windows';
 
 const rendererEntry = resolveRendererEntry({
@@ -27,6 +28,8 @@ registry.handle('app:info', () => ({
   arch: process.arch,
   locale: app.getLocale(),
 }));
+
+registerWindowIpc(registry, windows);
 
 if (process.argv.includes(SMOKE_FLAG)) {
   void runSmokeTest();

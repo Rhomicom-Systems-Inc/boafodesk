@@ -17,7 +17,11 @@ export default defineConfig({
     build: {
       externalizeDeps: { exclude: workspacePackages },
       rollupOptions: {
-        input: { index: resolve(__dirname, 'src/main/index.ts') },
+        input: {
+          index: resolve(__dirname, 'src/main/index.ts'),
+          // The terminal package's utility process, loaded by path at runtime.
+          'pty-host': resolve(__dirname, '../../packages/terminal/src/pty-host.ts'),
+        },
       },
     },
   },
