@@ -1,0 +1,5 @@
+HostName=web.example.com
+Protocol=ssh
+PortNumber=22
+UserName=alice
+ProxyMethod=0
