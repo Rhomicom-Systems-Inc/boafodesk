@@ -1,0 +1,265 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  unavailableWorkbenchServices,
+  type FolderEntry,
+  type KentedeskApi,
+  type WorkbenchServices,
+} from '@kentedesk/contracts';
+import { baseName, FileTree, fileTreeStrings, joinPath } from './file-tree';
+
+const listings: Record<string, FolderEntry[]> = {
+  '/p': [
+    { name: 'docs', isDirectory: true },
+    { name: 'src', isDirectory: true },
+    { name: 'README.md', isDirectory: false },
+  ],
+  '/p/docs': [{ name: 'guide.md', isDirectory: false }],
+  '/p/src': [
+    { name: 'main.ts', isDirectory: false },
+    { name: 'renderer.ts', isDirectory: false },
+  ],
+  '/q': [{ name: 'notes.txt', isDirectory: false }],
+};
+
+function fakeApi(): KentedeskApi & { listCalls: string[] } {
+  const listCalls: string[] = [];
+  return {
+    listCalls,
+    windowId: 1,
+    platform: 'darwin',
+    invoke: ((channel: string, request: { path: string }) => {
+      if (channel !== 'folder:list') return Promise.reject(new Error(`Unexpected ${channel}`));
+      listCalls.push(request.path);
+      const entries = listings[request.path];
+      return entries ? Promise.resolve(entries) : Promise.reject(new Error('denied'));
+    }) as KentedeskApi['invoke'],
+    on: () => () => undefined,
+    grantDroppedFiles: () => Promise.resolve([]),
+  };
+}
+
+const t = (key: string, values?: Record<string, string | number>): string =>
+  values ? `${key} ${JSON.stringify(values)}` : key;
+
+let host: HTMLElement;
+let api: ReturnType<typeof fakeApi>;
+let folders: string[];
+let projectListeners: Array<(folders: readonly string[]) => void>;
+let services: WorkbenchServices;
+let openFile: ReturnType<typeof vi.fn>;
+let showStatus: ReturnType<typeof vi.fn>;
+let removeProject: ReturnType<typeof vi.fn>;
+let tree: FileTree;
+
+function items(): HTMLLIElement[] {
+  return [...host.querySelectorAll<HTMLLIElement>('li[role="treeitem"]')];
+}
+
+function names(): string[] {
+  return items().map((li) => li.querySelector('.kd-files-row')?.textContent ?? '');
+}
+
+function item(path: string): HTMLLIElement {
+  const found = host.querySelector<HTMLLIElement>(`li[data-path="${path}"]`);
+  if (!found) throw new Error(`No item for ${path}`);
+  return found;
+}
+
+function press(key: string): void {
+  const target = document.activeElement ?? host;
+  target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+}
+
+const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+beforeEach(() => {
+  host = document.createElement('div');
+  document.body.append(host);
+  api = fakeApi();
+  folders = ['/p', '/q'];
+  projectListeners = [];
+  openFile = vi.fn(() => Promise.resolve());
+  showStatus = vi.fn();
+  removeProject = vi.fn(() => Promise.resolve());
+  services = unavailableWorkbenchServices({
+    openFile: openFile as WorkbenchServices['openFile'],
+    showStatus: showStatus as WorkbenchServices['showStatus'],
+    projects: {
+      list: () => folders,
+      add: () => Promise.resolve(null),
+      remove: removeProject as WorkbenchServices['projects']['remove'],
+      onChange: (listener) => {
+        projectListeners.push(listener);
+        return () => undefined;
+      },
+    },
+  });
+  tree = new FileTree(host, services, t, api);
+});
+
+afterEach(() => {
+  tree.dispose();
+  host.remove();
+});
+
+describe('path helpers', () => {
+  it('joins with the separator the folder uses', () => {
+    expect(joinPath('/a', 'b')).toBe('/a/b');
+    expect(joinPath('/', 'b')).toBe('/b');
+    expect(joinPath('C:\\work', 'b')).toBe('C:\\work\\b');
+    expect(joinPath('C:\\', 'b')).toBe('C:\\b');
+  });
+
+  it('names a folder by its last part', () => {
+    expect(baseName('/a/b')).toBe('b');
+    expect(baseName('C:\\x\\y\\')).toBe('y');
+    expect(baseName('/')).toBe('/');
+  });
+});
+
+describe('FileTree', () => {
+  it('shows project folders as an accessible tree', () => {
+    const treeEl = host.querySelector('[role="tree"]');
+    expect(treeEl?.getAttribute('aria-label')).toBe('files:treeLabel');
+    expect(names()).toEqual(['p', 'q']);
+    const first = item('/p');
+    expect(first.getAttribute('aria-expanded')).toBe('false');
+    expect(first.getAttribute('aria-level')).toBe('1');
+    expect(first.getAttribute('aria-setsize')).toBe('2');
+    expect(first.tabIndex).toBe(0);
+    expect(item('/q').tabIndex).toBe(-1);
+    const label = document.getElementById(first.getAttribute('aria-labelledby') ?? '');
+    expect(label?.textContent).toBe('p');
+    for (const button of host.querySelectorAll('button')) {
+      expect(button.textContent).not.toBe('');
+    }
+  });
+
+  it('shows the empty state without folders', () => {
+    projectListeners.forEach((listener) => listener([]));
+    expect(host.querySelector<HTMLElement>('.kd-files-empty')?.hidden).toBe(false);
+    expect(host.querySelector<HTMLElement>('[role="tree"]')?.hidden).toBe(true);
+    expect(host.querySelector<HTMLButtonElement>('button:nth-of-type(2)')?.disabled).toBe(true);
+  });
+
+  it('loads children when a folder opens and moves with arrow keys', async () => {
+    tree.focus();
+    expect(document.activeElement).toBe(item('/p'));
+    press('ArrowRight');
+    await settle();
+    expect(item('/p').getAttribute('aria-expanded')).toBe('true');
+    expect(names()).toEqual(['p', 'docs', 'src', 'README.md', 'q']);
+    expect(item('/p/docs').getAttribute('aria-level')).toBe('2');
+    expect(item('/p').querySelector('[role="group"]')).not.toBeNull();
+
+    press('ArrowRight');
+    expect(document.activeElement).toBe(item('/p/docs'));
+    press('ArrowDown');
+    press('ArrowDown');
+    expect(document.activeElement).toBe(item('/p/README.md'));
+    press('End');
+    expect(document.activeElement).toBe(item('/q'));
+    press('Home');
+    expect(document.activeElement).toBe(item('/p'));
+    press('ArrowDown');
+    press('ArrowLeft');
+    expect(document.activeElement).toBe(item('/p'));
+    press('ArrowLeft');
+    expect(item('/p').getAttribute('aria-expanded')).toBe('false');
+    expect(names()).toEqual(['p', 'q']);
+  });
+
+  it('opens a file with Enter and reports failures', async () => {
+    tree.focus();
+    press('ArrowRight');
+    await settle();
+    press('End');
+    press('ArrowUp');
+    expect(document.activeElement).toBe(item('/p/README.md'));
+    press('Enter');
+    expect(openFile).toHaveBeenCalledWith('/p/README.md');
+
+    openFile.mockImplementationOnce(() => Promise.reject(new Error('no handler')));
+    press('Enter');
+    await settle();
+    expect(showStatus).toHaveBeenCalledWith(expect.stringContaining('files:openFailed'));
+  });
+
+  it('opens folders and files on click', async () => {
+    item('/p').querySelector<HTMLElement>('.kd-files-row')?.click();
+    await settle();
+    item('/p/src').querySelector<HTMLElement>('.kd-files-row')?.click();
+    await settle();
+    item('/p/src/main.ts').querySelector<HTMLElement>('.kd-files-row')?.click();
+    expect(openFile).toHaveBeenCalledWith('/p/src/main.ts');
+    expect(item('/p/src/main.ts').getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('reloads a folder each time it opens and reopens open subfolders', async () => {
+    tree.focus();
+    press('ArrowRight');
+    await settle();
+    item('/p/docs').querySelector<HTMLElement>('.kd-files-row')?.click();
+    await settle();
+    item('/p').querySelector<HTMLElement>('.kd-files-row')?.click();
+    item('/p').querySelector<HTMLElement>('.kd-files-row')?.click();
+    await settle();
+    await settle();
+    expect(api.listCalls).toEqual(['/p', '/p/docs', '/p', '/p/docs']);
+    expect(names()).toContain('guide.md');
+  });
+
+  it('jumps by typed letters', async () => {
+    tree.focus();
+    press('ArrowRight');
+    await settle();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(10_000);
+    press('r');
+    expect(document.activeElement).toBe(item('/p/README.md'));
+    press('e');
+    expect(document.activeElement).toBe(item('/p/README.md'));
+    now.mockReturnValue(20_000);
+    press('q');
+    expect(document.activeElement).toBe(item('/q'));
+    now.mockRestore();
+  });
+
+  it('reports a folder that cannot be read and closes it', async () => {
+    projectListeners.forEach((listener) => listener(['/denied']));
+    tree.focus();
+    press('ArrowRight');
+    await settle();
+    expect(showStatus).toHaveBeenCalledWith(expect.stringContaining('files:listFailed'));
+    expect(item('/denied').getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('follows project changes and keeps open folders open', async () => {
+    tree.focus();
+    press('ArrowRight');
+    await settle();
+    projectListeners.forEach((listener) => listener(['/q', '/p']));
+    expect(names()).toEqual(['q', 'p', 'docs', 'src', 'README.md']);
+    projectListeners.forEach((listener) => listener(['/q']));
+    expect(names()).toEqual(['q']);
+  });
+
+  it('removes the project folder of the selected item', async () => {
+    tree.focus();
+    press('ArrowRight');
+    await settle();
+    press('ArrowDown');
+    const remove = [...host.querySelectorAll('button')].find(
+      (b) => b.textContent === 'files:removeFolder',
+    );
+    remove?.click();
+    await settle();
+    expect(removeProject).toHaveBeenCalledWith('/p');
+  });
+
+  it('has an English string for every key it uses', () => {
+    const source = FileTree.toString();
+    const used = [...source.matchAll(/files:(\w+)/g)].map((match) => match[1]);
+    for (const key of used) expect(fileTreeStrings).toHaveProperty(key as string);
+  });
+});
