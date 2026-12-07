@@ -23,6 +23,7 @@ export function unavailableWorkbenchServices(
     showStatus: () => undefined,
     setStatusItem: () => undefined,
     showSidebarView: fail,
+    translate: (key) => key,
     settings: { get: fail, set: fail, onChange: () => () => undefined },
     projects: { list: () => [], add: fail, remove: fail, onChange: () => () => undefined },
     ...overrides,

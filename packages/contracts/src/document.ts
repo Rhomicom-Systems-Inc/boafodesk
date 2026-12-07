@@ -32,3 +32,37 @@ export const LARGE_FILE_BYTES = 5 * 1024 * 1024;
 
 /** Largest file the app opens at all. */
 export const MAX_OPEN_FILE_BYTES = 512 * 1024 * 1024;
+
+/**
+ * Scheme for local images shown in renderers, e.g. images in a Markdown
+ * file. Main serves only image files inside paths the user granted.
+ */
+export const LOCAL_FILE_SCHEME = 'kd-file';
+
+/** `kd-file://local/<path>` for an absolute path. Windows paths use forward slashes. */
+export function localFileUrl(absolutePath: string): string {
+  const slashed = absolutePath.replace(/\\/g, '/');
+  const segments = slashed.split('/').map((segment) => encodeURIComponent(segment));
+  const joined = segments.join('/');
+  return `${LOCAL_FILE_SCHEME}://local${joined.startsWith('/') ? '' : '/'}${joined}`;
+}
+
+/**
+ * The absolute path in a `kd-file://local/...` URL, or null if it is not one.
+ * Windows drive paths come back as "C:/dir/file.png"; main normalizes them.
+ */
+export function pathFromLocalFileUrl(url: string): string | null {
+  const prefix = `${LOCAL_FILE_SCHEME}://local/`;
+  if (!url.startsWith(prefix)) return null;
+  const rest = url.slice(prefix.length).split(/[?#]/, 1)[0] ?? '';
+  let decoded: string;
+  try {
+    decoded = rest
+      .split('/')
+      .map((segment) => decodeURIComponent(segment))
+      .join('/');
+  } catch {
+    return null;
+  }
+  return /^[A-Za-z]:\//.test(decoded) ? decoded : `/${decoded}`;
+}

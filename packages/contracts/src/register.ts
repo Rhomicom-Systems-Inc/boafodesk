@@ -19,6 +19,7 @@ import type { CommandContext, FileHandler, SidebarView } from './workbench';
 export interface Command {
   /** Namespaced id, e.g. "terminal.new". */
   readonly id: string;
+  /** "<namespace>:<key>", e.g. "terminal:newTerminal". Translated with WorkbenchServices.translate. */
   readonly titleKey: string;
   /** Electron accelerator syntax, e.g. "CmdOrCtrl+Shift+T". */
   readonly keybinding?: string;

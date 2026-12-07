@@ -46,6 +46,8 @@ export interface TabInstance<State = unknown> {
   isDirty?(): boolean;
   /** Saves to the tab's file, asking for a path if it has none. Resolves false if cancelled or failed. */
   save?(): Promise<boolean>;
+  /** Saves to a new path the user picks. Resolves false if cancelled or failed. */
+  saveAs?(): Promise<boolean>;
   /** The whole text, for kinds that hold a document. */
   getText?(): string;
   /** The file the tab shows, or null for an untitled document. */

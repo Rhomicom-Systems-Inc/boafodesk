@@ -33,6 +33,9 @@ export interface WorkbenchServices {
   /** Opens a sidebar view by id and focuses it. */
   showSidebarView(viewId: string): void;
 
+  /** Translates "<namespace>:<key>", e.g. a Command.titleKey. */
+  translate(key: string, values?: Record<string, string | number>): string;
+
   readonly settings: SettingsAccess;
   /** Project folders open in this app (shared by all windows). */
   readonly projects: ProjectAccess;
