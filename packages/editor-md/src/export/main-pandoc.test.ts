@@ -63,8 +63,8 @@ describe('pandoc export', () => {
   it('runs a sandboxed pandoc on rewritten Markdown', async () => {
     await writeFile(join(dir, 'pic.png'), 'PNG');
     run.mockImplementation(async (_binary: string, args: string[], _input: string | null) => {
-      const output = args[args.indexOf('-o') + 1] as string;
-      if (output) await writeFile(output, 'DOCX');
+      const flag = args.indexOf('-o');
+      if (flag >= 0) await writeFile(args[flag + 1] as string, 'DOCX');
       return { code: 0, stdout: 'pandoc 3.1\n', stderr: '' };
     });
     const call = await setup((path) => path.startsWith(dir));
