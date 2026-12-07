@@ -9,10 +9,10 @@ Pass mark (plan section 5, M0): on Windows and Linux AppImage an unsigned build 
 | macOS arm64 | Packaged, unsigned 0.0.1 finds 0.0.2, shows the notice, opens the GitHub release page, never downloads | PASS (local, 2026-12-07) |
 | macOS | Updates turned off in settings: no network request | PASS (local, 2026-12-07) |
 | Windows x64 (NSIS) | Unsigned 0.0.1 downloads 0.0.2, installs on restart, comes back as 0.0.2 | PASS (CI run 47788770031, 2026-12-07) |
-| Linux x64 (AppImage) | Same as Windows | FAIL (CI run 47788770031, 2026-12-07): 0.0.2 downloads and the banner reaches `ready`, but after "Restart to update" the app does not close within 60 seconds |
+| Linux x64 (AppImage) | Same as Windows | PASS (CI run 47794782366, 2026-12-07) |
 | Linux .deb and .rpm | Notify only, like macOS | Unit tests only |
 
-The first CI runs needed two fixes to the test setup: the Linux spike build now sets `executableName`, and the Windows check accepts the four-part version Windows reports (0.0.2.0). The AppImage restart is still open. One suspect is the app's `before-quit` handler, which waits for `registry.shutdown()` before quitting [Guess]. The unit tests cover the policy on every platform.
+The first CI runs needed two fixes to the test setup: the Linux spike build now sets `executableName`, and the Windows check accepts the four-part version Windows reports (0.0.2.0). The AppImage test also timed out after "Restart to update", though the update worked: 0.0.1 exited and 0.0.2 started. The old AppImage's FUSE mount helper outlives the app and keeps its output pipes open, and Playwright's `close` event waits for those pipes. The test now waits for the process `exit` event. The unit tests cover the policy on every platform.
 
 ## How the updater behaves
 
@@ -73,6 +73,8 @@ To run it: Actions, "Updater spike", Run workflow. On failure the job uploads `t
 - macOS keychain prompts: ad-hoc signatures change with every build, so after a user installs a new version by hand macOS may ask again for keychain access to saved secrets [Likely]. The install guide must explain this. It goes away with signing in M5.
 - macOS Gatekeeper: each manually downloaded version is quarantined again, so the user may have to approve it in System Settings after every update.
 - AppImage needs FUSE 2 on the user's system (`libfuse2` or `libfuse2t64`) and write access to the folder holding the AppImage.
+- After an AppImage update, the old version's FUSE mount helper keeps running, with the replaced file still mounted, until the new version exits. A likely cause is that the relaunched process inherits the helper's keep-alive pipe from the old one [Likely]. It holds no window and no lock, so users should not notice it.
+- The relaunched AppImage starts without the old process's command-line arguments, for example a custom `--user-data-dir`.
 - .deb and .rpm users get a notice and update through their package manager or by downloading the new package.
 - electron-builder cannot read pnpm `catalog:` versions. The spike config sets `electronVersion` and overrides the `electron-updater` version in `extraMetadata`. The production `electron-builder.yml` needs the same.
 - A window opened after a status change gets the current status on `did-finish-load`. If the renderer subscribes later than that, it misses it until the next change. A `updater:getStatus` invoke channel in the contracts would close that gap.
