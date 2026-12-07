@@ -34,23 +34,39 @@ export function findPandoc(
   return pandocCandidates(platform, env).find((candidate) => exists(candidate)) ?? null;
 }
 
+/** Oldest pandoc with the --sandbox switch. */
+export const PANDOC_SANDBOX_MIN_VERSION: readonly [number, number] = [2, 15];
+
+/** The "major.minor" of a version line such as "pandoc 3.1.2" or "pandoc.exe 2.19". */
+export function parsePandocVersion(line: string | null): [number, number] | null {
+  const match = /(\d+)\.(\d+)/.exec(line ?? '');
+  return match ? [Number(match[1]), Number(match[2])] : null;
+}
+
+/** False when the version is older than 2.15 or cannot be read. */
+export function pandocSupportsSandbox(line: string | null): boolean {
+  const version = parsePandocVersion(line);
+  if (!version) return false;
+  const [major, minor] = version;
+  const [minMajor, minMinor] = PANDOC_SANDBOX_MIN_VERSION;
+  return major > minMajor || (major === minMajor && minor >= minMinor);
+}
+
+/**
+ * Markdown reader without the extensions that let a document reach outside
+ * itself: raw HTML and TeX (includes, embedded files) and YAML metadata
+ * blocks (cover images, style sheets, include files).
+ */
+export const PANDOC_READER =
+  'markdown-raw_html-raw_tex-raw_attribute-yaml_metadata_block+tex_math_dollars+pipe_tables+task_lists';
+
 /** Arguments for one conversion. Passed as an array, never through a shell. */
 export function buildPandocArgs(options: {
   format: PandocFormat;
   outputPath: string;
   title: string;
-  /** Folder for relative images. null leaves the option out. */
-  resourcePath: string | null;
 }): string[] {
-  const args = [
-    '-f',
-    'markdown+tex_math_dollars+pipe_tables+task_lists',
-    '-t',
-    options.format,
-    '-o',
-    options.outputPath,
-  ];
-  if (options.resourcePath !== null) args.push('--resource-path', options.resourcePath);
+  const args = ['--sandbox', '-f', PANDOC_READER, '-t', options.format, '-o', options.outputPath];
   if (options.format === 'epub') args.push('--metadata', `title=${options.title}`);
   return args;
 }

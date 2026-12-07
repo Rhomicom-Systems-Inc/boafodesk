@@ -53,7 +53,7 @@ function decodeAttribute(value: string): string {
     .replace(/&amp;/g, '&');
 }
 
-function isLocalReference(src: string): boolean {
+export function isLocalReference(src: string): boolean {
   return src !== '' && !/^(?:data|https?|file|blob):/i.test(src) && !src.startsWith('//');
 }
 
@@ -66,12 +66,13 @@ function toPath(src: string): string | null {
   }
 }
 
-async function toDataUrl(
+/** A data: URL for an allowed local image reference, or null when it must not be read. */
+export async function localImageDataUrl(
   src: string,
   options: InlineImagesOptions,
-  files: ImageFiles,
+  files: ImageFiles = options.files ?? nodeFiles,
 ): Promise<string | null> {
-  const reference = toPath(decodeAttribute(src));
+  const reference = toPath(src);
   if (reference === null || reference === '') return null;
   const mime = MIME_TYPES[extname(reference).toLowerCase()];
   if (!mime) return null;
@@ -107,7 +108,7 @@ export async function inlineLocalImages(
       if (!src) return tag;
       const value = src[2] ?? src[3] ?? '';
       if (!isLocalReference(decodeAttribute(value).trim())) return tag;
-      const dataUrl = await toDataUrl(value.trim(), options, files);
+      const dataUrl = await localImageDataUrl(decodeAttribute(value).trim(), options, files);
       if (dataUrl === null) return tag;
       return tag.replace(SRC_ATTRIBUTE, (_all, prefix: string) => `${prefix}"${dataUrl}"`);
     }),

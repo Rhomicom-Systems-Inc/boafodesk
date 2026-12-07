@@ -11,9 +11,11 @@ import {
   createPandocProbe,
   findPandoc,
   pandocFailure,
+  pandocSupportsSandbox,
   PANDOC_TIMEOUT_MS,
   runProcess,
 } from './pandoc';
+import { preparePandocMarkdown } from './pandoc-input';
 
 const FILTERS: Readonly<Record<ExportFormat, FileFilter>> = {
   html: { name: 'HTML', extensions: ['html'] },
@@ -60,11 +62,11 @@ async function renderPdf(html: string): Promise<Buffer> {
       contextIsolation: true,
       javascript: false,
       nodeIntegration: false,
-      partition: 'kd-export',
+      partition: `kd-export-${randomUUID()}`,
     },
   });
+  const session = win.webContents.session;
   try {
-    const session = win.webContents.session;
     session.webRequest.onBeforeRequest((details, callback) => {
       callback({ cancel: !(details.url.startsWith('data:') || details.url === fileUrl) });
     });
@@ -77,6 +79,7 @@ async function renderPdf(html: string): Promise<Buffer> {
       printBackground: true,
     });
   } finally {
+    session.webRequest.onBeforeRequest(null);
     win.destroy();
     await rm(folder, { recursive: true, force: true });
   }
@@ -92,15 +95,17 @@ async function runPandoc(
 ): Promise<void> {
   const binary = findPandoc();
   if (!binary) throw new Error('Pandoc is not installed. Get it from https://pandoc.org.');
+  const status = await probePandoc();
+  if (!pandocSupportsSandbox(status.version)) {
+    throw new Error(
+      'Your pandoc is too old for a safe export. Update pandoc to version 2.15 or later from https://pandoc.org.',
+    );
+  }
+  const input = await preparePandocMarkdown(markdown, { folder: documentFolder, isAllowed });
   const temp = join(dirname(targetPath), `.${basename(targetPath)}.${randomUUID()}.tmp`);
-  const args = buildPandocArgs({
-    format,
-    outputPath: temp,
-    title,
-    resourcePath: documentFolder !== null && isAllowed(documentFolder) ? documentFolder : null,
-  });
+  const args = buildPandocArgs({ format, outputPath: temp, title });
   try {
-    const result = await runProcess(binary, args, markdown, PANDOC_TIMEOUT_MS);
+    const result = await runProcess(binary, args, input, PANDOC_TIMEOUT_MS);
     if (result.code !== 0) throw pandocFailure(result);
     await rename(temp, targetPath);
   } finally {

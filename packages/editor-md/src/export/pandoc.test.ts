@@ -4,37 +4,58 @@ import {
   buildPandocArgs,
   createPandocProbe,
   findPandoc,
+  parsePandocVersion,
   pandocCandidates,
   pandocFailure,
+  pandocSupportsSandbox,
+  PANDOC_READER,
   PANDOC_RECHECK_MS,
   type RunProcess,
 } from './pandoc';
 
 describe('buildPandocArgs', () => {
-  it('builds docx arguments with a resource path', () => {
-    expect(
-      buildPandocArgs({ format: 'docx', outputPath: '/o/a.docx', title: 'T', resourcePath: '/d' }),
-    ).toEqual([
+  it('builds sandboxed docx arguments', () => {
+    expect(buildPandocArgs({ format: 'docx', outputPath: '/o/a.docx', title: 'T' })).toEqual([
+      '--sandbox',
       '-f',
-      'markdown+tex_math_dollars+pipe_tables+task_lists',
+      PANDOC_READER,
       '-t',
       'docx',
       '-o',
       '/o/a.docx',
-      '--resource-path',
-      '/d',
     ]);
   });
 
-  it('adds the title for epub and omits a missing resource path', () => {
-    const args = buildPandocArgs({
-      format: 'epub',
-      outputPath: '/o/a.epub',
-      title: 'My book',
-      resourcePath: null,
-    });
+  it('turns off raw HTML, raw TeX and YAML metadata blocks in the reader', () => {
+    expect(PANDOC_READER).toContain('-raw_html');
+    expect(PANDOC_READER).toContain('-raw_tex');
+    expect(PANDOC_READER).toContain('-yaml_metadata_block');
+  });
+
+  it('adds the title for epub', () => {
+    const args = buildPandocArgs({ format: 'epub', outputPath: '/o/a.epub', title: 'My book' });
+    expect(args).toContain('--sandbox');
     expect(args).not.toContain('--resource-path');
     expect(args.slice(-2)).toEqual(['--metadata', 'title=My book']);
+  });
+});
+
+describe('pandoc version gate', () => {
+  it('reads the version from the first line of --version', () => {
+    expect(parsePandocVersion('pandoc 3.1.2')).toEqual([3, 1]);
+    expect(parsePandocVersion('pandoc.exe 2.19')).toEqual([2, 19]);
+    expect(parsePandocVersion('nothing')).toBeNull();
+    expect(parsePandocVersion(null)).toBeNull();
+  });
+
+  it('accepts 2.15 and later and refuses older or unreadable versions', () => {
+    expect(pandocSupportsSandbox('pandoc 2.15')).toBe(true);
+    expect(pandocSupportsSandbox('pandoc 2.19.2')).toBe(true);
+    expect(pandocSupportsSandbox('pandoc 3.0')).toBe(true);
+    expect(pandocSupportsSandbox('pandoc 2.14.2')).toBe(false);
+    expect(pandocSupportsSandbox('pandoc 1.19')).toBe(false);
+    expect(pandocSupportsSandbox('pandoc')).toBe(false);
+    expect(pandocSupportsSandbox(null)).toBe(false);
   });
 });
 
