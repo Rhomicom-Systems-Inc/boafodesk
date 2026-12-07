@@ -27,6 +27,7 @@ import type {
   SettingDefinition,
   SidebarView,
   TabKind,
+  WorkbenchServices,
 } from '@kentedesk/contracts';
 import { CODE_KIND_ID, MARKDOWN_KIND_ID } from './commands';
 import { WorkbenchController, type PanelParams, type WindowInfo } from './controller';
@@ -257,6 +258,7 @@ const emptyCommands: ReadonlyMap<string, Command> = new Map();
 const emptyViews: ReadonlyMap<string, SidebarView> = new Map();
 const emptySettings: ReadonlyMap<string, SettingDefinition> = new Map();
 const emptyHandlers: readonly FileHandler[] = [];
+const emptyActivations: NonNullable<WorkbenchProps['activations']> = [];
 
 export interface WorkbenchProps {
   readonly kinds: ReadonlyMap<string, TabKind<unknown>>;
@@ -272,6 +274,8 @@ export interface WorkbenchProps {
   readonly banner?: ReactNode;
   /** Name of the app, as the page's level-one heading for assistive technology. */
   readonly heading: string;
+  /** Module activate() hooks, run once the services exist. */
+  readonly activations?: readonly ((services: WorkbenchServices) => (() => void) | void)[];
 }
 
 /**
@@ -288,6 +292,7 @@ export function Workbench({
   status,
   banner,
   heading,
+  activations = emptyActivations,
 }: WorkbenchProps) {
   const controller = useMemo(
     () =>
@@ -297,6 +302,21 @@ export function Workbench({
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
 
   useEffect(() => controller.connect(), [controller]);
+
+  useEffect(() => {
+    const cleanups: Array<() => void> = [];
+    for (const activate of activations) {
+      try {
+        const cleanup = activate(controller.services);
+        if (cleanup) cleanups.push(cleanup);
+      } catch (error) {
+        controller.reportError(error);
+      }
+    }
+    return () => {
+      for (const cleanup of cleanups) cleanup();
+    };
+  }, [controller, activations]);
 
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent): void => controller.handleKeyDown(event);

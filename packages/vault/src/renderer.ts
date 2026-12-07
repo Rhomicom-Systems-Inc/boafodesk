@@ -52,13 +52,18 @@ function preloadApi(): KentedeskApi {
   return (window as unknown as { kentedesk: KentedeskApi }).kentedesk;
 }
 
+const tracker = new VaultStatusTracker(preloadApi);
+
 export const rendererModule: RendererModule = {
   id: 'vault',
   register(registry) {
     registry.registerTranslations('vault', 'en', translations);
-    const tracker = new VaultStatusTracker(preloadApi);
     for (const command of vaultCommands(preloadApi, tracker)) registry.registerCommand(command);
     // Lives as long as the window.
     if (typeof window !== 'undefined') tracker.start();
+  },
+  activate(services) {
+    // Shows "Vault locked" from startup, not only after the first command.
+    tracker.attach(services);
   },
 };

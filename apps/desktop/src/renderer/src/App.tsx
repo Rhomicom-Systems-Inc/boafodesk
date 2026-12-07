@@ -45,6 +45,7 @@ export function App({ registry }: AppProps) {
       fileHandlers={registry.fileHandlers}
       sidebarViews={registry.sidebarViews}
       settings={registry.settings}
+      activations={registry.activations}
       translate={translate}
       status={status}
       banner={<UpdateNotice />}

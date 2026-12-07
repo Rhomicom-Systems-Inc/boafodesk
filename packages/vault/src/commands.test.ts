@@ -108,6 +108,13 @@ describe('vault commands', () => {
     expect(statusItems.get(STATUS_ITEM_ID)).toBeNull();
   });
 
+  it('shows the locked item once attached, before any command runs', async () => {
+    const { services, statusItems, tracker } = setup(locked);
+    tracker.attach(services);
+    tracker.start();
+    await vi.waitFor(() => expect(statusItems.get(STATUS_ITEM_ID)).toBe('vault:statusLocked'));
+  });
+
   it('checks the new password locally before asking main', async () => {
     const { commands, services, calls, results, setValues } = setup(osOnly);
     setValues({ password: 'short', confirm: 'short' });

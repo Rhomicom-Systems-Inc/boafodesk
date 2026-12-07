@@ -7,6 +7,7 @@ import type {
   SidebarView,
   TabKind,
   TranslationResources,
+  WorkbenchServices,
 } from '@kentedesk/contracts';
 
 /** Collects what each package contributes on the renderer side. */
@@ -50,7 +51,12 @@ export class RendererRegistryImpl implements RendererRegistry {
     this.sidebarViews.set(view.id, view);
   }
 
+  readonly activations: Array<(services: WorkbenchServices) => (() => void) | void> = [];
+
   registerAll(modules: readonly RendererModule[]): void {
-    for (const mod of modules) mod.register(this);
+    for (const mod of modules) {
+      mod.register(this);
+      if (mod.activate) this.activations.push(mod.activate.bind(mod));
+    }
   }
 }
