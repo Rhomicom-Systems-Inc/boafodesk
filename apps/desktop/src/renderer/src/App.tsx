@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { InvokeResponse } from '@kentedesk/contracts';
+import { useTranslation } from '@kentedesk/ui';
 
 export function App() {
+  const { t } = useTranslation();
   const [info, setInfo] = useState<InvokeResponse<'app:info'> | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -14,11 +16,16 @@ export function App() {
 
   return (
     <main>
-      <h1>Kentedesk</h1>
+      <h1>{t('app.name')}</h1>
       {error && <p role="alert">{error}</p>}
       {info && (
         <p>
-          {info.version} · {info.platform}/{info.arch} · window {window.kentedesk.windowId}
+          {t('app.info', {
+            version: info.version,
+            platform: info.platform,
+            arch: info.arch,
+            windowId: window.kentedesk.windowId,
+          })}
         </p>
       )}
     </main>
