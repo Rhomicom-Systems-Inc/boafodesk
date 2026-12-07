@@ -1,0 +1,20 @@
+# Decision record 0004: M0 packaging and CI
+
+Date: 2026-12-07. Status: accepted. Chosen by: packaging agent. Owner should review: items 4 and 8.
+
+| # | Question | Options | Choice and reason |
+|---|----------|---------|-------------------|
+| 1 | macOS signing before M5 | No signing, ad-hoc signing | `mac.identity: '-'` (ad-hoc) with `hardenedRuntime: false`. Apple Silicon refuses to run unsigned code, and hardened runtime with an ad-hoc identity rejects Electron's own frameworks. [Verified] `codesign -dv` reports `Signature=adhoc` and `--verify --deep --strict` passes |
+| 2 | Universal build and native files | Merge with lipo, copy as is | Both macOS prebuilds of better-sqlite3 and node-pty ship in the x64 and the arm64 build, byte-identical, each loaded by its exact name. `@electron/universal` stops on identical Mach-O files, so `mac.x64ArchFiles` lists them and they are copied unchanged. [Verified] the universal app runs `--smoke-test` natively and under Rosetta |
+| 3 | pnpm catalog versions | Edit package.json, pin in builder config | electron-builder 26.18 rejects `catalog:` for `electron` and `electron-updater`. Dependency lists are off limits, so `electronVersion` and `extraMetadata.dependencies.electron-updater` in `electron-builder.yml` repeat the catalog values. They must be bumped together with `pnpm-workspace.yaml` |
+| 4 | App contents | Everything in node_modules, trimmed | `files` drops native sources, tests, markdown, maps, other platforms' prebuilds and `@kentedesk/*` (bundled already). The app.asar is still about 41 MB because workspace packages list renderer-only libraries (Milkdown, xterm, React) as dependencies, so electron-builder copies them although Vite bundled them. Moving those to `devDependencies` of each package would cut it. Needs a dependency-list change, so it is left for the lead |
+| 5 | asarUnpack | Only .node files, whole node-pty | node-pty is unpacked whole. It starts `spawn-helper` (macOS, keeps its execute bit) and a worker script from disk on Windows. better-sqlite3 only needs its `.node` files |
+| 6 | Architecture selection | In config targets, on the command line | On the command line. A per-target `arch` list in the config made a single-arch Windows build produce both. Scripts pass `--universal`, `--x64 --arm64` explicitly. `nsis.buildUniversalInstaller: false` stops the combined 250 MB installer |
+| 7 | Windows signing flag | `signAndEditExecutable: false`, `signExecutable: false` | `signExecutable: false`, which skips signing but still writes icon and version metadata |
+| 8 | Linux package names | Derived from the npm name, fixed | The npm name `@kentedesk/desktop` gave the executable `@kentedeskdesktop`. `executableName`, `deb.packageName` and `rpm.packageName` are `kentedesk` |
+| 9 | CI package job | Full installers on every push, unpacked build | `--dir` build plus `--smoke-test` on all six runners. Full installers only on tags. macOS arm64 and x64 are built separately in CI. The release builds one universal app on the arm64 runner |
+| 10 | Release upload | Upload with `gh`, electron-builder `--publish always` | electron-builder uploads, so `latest*.yml` update feeds and blockmaps are produced for the updater. A first job creates the draft release so parallel legs do not each create one, and checks that the tag equals `v` plus the app version. A last job adds `SHA256SUMS` |
+| 11 | Action versions | Full SHA pins, major tags | Major tags, as asked. Dependabot raises weekly updates for the `github-actions` ecosystem only |
+| 12 | License check | CLI with `--onlyAllow`, script | A script over `license-checker-rseidelsohn`, because SPDX `OR` and `AND` expressions need real evaluation. Guessed licenses (trailing `*`) fail. Private workspace packages are skipped |
+
+Not verified: GitHub Actions has not run these workflows. The Linux arm64 `.rpm` and `.deb` build uses electron-builder's bundled fpm, which is untested on that runner. If it fails, set `USE_SYSTEM_FPM=true` and install fpm with `gem`. The Windows smoke test was not run (no Windows machine here).
