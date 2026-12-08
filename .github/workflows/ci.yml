@@ -55,6 +55,16 @@ jobs:
             apps/desktop/test-results
           retention-days: 7
 
+  scanner-acceptance:
+    name: Scanner acceptance (Docker network)
+    # Scans a Docker network of known containers with the real probes. The test
+    # runs in a container on that network; see packages/netscan/acceptance.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Scan the test network
+        run: sh packages/netscan/acceptance/run.sh
+
   package:
     name: Package (${{ matrix.name }})
     runs-on: ${{ matrix.os }}

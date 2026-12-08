@@ -51,7 +51,8 @@ Boafodesk is written from scratch. Every line of code is either ours or comes fr
 | Renderer (per window) | React UI, Milkdown, CodeMirror, xterm.js, charts | Sandboxed, no Node access |
 | pty-host (utility process) | node-pty local shells | Native module, can hang on Windows ConPTY |
 | remote-host (utility process) | ssh2 sessions, port forwards, SFTP, FTP/FTPS pool, transfer queue | Long-lived sockets, crypto load |
-| net-host (utility process) | Throughput sampler, scheduler, IP scanner | Bursty network work |
+| net-host (utility process) | Throughput sampler, scheduler | Bursty network work |
+| scan-host (utility process) | IP scanner probes (ping, TCP, names, neighbor table), started per scan and stopped when idle | Many short probes and OS commands; a crash ends only the scan ([record 0018](decisions/0018-m5-contracts.md)) |
 
 Storage (better-sqlite3) starts in main and moves to its own utility process if profiling shows main blocking. If a utility process crashes, main restarts it and the affected tabs show a reconnect state. If a renderer crashes, main reloads the window from the last saved state.
 
