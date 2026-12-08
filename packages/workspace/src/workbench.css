@@ -2,26 +2,28 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
-  color: #e6e6e6;
-  background: #1e1f22;
+  color: var(--kd-text);
+  background: var(--kd-window-bg);
   font:
     13px system-ui,
     sans-serif;
 }
 
+/* Chrome: translucent over the window material in glass themes. */
 .kd-toolbar {
   display: flex;
   gap: 4px;
   padding: 4px 6px;
-  border-bottom: 1px solid #333;
+  border-bottom: 1px solid var(--kd-chrome-border);
+  background: var(--kd-chrome-bg);
 }
 
 .kd-toolbar-button,
 .kd-menu-item {
   font: inherit;
   color: inherit;
-  background: #2b2d31;
-  border: 1px solid #444;
+  background: var(--kd-button-bg);
+  border: 1px solid var(--kd-button-border);
   border-radius: 4px;
   padding: 3px 10px;
   cursor: pointer;
@@ -30,7 +32,7 @@
 .kd-toolbar-button:hover,
 .kd-menu-item:hover,
 .kd-menu-item:focus {
-  background: #3a3d44;
+  background: var(--kd-button-hover-bg);
 }
 
 .kd-body {
@@ -50,14 +52,14 @@
   flex-direction: column;
   gap: 2px;
   padding: 4px 2px;
-  border-right: 1px solid #333;
-  background: #18191c;
+  border-right: 1px solid var(--kd-chrome-border);
+  background: var(--kd-chrome-bg);
 }
 
 .kd-activity-button {
   font: inherit;
   font-size: 12px;
-  color: #b8b8b8;
+  color: var(--kd-text-muted);
   background: transparent;
   border: 0;
   border-left: 2px solid transparent;
@@ -72,11 +74,11 @@
 
 .kd-activity-button:hover,
 .kd-activity-button[aria-pressed='true'] {
-  color: #e6e6e6;
+  color: var(--kd-text);
 }
 
 .kd-activity-button[aria-pressed='true'] {
-  border-left-color: #6ea8fe;
+  border-left-color: var(--kd-accent);
 }
 
 .kd-sidebar {
@@ -85,7 +87,7 @@
   flex: none;
   min-height: 0;
   overflow: hidden;
-  background: #222327;
+  background: var(--kd-chrome-bg);
 }
 
 .kd-sidebar-title {
@@ -95,7 +97,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #b8b8b8;
+  color: var(--kd-text-muted);
 }
 
 .kd-sidebar-host {
@@ -108,19 +110,19 @@
   flex: none;
   width: 4px;
   cursor: col-resize;
-  background: #333;
+  background: var(--kd-chrome-border);
 }
 
 .kd-sidebar-resizer:hover,
 .kd-sidebar-resizer:focus-visible {
-  background: #6ea8fe;
+  background: var(--kd-focus-ring);
 }
 
 .kd-outline:focus-visible,
 .kd-outline-item:focus-visible,
 .kd-activity-button:focus-visible,
 .kd-toolbar-button:focus-visible {
-  outline: 2px solid #6ea8fe;
+  outline: 2px solid var(--kd-focus-ring);
   outline-offset: -2px;
 }
 
@@ -139,12 +141,12 @@
 }
 
 .kd-outline-item:hover {
-  background: #2f3136;
+  background: var(--kd-button-hover-bg);
 }
 
 .kd-outline-empty {
   margin: 8px 10px;
-  color: #b8b8b8;
+  color: var(--kd-text-muted);
 }
 
 .kd-watermark {
@@ -152,7 +154,8 @@
   align-items: center;
   justify-content: center;
   height: 100%;
-  color: #a0a0a0;
+  color: var(--kd-text-muted);
+  background: var(--kd-surface-bg);
 }
 
 .kd-status-item {
@@ -172,7 +175,7 @@
   justify-content: center;
   align-items: flex-start;
   padding-top: 12vh;
-  background: rgb(0 0 0 / 30%);
+  background: var(--kd-overlay-bg);
 }
 
 .kd-quickpick {
@@ -180,11 +183,11 @@
   flex-direction: column;
   width: min(600px, 90vw);
   max-height: 60vh;
-  color: #e6e6e6;
-  background: #25272b;
-  border: 1px solid #444;
+  color: var(--kd-text);
+  background: var(--kd-menu-bg);
+  border: 1px solid var(--kd-border);
   border-radius: 6px;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 50%);
+  box-shadow: 0 8px 24px var(--kd-shadow);
   font:
     13px system-ui,
     sans-serif;
@@ -195,13 +198,13 @@
   padding: 6px 8px;
   font: inherit;
   color: inherit;
-  background: #1e1f22;
-  border: 1px solid #555;
+  background: var(--kd-input-bg);
+  border: 1px solid var(--kd-input-border);
   border-radius: 4px;
 }
 
 .kd-quickpick-input:focus-visible {
-  outline: 2px solid #6ea8fe;
+  outline: 2px solid var(--kd-focus-ring);
   outline-offset: -1px;
 }
 
@@ -224,20 +227,20 @@
 }
 
 .kd-quickpick-option[aria-selected='true'] {
-  background: #3a4a66;
+  background: var(--kd-selection-bg);
 }
 
 .kd-quickpick-detail {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #b8b8b8;
+  color: var(--kd-text-muted);
   font-size: 12px;
 }
 
 .kd-quickpick-notice:not(:empty) {
   padding: 4px 12px 8px;
-  color: #b8b8b8;
+  color: var(--kd-text-muted);
 }
 
 .kd-visually-hidden {
@@ -259,19 +262,24 @@
   overflow: hidden;
 }
 
+/* Tab content is always opaque, also in glass themes. */
+.kd-panel {
+  background: var(--kd-surface-bg);
+}
+
 .kd-placeholder {
   padding: 16px;
 }
 
 .kd-placeholder button:focus-visible {
-  outline: 2px solid #6ea8fe;
+  outline: 2px solid var(--kd-focus-ring);
   outline-offset: 2px;
 }
 
 .kd-tab-host[data-tab-kind='terminal'] {
   padding: 4px;
   box-sizing: border-box;
-  background: #000;
+  background: var(--kd-terminal-bg);
 }
 
 .kd-text-tab {
@@ -282,7 +290,7 @@
   border: 0;
   padding: 8px;
   color: inherit;
-  background: #1e1f22;
+  background: var(--kd-surface-bg);
   font:
     13px ui-monospace,
     Menlo,
@@ -314,7 +322,7 @@
 }
 
 .kd-tab-button:hover {
-  background: #3a3d44;
+  background: var(--kd-button-hover-bg);
 }
 
 .kd-menu {
@@ -325,10 +333,10 @@
   gap: 2px;
   min-width: 180px;
   padding: 4px;
-  background: #25272b;
-  border: 1px solid #444;
+  background: var(--kd-menu-bg);
+  border: 1px solid var(--kd-border);
   border-radius: 4px;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 40%);
+  box-shadow: 0 4px 12px var(--kd-shadow);
 }
 
 .kd-menu-item {
@@ -342,11 +350,76 @@
   gap: 12px;
   padding: 2px 8px;
   font-size: 12px;
-  border-top: 1px solid #333;
-  background: #18191c;
+  border-top: 1px solid var(--kd-chrome-border);
+  background: var(--kd-statusbar-bg);
 }
 
 /* The workbench fills the window. */
 body {
   margin: 0;
+}
+
+/*
+ * The dockview theme. Structure first, then colors from the tokens. The tab
+ * strip is chrome; a group's content pane is a surface and stays opaque.
+ */
+.kd-dockview-theme {
+  --dv-tabs-and-actions-container-font-size: 13px;
+  --dv-tabs-and-actions-container-height: 32px;
+  --dv-tab-font-size: inherit;
+  --dv-tab-margin: 0;
+  --dv-tab-close-icon-size: inherit;
+  --dv-border-radius: 0;
+  --dv-tab-border-radius: 0;
+  --dv-sash-border-radius: 0;
+  --dv-dropdown-border-radius: 4px;
+  --dv-spacing-padding: 0;
+  --dv-overlay-z-index: 999;
+  --dv-edge-drop-strip-size: 8px;
+  --dv-drag-over-border: none;
+  --dv-floating-group-border: none;
+  --dv-floating-group-dragging-opacity: 0.5;
+  --dv-floating-titlebar-height: 22px;
+  --dv-active-sash-transition-duration: 0.1s;
+  --dv-active-sash-transition-delay: 0.4s;
+  --dv-tab-group-chip-padding: 4px 8px;
+  --dv-tab-group-chip-border-radius: 6px;
+  --dv-tab-group-chip-font-size: 11px;
+  --dv-tab-group-line-height: 2px;
+  --dv-tab-group-line-opacity: 0.6;
+
+  --dv-group-view-background-color: transparent;
+  --dv-tabs-and-actions-container-background-color: var(--kd-tab-bg);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--kd-tab-active-bg);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--kd-tab-bg);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--kd-tab-active-bg);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--kd-tab-bg);
+  --dv-activegroup-visiblepanel-tab-color: var(--kd-tab-active-text);
+  --dv-activegroup-hiddenpanel-tab-color: var(--kd-tab-text);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--kd-tab-active-text);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--kd-tab-text);
+  --dv-tab-divider-color: var(--kd-chrome-border);
+  --dv-separator-border: var(--kd-border);
+  --dv-paneview-header-border-color: var(--kd-border);
+  --dv-paneview-active-outline-color: var(--kd-focus-ring);
+  --dv-drag-over-background-color: var(--kd-selection-bg);
+  --dv-drag-over-border-color: var(--kd-accent);
+  --dv-edge-dock-indicator-color: var(--kd-accent);
+  --dv-tabs-container-scrollbar-color: var(--kd-text-muted);
+  --dv-icon-hover-background-color: var(--kd-button-hover-bg);
+  --dv-sash-color: transparent;
+  --dv-active-sash-color: var(--kd-focus-ring);
+  --dv-floating-box-shadow: 0 8px 24px var(--kd-shadow);
+  --dv-floating-border: 1px solid var(--kd-border);
+  --dv-floating-titlebar-background-color: var(--kd-chrome-bg);
+  --dv-floating-titlebar-border-bottom: 1px solid var(--kd-chrome-border);
+}
+
+.kd-dockview-theme .dv-groupview > .dv-content-container {
+  background: var(--kd-surface-bg);
+}
+
+/* The active tab carries an accent line, so it does not rely on color alone. */
+.kd-dockview-theme .dv-tab.dv-active-tab {
+  box-shadow: inset 0 -2px 0 var(--kd-tab-active-indicator);
 }

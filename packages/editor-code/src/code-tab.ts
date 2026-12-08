@@ -57,7 +57,7 @@ import {
 } from './settings';
 import { baseName, type CodeState } from './state';
 import { extractSymbols } from './symbols';
-import { darkHighlightStyle, editorTheme } from './theme';
+import { editorTheme, highlightStyle } from './theme';
 
 /** Delay before the outline is asked to refresh after typing stops. */
 export const SYMBOLS_DELAY_MS = 400;
@@ -274,7 +274,7 @@ export function mountCode(
     ];
     if (!largeMode) {
       extensions.push(
-        syntaxHighlighting(darkHighlightStyle),
+        syntaxHighlighting(highlightStyle),
         codeFolding(),
         foldGutter(),
         indentOnInput(),
@@ -367,7 +367,7 @@ export function mountCode(
     const error = document.createElement('div');
     error.setAttribute('role', 'alert');
     error.style.padding = '12px';
-    error.style.color = '#ff9b9b';
+    error.style.color = 'var(--kd-danger)';
     error.textContent = message;
     root.append(error);
   }
