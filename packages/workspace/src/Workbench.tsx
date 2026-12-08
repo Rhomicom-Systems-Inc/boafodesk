@@ -179,15 +179,18 @@ function TabMenu({
 function TabHeader({ api, params }: IDockviewPanelHeaderProps<PanelParams>) {
   const controller = useController();
   const { t } = controller;
-  const [title, setTitle] = useState(api.title ?? '');
+  // Read through a store so a title set while the tab mounts is not missed.
+  const subscribeTitle = useCallback(
+    (onChange: () => void) => {
+      const sub = api.onDidTitleChange(onChange);
+      return () => sub.dispose();
+    },
+    [api],
+  );
+  const title = useSyncExternalStore(subscribeTitle, () => api.title ?? '');
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const actionsRef = useRef<HTMLSpanElement>(null);
-
-  useEffect(() => {
-    const sub = api.onDidTitleChange((event) => setTitle(event.title));
-    return () => sub.dispose();
-  }, [api]);
 
   const close = useCallback(
     () => void controller.requestClose(params.tabId).catch(controller.reportError),
