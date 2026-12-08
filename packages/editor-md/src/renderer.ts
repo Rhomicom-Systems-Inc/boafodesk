@@ -1,4 +1,4 @@
-import { type KentedeskApi, LARGE_FILE_BYTES, type RendererModule } from '@kentedesk/contracts';
+import { type BoafodeskApi, LARGE_FILE_BYTES, type RendererModule } from '@boafodesk/contracts';
 import { markdownCommands } from './commands';
 import { registerExportRenderer } from './export/renderer';
 import { runMermaidExclusive } from './live/mermaid';
@@ -63,8 +63,8 @@ const translations = {
   settingRemoteImages: 'Files and folders that may load remote images',
 };
 
-function preloadApi(): KentedeskApi {
-  return (window as unknown as { kentedesk: KentedeskApi }).kentedesk;
+function preloadApi(): BoafodeskApi {
+  return (window as unknown as { boafodesk: BoafodeskApi }).boafodesk;
 }
 
 export const rendererModule: RendererModule = {

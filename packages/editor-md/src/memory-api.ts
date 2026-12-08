@@ -4,8 +4,8 @@ import type {
   InvokeChannel,
   InvokeRequest,
   InvokeResponse,
-  KentedeskApi,
-} from '@kentedesk/contracts';
+  BoafodeskApi,
+} from '@boafodesk/contracts';
 
 type Handler = (request: never) => unknown;
 
@@ -14,7 +14,7 @@ type Handler = (request: never) => unknown;
  * no files. Used by tests and by the spike hook, which run without main.
  * Handlers can be replaced per channel.
  */
-export class MemoryApi implements KentedeskApi {
+export class MemoryApi implements BoafodeskApi {
   readonly windowId = 1;
   readonly platform = 'test';
   readonly buffers = new Map<string, { text: string; dirty: boolean }>();

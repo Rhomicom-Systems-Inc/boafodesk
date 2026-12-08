@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { FtpSecurity } from '@kentedesk/contracts';
+import type { FtpSecurity } from '@boafodesk/contracts';
 import { peerCertificateSchema, type PeerCertificate } from '../protocol';
 import { createTestCertificate } from '../test-support/certificate';
 import { removeTree, startTestFtpServer, type TestFtpServer } from '../test-support/ftp-server';

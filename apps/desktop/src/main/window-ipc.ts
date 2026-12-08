@@ -1,5 +1,5 @@
 import type { BrowserWindow } from 'electron';
-import type { MainRegistry, SerializedTab } from '@kentedesk/contracts';
+import type { MainRegistry, SerializedTab } from '@boafodesk/contracts';
 import type { WindowManager } from './windows';
 
 interface QueuedTab {

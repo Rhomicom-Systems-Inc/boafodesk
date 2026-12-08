@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { SettingDefinition } from '@kentedesk/contracts';
+import type { SettingDefinition } from '@boafodesk/contracts';
 
 /** Reconnect a restored SSH tab on its own. Off by default: a restored tab waits for the user. */
 export const autoReconnectSetting: SettingDefinition<boolean> = {

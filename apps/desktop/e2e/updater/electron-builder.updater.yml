@@ -1,8 +1,8 @@
 # Test-only packaging config for the updater spike. Production packaging lives in
 # apps/desktop/electron-builder.yml. The generic provider over plain http is only for a
 # local server on 127.0.0.1; releases use the github provider over https.
-appId: com.rhomicom.kentedesk.updaterspike
-productName: Kentedesk
+appId: com.rhomicom.boafodesk.updaterspike
+productName: Boafodesk
 directories:
   output: release/updater-spike/${version}
 files:
@@ -27,5 +27,5 @@ nsis:
   perMachine: false
 linux:
   target: [AppImage]
-  # The package name, @kentedesk/desktop, is not a valid file name.
-  executableName: kentedesk
+  # The package name, @boafodesk/desktop, is not a valid file name.
+  executableName: boafodesk

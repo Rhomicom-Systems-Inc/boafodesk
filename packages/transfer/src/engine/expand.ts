@@ -1,6 +1,6 @@
 import { lstat, mkdir, readdir, stat } from 'node:fs/promises';
 import { basename, join, posix } from 'node:path';
-import type { RemoteEntry } from '@kentedesk/contracts';
+import type { RemoteEntry } from '@boafodesk/contracts';
 import type { Connection } from './connection';
 import { isSafeName } from './safe-name';
 

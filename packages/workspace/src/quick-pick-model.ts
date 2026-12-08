@@ -1,4 +1,4 @@
-import type { QuickPickItem, QuickPickOptions } from '@kentedesk/contracts';
+import type { QuickPickItem, QuickPickOptions } from '@boafodesk/contracts';
 
 /** How long typing must pause before the item provider runs again. */
 export const QUICK_PICK_DEBOUNCE_MS = 60;

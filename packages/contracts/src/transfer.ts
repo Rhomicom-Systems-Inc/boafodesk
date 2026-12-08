@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { KentedeskApi } from './ipc';
+import type { BoafodeskApi } from './ipc';
 import {
   connectionIdSchema,
   profileIdSchema,
@@ -292,12 +292,12 @@ export interface TransferSiteWriter {
 /**
  * Opens an SSH connection without a shell, for SFTP. Prompts (password,
  * passphrase, keyboard-interactive, unknown host key) are shown inside
- * `promptHost`. Implemented by packages/ssh as `@kentedesk/ssh/connect`.
+ * `promptHost`. Implemented by packages/ssh as `@boafodesk/ssh/connect`.
  * Resolves once the connection is ready; rejects with an Error whose message
  * can be shown when it fails, is refused or the user cancels.
  */
 export type ConnectSshWithoutShell = (options: {
-  readonly api: KentedeskApi;
+  readonly api: BoafodeskApi;
   readonly services: WorkbenchServices;
   readonly target: SshTarget;
   readonly promptHost: HTMLElement;

@@ -2,7 +2,7 @@ import { createReadStream } from 'node:fs';
 import { mkdir, open, rename, stat } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { posix } from 'node:path';
-import type { RemoteFs } from '@kentedesk/contracts';
+import type { RemoteFs } from '@boafodesk/contracts';
 import { abortError } from './abort';
 import { isSafeName } from './safe-name';
 

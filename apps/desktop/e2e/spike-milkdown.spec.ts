@@ -11,7 +11,7 @@ import {
 
 /*
  * M0 Milkdown spike, run against the built app (`pnpm build` first):
- *   KENTEDESK_SPIKE=1 pnpm --dir apps/desktop exec playwright test e2e/spike-milkdown.spec.ts
+ *   BOAFODESK_SPIKE=1 pnpm --dir apps/desktop exec playwright test e2e/spike-milkdown.spec.ts
  * It is skipped otherwise, because it measures rather than checks behavior.
  * Set SPIKE_RESULTS=<file> to write the numbers as JSON.
  *
@@ -41,19 +41,19 @@ interface SpikeHook {
 }
 declare global {
   interface Window {
-    kentedeskSpike?: SpikeHook;
+    boafodeskSpike?: SpikeHook;
   }
 }
 
 const results: Record<string, unknown> = {};
 
-test.skip(!process.env['KENTEDESK_SPIKE'], 'Set KENTEDESK_SPIKE=1 to run the editor spike');
+test.skip(!process.env['BOAFODESK_SPIKE'], 'Set BOAFODESK_SPIKE=1 to run the editor spike');
 
 let app: ElectronApplication;
 let page: Page;
 
 test.beforeAll(async () => {
-  const userData = mkdtempSync(join(tmpdir(), 'kentedesk-spike-'));
+  const userData = mkdtempSync(join(tmpdir(), 'boafodesk-spike-'));
   app = await electron.launch({ args: ['.', `--user-data-dir=${userData}`], cwd: appDir });
   page = await app.firstWindow();
   await page.waitForLoadState('domcontentloaded');
@@ -61,7 +61,7 @@ test.beforeAll(async () => {
     window.location.hash = '#spike-milkdown';
     window.location.reload();
   });
-  await page.waitForFunction(() => window.kentedeskSpike !== undefined);
+  await page.waitForFunction(() => window.boafodeskSpike !== undefined);
 });
 
 test.afterAll(async () => {
@@ -98,7 +98,7 @@ const TYPING = 'the quick brown fox jumps over a lazy dog and keeps going ';
 test('keystroke latency in a 1,000-line document', async () => {
   test.setTimeout(240_000);
   const mountStart = Date.now();
-  await page.evaluate((md) => window.kentedeskSpike!.mount(md), largeDocument);
+  await page.evaluate((md) => window.boafodeskSpike!.mount(md), largeDocument);
   results['mountMs'] = Date.now() - mountStart;
   results['documentLines'] = largeDocument.split('\n').length - 1;
   // How the page draws frames, to read the latency numbers against.
@@ -137,18 +137,18 @@ test('keystroke latency in a 1,000-line document', async () => {
   let typed = '';
 
   for (const [target, fraction, where] of positions) {
-    const placed = await page.evaluate(([t, f, w]) => window.kentedeskSpike!.placeCursor(t, f, w), [
+    const placed = await page.evaluate(([t, f, w]) => window.boafodeskSpike!.placeCursor(t, f, w), [
       target,
       fraction,
       where,
     ] as const);
     // A few keys first so that layout and caches settle at the new position.
     await page.keyboard.type('xx', { delay: 40 });
-    await page.evaluate(() => window.kentedeskSpike!.startLatencyProbe());
+    await page.evaluate(() => window.boafodeskSpike!.startLatencyProbe());
     const text = TYPING.repeat(2).slice(0, perPosition);
     await page.keyboard.type(text, { delay: 40 });
     await page.waitForTimeout(200);
-    const samples = await page.evaluate(() => window.kentedeskSpike!.stopLatencyProbe());
+    const samples = await page.evaluate(() => window.boafodeskSpike!.stopLatencyProbe());
     typed += text;
     all.push(...samples);
     byPosition[target] = {
@@ -159,18 +159,18 @@ test('keystroke latency in a 1,000-line document', async () => {
   }
 
   // A burst with no pause between keys, as a fast typist or key repeat would send.
-  await page.evaluate(() => window.kentedeskSpike!.placeCursor('paragraph', 0.5, 'end'));
-  await page.evaluate(() => window.kentedeskSpike!.startLatencyProbe());
+  await page.evaluate(() => window.boafodeskSpike!.placeCursor('paragraph', 0.5, 'end'));
+  await page.evaluate(() => window.boafodeskSpike!.startLatencyProbe());
   await page.keyboard.type(TYPING.repeat(2).slice(0, 100));
   await page.waitForTimeout(300);
-  const burst = await page.evaluate(() => window.kentedeskSpike!.stopLatencyProbe());
+  const burst = await page.evaluate(() => window.boafodeskSpike!.stopLatencyProbe());
   results['burst'] = {
     keystrokes: 100,
     frame: summarize(burst.map((s) => s.frame)),
     painted: summarize(burst.map((s) => s.painted)),
   };
 
-  const markdown = await page.evaluate(() => window.kentedeskSpike!.getMarkdown());
+  const markdown = await page.evaluate(() => window.boafodeskSpike!.getMarkdown());
   results['latency'] = {
     keystrokes: typed.length,
     samples: all.length,
@@ -272,13 +272,13 @@ test('IME composition through CDP', async () => {
   for (let run = 1; run <= repeats; run++) {
     for (const composition of [JAPANESE, CHINESE]) {
       for (const testCase of IME_CASES) {
-        await page.evaluate((md) => window.kentedeskSpike!.mount(md), IME_DOCUMENT);
-        await page.evaluate(([t, a]) => window.kentedeskSpike!.placeCursor(t, 0, a), [
+        await page.evaluate((md) => window.boafodeskSpike!.mount(md), IME_DOCUMENT);
+        await page.evaluate(([t, a]) => window.boafodeskSpike!.placeCursor(t, 0, a), [
           testCase.target,
           testCase.at,
         ] as const);
         await compose(page, composition);
-        const markdown = await page.evaluate(() => window.kentedeskSpike!.getMarkdown());
+        const markdown = await page.evaluate(() => window.boafodeskSpike!.getMarkdown());
         const occurrences = markdown.split(composition.commit).length - 1;
         const leftovers = /[ぁ-ゖ]|zh|zho|ngw/.test(markdown);
         const placed = testCase.expected(composition.commit).test(markdown);
@@ -312,12 +312,12 @@ test('IME composition control: bare ProseMirror, same driver', async () => {
   for (let run = 1; run <= repeats; run++) {
     for (const composition of [JAPANESE, CHINESE]) {
       for (const offset of [0, 11]) {
-        await page.evaluate(([p, o]) => window.kentedeskSpike!.mountControl(p, o), [
+        await page.evaluate(([p, o]) => window.boafodeskSpike!.mountControl(p, o), [
           paragraph,
           offset,
         ] as const);
         await compose(page, composition);
-        const text = await page.evaluate(() => window.kentedeskSpike!.getControlText());
+        const text = await page.evaluate(() => window.boafodeskSpike!.getControlText());
         const expected = paragraph.slice(0, offset) + composition.commit + paragraph.slice(offset);
         outcomes.push({ run, language: composition.name, offset, ok: text === expected, text });
       }

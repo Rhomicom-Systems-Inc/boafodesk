@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { liveSampleSchema, networkKindSchema } from '@kentedesk/contracts';
+import { liveSampleSchema, networkKindSchema } from '@boafodesk/contracts';
 
 /**
  * Messages between main and the net-host utility process. net-host reads OS

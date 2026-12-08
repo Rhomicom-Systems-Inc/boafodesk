@@ -6,7 +6,7 @@ import {
   remoteEntrySchema,
   transferDirectionSchema,
   transferJobSchema,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 
 /**
  * Messages between the transfer module in main and the transfer engine in the

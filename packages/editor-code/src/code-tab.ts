@@ -35,15 +35,15 @@ import {
   lineNumbers,
   rectangularSelection,
 } from '@codemirror/view';
-import { documentStateSchema } from '@kentedesk/contracts';
+import { documentStateSchema } from '@boafodesk/contracts';
 import type {
-  KentedeskApi,
+  BoafodeskApi,
   TabContext,
   TabInstance,
   TextLocation,
   DocumentSymbol,
-} from '@kentedesk/contracts';
-import { TextDocument, type SaveResult } from '@kentedesk/files/renderer';
+} from '@boafodesk/contracts';
+import { TextDocument, type SaveResult } from '@boafodesk/files/renderer';
 import { externalBarField, setExternalBar, type ExternalBarState } from './external-bar';
 import { BACKUP_LIMIT_CHARS, LARGE_DOCUMENT_CHARS } from './large-file';
 import { matchLanguage } from './languages';
@@ -74,8 +74,8 @@ const isMac = (): boolean => /Mac/i.test(globalThis.navigator?.platform ?? '');
 
 let untitledCounter = 0;
 
-function kentedesk(): KentedeskApi {
-  return (window as unknown as { kentedesk: KentedeskApi }).kentedesk;
+function boafodesk(): BoafodeskApi {
+  return (window as unknown as { boafodesk: BoafodeskApi }).boafodesk;
 }
 
 function errorMessage(error: unknown): string {
@@ -115,7 +115,7 @@ export function mountCode(
   context: TabContext,
 ): CodeTabInstance {
   const { services, t } = context;
-  const api = kentedesk();
+  const api = boafodesk();
   const root = document.createElement('div');
   root.style.height = '100%';
   root.style.display = 'flex';

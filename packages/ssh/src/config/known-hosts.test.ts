@@ -108,13 +108,13 @@ describe('parseKnownHosts', () => {
   });
 
   it('lets @revoked win over a matching line in any file', () => {
-    const kentedesk = { path: '/app/known_hosts', text: line('alpha.test', KEY_A) };
+    const boafodesk = { path: '/app/known_hosts', text: line('alpha.test', KEY_A) };
     const user = {
       path: '/home/ada/.ssh/known_hosts',
       text: `# comment\n@revoked unrelated.test ssh-ed25519 ${b64(KEY_A)}`,
     };
     expect(
-      parseKnownHosts([kentedesk, user]).check('alpha.test', 22, 'ssh-ed25519', KEY_A),
+      parseKnownHosts([boafodesk, user]).check('alpha.test', 22, 'ssh-ed25519', KEY_A),
     ).toEqual({
       result: 'revoked',
       file: '/home/ada/.ssh/known_hosts',

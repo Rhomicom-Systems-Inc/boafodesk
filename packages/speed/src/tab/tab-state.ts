@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { historyRangeSchema, networkIdSchema } from '@kentedesk/contracts';
+import { historyRangeSchema, networkIdSchema } from '@boafodesk/contracts';
 
 /**
  * Saved state of a dashboard tab: which history range and network it shows.

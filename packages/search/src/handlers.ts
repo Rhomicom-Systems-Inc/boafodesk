@@ -8,7 +8,7 @@ import type {
   SkippedFile,
   TextMatch,
   TextSearchQuery,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { compileGlobs } from './glob';
 import { MatchRunner, type WorkerLike } from './match-runner';
 import { compilePattern } from './text-match';

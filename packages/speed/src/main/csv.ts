@@ -1,4 +1,4 @@
-import type { SpeedNetwork, SpeedResult } from '@kentedesk/contracts';
+import type { SpeedNetwork, SpeedResult } from '@boafodesk/contracts';
 
 export const CSV_COLUMNS = [
   'started_at',
@@ -67,8 +67,8 @@ export function resultsToCsv(
   return `${lines.join('\r\n')}\r\n`;
 }
 
-/** kentedesk-speed-YYYY-MM-DD.csv, in local time. */
+/** boafodesk-speed-YYYY-MM-DD.csv, in local time. */
 export function defaultCsvName(now: Date): string {
   const pad = (value: number): string => String(value).padStart(2, '0');
-  return `kentedesk-speed-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.csv`;
+  return `boafodesk-speed-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.csv`;
 }

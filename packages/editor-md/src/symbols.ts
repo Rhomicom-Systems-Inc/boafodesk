@@ -1,4 +1,4 @@
-import type { DocumentSymbol } from '@kentedesk/contracts';
+import type { DocumentSymbol } from '@boafodesk/contracts';
 
 const ATX = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
 const SETEXT = /^ {0,3}(=+|-+)[ \t]*$/;

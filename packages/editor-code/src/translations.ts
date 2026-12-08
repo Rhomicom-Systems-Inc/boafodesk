@@ -1,4 +1,4 @@
-import type { TranslationResources } from '@kentedesk/contracts';
+import type { TranslationResources } from '@boafodesk/contracts';
 
 export const NAMESPACE = 'editor-code';
 

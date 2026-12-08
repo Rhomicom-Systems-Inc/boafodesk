@@ -1,4 +1,4 @@
-import type { Command } from '@kentedesk/contracts';
+import type { Command } from '@boafodesk/contracts';
 import { TRANSFER_KIND_ID } from './transfer-tab';
 
 export const newTransferTabCommand: Command = {

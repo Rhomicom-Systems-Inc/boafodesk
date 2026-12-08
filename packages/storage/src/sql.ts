@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3';
-import type { SqlDatabase, SqlValue } from '@kentedesk/contracts';
+import type { SqlDatabase, SqlValue } from '@boafodesk/contracts';
 
 /** Wraps a better-sqlite3 database in the SqlDatabase contract other packages use. */
 export function createSqlDatabase(db: Database.Database): SqlDatabase {

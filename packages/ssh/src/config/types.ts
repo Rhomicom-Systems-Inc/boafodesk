@@ -1,4 +1,4 @@
-import type { JumpHost } from '@kentedesk/contracts';
+import type { JumpHost } from '@boafodesk/contracts';
 
 /** Reads a file for Include. Returns null if it does not exist. */
 export type ReadConfigFile = (path: string) => string | null;
@@ -38,7 +38,7 @@ export interface ResolvedHost {
   readonly dynamicForwards: readonly string[];
 }
 
-/** One known_hosts file as text. Only Kentedesk's own file is writable. */
+/** One known_hosts file as text. Only Boafodesk's own file is writable. */
 export interface KnownHostsSource {
   readonly path: string;
   readonly text: string;

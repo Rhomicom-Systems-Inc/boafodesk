@@ -5,13 +5,13 @@ import {
   preloadOnlyChannels,
   type EventChannel,
   type EventPayload,
-  type KentedeskApi,
-} from '@kentedesk/contracts';
+  type BoafodeskApi,
+} from '@boafodesk/contracts';
 
 const WINDOW_ID_CHANNEL = 'kd:window-id';
 const windowId: unknown = ipcRenderer.sendSync(WINDOW_ID_CHANNEL);
 
-const api: KentedeskApi = {
+const api: BoafodeskApi = {
   invoke(channel, ...args) {
     if (!isInvokeChannel(channel) || preloadOnlyChannels.has(channel)) {
       return Promise.reject(new Error('Unknown IPC channel'));
@@ -41,4 +41,4 @@ const api: KentedeskApi = {
   platform: process.platform,
 };
 
-contextBridge.exposeInMainWorld('kentedesk', api);
+contextBridge.exposeInMainWorld('boafodesk', api);

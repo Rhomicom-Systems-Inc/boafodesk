@@ -13,7 +13,7 @@ import { connect as netConnect, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { RemoteHostExtensionContext, SshProfile } from '@kentedesk/contracts';
+import type { RemoteHostExtensionContext, SshProfile } from '@boafodesk/contracts';
 import { Harness } from './test-support/harness';
 import {
   generateHostKey,
@@ -63,7 +63,7 @@ function profile(
   };
 }
 
-/** Writes lines to Kentedesk's own known_hosts, so those servers are trusted. */
+/** Writes lines to Boafodesk's own known_hosts, so those servers are trusted. */
 function trust(h: Harness, ...servers: TestServer[]): void {
   mkdirSync(h.userData, { recursive: true });
   writeFileSync(
@@ -232,7 +232,7 @@ describe('SSH acceptance', () => {
     expect(existsSync(join(h.userData, 'known_hosts'))).toBe(false);
   });
 
-  it("accepts an unknown host key only after the user agrees, and stores it in Kentedesk's file only", async () => {
+  it("accepts an unknown host key only after the user agrees, and stores it in Boafodesk's file only", async () => {
     const target = await server({ users: { alice: { password: 'typed-pass-77' } } });
     const h = harness();
     const shared = join(h.home, '.ssh', 'known_hosts');

@@ -1,5 +1,5 @@
 import { app, BrowserWindow, dialog, type OpenDialogOptions } from 'electron';
-import type { MainModule, MainRegistry } from '@kentedesk/contracts';
+import type { MainModule, MainRegistry } from '@boafodesk/contracts';
 import { registerTransferMain } from './main/transfer-main';
 
 function registerTransfer(registry: MainRegistry): void {

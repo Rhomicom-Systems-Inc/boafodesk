@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SpeedNetwork, SpeedResult } from '@kentedesk/contracts';
+import type { SpeedNetwork, SpeedResult } from '@boafodesk/contracts';
 import { defaultCsvName, resultsToCsv, textCell } from './csv';
 
 const network = (change: Partial<SpeedNetwork> = {}): SpeedNetwork => ({
@@ -77,5 +77,5 @@ describe('resultsToCsv', () => {
 });
 
 it('names the file after the local date', () => {
-  expect(defaultCsvName(new Date(2026, 0, 5, 23, 0))).toBe('kentedesk-speed-2026-01-05.csv');
+  expect(defaultCsvName(new Date(2026, 0, 5, 23, 0))).toBe('boafodesk-speed-2026-01-05.csv');
 });

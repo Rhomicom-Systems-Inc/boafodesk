@@ -36,5 +36,5 @@ if (!['mac', 'win', 'linux'].includes(target)) {
   process.exit(1);
 }
 
-run('pnpm', ['--filter', '@kentedesk/desktop', `package:${target}`, '--publish', 'never']);
+run('pnpm', ['--filter', '@boafodesk/desktop', `package:${target}`, '--publish', 'never']);
 run(process.execPath, [join(root, 'scripts', 'collect-installers.mjs')]);

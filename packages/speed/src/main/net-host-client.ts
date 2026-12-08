@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { utilityProcess, type UtilityProcess } from 'electron';
-import type { LiveSample } from '@kentedesk/contracts';
+import type { LiveSample } from '@boafodesk/contracts';
 import { hostEventSchema, type HostRequest, type NetworkProbe } from '../host/protocol';
 
 /** What the speed main module needs from net-host. Faked in tests. */
@@ -90,7 +90,7 @@ export class NetHostClient implements NetHostLink {
   private start(): UtilityProcess | null {
     if (this.child || this.stopping) return this.child;
     const child = utilityProcess.fork(this.modulePath, [], {
-      serviceName: 'Kentedesk net host',
+      serviceName: 'Boafodesk net host',
       stdio: 'inherit',
     });
     this.child = child;

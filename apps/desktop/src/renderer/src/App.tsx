@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { InvokeResponse } from '@kentedesk/contracts';
-import { useTranslation } from '@kentedesk/ui';
-import { Workbench, type Translate } from '@kentedesk/workspace/renderer';
+import type { InvokeResponse } from '@boafodesk/contracts';
+import { useTranslation } from '@boafodesk/ui';
+import { Workbench, type Translate } from '@boafodesk/workspace/renderer';
 import type { RendererRegistryImpl } from './registry';
 import { UpdateNotice } from './UpdateNotice';
 
@@ -19,7 +19,7 @@ export function App({ registry }: AppProps) {
   );
 
   useEffect(() => {
-    window.kentedesk
+    window.boafodesk
       .invoke('app:info')
       .then(setInfo)
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
@@ -33,7 +33,7 @@ export function App({ registry }: AppProps) {
           version: info.version,
           platform: info.platform,
           arch: info.arch,
-          windowId: window.kentedesk.windowId,
+          windowId: window.boafodesk.windowId,
         })}
     </span>
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sshProfileSchema } from '@kentedesk/contracts';
+import { sshProfileSchema } from '@boafodesk/contracts';
 import {
   draftFromProfile,
   emptyDraft,

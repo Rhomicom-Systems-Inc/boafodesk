@@ -22,7 +22,7 @@ import type {
   InvokeResponse,
   MainRegistry,
   PathAccess,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { WorkerLike } from './match-runner';
 import { createInProcessWorker } from './test-worker';

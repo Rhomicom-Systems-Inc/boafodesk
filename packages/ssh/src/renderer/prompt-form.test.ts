@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import type { SshPrompt, SshPromptAnswer } from '@kentedesk/contracts';
+import type { SshPrompt, SshPromptAnswer } from '@boafodesk/contracts';
 import { answerForPrompt, createPromptForm } from './prompt-form';
 
 const t = (key: string, values?: Record<string, string | number>): string =>

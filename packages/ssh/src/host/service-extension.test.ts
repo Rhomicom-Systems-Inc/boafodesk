@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { RemoteHostExtension, RemoteHostExtensionContext } from '@kentedesk/contracts';
+import type { RemoteHostExtension, RemoteHostExtensionContext } from '@boafodesk/contracts';
 import { startTestServer } from '../main/test-support/ssh-server';
 import type { ConnectPlan, HostEvent } from './protocol';
 import { EXTENSION_SHUTDOWN_MS, RemoteHostService } from './service';

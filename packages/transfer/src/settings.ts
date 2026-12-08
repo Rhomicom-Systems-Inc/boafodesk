@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { SettingDefinition } from '@kentedesk/contracts';
+import type { SettingDefinition } from '@boafodesk/contracts';
 
 /**
  * Transfer settings. Registered in main (so settings:set validates them and

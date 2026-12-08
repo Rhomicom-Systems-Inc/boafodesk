@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   unavailableWorkbenchServices,
   type Command,
-  type KentedeskApi,
+  type BoafodeskApi,
   type VaultStatus,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { STATUS_ITEM_ID, vaultCommands, VaultStatusTracker } from './commands';
 import type { PasswordDialogOptions } from './password-dialog';
 
@@ -29,7 +29,7 @@ function setup(initial: VaultStatus, responses: Record<string, unknown> = {}) {
       changed = listener;
       return () => undefined;
     }),
-  } as unknown as KentedeskApi;
+  } as unknown as BoafodeskApi;
   const statusItems = new Map<string, string | null>();
   const messages: (string | null)[] = [];
   const services = unavailableWorkbenchServices({

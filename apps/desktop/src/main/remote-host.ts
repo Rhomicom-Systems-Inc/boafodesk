@@ -5,8 +5,8 @@
  * packages/ssh (RemoteHostService); the transfer engine from packages/transfer
  * runs beside it as an extension, so neither package imports the other here.
  */
-import { hostRequestSchema, RemoteHostService, type HostEvent } from '@kentedesk/ssh/host';
-import { createTransferEngine } from '@kentedesk/transfer/engine';
+import { hostRequestSchema, RemoteHostService, type HostEvent } from '@boafodesk/ssh/host';
+import { createTransferEngine } from '@boafodesk/transfer/engine';
 
 const port = process.parentPort;
 

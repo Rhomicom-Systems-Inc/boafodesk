@@ -1,13 +1,13 @@
 import type {
   ConnectSshWithoutShell,
   EventPayload,
-  KentedeskApi,
+  BoafodeskApi,
   TabContext,
   TabInstance,
   TabKind,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { isValidEntryName, joinRemotePath, parentRemotePath, resolveTypedPath } from '../paths';
-import { button, el, errorText, kentedesk, uniqueId } from './dom';
+import { button, el, errorText, boafodesk, uniqueId } from './dom';
 import { FilePane, type PaneSource } from './file-pane';
 import { showFtpPrompt } from './ftp-prompt';
 import { isLocalRoot, joinLocal, parentLocal, resolveTypedLocal } from './local-paths';
@@ -29,7 +29,7 @@ const QUEUE_REFRESH_MS = 500;
 
 export interface TransferTabDeps {
   readonly connectSsh: ConnectSshWithoutShell;
-  readonly api?: () => KentedeskApi;
+  readonly api?: () => BoafodeskApi;
 }
 
 export function createTransferTabKind(deps: TransferTabDeps): TabKind<TransferTabState> {
@@ -40,7 +40,7 @@ export function createTransferTabKind(deps: TransferTabDeps): TabKind<TransferTa
     create: createTransferTabState,
     restore: restoreTransferTabState,
     render(host, state, context) {
-      return new TransferTab(host, state, context, deps.connectSsh, (deps.api ?? kentedesk)());
+      return new TransferTab(host, state, context, deps.connectSsh, (deps.api ?? boafodesk)());
     },
   };
 }
@@ -76,7 +76,7 @@ class TransferTab implements TabInstance<TransferTabState> {
     state: TransferTabState,
     private readonly context: TabContext,
     private readonly connectSsh: ConnectSshWithoutShell,
-    private readonly api: KentedeskApi,
+    private readonly api: BoafodeskApi,
   ) {
     this.t = context.t;
     this.state = { ...state };

@@ -1,11 +1,11 @@
 import type {
-  KentedeskApi,
+  BoafodeskApi,
   SshProfile,
   TabContext,
   TabInstance,
   TabKind,
-} from '@kentedesk/contracts';
-import { el, errorText, kentedesk, uniqueId } from './dom';
+} from '@boafodesk/contracts';
+import { el, errorText, boafodesk, uniqueId } from './dom';
 import { createForwardForm, describeForward } from './forwards';
 import {
   draftFromProfile,
@@ -30,7 +30,7 @@ export function mountProfileEditor(
   host: HTMLElement,
   initial: ProfileTabState,
   context: TabContext,
-  api: KentedeskApi = kentedesk(),
+  api: BoafodeskApi = boafodesk(),
 ): TabInstance<ProfileTabState> {
   const t = (key: string, values?: Record<string, string | number>): string =>
     context.t(`ssh:${key}`, values);

@@ -6,7 +6,7 @@ import {
   type EventPayload,
   type RemoteEditState,
   type RemoteEntry,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import type { FsCall } from '../engine/protocol';
 import { remoteBaseName } from '../paths';
 

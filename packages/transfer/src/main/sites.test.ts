@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { TransferSite } from '@kentedesk/contracts';
+import type { TransferSite } from '@boafodesk/contracts';
 import type { PeerCertificate } from '../engine/protocol';
 import { certificateProblems, decideCertificate, serverKey } from './certificates';
 import { Harness } from './test-support';

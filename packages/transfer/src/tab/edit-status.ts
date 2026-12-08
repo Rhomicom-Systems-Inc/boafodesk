@@ -1,6 +1,6 @@
-import type { KentedeskApi, WorkbenchServices } from '@kentedesk/contracts';
+import type { BoafodeskApi, WorkbenchServices } from '@boafodesk/contracts';
 import { remoteBaseName } from '../paths';
-import { errorText, kentedesk } from './dom';
+import { errorText, boafodesk } from './dom';
 
 /**
  * Shows remote editing progress in the status bar and asks what to do when
@@ -8,7 +8,7 @@ import { errorText, kentedesk } from './dom';
  */
 export function watchRemoteEdits(
   services: WorkbenchServices,
-  api: KentedeskApi = kentedesk(),
+  api: BoafodeskApi = boafodesk(),
 ): () => void {
   const t = (key: string, values?: Record<string, string | number>): string =>
     services.translate(`transfer:${key}`, values);

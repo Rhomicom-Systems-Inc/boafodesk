@@ -5,8 +5,8 @@ import type {
   SshProfileWriter,
   TransferSite,
   TransferSiteWriter,
-} from '@kentedesk/contracts';
-import { sshProfileSchema, transferSiteSchema } from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
+import { sshProfileSchema, transferSiteSchema } from '@boafodesk/contracts';
 import { ImportFormatError } from './common';
 import { fixture } from './fixture';
 import { detectSources, runImport, type ImporterDeps } from './importer';

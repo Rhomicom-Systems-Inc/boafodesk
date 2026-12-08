@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3';
-import type { Migration } from '@kentedesk/contracts';
+import type { Migration } from '@boafodesk/contracts';
 
 export class MigrationError extends Error {
   constructor(message: string, options?: ErrorOptions) {
@@ -47,7 +47,7 @@ export function applyMigrations(
     const row = current.get(owner) as { version: number | null };
     if ((row.version ?? 0) > known) {
       throw new MigrationError(
-        `The database has "${owner}" at version ${row.version} but this app only knows version ${known}. It was probably written by a newer version of Kentedesk.`,
+        `The database has "${owner}" at version ${row.version} but this app only knows version ${known}. It was probably written by a newer version of Boafodesk.`,
       );
     }
   }

@@ -7,8 +7,8 @@ import type {
   SettingDefinition,
   SpeedProviderId,
   SpeedProviderInfo,
-} from '@kentedesk/contracts';
-import { speedProviderIdSchema } from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
+import { speedProviderIdSchema } from '@boafodesk/contracts';
 import {
   dashboardOnStartupSetting,
   libreSpeedUrlSetting,

@@ -1,4 +1,4 @@
-import type { RemoteFs } from '@kentedesk/contracts';
+import type { RemoteFs } from '@boafodesk/contracts';
 
 export const CONNECTION_CLOSED = 'Connection closed';
 

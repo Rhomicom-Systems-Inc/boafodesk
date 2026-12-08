@@ -1,4 +1,4 @@
-import type { SchedulerSkipReason, SchedulerStatus } from '@kentedesk/contracts';
+import type { SchedulerSkipReason, SchedulerStatus } from '@boafodesk/contracts';
 
 export interface Timers {
   set(callback: () => void, ms: number): unknown;

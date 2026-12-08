@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import type { ActiveTab, KentedeskApi, WorkbenchServices } from '@kentedesk/contracts';
-import { unavailableWorkbenchServices } from '@kentedesk/contracts';
+import type { ActiveTab, BoafodeskApi, WorkbenchServices } from '@boafodesk/contracts';
+import { unavailableWorkbenchServices } from '@boafodesk/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FindInFilesView, SEARCH_DEBOUNCE_MS } from './find-view';
 
@@ -30,7 +30,7 @@ function setup(folders: string[] = ['/work/app'], tabs: ActiveTab[] = []) {
       listeners.set(channel, listener);
       return () => listeners.delete(channel);
     },
-  } as unknown as KentedeskApi;
+  } as unknown as BoafodeskApi;
   const services: WorkbenchServices = unavailableWorkbenchServices({
     translate: (key, values) => (values ? `${key} ${JSON.stringify(values)}` : key),
     listTabs: () => tabs,

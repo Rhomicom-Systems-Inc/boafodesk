@@ -64,27 +64,27 @@ jobs:
           - name: macOS arm64
             os: macos-latest
             builder-args: --mac --arm64
-            app: apps/desktop/release/mac-arm64/Kentedesk.app/Contents/MacOS/Kentedesk
+            app: apps/desktop/release/mac-arm64/Boafodesk.app/Contents/MacOS/Boafodesk
           - name: macOS x64
             os: macos-15-intel
             builder-args: --mac --x64
-            app: apps/desktop/release/mac/Kentedesk.app/Contents/MacOS/Kentedesk
+            app: apps/desktop/release/mac/Boafodesk.app/Contents/MacOS/Boafodesk
           - name: Windows x64
             os: windows-latest
             builder-args: --win --x64
-            app: apps/desktop/release/win-unpacked/Kentedesk.exe
+            app: apps/desktop/release/win-unpacked/Boafodesk.exe
           - name: Windows arm64
             os: windows-11-arm
             builder-args: --win --arm64
-            app: apps/desktop/release/win-arm64-unpacked/Kentedesk.exe
+            app: apps/desktop/release/win-arm64-unpacked/Boafodesk.exe
           - name: Linux x64
             os: ubuntu-latest
             builder-args: --linux --x64
-            app: apps/desktop/release/linux-unpacked/kentedesk
+            app: apps/desktop/release/linux-unpacked/boafodesk
           - name: Linux arm64
             os: ubuntu-24.04-arm
             builder-args: --linux --arm64
-            app: apps/desktop/release/linux-arm64-unpacked/kentedesk
+            app: apps/desktop/release/linux-arm64-unpacked/boafodesk
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -98,7 +98,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y python3 make g++
       - run: pnpm install --frozen-lockfile
       - name: Build the app unpacked
-        run: pnpm --filter @kentedesk/desktop package --dir ${{ matrix.builder-args }}
+        run: pnpm --filter @boafodesk/desktop package --dir ${{ matrix.builder-args }}
       - name: Smoke test the packaged app
         if: runner.os != 'Linux'
         shell: bash

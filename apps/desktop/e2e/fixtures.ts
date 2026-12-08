@@ -28,7 +28,7 @@ export const test = base.extend<AppFixtures>({
   // Playwright requires the first argument of a fixture to be a destructuring pattern.
   // eslint-disable-next-line no-empty-pattern
   userDataDir: async ({}, use) => {
-    const dir = await mkdtemp(join(tmpdir(), 'kentedesk-e2e-'));
+    const dir = await mkdtemp(join(tmpdir(), 'boafodesk-e2e-'));
     await use(dir);
     await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   },

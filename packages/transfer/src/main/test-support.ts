@@ -16,7 +16,7 @@ import {
   type SecretStore,
   type SettingsStore,
   type TransferSiteWriter,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { engineEventSchema, engineRequestSchema, type EngineRequest } from '../engine/protocol';
 import { registerTransferMain, type TransferMain, type TransferMainDeps } from './transfer-main';
 

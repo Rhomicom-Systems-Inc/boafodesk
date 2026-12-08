@@ -7,7 +7,7 @@ import { ipcRenderer } from 'electron';
  * runner-window.ts and RUNNER_PORT_MESSAGE in its runner/bridge.ts.
  */
 const PORT_CHANNEL = 'speed-runner:port';
-const PORT_MESSAGE = 'kentedesk-speed-runner-port';
+const PORT_MESSAGE = 'boafodesk-speed-runner-port';
 
 ipcRenderer.once(PORT_CHANNEL, (event) => {
   const [port] = event.ports;

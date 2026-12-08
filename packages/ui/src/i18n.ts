@@ -1,6 +1,6 @@
 import { createInstance, type i18n } from 'i18next';
 import { initReactI18next } from 'react-i18next';
-import type { TranslationResources } from '@kentedesk/contracts';
+import type { TranslationResources } from '@boafodesk/contracts';
 import en from './locales/en.json';
 
 /** The only language bundled with the app, and the fallback for every other. */

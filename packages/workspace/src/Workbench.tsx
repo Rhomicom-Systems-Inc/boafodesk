@@ -28,7 +28,7 @@ import type {
   SidebarView,
   TabKind,
   WorkbenchServices,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { CODE_KIND_ID, MARKDOWN_KIND_ID } from './commands';
 import { WorkbenchController, type PanelParams, type WindowInfo } from './controller';
 import { QuickPick } from './QuickPick';

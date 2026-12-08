@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { BrowserWindow } from 'electron';
-import type { Bounds } from '@kentedesk/workspace/main';
+import type { Bounds } from '@boafodesk/workspace/main';
 import type { RendererEntry } from './security';
 
 export interface WindowOptions {
@@ -24,7 +24,7 @@ export class WindowManager {
       minWidth: 640,
       minHeight: 400,
       show: false,
-      title: 'Kentedesk',
+      title: 'Boafodesk',
       webPreferences: {
         preload: join(__dirname, '../preload/index.js'),
         contextIsolation: true,

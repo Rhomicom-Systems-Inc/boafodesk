@@ -45,23 +45,23 @@ jobs:
           - name: macOS universal
             os: macos-latest
             builder-args: --mac --universal
-            app: apps/desktop/release/mac-universal/Kentedesk.app/Contents/MacOS/Kentedesk
+            app: apps/desktop/release/mac-universal/Boafodesk.app/Contents/MacOS/Boafodesk
           - name: Windows x64
             os: windows-latest
             builder-args: --win --x64
-            app: apps/desktop/release/win-unpacked/Kentedesk.exe
+            app: apps/desktop/release/win-unpacked/Boafodesk.exe
           - name: Windows arm64
             os: windows-11-arm
             builder-args: --win --arm64
-            app: apps/desktop/release/win-arm64-unpacked/Kentedesk.exe
+            app: apps/desktop/release/win-arm64-unpacked/Boafodesk.exe
           - name: Linux x64
             os: ubuntu-latest
             builder-args: --linux --x64
-            app: apps/desktop/release/linux-unpacked/kentedesk
+            app: apps/desktop/release/linux-unpacked/boafodesk
           - name: Linux arm64
             os: ubuntu-24.04-arm
             builder-args: --linux --arm64
-            app: apps/desktop/release/linux-arm64-unpacked/kentedesk
+            app: apps/desktop/release/linux-arm64-unpacked/boafodesk
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -77,7 +77,7 @@ jobs:
       - name: Build installers and upload them to the draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: pnpm --filter @kentedesk/desktop package ${{ matrix.builder-args }} --publish always
+        run: pnpm --filter @boafodesk/desktop package ${{ matrix.builder-args }} --publish always
       - name: Smoke test the packaged app
         if: runner.os != 'Linux'
         shell: bash

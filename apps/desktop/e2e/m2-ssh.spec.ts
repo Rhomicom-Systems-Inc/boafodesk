@@ -38,7 +38,7 @@ let userData: string;
 let sftpRoot: string;
 
 test.beforeEach(async () => {
-  root = mkdtempSync(join(tmpdir(), 'kentedesk-m2-'));
+  root = mkdtempSync(join(tmpdir(), 'boafodesk-m2-'));
   home = join(root, 'home');
   userData = join(root, 'user-data');
   sftpRoot = join(root, 'sftp');
@@ -64,9 +64,9 @@ async function launch(): Promise<{ app: ElectronApplication; page: Page }> {
   await page.evaluate(() =>
     (
       window as unknown as {
-        kentedesk: { invoke(channel: string, request: unknown): Promise<void> };
+        boafodesk: { invoke(channel: string, request: unknown): Promise<void> };
       }
-    ).kentedesk.invoke('settings:set', { key: 'terminal.gpuRendering', value: false }),
+    ).boafodesk.invoke('settings:set', { key: 'terminal.gpuRendering', value: false }),
   );
   await page.reload();
   await page.waitForLoadState('domcontentloaded');
@@ -127,7 +127,7 @@ test('connects, saves a password, uploads through the sidebar and stores no secr
     await page.keyboard.type('ping');
     await expect.poll(() => sshText(page), { timeout: 10_000 }).toContain('out:p');
 
-    // The accepted key went to Kentedesk's own file only.
+    // The accepted key went to Boafodesk's own file only.
     // Host names are hashed, so look for the key itself.
     expect(readFileSync(join(userData, 'known_hosts'), 'utf8')).toContain(
       server.hostKey.blob.toString('base64'),

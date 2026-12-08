@@ -4,7 +4,7 @@ import {
   forwardSpecSchema,
   remoteEntrySchema,
   transferProgressSchema,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 
 /**
  * Messages between main and the remote-host utility process. Main sends

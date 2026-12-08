@@ -1,5 +1,5 @@
 {
-  "name": "@kentedesk/terminal",
+  "name": "@boafodesk/terminal",
   "version": "0.0.0",
   "private": true,
   "license": "Apache-2.0",
@@ -13,7 +13,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@kentedesk/contracts": "workspace:*",
+    "@boafodesk/contracts": "workspace:*",
     "@xterm/addon-fit": "catalog:",
     "@xterm/addon-webgl": "catalog:",
     "@xterm/xterm": "catalog:",

@@ -10,7 +10,7 @@ macOS blocks the first launch.
 
 1. Open the app. macOS blocks it.
 2. Open System Settings, then Privacy & Security.
-3. Find the message about Kentedesk and select Open Anyway.
+3. Find the message about Boafodesk and select Open Anyway.
 4. Confirm. macOS opens the app, and later launches work normally.
 
 Updates do not install by themselves on macOS. The app shows a notice with a download link. Download the new .dmg, then drag the app to Applications and follow the steps above.

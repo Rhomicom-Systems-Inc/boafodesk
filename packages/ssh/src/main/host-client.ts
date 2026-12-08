@@ -26,7 +26,7 @@ export class RemoteHostClient {
   start(): void {
     if (this.child || this.stopping) return;
     const child = utilityProcess.fork(this.modulePath, [], {
-      serviceName: 'Kentedesk remote host',
+      serviceName: 'Boafodesk remote host',
       stdio: 'inherit',
     });
     this.child = child;

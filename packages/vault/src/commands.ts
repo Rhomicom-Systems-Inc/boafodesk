@@ -1,4 +1,4 @@
-import type { Command, KentedeskApi, VaultStatus, WorkbenchServices } from '@kentedesk/contracts';
+import type { Command, BoafodeskApi, VaultStatus, WorkbenchServices } from '@boafodesk/contracts';
 import { showPasswordDialog, type PasswordDialogOptions } from './password-dialog';
 
 /** The shortest master password or export passphrase main accepts. */
@@ -20,7 +20,7 @@ export class VaultStatusTracker {
   private current: VaultStatus | null = null;
   private services: WorkbenchServices | null = null;
 
-  constructor(private readonly api: () => KentedeskApi) {}
+  constructor(private readonly api: () => BoafodeskApi) {}
 
   /** Subscribes to vault:changed and asks main for the current status. */
   start(): () => void {
@@ -77,7 +77,7 @@ function required(t: Translate, field: string) {
 
 /** The vault commands. `showDialog` is replaceable for tests. */
 export function vaultCommands(
-  api: () => KentedeskApi,
+  api: () => BoafodeskApi,
   tracker: VaultStatusTracker,
   showDialog: ShowDialog = (options) => showPasswordDialog(options),
 ): Command[] {

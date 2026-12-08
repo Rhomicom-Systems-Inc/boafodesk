@@ -3,21 +3,21 @@ import {
   type EventChannel,
   type EventPayload,
   type InvokeChannel,
-  type KentedeskApi,
+  type BoafodeskApi,
   type TabContext,
   type WorkbenchServices,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 
 type Handler = (request: unknown) => unknown;
 
 export interface FakeApi {
-  api: KentedeskApi;
+  api: BoafodeskApi;
   calls: { channel: string; request: unknown }[];
   handlers: Map<string, Handler>;
   emit<C extends EventChannel>(channel: C, payload: EventPayload<C>): void;
 }
 
-/** A KentedeskApi that answers from `handlers` and records every call. Installed as window.kentedesk. */
+/** A BoafodeskApi that answers from `handlers` and records every call. Installed as window.boafodesk. */
 export function installFakeApi(handlers: Record<string, Handler> = {}): FakeApi {
   const map = new Map<string, Handler>(Object.entries(handlers));
   const listeners = new Map<string, Set<(payload: unknown) => void>>();
@@ -48,8 +48,8 @@ export function installFakeApi(handlers: Record<string, Handler> = {}): FakeApi 
     },
     windowId: 1,
     platform: 'linux',
-  } as unknown as KentedeskApi;
-  (window as unknown as { kentedesk: KentedeskApi }).kentedesk = api;
+  } as unknown as BoafodeskApi;
+  (window as unknown as { boafodesk: BoafodeskApi }).boafodesk = api;
   return {
     api,
     calls,

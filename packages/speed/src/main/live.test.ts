@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LiveSample } from '@kentedesk/contracts';
+import type { LiveSample } from '@boafodesk/contracts';
 import { LIVE_WINDOW_MS, LiveFeed } from './live';
 
 function setup() {

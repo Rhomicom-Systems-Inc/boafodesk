@@ -1,4 +1,4 @@
-import type { KentedeskApi, SshProfile, SshTarget, WorkbenchServices } from '@kentedesk/contracts';
+import type { BoafodeskApi, SshProfile, SshTarget, WorkbenchServices } from '@boafodesk/contracts';
 import { errorText } from './dom';
 import { formatHostTarget } from './quick-connect';
 import { SSH_KIND_ID } from './ssh-tab';
@@ -30,7 +30,7 @@ export function editProfile(services: WorkbenchServices, profile: SshProfile | n
 /** Imports hosts from the OpenSSH config and reports the result in the status bar. */
 export async function importOpenSshConfig(
   services: WorkbenchServices,
-  api: KentedeskApi,
+  api: BoafodeskApi,
 ): Promise<void> {
   try {
     const result = await api.invoke('ssh:config:import');
@@ -49,7 +49,7 @@ export async function importOpenSshConfig(
 
 /** Asks the user to confirm a deletion with a native dialog. */
 export async function confirmDelete(
-  api: KentedeskApi,
+  api: BoafodeskApi,
   services: WorkbenchServices,
   profile: SshProfile,
 ): Promise<boolean> {

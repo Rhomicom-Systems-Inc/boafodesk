@@ -18,8 +18,8 @@ import {
 const appDir = resolve(__dirname, '..');
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
 
-interface KentedeskWindow {
-  kentedesk: {
+interface BoafodeskWindow {
+  boafodesk: {
     invoke(channel: string, request?: unknown): Promise<unknown>;
   };
 }
@@ -86,7 +86,7 @@ async function windowWithTab(app: ElectronApplication, name: string): Promise<Pa
 let dir: string;
 
 test.beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'kentedesk-accept-'));
+  dir = mkdtempSync(join(tmpdir(), 'boafodesk-accept-'));
 });
 
 test.afterEach(() => {
@@ -163,7 +163,7 @@ test('unsaved edits in 3 tabs across 2 windows come back byte for byte', async (
 
     const secondPromise = app.waitForEvent('window');
     await first.evaluate(() =>
-      (window as unknown as KentedeskWindow).kentedesk.invoke('window:create', {}),
+      (window as unknown as BoafodeskWindow).boafodesk.invoke('window:create', {}),
     );
     const second = await secondPromise;
     await second.waitForLoadState('domcontentloaded');

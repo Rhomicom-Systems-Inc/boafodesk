@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { SettingDefinition } from '@kentedesk/contracts';
+import type { SettingDefinition } from '@boafodesk/contracts';
 
 export const FONT_SIZE_KEY = 'terminal.fontSize';
 export const FONT_FAMILY_KEY = 'terminal.fontFamily';

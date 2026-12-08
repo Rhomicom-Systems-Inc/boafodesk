@@ -1,4 +1,4 @@
-import type { SettingDefinition } from '@kentedesk/contracts';
+import type { SettingDefinition } from '@boafodesk/contracts';
 import { z } from 'zod';
 
 /** User theme id from theme:list, or '' for the built-in look. */

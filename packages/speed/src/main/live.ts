@@ -1,4 +1,4 @@
-import type { LiveSample } from '@kentedesk/contracts';
+import type { LiveSample } from '@boafodesk/contracts';
 
 /** Live samples are kept in memory for this long (decision 0012 item 8). */
 export const LIVE_WINDOW_MS = 5 * 60_000;

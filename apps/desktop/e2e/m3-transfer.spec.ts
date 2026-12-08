@@ -46,7 +46,7 @@ let localDir: string;
 let ftpRoot: string;
 
 test.beforeEach(async () => {
-  root = mkdtempSync(join(tmpdir(), 'kentedesk-m3-'));
+  root = mkdtempSync(join(tmpdir(), 'boafodesk-m3-'));
   home = join(root, 'home');
   userData = join(root, 'user-data');
   localDir = join(root, 'local');

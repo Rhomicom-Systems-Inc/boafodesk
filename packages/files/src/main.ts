@@ -16,7 +16,7 @@ import {
   type IpcSender,
   type MainModule,
   type MainRegistry,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { writeAsset } from './assets';
 import { readTextFile, statPath, writeTextFile } from './file-io';
 import { listFolder } from './folders';

@@ -4,19 +4,19 @@ import { defineConfig } from 'electron-vite';
 
 // Workspace packages ship TypeScript source, so they are bundled, not externalized.
 const workspacePackages = [
-  '@kentedesk/contracts',
-  '@kentedesk/editor-code',
-  '@kentedesk/editor-md',
-  '@kentedesk/files',
-  '@kentedesk/search',
-  '@kentedesk/speed',
-  '@kentedesk/ssh',
-  '@kentedesk/storage',
-  '@kentedesk/terminal',
-  '@kentedesk/transfer',
-  '@kentedesk/ui',
-  '@kentedesk/vault',
-  '@kentedesk/workspace',
+  '@boafodesk/contracts',
+  '@boafodesk/editor-code',
+  '@boafodesk/editor-md',
+  '@boafodesk/files',
+  '@boafodesk/search',
+  '@boafodesk/speed',
+  '@boafodesk/ssh',
+  '@boafodesk/storage',
+  '@boafodesk/terminal',
+  '@boafodesk/transfer',
+  '@boafodesk/ui',
+  '@boafodesk/vault',
+  '@boafodesk/workspace',
 ];
 
 export default defineConfig({

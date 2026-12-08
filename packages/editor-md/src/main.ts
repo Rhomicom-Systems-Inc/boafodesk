@@ -1,4 +1,4 @@
-import type { MainModule } from '@kentedesk/contracts';
+import type { MainModule } from '@boafodesk/contracts';
 import { registerExportMain } from './export/main';
 import { remoteImagesSetting, themeSetting } from './settings';
 

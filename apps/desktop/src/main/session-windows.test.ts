@@ -5,7 +5,7 @@ import {
   SessionStore,
   type SavedWindow,
   type WorkspaceMain,
-} from '@kentedesk/workspace/main';
+} from '@boafodesk/workspace/main';
 
 const mocks = vi.hoisted(() => {
   const area = { x: 0, y: 0, width: 1600, height: 1000 };

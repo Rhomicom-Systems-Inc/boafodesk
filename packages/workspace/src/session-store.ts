@@ -1,5 +1,5 @@
 import { readFile, rename, stat } from 'node:fs/promises';
-import type { SerializedTab, WindowSession } from '@kentedesk/contracts';
+import type { SerializedTab, WindowSession } from '@boafodesk/contracts';
 import { DebouncedWriter, writeFileAtomic } from './atomic-file';
 import { collectBufferIds } from './buffer-store';
 import {

@@ -9,7 +9,7 @@ import {
   type FTPContext,
   type FTPResponse,
 } from 'basic-ftp';
-import type { FtpSecurity, RemoteEntry, RemoteFs } from '@kentedesk/contracts';
+import type { FtpSecurity, RemoteEntry, RemoteFs } from '@boafodesk/contracts';
 import type { PeerCertificate } from '../protocol';
 import { abortError } from '../abort';
 import { describePeerCertificate } from './certificate';

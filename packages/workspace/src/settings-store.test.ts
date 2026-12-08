@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import type { SettingDefinition } from '@kentedesk/contracts';
+import type { SettingDefinition } from '@boafodesk/contracts';
 import { SettingsFileStore } from './settings-store';
 
 let dir: string;

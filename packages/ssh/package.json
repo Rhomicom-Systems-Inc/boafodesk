@@ -1,5 +1,5 @@
 {
-  "name": "@kentedesk/ssh",
+  "name": "@boafodesk/ssh",
   "version": "0.0.0",
   "private": true,
   "license": "Apache-2.0",
@@ -15,8 +15,8 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@kentedesk/contracts": "workspace:*",
-    "@kentedesk/terminal": "workspace:*",
+    "@boafodesk/contracts": "workspace:*",
+    "@boafodesk/terminal": "workspace:*",
     "ssh2": "catalog:",
     "zod": "catalog:"
   },

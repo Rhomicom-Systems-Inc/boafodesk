@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { codeStateSchema, createCodeState, restoreCodeState } from './state';
 import { codeKind } from './kind';
 import { rendererModule } from './renderer';
-import type { FileHandler, RendererRegistry } from '@kentedesk/contracts';
-import { MAX_OPEN_FILE_BYTES } from '@kentedesk/contracts';
+import type { FileHandler, RendererRegistry } from '@boafodesk/contracts';
+import { MAX_OPEN_FILE_BYTES } from '@boafodesk/contracts';
 
 describe('code state', () => {
   it('creates an untitled document with a fresh buffer id', () => {

@@ -1,7 +1,7 @@
 import { app } from 'electron';
 
 const SMOKE_TIMEOUT_MS = 20_000;
-const MARKER = 'KENTEDESK_PTY_OK';
+const MARKER = 'BOAFODESK_PTY_OK';
 
 export const SMOKE_FLAG = '--smoke-test';
 

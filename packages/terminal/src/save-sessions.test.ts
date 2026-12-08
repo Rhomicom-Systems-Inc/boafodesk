@@ -2,7 +2,7 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { SecretStore } from '@kentedesk/contracts';
+import type { SecretStore } from '@boafodesk/contracts';
 import { RestoreStore } from './restore-store';
 import { saveSessions, sessionCwd } from './save-sessions';
 import { SessionTable } from './session-table';
@@ -23,7 +23,7 @@ describe('saving sessions', () => {
   const none = (): Promise<string | null> => Promise.resolve(null);
 
   beforeEach(async () => {
-    dir = await mkdtemp(join(tmpdir(), 'kentedesk-save-'));
+    dir = await mkdtemp(join(tmpdir(), 'boafodesk-save-'));
     store = new RestoreStore(dir, () => secrets);
   });
 

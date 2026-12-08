@@ -1,4 +1,4 @@
-import type { RemoteEntry } from '@kentedesk/contracts';
+import type { RemoteEntry } from '@boafodesk/contracts';
 
 /** Cleans a POSIX path: collapses "//", removes "." and resolves "..". Relative paths stay relative. */
 export function normalizeRemotePath(path: string): string {

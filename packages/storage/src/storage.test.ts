@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Migration } from '@kentedesk/contracts';
+import type { Migration } from '@boafodesk/contracts';
 import { applyMigrations, KvStore, MigrationError, openDatabase, storageMigrations } from './index';
 import { initStorage } from './main';
 
@@ -12,7 +12,7 @@ afterEach(() => {
 });
 
 function tempDb(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'kentedesk-storage-'));
+  const dir = mkdtempSync(join(tmpdir(), 'boafodesk-storage-'));
   dirs.push(dir);
   return join(dir, 'test.db');
 }

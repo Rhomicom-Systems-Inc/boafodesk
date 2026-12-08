@@ -1,4 +1,4 @@
-import { sshProfileSchema, type SshProfile } from '@kentedesk/contracts';
+import { sshProfileSchema, type SshProfile } from '@boafodesk/contracts';
 import { z } from 'zod';
 import { readTextOrNull, SerialQueue, writeFileAtomic } from './files';
 

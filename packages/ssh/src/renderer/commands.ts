@@ -1,11 +1,11 @@
 import type {
   Command,
-  KentedeskApi,
+  BoafodeskApi,
   QuickPickItem,
   SshProfile,
   SshTarget,
   WorkbenchServices,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import {
   connectProfile,
   connectTarget,
@@ -13,7 +13,7 @@ import {
   hostAndPort,
   importOpenSshConfig,
 } from './actions';
-import { errorText, kentedesk } from './dom';
+import { errorText, boafodesk } from './dom';
 import { profileSummary } from './folder-tree';
 import { formatHostTarget, parseQuickConnect } from './quick-connect';
 import { SESSIONS_VIEW_ID } from './sessions-view';
@@ -67,7 +67,7 @@ export function quickConnectItems(
   return items;
 }
 
-async function listProfiles(api: KentedeskApi, services: WorkbenchServices): Promise<SshProfile[]> {
+async function listProfiles(api: BoafodeskApi, services: WorkbenchServices): Promise<SshProfile[]> {
   try {
     return await api.invoke('ssh:profiles:list');
   } catch (error) {
@@ -76,7 +76,7 @@ async function listProfiles(api: KentedeskApi, services: WorkbenchServices): Pro
   }
 }
 
-async function forgetActiveHostKey(api: KentedeskApi, services: WorkbenchServices): Promise<void> {
+async function forgetActiveHostKey(api: BoafodeskApi, services: WorkbenchServices): Promise<void> {
   const tab = services.activeTab();
   const parsed =
     tab?.kindId === SSH_KIND_ID ? sshTabStateSchema.safeParse(tab.instance?.serialize()) : null;
@@ -113,7 +113,7 @@ async function forgetActiveHostKey(api: KentedeskApi, services: WorkbenchService
 }
 
 /** The SSH commands. `getApi` is a parameter so tests can pass a fake. */
-export function createSshCommands(getApi: () => KentedeskApi = kentedesk): Command[] {
+export function createSshCommands(getApi: () => BoafodeskApi = boafodesk): Command[] {
   return [
     {
       id: 'ssh.quickConnect',

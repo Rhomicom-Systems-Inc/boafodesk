@@ -1,9 +1,9 @@
 import type {
-  KentedeskApi,
+  BoafodeskApi,
   QuickPickItem,
   TextLocation,
   WorkbenchServices,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { FileIndex } from './file-index';
 import { fuzzyMatch, fuzzyMatchPath, rankFuzzy } from './fuzzy';
 import { formatKeybinding, isMacPlatform } from './keybinding';
@@ -57,8 +57,8 @@ export function commandItems(services: WorkbenchServices, query: string): QuickP
     }));
 }
 
-function kentedesk(): KentedeskApi {
-  return (window as unknown as { kentedesk: KentedeskApi }).kentedesk;
+function boafodesk(): BoafodeskApi {
+  return (window as unknown as { boafodesk: BoafodeskApi }).boafodesk;
 }
 
 const indexes = new WeakMap<WorkbenchServices, FileIndex>();
@@ -66,7 +66,7 @@ const indexes = new WeakMap<WorkbenchServices, FileIndex>();
 function fileIndexFor(services: WorkbenchServices): FileIndex {
   let index = indexes.get(services);
   if (!index) {
-    const created = new FileIndex((root) => kentedesk().invoke('search:listFiles', { root }));
+    const created = new FileIndex((root) => boafodesk().invoke('search:listFiles', { root }));
     services.projects.onChange(() => created.invalidate());
     indexes.set(services, created);
     index = created;

@@ -5,7 +5,7 @@ import type {
   SecretStore,
   SshProfile,
   SshTarget,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import type { ConfigContext, ResolvedHost } from '../config';
 import type { ConnectPlan, HopPlan } from '../host/protocol';
 import type { SshParser } from './parser';

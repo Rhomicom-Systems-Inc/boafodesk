@@ -1,4 +1,4 @@
-import type { Command, ImportResult, ImportSource, KentedeskApi } from '@kentedesk/contracts';
+import type { Command, ImportResult, ImportSource, BoafodeskApi } from '@boafodesk/contracts';
 
 /** Skipped entries listed in the result dialog. The rest are counted. */
 export const MAX_LISTED_SKIPS = 15;
@@ -36,7 +36,7 @@ export function skippedDetail(
 }
 
 /** "Import sessions from another app..." */
-export function importSessionsCommand(api: () => KentedeskApi): Command {
+export function importSessionsCommand(api: () => BoafodeskApi): Command {
   return {
     id: 'vault.importSessions',
     titleKey: 'vault:importSessions',

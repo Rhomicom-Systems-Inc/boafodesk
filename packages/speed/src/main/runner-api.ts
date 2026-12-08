@@ -1,4 +1,4 @@
-import type { SpeedProviderId } from '@kentedesk/contracts';
+import type { SpeedProviderId } from '@boafodesk/contracts';
 import type { RunnerEvent } from '../runner/protocol';
 
 export type RunnerProgress = Omit<Extract<RunnerEvent, { type: 'progress' }>, 'type' | 'testId'>;

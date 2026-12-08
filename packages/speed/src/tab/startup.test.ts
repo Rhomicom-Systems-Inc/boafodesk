@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { unavailableWorkbenchServices, type ActiveTab } from '@kentedesk/contracts';
+import { unavailableWorkbenchServices, type ActiveTab } from '@boafodesk/contracts';
 import { FakeApi } from './fake-api';
 import { openDashboardAtStartup, openDashboardCommand } from './startup';
 

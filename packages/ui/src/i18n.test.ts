@@ -16,7 +16,7 @@ describe('createI18n', () => {
     const i18n = createI18n([], 'en');
 
     expect(i18n.isInitialized).toBe(true);
-    expect(i18n.t('app.name')).toBe('Kentedesk');
+    expect(i18n.t('app.name')).toBe('Boafodesk');
     expect(
       i18n.t('app.info', { version: '1.2.3', platform: 'linux', arch: 'x64', windowId: 4 }),
     ).toBe('1.2.3 · linux/x64 · window 4');
@@ -48,7 +48,7 @@ describe('createI18n', () => {
       'fr-CA',
     );
 
-    expect(i18n.t('app.name')).toBe('Kentedesk');
+    expect(i18n.t('app.name')).toBe('Boafodesk');
     expect(i18n.t('terminal:title')).toBe('Terminal (fr)');
     expect(i18n.t('terminal:kill')).toBe('Kill');
   });

@@ -7,7 +7,7 @@ import {
   type TabInstance,
   type TransferJob,
   type WorkbenchServices,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { newTransferTabCommand } from './commands';
 import { watchRemoteEdits } from './edit-status';
 import { entry, FakeApi, flush, translate } from './fake-api';

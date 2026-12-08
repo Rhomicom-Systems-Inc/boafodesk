@@ -1,4 +1,4 @@
-import { unavailableWorkbenchServices, type TabInstance } from '@kentedesk/contracts';
+import { unavailableWorkbenchServices, type TabInstance } from '@boafodesk/contracts';
 import { type Node, Schema } from '@milkdown/kit/prose/model';
 import { EditorState, TextSelection } from '@milkdown/kit/prose/state';
 import { EditorView } from '@milkdown/kit/prose/view';
@@ -54,16 +54,16 @@ const controlSchema = new Schema({
 
 declare global {
   interface Window {
-    kentedeskSpike?: SpikeHook;
+    boafodeskSpike?: SpikeHook;
   }
 }
 
 const STYLE = `
-.kentedesk-spike-host { position: fixed; inset: 0; z-index: 1000; background: #fff; color: #111; }
-.kentedesk-spike-host .ProseMirror { white-space: pre-wrap; word-wrap: break-word; outline: none; padding: 16px; font: 15px/1.5 system-ui, sans-serif; }
-.kentedesk-spike-host pre { background: #f4f4f4; padding: 8px; }
-.kentedesk-spike-host table { border-collapse: collapse; }
-.kentedesk-spike-host td, .kentedesk-spike-host th { border: 1px solid #ccc; padding: 2px 6px; }
+.boafodesk-spike-host { position: fixed; inset: 0; z-index: 1000; background: #fff; color: #111; }
+.boafodesk-spike-host .ProseMirror { white-space: pre-wrap; word-wrap: break-word; outline: none; padding: 16px; font: 15px/1.5 system-ui, sans-serif; }
+.boafodesk-spike-host pre { background: #f4f4f4; padding: 8px; }
+.boafodesk-spike-host table { border-collapse: collapse; }
+.boafodesk-spike-host td, .boafodesk-spike-host th { border: 1px solid #ccc; padding: 2px 6px; }
 `;
 
 function matches(target: CursorTarget, node: Node, parent: Node | null, isLast: boolean): boolean {
@@ -106,20 +106,20 @@ export function installSpikeHook(win: Window): void {
     host = undefined;
   };
 
-  win.kentedeskSpike = {
+  win.boafodeskSpike = {
     async mount(markdown) {
       const previous = bufferId;
       unmount();
       // A new editor starts only once the last one is fully destroyed.
       if (previous) await editorClosed(previous);
-      if (!doc.getElementById('kentedesk-spike-style')) {
+      if (!doc.getElementById('boafodesk-spike-style')) {
         const style = doc.createElement('style');
-        style.id = 'kentedesk-spike-style';
+        style.id = 'boafodesk-spike-style';
         style.textContent = STYLE;
         doc.head.append(style);
       }
       host = doc.createElement('div');
-      host.className = 'kentedesk-spike-host';
+      host.className = 'boafodesk-spike-host';
       doc.body.append(host);
       const state = markdownTabKind.create();
       bufferId = state.bufferId;
@@ -209,7 +209,7 @@ export function installSpikeHook(win: Window): void {
     mountControl(paragraph, offset) {
       unmount();
       host = doc.createElement('div');
-      host.className = 'kentedesk-spike-host';
+      host.className = 'boafodesk-spike-host';
       doc.body.append(host);
       const docNode = controlSchema.node('paragraph', null, controlSchema.text(paragraph));
       const state = EditorState.create({ doc: controlSchema.node('doc', null, docNode) });

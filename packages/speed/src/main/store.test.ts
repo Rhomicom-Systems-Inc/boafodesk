@@ -1,4 +1,4 @@
-import { speedHistorySchema, speedResultSchema } from '@kentedesk/contracts';
+import { speedHistorySchema, speedResultSchema } from '@boafodesk/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { RETENTION_MS, SpeedStore, type NewResult } from './store';
 import { memoryDatabase } from './test-support';

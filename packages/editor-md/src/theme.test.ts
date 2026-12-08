@@ -1,4 +1,4 @@
-import { unavailableWorkbenchServices } from '@kentedesk/contracts';
+import { unavailableWorkbenchServices } from '@boafodesk/contracts';
 import { describe, expect, it } from 'vitest';
 import { MemoryApi } from './memory-api';
 import { themeSetting } from './settings';

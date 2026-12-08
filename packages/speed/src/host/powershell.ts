@@ -49,7 +49,7 @@ export class PowerShellProcess implements PowerShellSession {
     if (this.disposed) return Promise.reject(new Error('PowerShell session is closed'));
     if (/[\r\n]/.test(script)) return Promise.reject(new Error('Script must be one line'));
     this.counter += 1;
-    const marker = `__kentedesk_end_${this.counter}__`;
+    const marker = `__boafodesk_end_${this.counter}__`;
     return new Promise((resolve, reject) => {
       this.queue.push({ script, marker, resolve, reject });
       this.next();

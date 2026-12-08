@@ -9,7 +9,7 @@ import { _electron as electron, expect, test } from '@playwright/test';
  * reaches the result card, history and the chart.
  *
  * The test starts the official LibreSpeed image with Docker and skips when
- * Docker is not available. Set KENTEDESK_E2E_LIBRESPEED_URL to use a server
+ * Docker is not available. Set BOAFODESK_E2E_LIBRESPEED_URL to use a server
  * that is already running instead.
  */
 
@@ -17,9 +17,9 @@ const appDir = resolve(__dirname, '..');
 // Pinned by digest so the test server cannot change under the test.
 const IMAGE =
   'ghcr.io/librespeed/speedtest@sha256:123b97de691b03aa2d04fe8c8a46d25792a5e7d4c7b8fb0412ecb8aa9daa572c';
-const CONTAINER = `kentedesk-e2e-librespeed-${process.pid}`;
+const CONTAINER = `boafodesk-e2e-librespeed-${process.pid}`;
 
-let serverUrl: string | null = process.env['KENTEDESK_E2E_LIBRESPEED_URL'] ?? null;
+let serverUrl: string | null = process.env['BOAFODESK_E2E_LIBRESPEED_URL'] ?? null;
 let startedContainer = false;
 let root: string;
 
@@ -78,7 +78,7 @@ test.afterAll(() => {
 });
 
 test.beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'kentedesk-m4-ls-'));
+  root = mkdtempSync(join(tmpdir(), 'boafodesk-m4-ls-'));
 });
 
 test.afterEach(() => {
@@ -86,7 +86,7 @@ test.afterEach(() => {
 });
 
 test('a LibreSpeed test reaches the result card, history and the chart', async () => {
-  test.skip(serverUrl === null, 'Needs Docker or KENTEDESK_E2E_LIBRESPEED_URL');
+  test.skip(serverUrl === null, 'Needs Docker or BOAFODESK_E2E_LIBRESPEED_URL');
   test.setTimeout(150_000);
   const home = join(root, 'home');
   const userData = join(root, 'user-data');

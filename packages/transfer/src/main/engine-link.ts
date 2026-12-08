@@ -1,4 +1,4 @@
-import type { RemoteHostAccess } from '@kentedesk/contracts';
+import type { RemoteHostAccess } from '@boafodesk/contracts';
 import {
   engineEventSchema,
   engineRequestSchema,

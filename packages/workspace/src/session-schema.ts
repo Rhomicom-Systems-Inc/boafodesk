@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { windowSessionSchema } from '@kentedesk/contracts';
+import { windowSessionSchema } from '@boafodesk/contracts';
 
 /**
  * The session file (`session.json` in user data) holds every window of the

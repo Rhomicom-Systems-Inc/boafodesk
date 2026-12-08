@@ -1,7 +1,7 @@
 import { isUtf8 } from 'node:buffer';
 import chardet from 'chardet';
 import iconv from 'iconv-lite';
-import type { Eol } from '@kentedesk/contracts';
+import type { Eol } from '@boafodesk/contracts';
 
 /** How much of the file is checked for NUL bytes and given to encoding detection. */
 const BINARY_SAMPLE_BYTES = 8 * 1024;

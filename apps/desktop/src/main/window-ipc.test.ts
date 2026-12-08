@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SerializedTab } from '@kentedesk/contracts';
+import type { SerializedTab } from '@boafodesk/contracts';
 import { registerWindowIpc } from './window-ipc';
 import { FakeRegistry, FakeWindows, textTab, type FakeWindow } from './window-test-fakes';
 

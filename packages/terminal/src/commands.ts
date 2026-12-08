@@ -1,5 +1,5 @@
-import type { Command, CommandContext, QuickPickItem, ShellInfo } from '@kentedesk/contracts';
-import { kentedesk } from './api';
+import type { Command, CommandContext, QuickPickItem, ShellInfo } from '@boafodesk/contracts';
+import { boafodesk } from './api';
 import { terminalStateSchema } from './terminal-kind';
 
 export const TERMINAL_KIND_ID = 'terminal';
@@ -30,7 +30,7 @@ export const terminalCommands: readonly Command[] = [
     async run(context) {
       let shells: readonly ShellInfo[];
       try {
-        shells = await kentedesk().invoke('pty:shells');
+        shells = await boafodesk().invoke('pty:shells');
       } catch (error) {
         context.showStatus(
           context.translate('terminal:shellsFailed', {

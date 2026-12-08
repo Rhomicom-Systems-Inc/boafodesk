@@ -1,6 +1,6 @@
 import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { FolderEntry, PathAccess } from '@kentedesk/contracts';
+import type { FolderEntry, PathAccess } from '@boafodesk/contracts';
 
 /** Operating system clutter that is never shown in the file tree. */
 const HIDDEN_NAMES: ReadonlySet<string> = new Set(['.DS_Store', 'Thumbs.db']);

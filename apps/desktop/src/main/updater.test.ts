@@ -4,7 +4,7 @@ import type {
   InvokeHandler,
   MainRegistry,
   UpdateStatus,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 
 const mocks = await vi.hoisted(async () => {
   const { EventEmitter: Emitter } = await import('node:events');
@@ -120,10 +120,10 @@ describe('updateMode', () => {
 describe('releasePageUrl', () => {
   it('links to the GitHub release tag', () => {
     expect(releasePageUrl('0.0.2')).toBe(
-      'https://github.com/Rhomicom-Systems-Inc/kentedesk/releases/tag/v0.0.2',
+      'https://github.com/Rhomicom-Systems-Inc/boafodesk/releases/tag/v0.0.2',
     );
     expect(releasePageUrl('1.2.3-beta.1')).toBe(
-      'https://github.com/Rhomicom-Systems-Inc/kentedesk/releases/tag/v1.2.3-beta.1',
+      'https://github.com/Rhomicom-Systems-Inc/boafodesk/releases/tag/v1.2.3-beta.1',
     );
   });
 
@@ -140,7 +140,7 @@ describe('isAllowedDownloadUrl', () => {
   });
 
   it.each([
-    'http://github.com/Rhomicom-Systems-Inc/kentedesk/releases',
+    'http://github.com/Rhomicom-Systems-Inc/boafodesk/releases',
     'https://github.com.evil.example/x',
     'https://evil.example/github.com',
     'https://user@github.com/x',
@@ -196,7 +196,7 @@ describe('setupUpdater', () => {
     const expected: UpdateStatus = {
       state: 'available',
       version: '0.0.2',
-      downloadUrl: 'https://github.com/Rhomicom-Systems-Inc/kentedesk/releases/tag/v0.0.2',
+      downloadUrl: 'https://github.com/Rhomicom-Systems-Inc/boafodesk/releases/tag/v0.0.2',
     };
     await expect(registry.invoke('updater:check')).resolves.toEqual(expected);
     expect(registry.sent).toEqual([
@@ -242,7 +242,7 @@ describe('setupUpdater', () => {
 
   it('on AppImage downloads', () => {
     setPlatform('linux');
-    process.env['APPIMAGE'] = '/tmp/Kentedesk.AppImage';
+    process.env['APPIMAGE'] = '/tmp/Boafodesk.AppImage';
     const controller = setupUpdater(new FakeRegistry(), windows, { isEnabled: () => true });
     expect(controller.mode).toBe('auto');
   });

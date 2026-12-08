@@ -1,4 +1,4 @@
-import type { HostKeyMismatch } from '@kentedesk/contracts';
+import type { HostKeyMismatch } from '@boafodesk/contracts';
 import type { KnownHostsSource } from '../config';
 import { readTextOrNull, SerialQueue, writeFileAtomic } from './files';
 import type { SshParser } from './parser';
@@ -13,13 +13,13 @@ const UNREADABLE = new Set(['EACCES', 'EPERM', 'EISDIR']);
 
 /**
  * Checks server keys against every known_hosts file and writes accepted keys
- * to Kentedesk's own file. The user's and the system's files are only read.
+ * to Boafodesk's own file. The user's and the system's files are only read.
  */
 export class KnownHostsStore {
   private readonly queue = new SerialQueue();
 
   constructor(
-    /** Kentedesk's own known_hosts, the only file ever written. */
+    /** Boafodesk's own known_hosts, the only file ever written. */
     readonly ownFile: string,
     /** Files read for every host, e.g. ~/.ssh/known_hosts and /etc/ssh/ssh_known_hosts. */
     private readonly sharedFiles: readonly string[],
@@ -68,7 +68,7 @@ export class KnownHostsStore {
     };
   }
 
-  /** Appends a key the user accepted to Kentedesk's own file. */
+  /** Appends a key the user accepted to Boafodesk's own file. */
   accept(host: string, port: number, keyType: string, key: Uint8Array): Promise<void> {
     return this.queue.run(async () => {
       const line = this.parser.formatKnownHostsLine(host, port, keyType, key);
@@ -78,7 +78,7 @@ export class KnownHostsStore {
     });
   }
 
-  /** Removes a host from Kentedesk's own file. Returns how many lines went. */
+  /** Removes a host from Boafodesk's own file. Returns how many lines went. */
   forget(host: string, port: number): Promise<number> {
     return this.queue.run(async () => {
       const current = readTextOrNull(this.ownFile);

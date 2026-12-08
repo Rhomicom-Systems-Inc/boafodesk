@@ -1,4 +1,4 @@
-import type { RemoteFs, RemoteHostExtension, TransferJob } from '@kentedesk/contracts';
+import type { RemoteFs, RemoteHostExtension, TransferJob } from '@boafodesk/contracts';
 import { createTransferEngine } from '../engine';
 import { engineEventSchema, type EngineEvent, type EngineRequest, type FsCall } from '../protocol';
 

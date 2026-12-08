@@ -1,6 +1,6 @@
 /**
  * A terminal screen without a process behind it. packages/terminal implements
- * it (`@kentedesk/terminal/view`) and uses it for local shells; packages/ssh
+ * it (`@boafodesk/terminal/view`) and uses it for local shells; packages/ssh
  * uses it for SSH tabs. The owner of the view moves data in and out.
  */
 export interface TerminalViewOptions {

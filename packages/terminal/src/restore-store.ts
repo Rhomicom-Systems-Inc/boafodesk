@@ -1,7 +1,7 @@
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { SecretStore } from '@kentedesk/contracts';
+import type { SecretStore } from '@boafodesk/contracts';
 
 /** How much scrollback a saved terminal keeps. */
 export const MAX_SAVED_LINES = 10_000;

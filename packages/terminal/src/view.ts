@@ -2,7 +2,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import { WebglAddon } from '@xterm/addon-webgl';
 import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
-import type { CreateTerminalView, SettingsAccess, TerminalView } from '@kentedesk/contracts';
+import type { CreateTerminalView, SettingsAccess, TerminalView } from '@boafodesk/contracts';
 import { parseOsc7 } from './osc7';
 import { countLines, hasMultipleLines } from './paste';
 import {

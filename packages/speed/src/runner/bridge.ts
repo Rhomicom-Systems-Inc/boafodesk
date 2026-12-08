@@ -5,7 +5,7 @@ import type { RunnerPort } from './serve';
  * sent. A context-isolated preload cannot hand a MessagePort over the context
  * bridge, so it uses window.postMessage, as Electron's docs show.
  */
-export const RUNNER_PORT_MESSAGE = 'kentedesk-speed-runner-port';
+export const RUNNER_PORT_MESSAGE = 'boafodesk-speed-runner-port';
 
 /** How the page gets its port from main. */
 export interface RunnerBridge {

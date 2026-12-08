@@ -24,8 +24,8 @@ interface Bounds {
   height: number;
 }
 
-interface KentedeskWindow {
-  kentedesk: {
+interface BoafodeskWindow {
+  boafodesk: {
     windowId: number;
     invoke(channel: string, request?: unknown): Promise<unknown>;
   };
@@ -42,7 +42,7 @@ function launch(userData: string): Promise<ElectronApplication> {
 }
 
 function windowIdOf(page: Page): Promise<number> {
-  return page.evaluate(() => (window as unknown as KentedeskWindow).kentedesk.windowId);
+  return page.evaluate(() => (window as unknown as BoafodeskWindow).boafodesk.windowId);
 }
 
 function textTab(title: string) {
@@ -106,7 +106,7 @@ async function windowWithTab(app: ElectronApplication, title: string): Promise<P
 
 test('unsaved tabs in two windows come back after quitting', async () => {
   test.setTimeout(120_000);
-  const userData = mkdtempSync(join(tmpdir(), 'kentedesk-e2e-'));
+  const userData = mkdtempSync(join(tmpdir(), 'boafodesk-e2e-'));
   let app = await launch(userData);
   try {
     const first = await app.firstWindow();
@@ -116,7 +116,7 @@ test('unsaved tabs in two windows come back after quitting', async () => {
     // A second window with Gamma; it sends Alpha and Beta to the first window.
     const secondPromise = app.waitForEvent('window');
     await first.evaluate(
-      (tabs) => (window as unknown as KentedeskWindow).kentedesk.invoke('window:create', { tabs }),
+      (tabs) => (window as unknown as BoafodeskWindow).boafodesk.invoke('window:create', { tabs }),
       [textTab('Gamma')],
     );
     const second = await secondPromise;
@@ -124,7 +124,7 @@ test('unsaved tabs in two windows come back after quitting', async () => {
     const secondId = await windowIdOf(second);
     await second.evaluate(
       async ({ tabs, target }) => {
-        const api = (window as unknown as KentedeskWindow).kentedesk;
+        const api = (window as unknown as BoafodeskWindow).boafodesk;
         for (const tab of tabs) await api.invoke('tab:transfer', { tab, targetWindowId: target });
       },
       { tabs: [textTab('Alpha'), textTab('Beta')], target: firstId },

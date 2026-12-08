@@ -1,4 +1,4 @@
-import type { RendererModule } from '@kentedesk/contracts';
+import type { RendererModule } from '@boafodesk/contracts';
 import { terminalCommands } from './commands';
 import { settingDefinitions } from './settings';
 import { terminalKind } from './terminal-kind';

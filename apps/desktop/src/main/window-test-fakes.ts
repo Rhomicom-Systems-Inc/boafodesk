@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import type { BrowserWindow } from 'electron';
-import type { MainRegistry, SerializedTab } from '@kentedesk/contracts';
+import type { MainRegistry, SerializedTab } from '@boafodesk/contracts';
 import type { WindowIpc } from './window-ipc';
 import type { WindowManager } from './windows';
 

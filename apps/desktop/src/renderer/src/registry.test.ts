@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { RendererModule, WorkbenchServices } from '@kentedesk/contracts';
+import type { RendererModule, WorkbenchServices } from '@boafodesk/contracts';
 import { RendererRegistryImpl } from './registry';
 
 describe('RendererRegistryImpl', () => {

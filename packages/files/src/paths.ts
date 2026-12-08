@@ -11,7 +11,7 @@ import {
 import { randomBytes } from 'node:crypto';
 import { basename, dirname, join, posix, sep, win32 } from 'node:path';
 import { z } from 'zod';
-import type { PathAccess } from '@kentedesk/contracts';
+import type { PathAccess } from '@boafodesk/contracts';
 
 /** Oldest grants are dropped past this count so the file cannot grow without end. */
 export const MAX_GRANTS = 5000;

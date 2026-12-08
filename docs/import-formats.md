@@ -1,8 +1,8 @@
 # Import formats
 
-Kentedesk can import saved sessions from four other apps: FileZilla, PuTTY, MobaXterm and Tabby. The formats below are described from sample files we wrote by hand (in `packages/vault/src/import/fixtures/`). Where a detail comes from general knowledge of the format and was not checked against a real install, it is marked [Likely].
+Boafodesk can import saved sessions from four other apps: FileZilla, PuTTY, MobaXterm and Tabby. The formats below are described from sample files we wrote by hand (in `packages/vault/src/import/fixtures/`). Where a detail comes from general knowledge of the format and was not checked against a real install, it is marked [Likely].
 
-Run "Import sessions from another app..." from the command palette. Kentedesk looks in the default places below and lists what it finds. You can also pick a file.
+Run "Import sessions from another app..." from the command palette. Boafodesk looks in the default places below and lists what it finds. You can also pick a file.
 
 ## Common rules
 
@@ -53,7 +53,7 @@ Skipped for: no host, invalid port, unsupported protocol. Master-password passwo
 PuTTY stores no passwords, so none are imported.
 
 - Linux and macOS: one file per session in `~/.putty/sessions/`. The file name is the URL-encoded session name. Each line is `Key=Value`.
-- Windows: the registry key `HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions`. Kentedesk runs `reg.exe query <key> /s` without a shell and reads its output. Each session is a subkey whose name is URL-encoded.
+- Windows: the registry key `HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions`. Boafodesk runs `reg.exe query <key> /s` without a shell and reads its output. Each session is a subkey whose name is URL-encoded.
 
 Picking a file reads that one session. Picking a folder reads every file in it. On Windows the pick dialog chooses a folder only.
 
@@ -69,7 +69,7 @@ Picking a file reads that one session. Picking a folder reads every file in it. 
 
 The "Default Settings" session is PuTTY's template and is ignored. Skipped for: other protocols (telnet, serial, raw, rlogin), a proxy, no host, invalid port.
 
-PuTTY's own key format (`.ppk`) may not load in the SSH library Kentedesk uses. The path is imported as written. If a key fails to load, convert it to OpenSSH format with PuTTYgen ("Conversions", "Export OpenSSH key") and set the new path in the profile. A Windows path such as `C:\Users\me\key.ppk` is also meaningless on another OS.
+PuTTY's own key format (`.ppk`) may not load in the SSH library Boafodesk uses. The path is imported as written. If a key fails to load, convert it to OpenSSH format with PuTTYgen ("Conversions", "Export OpenSSH key") and set the new path in the profile. A Windows path such as `C:\Users\me\key.ppk` is also meaningless on another OS.
 
 ## MobaXterm
 

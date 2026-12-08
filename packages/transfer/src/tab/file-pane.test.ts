@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import type { RemoteEntry } from '@kentedesk/contracts';
+import type { RemoteEntry } from '@boafodesk/contracts';
 import { joinRemotePath, parentRemotePath, resolveTypedPath } from '../paths';
 import { drag, entry, FakeDataTransfer, flush, key, translate } from './fake-api';
 import { FilePane, PANE_DRAG_TYPE, type FilePaneOptions, type PaneSide } from './file-pane';

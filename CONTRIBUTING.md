@@ -1,4 +1,4 @@
-# Contributing to Kentedesk
+# Contributing to Boafodesk
 
 Thank you for your interest. This guide covers setup, branches, checks and the rules every contribution must follow.
 

@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3';
-import type { Migration } from '@kentedesk/contracts';
+import type { Migration } from '@boafodesk/contracts';
 
 export const storageMigrations: readonly Migration[] = [
   {

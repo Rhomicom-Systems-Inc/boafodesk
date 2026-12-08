@@ -1,5 +1,5 @@
 {
-  "name": "@kentedesk/editor-code",
+  "name": "@boafodesk/editor-code",
   "version": "0.0.0",
   "private": true,
   "license": "Apache-2.0",
@@ -19,8 +19,8 @@
     "@codemirror/search": "catalog:",
     "@codemirror/state": "catalog:",
     "@codemirror/view": "catalog:",
-    "@kentedesk/contracts": "workspace:*",
-    "@kentedesk/files": "workspace:*",
+    "@boafodesk/contracts": "workspace:*",
+    "@boafodesk/files": "workspace:*",
     "@lezer/highlight": "catalog:",
     "zod": "catalog:"
   },

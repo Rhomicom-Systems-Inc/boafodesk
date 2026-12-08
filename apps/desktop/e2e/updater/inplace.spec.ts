@@ -39,12 +39,12 @@ function install001(): string {
     const installDir = join(workDir, 'app');
     const result = spawnSync(setup, ['/S', `/D=${installDir}`], { stdio: 'inherit' });
     if (result.status !== 0) throw new Error(`Installer failed: ${result.status} ${result.error}`);
-    const exe = join(installDir, 'Kentedesk.exe');
+    const exe = join(installDir, 'Boafodesk.exe');
     if (!existsSync(exe)) throw new Error(`Installed app not found at ${exe}`);
     return exe;
   }
   // No version in the file name, so the updater replaces this same file.
-  const appImage = join(workDir, 'Kentedesk.AppImage');
+  const appImage = join(workDir, 'Boafodesk.AppImage');
   copyFileSync(findArtifact(releaseDir('0.0.1'), /\.AppImage$/), appImage);
   chmodSync(appImage, 0o755);
   return appImage;
@@ -61,7 +61,7 @@ function windowsFileVersion(exe: string): string {
 /** Stops the copy of the app the updater relaunched, so the test can start its own. */
 function killRelaunchedApp(): void {
   if (isWindows) {
-    const result = spawnSync('taskkill', ['/F', '/T', '/IM', 'Kentedesk.exe'], {
+    const result = spawnSync('taskkill', ['/F', '/T', '/IM', 'Boafodesk.exe'], {
       encoding: 'utf8',
     });
     console.log('taskkill:', result.status, result.stdout.trim(), result.stderr.trim());
@@ -144,9 +144,9 @@ test('0.0.1 updates itself to 0.0.2', async () => {
   const second = await launch(userData);
   try {
     const page2 = await second.firstWindow();
-    const info = await page2.evaluate(() => window.kentedesk.invoke('app:info'));
+    const info = await page2.evaluate(() => window.boafodesk.invoke('app:info'));
     expect(info.version).toBe('0.0.2');
-    const status = await page2.evaluate(() => window.kentedesk.invoke('updater:check'));
+    const status = await page2.evaluate(() => window.boafodesk.invoke('updater:check'));
     expect(status).toEqual({ state: 'none' });
   } finally {
     await second.close();

@@ -3,7 +3,7 @@ import type {
   CreateRemoteHostExtension,
   RemoteFs,
   RemoteHostExtension,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { Connection, type ConnectionHost } from './connection';
 import type { HostCall, HostEvent, HostReply, HostRequest } from './protocol';
 

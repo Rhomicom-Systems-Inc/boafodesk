@@ -1,4 +1,4 @@
-import type { SpeedProviderId } from '@kentedesk/contracts';
+import type { SpeedProviderId } from '@boafodesk/contracts';
 
 export interface RunnerNetworkRule {
   /** The test page's own URL. Its scheme and host are allowed. */

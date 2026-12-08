@@ -1,4 +1,4 @@
-import type { SshPrompt, SshPromptAnswer } from '@kentedesk/contracts';
+import type { SshPrompt, SshPromptAnswer } from '@boafodesk/contracts';
 import { el, uniqueId, type Translate } from './dom';
 
 /** What the user entered in a prompt form. */

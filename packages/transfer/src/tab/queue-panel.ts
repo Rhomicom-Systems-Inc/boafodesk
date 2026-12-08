@@ -1,4 +1,4 @@
-import type { EventPayload, KentedeskApi, QueueAction, TransferJob } from '@kentedesk/contracts';
+import type { EventPayload, BoafodeskApi, QueueAction, TransferJob } from '@boafodesk/contracts';
 import { formatSize, remoteBaseName } from '../paths';
 import { button, el, errorText, type Translate } from './dom';
 
@@ -23,7 +23,7 @@ export class QueuePanel {
   private pending: EventPayload<'transfer:queue'>[] | null = [];
 
   constructor(
-    private readonly api: KentedeskApi,
+    private readonly api: BoafodeskApi,
     private readonly t: Translate,
   ) {
     this.errorLine = el('p', { class: 'kd-sftp-error', role: 'alert' });

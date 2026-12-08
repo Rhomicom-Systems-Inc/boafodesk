@@ -163,7 +163,7 @@ function remarkReferenceForm(this: { data(): object }): void {
 }
 
 export const remarkReferenceFormPlugin = $remark(
-  'kentedeskReferenceForm',
+  'boafodeskReferenceForm',
   () => remarkReferenceForm,
 );
 

@@ -11,7 +11,7 @@ import {
   type SecretStore,
   type TransferSite,
   type TransferSiteWriter,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { listValueSchema } from '../engine/protocol';
 import { maxConnectionsSetting, retriesSetting, transferSettings } from '../settings';
 import { CertificateStore, serverKey } from './certificates';

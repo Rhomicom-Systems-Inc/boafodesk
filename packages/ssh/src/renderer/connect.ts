@@ -3,7 +3,7 @@ import type {
   EventPayload,
   SshPrompt,
   SshPromptAnswer,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { errorText, type Translate } from './dom';
 import { createPromptForm } from './prompt-form';
 import './ssh.css';

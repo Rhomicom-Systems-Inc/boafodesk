@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { TabContext, TabInstance, TabKind } from '@kentedesk/contracts';
-import { kentedesk } from './api';
+import type { TabContext, TabInstance, TabKind } from '@boafodesk/contracts';
+import { boafodesk } from './api';
 import { createTerminalView, setTerminalViewSettings, setTerminalViewText } from './view';
 
 export const terminalStateSchema = z.object({
@@ -29,7 +29,7 @@ function withRestoreId(state: TerminalState): TerminalState {
 }
 
 function mountTerminal(host: HTMLElement, initial: TerminalState, context: TabContext) {
-  const api = kentedesk();
+  const api = boafodesk();
   const state: TerminalState = withRestoreId(initial);
   let attached = false;
   let disposed = false;

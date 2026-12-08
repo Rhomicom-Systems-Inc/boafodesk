@@ -1,4 +1,4 @@
-import type { TextMatch } from '@kentedesk/contracts';
+import type { TextMatch } from '@boafodesk/contracts';
 import { findMatches, replaceInText } from './text-match';
 
 /** Work sent to the matching worker. The pattern travels as source and flags. */

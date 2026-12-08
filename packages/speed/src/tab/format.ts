@@ -1,4 +1,4 @@
-import type { NetworkKind, SpeedNetwork } from '@kentedesk/contracts';
+import type { NetworkKind, SpeedNetwork } from '@boafodesk/contracts';
 import type { Translate } from './dom';
 
 /** Formats a rate in bits per second as Mbps (or Gbps from 1000 Mbps). Null gives "". */

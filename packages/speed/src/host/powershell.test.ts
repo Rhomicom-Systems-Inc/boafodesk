@@ -28,7 +28,7 @@ class FakeShell extends EventEmitter {
 
   /** Prints `output` and the marker of the last request. */
   answer(output: string): void {
-    const marker = /'(__kentedesk_end_\d+__)'$/.exec(this.lines.at(-1) ?? '')?.[1];
+    const marker = /'(__boafodesk_end_\d+__)'$/.exec(this.lines.at(-1) ?? '')?.[1];
     this.stdout.write(`${output}\r\n${marker}\r\n`);
   }
 }

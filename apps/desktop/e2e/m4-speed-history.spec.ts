@@ -33,7 +33,7 @@ let home: string;
 let userData: string;
 
 test.beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'kentedesk-m4-'));
+  root = mkdtempSync(join(tmpdir(), 'boafodesk-m4-'));
   home = join(root, 'home');
   userData = join(root, 'user-data');
   for (const dir of [home, userData]) mkdirSync(dir);
@@ -77,7 +77,7 @@ db.close();
 function seedHistory(electronPath: string): void {
   execFileSync(
     electronPath,
-    ['-e', SEED_SCRIPT, join(userData, 'kentedesk.db'), String(RESULTS), NETWORK_ID],
+    ['-e', SEED_SCRIPT, join(userData, 'boafodesk.db'), String(RESULTS), NETWORK_ID],
     { cwd: appDir, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, stdio: 'inherit' },
   );
 }

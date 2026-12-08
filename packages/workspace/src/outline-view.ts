@@ -4,7 +4,7 @@ import type {
   SidebarView,
   SidebarViewInstance,
   WorkbenchServices,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 
 export const OUTLINE_VIEW_ID = 'workspace.outline';
 

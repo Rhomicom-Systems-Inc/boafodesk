@@ -1,6 +1,6 @@
 /**
  * Local path helpers for the local pane. The renderer has no node:path, and
- * the separator depends on the platform main runs on (KentedeskApi.platform).
+ * the separator depends on the platform main runs on (BoafodeskApi.platform).
  */
 
 const isWindows = (platform: string): boolean => platform === 'win32';

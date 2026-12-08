@@ -7,8 +7,8 @@ import {
   type InvokeChannel,
   type InvokeRequest,
   type InvokeResponse,
-  type KentedeskApi,
-} from '@kentedesk/contracts';
+  type BoafodeskApi,
+} from '@boafodesk/contracts';
 import {
   BUFFER_MAX_CHARS,
   BUFFER_SYNC_DELAY_MS,
@@ -18,8 +18,8 @@ import {
 
 type Handler = (request: unknown) => unknown;
 
-/** A KentedeskApi that records calls and answers from handlers the test sets. */
-class FakeApi implements KentedeskApi {
+/** A BoafodeskApi that records calls and answers from handlers the test sets. */
+class FakeApi implements BoafodeskApi {
   readonly windowId = 1;
   readonly platform = 'darwin';
   readonly calls: Array<{ channel: InvokeChannel; request: unknown }> = [];

@@ -1,4 +1,4 @@
-import { localFileUrl, pathFromLocalFileUrl } from '@kentedesk/contracts';
+import { localFileUrl, pathFromLocalFileUrl } from '@boafodesk/contracts';
 
 /** Where an image in a document comes from, and the URL to show it with. */
 export type ImageSource =

@@ -1,5 +1,5 @@
 {
-  "name": "@kentedesk/editor-md",
+  "name": "@boafodesk/editor-md",
   "version": "0.0.0",
   "private": true,
   "license": "Apache-2.0",
@@ -20,8 +20,8 @@
     "@codemirror/language-data": "catalog:",
     "@codemirror/state": "catalog:",
     "@codemirror/view": "catalog:",
-    "@kentedesk/contracts": "workspace:*",
-    "@kentedesk/files": "workspace:*",
+    "@boafodesk/contracts": "workspace:*",
+    "@boafodesk/files": "workspace:*",
     "@lezer/highlight": "catalog:",
     "@milkdown/kit": "catalog:",
     "dompurify": "catalog:",

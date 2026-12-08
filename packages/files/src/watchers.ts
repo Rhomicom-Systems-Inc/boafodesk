@@ -1,6 +1,6 @@
 import { stat } from 'node:fs/promises';
 import { watch as chokidarWatch } from 'chokidar';
-import type { EventPayload } from '@kentedesk/contracts';
+import type { EventPayload } from '@boafodesk/contracts';
 
 export const WATCH_DEBOUNCE_MS = 100;
 

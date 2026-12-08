@@ -2,7 +2,7 @@ import { mkdtemp, readFile, readdir, rm, utimes, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { SecretStore } from '@kentedesk/contracts';
+import type { SecretStore } from '@boafodesk/contracts';
 import { RestoreStore } from './restore-store';
 
 /** Prefixes the data instead of encrypting it, enough to prove it goes through seal. */
@@ -32,7 +32,7 @@ describe('RestoreStore', () => {
   const id = '0b0b4f7e-1111-4222-8333-444455556666';
 
   beforeEach(async () => {
-    dir = await mkdtemp(join(tmpdir(), 'kentedesk-restore-'));
+    dir = await mkdtemp(join(tmpdir(), 'boafodesk-restore-'));
     state = { available: true };
     store = new RestoreStore(join(dir, 'terminals'), () => fakeSecrets(state));
   });

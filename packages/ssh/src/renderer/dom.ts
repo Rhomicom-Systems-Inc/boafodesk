@@ -1,4 +1,4 @@
-import type { KentedeskApi } from '@kentedesk/contracts';
+import type { BoafodeskApi } from '@boafodesk/contracts';
 
 type Attributes = Record<string, string>;
 
@@ -14,8 +14,8 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-export function kentedesk(): KentedeskApi {
-  return (window as unknown as { kentedesk: KentedeskApi }).kentedesk;
+export function boafodesk(): BoafodeskApi {
+  return (window as unknown as { boafodesk: BoafodeskApi }).boafodesk;
 }
 
 export function errorText(error: unknown): string {

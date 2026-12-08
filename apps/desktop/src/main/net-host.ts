@@ -4,7 +4,7 @@
  * scanner joins it in M5. Main starts it with utilityProcess.fork and talks to
  * it over process.parentPort.
  */
-import { hostRequestSchema, NetHostService, type HostEvent } from '@kentedesk/speed/host';
+import { hostRequestSchema, NetHostService, type HostEvent } from '@boafodesk/speed/host';
 
 const port = process.parentPort;
 const service = new NetHostService((event: HostEvent) => port.postMessage(event));

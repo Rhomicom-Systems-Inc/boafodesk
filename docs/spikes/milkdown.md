@@ -16,7 +16,7 @@ Tested with `@milkdown/kit` 7.24 in Electron 45.6 on macOS 15.8 (Apple silicon, 
 - `packages/editor-md/src/math.ts`: our own parser extension for `$$` math blocks and `$...$` or `$$...$$` inline math, with matching editor nodes. Mermaid blocks are ordinary fenced code with the language `mermaid`, so they need nothing extra.
 - `packages/editor-md/src/code-block-meta.ts`: keeps the text after the language on a code fence (for example `ts title="a.ts"`). Without it the stock schema drops that text.
 - `packages/editor-md/src/tab-kind.ts`: the `markdown` tab kind, registered in `renderer.ts`.
-- `packages/editor-md/scripts/generate-corpus.mjs`: writes the 200-file corpus and the 1,000-line performance file from a fixed seed (`pnpm --filter @kentedesk/editor-md generate:corpus`). Running it again gives the same bytes.
+- `packages/editor-md/scripts/generate-corpus.mjs`: writes the 200-file corpus and the 1,000-line performance file from a fixed seed (`pnpm --filter @boafodesk/editor-md generate:corpus`). Running it again gives the same bytes.
 - `packages/editor-md/src/spike/`: the round-trip test and a test-only hook that the Electron spec drives. The hook installs only when the window opens with the `#spike-milkdown` hash.
 - `apps/desktop/e2e/spike-milkdown.spec.ts`: latency and IME measurements in the built app.
 
@@ -38,7 +38,7 @@ An unintended change is any damage, or any normalization in a part of the file t
 
 ### Results
 
-`pnpm --filter @kentedesk/editor-md test` runs `src/spike/roundtrip.test.ts`. Set `SPIKE_REPORT=<file>` to get per-file JSON.
+`pnpm --filter @boafodesk/editor-md test` runs `src/spike/roundtrip.test.ts`. Set `SPIKE_REPORT=<file>` to get per-file JSON.
 
 | Mode | Identical | Normalized | Damaged |
 | --- | --- | --- | --- |
@@ -123,11 +123,11 @@ Make IME the first M1 task, before features are built on top:
 From the worktree root:
 
 ```sh
-pnpm --filter @kentedesk/editor-md generate:corpus   # rewrites the fixtures, no diff expected
-SPIKE_REPORT=/tmp/rt.json pnpm --filter @kentedesk/editor-md test
+pnpm --filter @boafodesk/editor-md generate:corpus   # rewrites the fixtures, no diff expected
+SPIKE_REPORT=/tmp/rt.json pnpm --filter @boafodesk/editor-md test
 pnpm build
 cd apps/desktop
-KENTEDESK_SPIKE=1 SPIKE_RESULTS=/tmp/e2e.json pnpm exec playwright test e2e/spike-milkdown.spec.ts
+BOAFODESK_SPIKE=1 SPIKE_RESULTS=/tmp/e2e.json pnpm exec playwright test e2e/spike-milkdown.spec.ts
 ```
 
 `SPIKE_IME_REPEAT=<n>` (default 5) sets how many times each IME case runs.

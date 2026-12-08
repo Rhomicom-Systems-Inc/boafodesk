@@ -1,9 +1,9 @@
-import type { RendererModule, TabKind } from '@kentedesk/contracts';
+import type { RendererModule, TabKind } from '@boafodesk/contracts';
 import {
   createTerminalView,
   setTerminalViewSettings,
   setTerminalViewText,
-} from '@kentedesk/terminal/view';
+} from '@boafodesk/terminal/view';
 import { createSshCommands } from './renderer/commands';
 import { profileTabKind } from './renderer/profile-editor';
 import { sessionsView } from './renderer/sessions-view';

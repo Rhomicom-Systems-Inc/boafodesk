@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { open, rename, unlink } from 'node:fs/promises';
 import { basename, dirname, join, posix } from 'node:path';
-import type { RemoteEntry, RemoteFs } from '@kentedesk/contracts';
+import type { RemoteEntry, RemoteFs } from '@boafodesk/contracts';
 import { CONNECTION_CLOSED, type Connection } from './connection';
 import type { FsCall } from './protocol';
 import { isSafeName } from './safe-name';

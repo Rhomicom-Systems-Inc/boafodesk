@@ -1,5 +1,5 @@
 import { copyFile, readFile } from 'node:fs/promises';
-import type { SettingDefinition, SettingsStore } from '@kentedesk/contracts';
+import type { SettingDefinition, SettingsStore } from '@boafodesk/contracts';
 import { DebouncedWriter, writeFileAtomic } from './atomic-file';
 
 export type SettingDefinitions = ReadonlyMap<string, SettingDefinition>;

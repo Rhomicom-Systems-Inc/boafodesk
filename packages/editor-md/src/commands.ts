@@ -1,4 +1,4 @@
-import type { Command, CommandContext, KentedeskApi } from '@kentedesk/contracts';
+import type { Command, CommandContext, BoafodeskApi } from '@boafodesk/contracts';
 import {
   addColAfterCommand,
   addColBeforeCommand,
@@ -56,7 +56,7 @@ function tableCommand(id: string, key: string, run: (editor: MarkdownEditor) => 
   };
 }
 
-export function markdownCommands(getApi: () => KentedeskApi): Command[] {
+export function markdownCommands(getApi: () => BoafodeskApi): Command[] {
   return [
     {
       id: 'markdown.toggleSourceMode',

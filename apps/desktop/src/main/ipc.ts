@@ -8,7 +8,7 @@ import {
   type InvokeChannel,
   type InvokeHandler,
   type IpcSender,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import type { WindowManager } from './windows';
 
 /** Internal channel the preload uses once, synchronously, to learn its window id. */

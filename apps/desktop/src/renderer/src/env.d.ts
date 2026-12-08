@@ -1,8 +1,8 @@
-import type { KentedeskApi } from '@kentedesk/contracts';
+import type { BoafodeskApi } from '@boafodesk/contracts';
 
 declare global {
   interface Window {
-    readonly kentedesk: KentedeskApi;
+    readonly boafodesk: BoafodeskApi;
   }
 }
 
