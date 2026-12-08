@@ -4,5 +4,14 @@
     "lib": ["ES2023", "DOM"],
     "types": ["node", "electron-vite/node"]
   },
-  "include": ["electron.vite.config.ts", "src/main", "src/preload", "e2e", "playwright.config.ts"]
+  "include": [
+    "electron.vite.config.ts",
+    "electron-builder.ts",
+    "electron-builder.test.ts",
+    "build/*.ts",
+    "src/main",
+    "src/preload",
+    "e2e",
+    "playwright.config.ts"
+  ]
 }
