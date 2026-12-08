@@ -177,9 +177,11 @@ test('terminal and unsaved text tabs move between windows without losing state',
     await second.getByRole('tab', { name: /^Text/ }).focus();
     await second.keyboard.press('Shift+F10');
     const backItem = second.getByRole('menuitem', { name: `Move to window ${firstId}` });
-    await expect(second.getByRole('menuitem', { name: 'Move to new window' })).toBeFocused();
+    await expect(second.getByRole('menuitem', { name: 'Close', exact: true })).toBeFocused();
     await expect(backItem).toBeVisible();
-    await second.keyboard.press('ArrowDown');
+    // Up wraps to the last item, Merge all windows; the move item sits above it.
+    await second.keyboard.press('ArrowUp');
+    await second.keyboard.press('ArrowUp');
     await expect(backItem).toBeFocused();
     await second.keyboard.press('Enter');
     await expect(second.locator('[data-tab-kind="text"]')).toHaveCount(0);
