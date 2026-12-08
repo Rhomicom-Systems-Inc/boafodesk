@@ -68,6 +68,8 @@ export interface TabInstance<State = unknown> {
   /**
    * The right-click menu for a point in the tab. Absent means the workbench
    * default: the edit menu over text fields, otherwise the tab's own actions.
+   * Must be synchronous: the workbench decides inside the DOM contextmenu
+   * event whether to cancel it.
    */
   contextMenu?(request: ContextMenuRequest): ContextMenuResult;
 }

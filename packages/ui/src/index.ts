@@ -6,3 +6,4 @@ export {
   type CreateI18nOptions,
   type RegisteredTranslations,
 } from './i18n';
+export { TOKEN_NAMES, tokenVar, type TokenName } from './theme/tokens';

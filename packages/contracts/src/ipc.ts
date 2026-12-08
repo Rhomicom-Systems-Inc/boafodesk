@@ -957,14 +957,21 @@ export const invokeChannels = {
 
   /**
    * Moves every tab of every other window into the sender's window, then
-   * closes the emptied windows. Main sends window:mergeInto to each of them.
-   * Resolves with the number of windows asked to merge.
+   * closes the emptied windows. Main sends window:mergeInto to each of them
+   * and resolves once each has closed or a time limit passed. windows is
+   * the number of windows that merged; failed counts those still open.
    */
   'window:mergeAll': {
     request: z.void(),
-    response: z.object({ windows: z.number().int().nonnegative() }),
+    response: z.object({
+      windows: z.number().int().nonnegative(),
+      failed: z.number().int().nonnegative(),
+    }),
   },
-  /** Reopens the sender's window with its tabs, for a theme that needs a window option set at creation. */
+  /**
+   * Reopens the sender's window with its tabs, for a theme that needs a
+   * window option set at creation. Used only if runtime materials fail.
+   */
   'window:reopen': {
     request: z.void(),
     response: z.void(),
@@ -977,8 +984,9 @@ export const invokeChannels = {
   'menu:popup': {
     request: z.object({
       items: z.array(contextMenuItemSpecSchema).max(64),
-      x: z.number().int().min(0).max(100_000),
-      y: z.number().int().min(0).max(100_000),
+      /** CSS pixels in the window, as MouseEvent.clientX and clientY. Main rounds them. */
+      x: z.number().min(0).max(100_000),
+      y: z.number().min(0).max(100_000),
       edit: z.boolean().optional(),
     }),
     response: z.object({ id: z.string().nullable() }),
