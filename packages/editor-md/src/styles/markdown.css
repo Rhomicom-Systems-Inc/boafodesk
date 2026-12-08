@@ -29,7 +29,7 @@
 .kd-md-surface {
   max-width: 820px;
   margin: 0 auto;
-  padding: 24px 32px;
+  padding: 24px clamp(12px, 4vw, 32px);
   font:
     16px/1.65 system-ui,
     sans-serif;
@@ -126,6 +126,10 @@
 }
 
 .kd-markdown table {
+  display: block;
+  max-width: 100%;
+  width: max-content;
+  overflow-x: auto;
   border-collapse: collapse;
 }
 
@@ -149,23 +153,30 @@
 }
 
 .kd-markdown li[data-item-type='task'] {
+  position: relative;
   list-style: none;
 }
 
 .kd-markdown li[data-item-type='task']::before {
   content: '';
-  display: inline-block;
-  width: 0.8em;
-  height: 0.8em;
-  margin: 0 0.5em 0 -1.3em;
+  position: absolute;
+  left: -1.35em;
+  top: 0.42em;
+  width: 0.85em;
+  height: 0.85em;
+  margin: 0;
+  box-sizing: border-box;
   border: 1px solid var(--kd-md-muted);
   border-radius: 3px;
-  vertical-align: -0.05em;
 }
 
 .kd-markdown li[data-item-type='task'][data-checked='true']::before {
   background: var(--kd-md-accent);
   border-color: var(--kd-md-accent);
+}
+
+.kd-markdown .kd-code-block {
+  position: relative;
 }
 
 /* Code and math blocks: the source shows only while the cursor is inside. */
@@ -199,6 +210,8 @@
 }
 
 .kd-markdown .kd-math-input {
+  max-width: 100%;
+  box-sizing: border-box;
   font:
     0.9em ui-monospace,
     Menlo,
@@ -228,14 +241,27 @@
 
 .kd-markdown .kd-image-placeholder {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 4px 8px;
   color: var(--kd-md-muted);
   background: var(--kd-md-surface);
   border: 1px dashed var(--kd-md-border);
   border-radius: 4px;
   font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+
+.kd-markdown .kd-image-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.kd-markdown .kd-image-allow {
+  flex-shrink: 0;
 }
 
 .kd-markdown button,
@@ -290,6 +316,7 @@
 /* Bar for outside changes to the file. */
 .kd-md-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
@@ -304,6 +331,12 @@
 
 .kd-md-bar-text {
   flex: 1;
+  min-width: 0;
+}
+
+.kd-md-bar button {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .kd-md-error {
@@ -334,7 +367,7 @@
 .kd-markdown .cm-content {
   max-width: 820px;
   margin: 0 auto;
-  padding: 24px 32px;
+  padding: 24px clamp(12px, 4vw, 32px);
   caret-color: var(--kd-md-accent);
 }
 

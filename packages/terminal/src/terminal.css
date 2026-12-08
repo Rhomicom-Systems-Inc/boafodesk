@@ -1,0 +1,27 @@
+.kd-terminal-paste-dialog {
+  width: min(560px, 100%);
+}
+
+.kd-terminal-paste-description {
+  margin: 0 0 8px;
+}
+
+.kd-terminal-paste-preview {
+  margin: 0 0 12px;
+  padding: 8px;
+  max-height: 160px;
+  overflow: auto;
+  background: var(--kd-code-bg);
+  border: 1px solid var(--kd-border);
+  border-radius: var(--kd-radius-sm, 4px);
+  font:
+    12px ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+}
+
+.kd-terminal-paste-preview:focus-visible {
+  outline: 2px solid var(--kd-focus-ring);
+  outline-offset: 1px;
+}

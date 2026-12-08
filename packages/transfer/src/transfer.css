@@ -53,6 +53,7 @@
 .kd-sftp-notice {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 4px;
   padding: 6px;
   color: var(--kd-sftp-text);
@@ -67,8 +68,13 @@
   align-items: center;
 }
 
+.kd-sftp input[type='checkbox'],
+.kd-sftp progress {
+  accent-color: var(--kd-accent);
+}
+
 .kd-sftp-input {
-  flex: 1;
+  flex: 1 1 120px;
   min-width: 0;
   box-sizing: border-box;
   font: inherit;
@@ -162,9 +168,15 @@
 .kd-sftp-transfer {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 2px;
   padding: 4px 0;
   border-top: 1px solid var(--kd-sftp-border);
+}
+
+.kd-sftp-transfers {
+  max-height: 35%;
+  overflow-y: auto;
 }
 
 .kd-sftp-transfer-text {
@@ -180,6 +192,7 @@
 .kd-transfer {
   --kd-sftp-warning: var(--kd-warning);
   --kd-sftp-warning-bg: var(--kd-warning-bg);
+  container-type: inline-size;
   overflow: auto;
   padding: 6px;
   gap: 6px;
@@ -212,11 +225,17 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.kd-transfer-form .kd-sftp-row {
+  align-items: flex-end;
 }
 
 .kd-transfer-port {
   width: 6em;
-  flex: 0 0 auto;
+  flex: 0 0 6em;
 }
 
 .kd-transfer-form,
@@ -275,7 +294,7 @@
 
 .kd-transfer-details {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: 2px 8px;
   margin: 0;
   color: var(--kd-sftp-text);
@@ -295,7 +314,7 @@
   grid-template-columns: 1fr 1fr;
   gap: 6px;
   flex: 2;
-  min-height: 0;
+  min-height: 160px;
 }
 
 .kd-transfer-pane {
@@ -303,7 +322,7 @@
   flex-direction: column;
   gap: 4px;
   min-width: 0;
-  min-height: 0;
+  min-height: 120px;
   padding: 4px;
   border: 1px solid var(--kd-sftp-border);
   border-radius: 4px;
@@ -316,10 +335,15 @@
   min-height: 0;
 }
 
+.kd-transfer-table .kd-sftp-list {
+  scrollbar-gutter: stable;
+}
+
 .kd-transfer-columns {
   display: flex;
   gap: 8px;
   padding: 2px 6px;
+  scrollbar-gutter: stable;
   color: var(--kd-sftp-muted);
   border-bottom: 1px solid var(--kd-sftp-border);
 }
@@ -330,12 +354,28 @@
 }
 
 .kd-transfer-col-size {
+  flex-shrink: 0;
   width: 6em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
 .kd-transfer-col-modified {
-  width: 11em;
+  flex-shrink: 0;
+  width: 10.5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+@container (max-width: 720px) {
+  .kd-transfer-panes {
+    grid-template-columns: 1fr;
+  }
 }
 
 .kd-transfer-queue {
@@ -357,7 +397,9 @@
 
 .kd-transfer-job {
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-start;
+  white-space: normal;
 }
 
 .kd-transfer-job progress {
@@ -367,6 +409,15 @@
 .kd-transfer-job-file {
   flex: 1;
   min-width: 8em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kd-transfer-job .kd-sftp-error {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .kd-transfer-job-server,

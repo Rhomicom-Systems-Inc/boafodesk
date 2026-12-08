@@ -755,4 +755,16 @@ describe('tab state', () => {
     expect(api.listenerCount('scanner:progress')).toBe(0);
     expect(api.listenerCount('scanner:hosts')).toBe(0);
   });
+
+  it('separates control bars from virtualized grid rows and keeps header and body in one scroller', async () => {
+    const { element } = await setup({ current: done([host('192.168.1.5')]) });
+    const controls = [...element.querySelectorAll('.kd-netscan-controls')];
+    expect(controls.length).toBeGreaterThan(0);
+    for (const bar of controls) {
+      expect(bar.classList.contains('kd-netscan-grid-row')).toBe(false);
+    }
+    const scroller = element.querySelector('.kd-netscan-scroller');
+    expect(scroller?.querySelector('.kd-netscan-header')).not.toBeNull();
+    expect(scroller?.querySelector('.kd-netscan-body .kd-netscan-grid-row')).not.toBeNull();
+  });
 });

@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@boafodesk/contracts": "workspace:*",
+    "@boafodesk/ui": "workspace:*",
     "@xmldom/xmldom": "catalog:",
     "yaml": "catalog:",
     "zod": "catalog:"

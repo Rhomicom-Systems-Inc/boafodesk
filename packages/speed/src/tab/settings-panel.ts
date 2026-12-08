@@ -48,6 +48,10 @@ export class SettingsPanel {
         field(t('settingProvider'), this.provider),
         field(t('settingLibreSpeedUrl'), this.url),
         field(t('settingScheduleMinutes'), this.schedule),
+      ),
+      el(
+        'div',
+        { class: 'kd-speed-checks' },
         field(t('settingSkipOnBattery'), this.battery),
         field(t('settingSkipOnMetered'), this.metered),
         field(t('settingDashboardOnStartup'), this.startup),

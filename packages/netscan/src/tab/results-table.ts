@@ -36,6 +36,7 @@ export class ResultsTable {
   readonly element: HTMLElement;
   private readonly grid: HTMLElement;
   private readonly scroller: HTMLElement;
+  private readonly headerGroup: HTMLElement;
   private readonly body: HTMLElement;
   private readonly empty: HTMLElement;
   private readonly headerCells = new Map<SortColumn, HTMLElement>();
@@ -58,8 +59,7 @@ export class ResultsTable {
   constructor(private readonly options: ResultsTableOptions) {
     const { t } = options;
     this.emptyText = t('resultsEmpty');
-    this.body = el('div', { class: 'kd-netscan-body', role: 'presentation' });
-    this.scroller = el('div', { class: 'kd-netscan-scroller', role: 'rowgroup' }, this.body);
+    this.body = el('div', { class: 'kd-netscan-body', role: 'rowgroup' });
     this.empty = el('p', { class: 'kd-netscan-muted kd-netscan-empty', 'aria-live': 'polite' });
     const headerRow = el('div', {
       class: 'kd-netscan-row-grid kd-netscan-header',
@@ -81,6 +81,13 @@ export class ResultsTable {
       this.headerCells.set(column, cell);
       headerRow.append(cell);
     }
+    this.headerGroup = el('div', { class: 'kd-netscan-header-group', role: 'rowgroup' }, headerRow);
+    this.scroller = el(
+      'div',
+      { class: 'kd-netscan-scroller', role: 'presentation' },
+      this.headerGroup,
+      this.body,
+    );
     this.grid = el(
       'div',
       {
@@ -92,7 +99,6 @@ export class ResultsTable {
         'aria-colcount': String(SORT_COLUMNS.length),
         'aria-rowcount': '1',
       },
-      headerRow,
       this.scroller,
     );
     this.element = el('div', { class: 'kd-netscan-table' }, this.grid, this.empty);
@@ -242,12 +248,12 @@ export class ResultsTable {
         : this.filter !== '' && this.source.size > 0
           ? t('resultsNoMatch')
           : this.emptyText;
+    const headerHeight = this.headerGroup.offsetHeight;
     const viewport = this.scroller.clientHeight || FALLBACK_VIEWPORT;
-    const first = Math.max(0, Math.floor(this.scroller.scrollTop / ROW_HEIGHT) - OVERSCAN);
-    const last = Math.min(
-      count,
-      Math.ceil((this.scroller.scrollTop + viewport) / ROW_HEIGHT) + OVERSCAN,
-    );
+    const bodyScrollTop = Math.max(0, this.scroller.scrollTop - headerHeight);
+    const bodyViewport = Math.max(ROW_HEIGHT, viewport - headerHeight);
+    const first = Math.max(0, Math.floor(bodyScrollTop / ROW_HEIGHT) - OVERSCAN);
+    const last = Math.min(count, Math.ceil((bodyScrollTop + bodyViewport) / ROW_HEIGHT) + OVERSCAN);
     const rows: HTMLElement[] = [];
     for (let index = first; index < last; index += 1) {
       const host = this.view[index];
@@ -276,7 +282,7 @@ export class ResultsTable {
       {
         id: this.rowId(host.ip),
         role: 'row',
-        class: 'kd-netscan-row-grid kd-netscan-row',
+        class: 'kd-netscan-row-grid kd-netscan-grid-row',
         'data-ip': host.ip,
         'aria-rowindex': String(index + 2),
         'aria-selected': String(this.selected.has(host.ip)),
@@ -382,11 +388,13 @@ export class ResultsTable {
   }
 
   private reveal(index: number): void {
-    const top = index * ROW_HEIGHT;
+    const headerHeight = this.headerGroup.offsetHeight;
+    const rowTop = index * ROW_HEIGHT;
+    const bottom = headerHeight + rowTop + ROW_HEIGHT;
     const viewport = this.scroller.clientHeight || FALLBACK_VIEWPORT;
-    if (top < this.scroller.scrollTop) this.scroller.scrollTop = top;
-    else if (top + ROW_HEIGHT > this.scroller.scrollTop + viewport) {
-      this.scroller.scrollTop = top + ROW_HEIGHT - viewport;
+    if (rowTop < this.scroller.scrollTop) this.scroller.scrollTop = rowTop;
+    else if (bottom > this.scroller.scrollTop + viewport) {
+      this.scroller.scrollTop = bottom - viewport;
     }
   }
 }

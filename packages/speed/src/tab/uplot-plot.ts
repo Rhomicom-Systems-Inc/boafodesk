@@ -9,7 +9,7 @@ function buildOptions(host: HTMLElement, spec: PlotSpec): uPlot.Options {
   const axisBase = { stroke: spec.colors.text, grid: { stroke: spec.colors.grid, width: 1 } };
   const hasMs = spec.series.some((series) => series.scale === 'ms');
   return {
-    width: host.clientWidth || 600,
+    width: Math.max(host.clientWidth, 240),
     height: spec.height,
     scales: {
       mbps: { range: (_u, min, max) => [0, Math.max(max, min + 1) * 1.1] },
@@ -17,7 +17,14 @@ function buildOptions(host: HTMLElement, spec: PlotSpec): uPlot.Options {
     },
     axes: [
       { ...axisBase },
-      { ...axisBase, scale: 'mbps', label: spec.mbpsAxisLabel },
+      {
+        ...axisBase,
+        scale: 'mbps',
+        label: spec.mbpsAxisLabel,
+        size: 46,
+        labelSize: 16,
+        labelGap: 4,
+      },
       ...(hasMs
         ? [
             {
@@ -25,6 +32,9 @@ function buildOptions(host: HTMLElement, spec: PlotSpec): uPlot.Options {
               scale: 'ms',
               side: 1 as const,
               label: spec.msAxisLabel,
+              size: 46,
+              labelSize: 16,
+              labelGap: 4,
               grid: { show: false },
             },
           ]

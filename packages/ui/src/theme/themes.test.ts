@@ -14,8 +14,11 @@ const TEXT_PAIRS: readonly Pair[] = [
   ...pairsFor('text', [
     'surface-bg',
     'surface-alt-bg',
+    'surface-elevated-bg',
     'code-bg',
     'chrome-bg',
+    'chrome-hover-bg',
+    'chrome-active-bg',
     'menu-bg',
     'statusbar-bg',
     'input-bg',
@@ -30,18 +33,23 @@ const TEXT_PAIRS: readonly Pair[] = [
   ...pairsFor('text-muted', [
     'surface-bg',
     'surface-alt-bg',
+    'surface-elevated-bg',
     'code-bg',
     'chrome-bg',
     'menu-bg',
     'statusbar-bg',
     'input-bg',
     'button-bg',
+    'selection-bg',
     'window-bg',
   ]),
   ['tab-text', 'tab-bg'],
+  ['tab-text', 'tab-hover-bg'],
   ['tab-text', 'chrome-bg'],
   ['tab-active-text', 'tab-active-bg'],
+  ['tab-badge-text', 'tab-badge-bg'],
   ['on-accent', 'accent'],
+  ['on-accent', 'accent-hover'],
   ...pairsFor('link', ['surface-bg', 'surface-alt-bg', 'code-bg']),
   ...pairsFor('danger', ['surface-bg', 'surface-alt-bg', 'chrome-bg', 'menu-bg']),
   ...pairsFor('warning', ['surface-bg', 'surface-alt-bg', 'chrome-bg', 'warning-bg']),
@@ -111,10 +119,16 @@ describe('themes', () => {
       const solid = resolveTokens(theme, { glass: false, highContrast: false });
       for (const name of [
         'chrome-bg',
+        'chrome-hover-bg',
+        'chrome-active-bg',
         'tab-bg',
+        'tab-hover-bg',
         'tab-active-bg',
+        'tab-badge-bg',
         'menu-bg',
         'statusbar-bg',
+        'scrollbar-thumb',
+        'scrollbar-thumb-hover',
         'window-bg',
       ] as const) {
         expect(parseColor(solid[name])?.a, name).toBe(1);
@@ -125,7 +139,13 @@ describe('themes', () => {
   it.each(THEMES)('$id keeps surfaces opaque in every form', (theme) => {
     for (const glass of [true, false]) {
       const tokens = resolveTokens(theme, { glass, highContrast: false });
-      for (const name of ['surface-bg', 'surface-alt-bg', 'code-bg', 'terminal-bg'] as const) {
+      for (const name of [
+        'surface-bg',
+        'surface-alt-bg',
+        'surface-elevated-bg',
+        'code-bg',
+        'terminal-bg',
+      ] as const) {
         expect(parseColor(tokens[name])?.a, name).toBe(1);
       }
     }

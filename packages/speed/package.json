@@ -16,6 +16,7 @@
   "dependencies": {
     "@cloudflare/speedtest": "catalog:",
     "@boafodesk/contracts": "workspace:*",
+    "@boafodesk/ui": "workspace:*",
     "@m-lab/ndt7": "catalog:",
     "uplot": "catalog:",
     "zod": "catalog:"

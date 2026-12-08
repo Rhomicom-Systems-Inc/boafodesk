@@ -60,7 +60,7 @@ export class NetworkPanel {
     const { t } = this.deps;
     const input = el('input', { type: 'text', maxlength: '128' });
     input.value = networkLabel(network, t);
-    const status = el('div', {});
+    const status = el('div', { class: 'kd-speed-row-status' });
     const save = button(t('networkSave'), () => {
       const name = input.value.trim();
       if (name === '') {
@@ -97,7 +97,7 @@ export class NetworkPanel {
     );
     const detected =
       network.detectedMetered === null ? 'unknown' : network.detectedMetered ? 'yes' : 'no';
-    const status = el('div', {});
+    const status = el('div', { class: 'kd-speed-row-status' });
     select.addEventListener('change', () => {
       void this.saveChange(
         status,
@@ -105,15 +105,16 @@ export class NetworkPanel {
         t('meteredFailed'),
       );
     });
+    const detectedLine = el(
+      'p',
+      { class: 'kd-speed-muted kd-speed-row-status' },
+      t('meteredDetected', { value: t(`detected.${detected}`) }),
+    );
     return el(
       'div',
       { class: 'kd-speed-row' },
       field(t('meteredLabel'), select),
-      el(
-        'span',
-        { class: 'kd-speed-muted' },
-        t('meteredDetected', { value: t(`detected.${detected}`) }),
-      ),
+      detectedLine,
       status,
     );
   }
@@ -130,7 +131,7 @@ export class NetworkPanel {
       ],
       '',
     );
-    const status = el('div', {});
+    const status = el('div', { class: 'kd-speed-row-status' });
     const merge = button(t('mergeButton'), () => {
       const target = others.find((other) => other.id === select.value);
       if (!target) {

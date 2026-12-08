@@ -9,7 +9,9 @@ import type {
   SettingsAccess,
   TerminalView,
 } from '@boafodesk/contracts';
+import { openModal, type ModalHandle } from '@boafodesk/ui/modal';
 import { parseOsc7 } from './osc7';
+import './terminal.css';
 import { countLines, hasMultipleLines } from './paste';
 import {
   DEFAULT_FONT_FAMILY,
@@ -174,106 +176,66 @@ function askToPaste(
 ): { answer: Promise<boolean>; dismiss(): void } {
   const document = host.ownerDocument;
   const id = `terminal-paste-${(dialogCount += 1)}`;
-  const overlay = document.createElement('div');
-  Object.assign(overlay.style, {
-    position: 'absolute',
-    inset: '0',
-    zIndex: '10',
-    display: 'flex',
-    alignItems: 'flex-start',
-    justifyContent: 'center',
-    padding: '16px',
-    background: 'var(--kd-overlay-bg)',
-  });
 
   const panel = document.createElement('div');
+  panel.className = 'kd-terminal-paste-dialog';
   panel.setAttribute('role', 'alertdialog');
   panel.setAttribute('aria-modal', 'true');
   panel.setAttribute('aria-labelledby', `${id}-title`);
   panel.setAttribute('aria-describedby', `${id}-text`);
-  Object.assign(panel.style, {
-    maxWidth: '100%',
-    width: '560px',
-    boxSizing: 'border-box',
-    padding: '12px 16px',
-    background: 'var(--kd-menu-bg)',
-    color: 'var(--kd-text)',
-    border: '1px solid var(--kd-border)',
-    borderRadius: '6px',
-    font: '13px system-ui, sans-serif',
-  });
 
-  const title = document.createElement('div');
+  const title = document.createElement('h2');
   title.id = `${id}-title`;
+  title.className = 'kd-dialog-title';
   title.textContent = words.title(countLines(text));
-  title.style.fontWeight = '600';
 
-  const description = document.createElement('div');
+  const description = document.createElement('p');
   description.id = `${id}-text`;
+  description.className = 'kd-terminal-paste-description';
   description.textContent = words.description;
-  description.style.margin = '4px 0 8px';
 
   const preview = document.createElement('pre');
+  preview.className = 'kd-terminal-paste-preview';
+  preview.tabIndex = 0;
   preview.textContent = previewOf(text);
-  Object.assign(preview.style, {
-    margin: '0 0 12px',
-    padding: '8px',
-    maxHeight: '160px',
-    overflow: 'auto',
-    background: 'var(--kd-code-bg)',
-    border: '1px solid var(--kd-border)',
-    font: '12px ui-monospace, Menlo, Consolas, monospace',
-  });
 
   const buttons = document.createElement('div');
-  Object.assign(buttons.style, { display: 'flex', justifyContent: 'flex-end', gap: '8px' });
+  buttons.className = 'kd-dialog-actions';
   const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.className = 'kd-btn';
+  cancel.textContent = words.cancel;
+
   const paste = document.createElement('button');
-  for (const [button, label] of [
-    [cancel, words.cancel],
-    [paste, words.paste],
-  ] as const) {
-    button.type = 'button';
-    button.textContent = label;
-    Object.assign(button.style, {
-      padding: '4px 14px',
-      font: 'inherit',
-      color: 'inherit',
-      background: 'var(--kd-button-bg)',
-      border: '1px solid var(--kd-button-border)',
-      borderRadius: '4px',
-      cursor: 'pointer',
-    });
-  }
+  paste.type = 'button';
+  paste.className = 'kd-btn kd-btn-primary';
+  paste.textContent = words.paste;
+
   buttons.append(cancel, paste);
   panel.append(title, description, preview, buttons);
-  overlay.append(panel);
 
-  let finish: (value: boolean) => void = () => undefined;
+  let handle: ModalHandle | null = null;
+  let settled = false;
+  let settle: (value: boolean) => void = () => undefined;
   const answer = new Promise<boolean>((resolve) => {
-    finish = (value) => {
-      overlay.remove();
+    settle = (value) => {
+      if (settled) return;
+      settled = true;
+      handle?.close();
       resolve(value);
     };
   });
-  const settle = (value: boolean): void => finish(value);
 
   cancel.addEventListener('click', () => settle(false));
   paste.addEventListener('click', () => settle(true));
-  overlay.addEventListener('keydown', (event) => {
-    event.stopPropagation();
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      settle(false);
-    } else if (event.key === 'Tab') {
-      event.preventDefault();
-      (document.activeElement === paste ? cancel : paste).focus();
-    }
-  });
-  overlay.addEventListener('mousedown', (event) => event.stopPropagation());
 
-  host.append(overlay);
-  paste.focus();
+  handle = openModal({
+    dialog: panel,
+    container: host,
+    onEscape: () => settle(false),
+    initialFocus: () => cancel,
+  });
+
   return { answer, dismiss: () => settle(false) };
 }
 

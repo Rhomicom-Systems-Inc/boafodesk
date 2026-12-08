@@ -29,3 +29,10 @@ export {
   type ThemeDefinition,
   type ThemeTokens,
 } from './theme/themes';
+export {
+  openModal,
+  getFocusableElements,
+  type OpenModalOptions,
+  type ModalHandle,
+} from './components/modal';
+export { createIcon, ICON_NAMES, ICON_SVG, type IconName, type CreateIconOptions } from './icons';

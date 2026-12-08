@@ -298,7 +298,7 @@ class ScannerTab implements TabInstance<ScannerTabState> {
       { class: 'kd-netscan-section', 'aria-label': t('targetBarLabel') },
       el(
         'div',
-        { class: 'kd-netscan-row' },
+        { class: 'kd-netscan-controls' },
         field(t('subnetLabel'), this.subnetSelect),
         field(t('targetLabel'), this.targetInput),
         field(t('portsLabel'), this.profileSelect),
@@ -344,7 +344,7 @@ class ScannerTab implements TabInstance<ScannerTabState> {
       this.savedBanner,
       el(
         'div',
-        { class: 'kd-netscan-row' },
+        { class: 'kd-netscan-controls' },
         field(t('filterLabel'), this.filterInput),
         this.saveButton,
         this.exportButton,
@@ -367,7 +367,7 @@ class ScannerTab implements TabInstance<ScannerTabState> {
       el('h3', {}, t('compareHeading')),
       el(
         'div',
-        { class: 'kd-netscan-row' },
+        { class: 'kd-netscan-controls' },
         field(t('compareBefore'), this.beforeSelect),
         field(t('compareAfter'), this.afterSelect),
         this.compareButton,
@@ -729,7 +729,7 @@ class ScannerTab implements TabInstance<ScannerTabState> {
     this.ouiNotice.append(
       el(
         'div',
-        { class: 'kd-netscan-row' },
+        { class: 'kd-netscan-controls' },
         button(
           failed === null ? t('ouiDownload') : t('ouiRetry'),
           () => void this.downloadOui(),
@@ -829,7 +829,7 @@ class ScannerTab implements TabInstance<ScannerTabState> {
     } else {
       this.details.append(el('p', {}, t('detailsMany', { count: selected.length })));
     }
-    const actions = el('div', { class: 'kd-netscan-row' });
+    const actions = el('div', { class: 'kd-netscan-controls' });
     for (const item of this.actionItems(selected)) {
       if (item.type === 'separator') continue;
       const node = button(item.label, () => void item.run?.());

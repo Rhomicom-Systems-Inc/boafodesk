@@ -13,12 +13,13 @@
 
 .kd-search-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   align-items: center;
 }
 
 .kd-search-input {
-  flex: 1;
+  flex: 1 1 100px;
   min-width: 0;
   box-sizing: border-box;
   font: inherit;
@@ -30,6 +31,8 @@
 }
 
 .kd-search-button {
+  flex-shrink: 0;
+  white-space: nowrap;
   font: inherit;
   color: inherit;
   background: var(--kd-button-bg);
@@ -100,9 +103,11 @@
   display: flex;
   gap: 6px;
   align-items: baseline;
+  min-width: 0;
   padding: 2px 4px;
   cursor: pointer;
-  white-space: pre;
+  white-space: nowrap;
+  overflow: hidden;
   border-radius: 3px;
 }
 
@@ -119,16 +124,21 @@
 }
 
 .kd-search-file {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-weight: 600;
 }
 
 .kd-search-dir {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--kd-text-muted);
 }
 
 .kd-search-count {
+  flex-shrink: 0;
   margin-left: auto;
   padding: 0 6px;
   border-radius: 8px;
@@ -137,14 +147,17 @@
 }
 
 .kd-search-line {
+  flex-shrink: 0;
   min-width: 3ch;
   text-align: right;
   color: var(--kd-text-muted);
 }
 
 .kd-search-preview {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: pre;
 }
 
 .kd-search-preview mark {

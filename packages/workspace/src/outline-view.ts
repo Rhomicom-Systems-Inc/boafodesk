@@ -136,7 +136,8 @@ export class OutlineView implements SidebarViewInstance {
       item.setAttribute('aria-level', String(node.level));
       item.setAttribute('aria-setsize', String(node.setSize));
       item.setAttribute('aria-posinset', String(node.posInSet));
-      item.style.paddingInlineStart = `${8 + (node.level - 1) * 12}px`;
+      item.style.paddingInlineStart = `${8 + Math.min(node.level - 1, 6) * 12}px`;
+      item.title = symbol.name;
       item.textContent = symbol.name;
       this.tree.append(item);
     });

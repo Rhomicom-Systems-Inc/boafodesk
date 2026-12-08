@@ -60,7 +60,7 @@
 
 .kd-files-row {
   display: block;
-  padding: 2px 8px 2px calc(8px + var(--kd-files-depth, 0) * 14px);
+  padding: 2px 8px 2px calc(8px + min(var(--kd-files-depth, 0), 8) * 14px);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -84,7 +84,7 @@
 }
 
 .kd-files-file {
-  padding-left: calc(20px + var(--kd-files-depth, 0) * 14px);
+  padding-left: calc(20px + min(var(--kd-files-depth, 0), 8) * 14px);
 }
 
 .kd-files-row:hover {

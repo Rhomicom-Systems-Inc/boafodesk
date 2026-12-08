@@ -2,6 +2,7 @@ import type { ThemeId } from '@boafodesk/contracts';
 import { getTheme, resolveTokens } from './themes';
 import { TOKEN_NAMES, tokenVar, type TokenName } from './tokens';
 import './theme.css';
+import '../components/primitives.css';
 
 /** What the page needs to paint a theme. AppearanceState carries all of it. */
 export interface ThemeRequest {

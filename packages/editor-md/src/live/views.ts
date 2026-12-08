@@ -129,6 +129,9 @@ export function mathInlineView(
         : view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, value });
     view.dispatch(tr);
   };
+  input.addEventListener('input', () => {
+    input.size = Math.max(4, input.value.length + 1);
+  });
   input.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
       event.preventDefault();

@@ -3,6 +3,47 @@
  * them on the root element. Nothing here loads a file or a remote resource.
  */
 
+:root {
+  --kd-radius-sm: 4px;
+  --kd-radius-md: 6px;
+  --kd-radius-lg: 10px;
+  --kd-z-panel-overlay: 500;
+  --kd-z-menu: 1000;
+  --kd-z-quickpick: 2000;
+  --kd-z-modal: 2200;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--kd-scrollbar-thumb) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--kd-scrollbar-thumb);
+  border-radius: 4px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--kd-scrollbar-thumb-hover);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 html,
 body {
   background: var(--kd-window-bg);
@@ -13,6 +54,13 @@ body {
 html[data-glass='on'],
 html[data-glass='on'] body {
   background: transparent;
+}
+
+html[data-glass='on'] .kd-menu,
+html[data-glass='on'] .kd-quickpick,
+html[data-glass='on'] .cm-tooltip {
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
 }
 
 ::selection {

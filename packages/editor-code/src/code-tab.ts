@@ -216,7 +216,7 @@ export function mountCode(
   }
 
   function fontExtension(size: number): Extension {
-    return EditorView.theme({ '&': { fontSize: `${size}px` } });
+    return EditorView.theme({ '.cm-scroller': { fontSize: `${size}px` } });
   }
 
   function tabExtension(size: number): Extension {
@@ -370,6 +370,10 @@ export function mountCode(
     root.textContent = '';
     const error = document.createElement('div');
     error.setAttribute('role', 'alert');
+    error.style.height = '100%';
+    error.style.boxSizing = 'border-box';
+    error.style.overflow = 'auto';
+    error.style.overflowWrap = 'anywhere';
     error.style.padding = '12px';
     error.style.color = 'var(--kd-danger)';
     error.textContent = message;
