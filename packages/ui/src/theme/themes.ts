@@ -1,4 +1,11 @@
-import { DEFAULT_THEME_ID, THEME_IDS, type ThemeId } from '@boafodesk/contracts';
+import {
+  DEFAULT_THEME_ID,
+  SETTING_KEYS,
+  THEME_IDS,
+  themeIdSchema,
+  type SettingDefinition,
+  type ThemeId,
+} from '@boafodesk/contracts';
 import type { TokenName } from './tokens';
 
 export type ThemeTokens = Readonly<Record<TokenName, string>>;
@@ -12,7 +19,7 @@ export type ThemeTokens = Readonly<Record<TokenName, string>>;
  */
 export interface ThemeDefinition {
   readonly id: ThemeId;
-  /** Key in the ui namespace, e.g. "theme.classicDark". */
+  /** Translation key, e.g. "settings:themes.classicDark". */
   readonly titleKey: string;
   readonly colorScheme: 'light' | 'dark';
   /** True when the chrome is translucent over a native material. */
@@ -48,7 +55,7 @@ const lightHighContrast = {
 
 const classicDark: ThemeDefinition = {
   id: 'classic-dark',
-  titleKey: 'theme.classicDark',
+  titleKey: 'settings:themes.classicDark',
   colorScheme: 'dark',
   glass: false,
   tokens: {
@@ -110,7 +117,7 @@ const classicDark: ThemeDefinition = {
 
 const classicLight: ThemeDefinition = {
   id: 'classic-light',
-  titleKey: 'theme.classicLight',
+  titleKey: 'settings:themes.classicLight',
   colorScheme: 'light',
   glass: false,
   tokens: {
@@ -172,7 +179,7 @@ const classicLight: ThemeDefinition = {
 
 const kenteNight: ThemeDefinition = {
   id: 'kente-night',
-  titleKey: 'theme.kenteNight',
+  titleKey: 'settings:themes.kenteNight',
   colorScheme: 'dark',
   glass: false,
   tokens: {
@@ -234,7 +241,7 @@ const kenteNight: ThemeDefinition = {
 
 const duskGlass: ThemeDefinition = {
   id: 'dusk-glass',
-  titleKey: 'theme.duskGlass',
+  titleKey: 'settings:themes.duskGlass',
   colorScheme: 'dark',
   glass: true,
   tokens: {
@@ -304,7 +311,7 @@ const duskGlass: ThemeDefinition = {
 
 const frostGlass: ThemeDefinition = {
   id: 'frost-glass',
-  titleKey: 'theme.frostGlass',
+  titleKey: 'settings:themes.frostGlass',
   colorScheme: 'light',
   glass: true,
   tokens: {
@@ -374,7 +381,7 @@ const frostGlass: ThemeDefinition = {
 
 const emeraldGlass: ThemeDefinition = {
   id: 'emerald-glass',
-  titleKey: 'theme.emeraldGlass',
+  titleKey: 'settings:themes.emeraldGlass',
   colorScheme: 'dark',
   glass: true,
   tokens: {
@@ -479,3 +486,14 @@ export function resolveTokens(theme: ThemeDefinition, options: ResolveOptions): 
     ...(options.highContrast ? theme.highContrast : {}),
   };
 }
+
+/**
+ * The ui.theme setting. Main and the renderer register the same definition,
+ * because main validates settings:set against it.
+ */
+export const themeSetting: SettingDefinition<ThemeId> = {
+  key: SETTING_KEYS.theme,
+  titleKey: 'settings:theme',
+  schema: themeIdSchema,
+  defaultValue: DEFAULT_THEME_ID,
+};

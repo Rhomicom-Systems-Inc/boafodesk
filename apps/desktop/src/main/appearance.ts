@@ -6,11 +6,10 @@ import {
   themeIdSchema,
   type AppearanceState,
   type MainRegistry,
-  type SettingDefinition,
   type SettingsStore,
   type ThemeId,
 } from '@boafodesk/contracts';
-import { getTheme, resolveTokens } from '@boafodesk/ui/themes';
+import { getTheme, resolveTokens, themeSetting } from '@boafodesk/ui/themes';
 
 /**
  * Window appearance: the ui.theme setting, the native material behind glass
@@ -20,13 +19,6 @@ import { getTheme, resolveTokens } from '@boafodesk/ui/themes';
  * needs a new window. `transparent: true` is not used: it can only be set at
  * creation and needs a frameless window on Windows.
  */
-
-export const themeSetting: SettingDefinition<ThemeId> = {
-  key: SETTING_KEYS.theme,
-  titleKey: 'settings.theme',
-  schema: themeIdSchema,
-  defaultValue: DEFAULT_THEME_ID,
-};
 
 /** Windows 11 22H2, the first build where backgroundMaterial works. */
 export const MIN_MATERIAL_BUILD = 22621;

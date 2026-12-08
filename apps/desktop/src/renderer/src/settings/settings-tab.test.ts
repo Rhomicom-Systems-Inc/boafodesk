@@ -1,0 +1,223 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type {
+  AppearanceState,
+  BoafodeskApi,
+  SettingsAccess,
+  TabContext,
+  WorkbenchServices,
+} from '@boafodesk/contracts';
+import { connectAppearance, getTheme } from '@boafodesk/ui';
+import { glassOffReason, openSettingsCommand, settingsKind } from './settings-tab';
+
+class FakeSettings implements SettingsAccess {
+  readonly values = new Map<string, unknown>();
+  private readonly listeners = new Map<string, Set<(value: unknown) => void>>();
+  failNext = false;
+  get<T>(key: string): T {
+    if (!this.values.has(key)) throw new Error(`Unknown setting: ${key}`);
+    return this.values.get(key) as T;
+  }
+  async set(key: string, value: unknown): Promise<void> {
+    if (this.failNext) {
+      this.failNext = false;
+      throw new Error('refused');
+    }
+    this.values.set(key, value);
+    for (const listener of this.listeners.get(key) ?? []) listener(value);
+  }
+  onChange(key: string, listener: (value: unknown) => void): () => void {
+    const set = this.listeners.get(key) ?? new Set();
+    set.add(listener);
+    this.listeners.set(key, set);
+    return () => set.delete(listener);
+  }
+}
+
+function render(values: Record<string, unknown> = { 'ui.theme': 'classic-dark' }) {
+  const settings = new FakeSettings();
+  for (const [key, value] of Object.entries(values)) settings.values.set(key, value);
+  const services = {
+    settings,
+    translate: (key: string) => key,
+  } as unknown as WorkbenchServices;
+  const context = {
+    tabId: 't1',
+    services,
+    t: (key: string, values?: Record<string, string | number>) =>
+      values ? `${key} ${JSON.stringify(values)}` : key,
+    setTitle: vi.fn(),
+    setDirty: vi.fn(),
+    symbolsChanged: vi.fn(),
+    stateChanged: vi.fn(),
+  } as TabContext;
+  const host = document.createElement('div');
+  document.body.append(host);
+  const instance = settingsKind.render(host, settingsKind.create(), context);
+  const radios = [...host.querySelectorAll<HTMLInputElement>('input[type=radio]')];
+  const note = host.querySelector<HTMLElement>('[role=status]');
+  return { host, settings, instance, radios, note };
+}
+
+async function paint(state: Partial<AppearanceState>): Promise<void> {
+  const full: AppearanceState = {
+    themeId: 'classic-dark',
+    glass: false,
+    highContrast: false,
+    reducedTransparency: false,
+    reopenNeeded: false,
+    ...state,
+  };
+  const api = {
+    invoke: () => Promise.resolve(full),
+    on: () => () => undefined,
+  } as unknown as BoafodeskApi;
+  await connectAppearance(api).ready;
+}
+
+afterEach(() => {
+  document.body.replaceChildren();
+});
+
+describe('settings tab', () => {
+  it('shows one radio button per theme, named and checked from the setting', () => {
+    const { radios, host } = render({ 'ui.theme': 'kente-night' });
+    expect(radios.map((radio) => radio.value)).toEqual([
+      'classic-dark',
+      'classic-light',
+      'kente-night',
+      'dusk-glass',
+      'frost-glass',
+      'emerald-glass',
+    ]);
+    expect(new Set(radios.map((radio) => radio.name)).size).toBe(1);
+    expect(radios.filter((radio) => radio.checked).map((radio) => radio.value)).toEqual([
+      'kente-night',
+    ]);
+    const labels = [...host.querySelectorAll('.kd-theme-card')].map((card) => card.textContent);
+    expect(labels[0]).toContain('settings:themes.classicDark');
+    expect(host.querySelector('legend')?.textContent).toBe('theme');
+  });
+
+  it('saves the chosen theme and follows changes made elsewhere', async () => {
+    const { radios, settings } = render();
+    radios[3]?.click();
+    await Promise.resolve();
+    expect(settings.values.get('ui.theme')).toBe('dusk-glass');
+
+    await settings.set('ui.theme', 'classic-light');
+    expect(radios.find((radio) => radio.checked)?.value).toBe('classic-light');
+  });
+
+  it('reports a setting main refused', async () => {
+    const { radios, settings, host } = render();
+    settings.failNext = true;
+    radios[1]?.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(host.querySelector('[role=alert]')?.textContent).toContain('refused');
+  });
+
+  it('explains why a glass theme looks solid', async () => {
+    const { note, settings } = render({ 'ui.theme': 'frost-glass' });
+    await paint({ themeId: 'frost-glass', glass: false, reducedTransparency: true });
+    expect(note?.hidden).toBe(false);
+    expect(note?.textContent).toBe('glassOff.reducedTransparency');
+
+    await paint({ themeId: 'frost-glass', glass: true });
+    expect(note?.hidden).toBe(true);
+
+    await settings.set('ui.theme', 'classic-dark');
+    await paint({ themeId: 'classic-dark' });
+    expect(note?.hidden).toBe(true);
+  });
+
+  it('shows the reopen prompt only when main asks for it', async () => {
+    const { host } = render();
+    const reopen = [...host.querySelectorAll<HTMLElement>('.kd-settings-note')].find(
+      (node) => node.textContent === 'reopen',
+    );
+    await paint({ reopenNeeded: false });
+    expect(reopen?.hidden).toBe(true);
+    await paint({ reopenNeeded: true });
+    expect(reopen?.hidden).toBe(false);
+  });
+
+  it('edits the tab layout settings when they exist', async () => {
+    const { host, settings } = render({
+      'ui.theme': 'classic-dark',
+      'workspace.tabs.wrap': false,
+      'workspace.tabs.maxRows': 3,
+    });
+    const box = host.querySelector<HTMLInputElement>('input[type=checkbox]');
+    const rows = host.querySelector<HTMLInputElement>('input[type=number]');
+    expect(rows?.disabled).toBe(true);
+    box?.click();
+    await Promise.resolve();
+    expect(settings.values.get('workspace.tabs.wrap')).toBe(true);
+    expect(rows?.disabled).toBe(false);
+
+    if (!rows) throw new Error('no rows input');
+    rows.value = '5';
+    rows.dispatchEvent(new Event('change'));
+    await Promise.resolve();
+    expect(settings.values.get('workspace.tabs.maxRows')).toBe(5);
+    rows.value = '40';
+    rows.dispatchEvent(new Event('change'));
+    expect(settings.values.get('workspace.tabs.maxRows')).toBe(5);
+    expect(rows.value).toBe('5');
+  });
+
+  it('says so when the tab layout settings are not registered', () => {
+    const { host } = render();
+    expect(host.querySelector('input[type=checkbox]')).toBeNull();
+    expect(host.textContent).toContain('tabsUnavailable');
+  });
+
+  it('focuses the checked theme and cleans up on dispose', () => {
+    const { instance, radios, host } = render({ 'ui.theme': 'classic-light' });
+    instance.focus?.();
+    expect(document.activeElement).toBe(radios[1]);
+    instance.dispose();
+    expect(host.childElementCount).toBe(0);
+  });
+});
+
+describe('glassOffReason', () => {
+  const base: AppearanceState = {
+    themeId: 'dusk-glass',
+    glass: false,
+    highContrast: false,
+    reducedTransparency: false,
+    reopenNeeded: false,
+  };
+  it('names the reason only for a glass theme shown solid', () => {
+    expect(glassOffReason(getTheme('classic-dark'), { ...base, themeId: 'classic-dark' })).toBe(
+      null,
+    );
+    expect(glassOffReason(getTheme('dusk-glass'), { ...base, glass: true })).toBeNull();
+    expect(glassOffReason(getTheme('dusk-glass'), { ...base, highContrast: true })).toBe(
+      'highContrast',
+    );
+    expect(glassOffReason(getTheme('dusk-glass'), base)).toBe('unsupported');
+    expect(glassOffReason(getTheme('dusk-glass'), null)).toBeNull();
+  });
+});
+
+describe('open settings command', () => {
+  it('opens one Settings tab and focuses it after that', () => {
+    const tabs: Array<{ tabId: string; kindId: string }> = [];
+    const services = {
+      listTabs: () => tabs,
+      openTab: vi.fn((kindId: string) => {
+        tabs.push({ tabId: 'new', kindId });
+        return 'new';
+      }),
+      focusTab: vi.fn(),
+    } as unknown as WorkbenchServices;
+    void openSettingsCommand.run(services);
+    void openSettingsCommand.run(services);
+    expect(services.openTab).toHaveBeenCalledOnce();
+    expect(services.focusTab).toHaveBeenCalledWith('new');
+    expect(openSettingsCommand.keybinding).toBe('CmdOrCtrl+,');
+  });
+});

@@ -1,0 +1,170 @@
+.kd-settings {
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
+  padding: 16px 24px 32px;
+  background: var(--kd-surface-bg);
+  color: var(--kd-text);
+  font:
+    13px/1.5 system-ui,
+    sans-serif;
+}
+
+.kd-settings-title {
+  margin: 0 0 12px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.kd-settings-section {
+  max-width: 760px;
+  margin-bottom: 24px;
+}
+
+.kd-settings-section h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.kd-settings-label {
+  padding: 0;
+  margin-bottom: 8px;
+  color: var(--kd-text-muted);
+}
+
+.kd-theme-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.kd-theme-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--kd-border);
+  border-radius: 6px;
+  background: var(--kd-surface-alt-bg);
+  cursor: pointer;
+}
+
+.kd-theme-card:has(.kd-theme-radio:checked) {
+  border-color: var(--kd-accent);
+  box-shadow: 0 0 0 1px var(--kd-accent);
+}
+
+.kd-theme-card:has(.kd-theme-radio:focus-visible) {
+  outline: 2px solid var(--kd-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Kept in the layout so it stays focusable and is read with the card. */
+.kd-theme-radio {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  margin: 0;
+  accent-color: var(--kd-accent);
+}
+
+.kd-theme-preview {
+  display: flex;
+  flex-direction: column;
+  height: 64px;
+  overflow: hidden;
+  border: 1px solid;
+  border-radius: 4px;
+}
+
+.kd-theme-preview-bar {
+  height: 14px;
+}
+
+.kd-theme-preview-surface {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 8px 8px 28px;
+}
+
+.kd-theme-preview-line {
+  width: 80%;
+  height: 4px;
+  border-radius: 2px;
+}
+
+.kd-theme-preview-line-short {
+  width: 50%;
+}
+
+.kd-theme-preview-accent {
+  width: 24px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.kd-theme-name {
+  font-weight: 500;
+}
+
+.kd-theme-badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--kd-surface-bg);
+  color: var(--kd-text);
+  font-size: 11px;
+}
+
+.kd-settings-note {
+  margin: 8px 0 0;
+  color: var(--kd-text-muted);
+}
+
+.kd-settings-error:empty {
+  display: none;
+}
+
+.kd-settings-error {
+  color: var(--kd-danger);
+}
+
+.kd-settings-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+
+.kd-settings-check {
+  margin: 0;
+  accent-color: var(--kd-accent);
+}
+
+.kd-settings-number {
+  width: 64px;
+  padding: 2px 6px;
+  border: 1px solid var(--kd-input-border);
+  border-radius: 4px;
+  background: var(--kd-input-bg);
+  color: var(--kd-text);
+}
+
+.kd-settings-number:disabled {
+  color: var(--kd-text-muted);
+}
+
+.kd-settings-check:focus-visible,
+.kd-settings-number:focus-visible {
+  outline: 2px solid var(--kd-focus-ring);
+  outline-offset: 1px;
+}
