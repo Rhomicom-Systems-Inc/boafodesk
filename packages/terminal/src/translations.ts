@@ -18,6 +18,8 @@ export const enTranslations: TranslationResources = {
   splitDown: 'Split terminal down',
   chooseShell: 'Choose a shell',
   shellsFailed: 'Could not list shells: {{message}}',
+  closeRiskProcess: '{{name}} is running',
+  closeRiskBusy: 'A program is running',
   'setting.fontSize': 'Terminal font size',
   'setting.gpuRendering': 'Draw new terminals with WebGL (turn off if text looks wrong)',
   'setting.fontFamily': 'Terminal font family',

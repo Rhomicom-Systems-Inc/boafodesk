@@ -98,7 +98,14 @@ export function fakeContext(services: Partial<WorkbenchServices> = {}): FakeCont
       showStatus: (message) => statuses.push(message),
       ...services,
     }),
-    t: (key, values) => (STRINGS[key] ?? key) + (values ? ` ${JSON.stringify(values)}` : ''),
+    // Like the app's translator, only keys in the editor-code namespace resolve.
+    t: (key, values) => {
+      const prefix = 'editor-code:';
+      const text = key.startsWith(prefix)
+        ? (STRINGS[key.slice(prefix.length)] ?? key.slice(prefix.length))
+        : `missing:${key}`;
+      return text + (values ? ` ${JSON.stringify(values)}` : '');
+    },
   };
   return { context, titles, dirty, statuses, stateChanges, symbolsChanges };
 }

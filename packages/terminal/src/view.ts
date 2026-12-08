@@ -73,6 +73,13 @@ function enableWebgl(term: Terminal): void {
   }
 }
 
+/**
+ * How long the size must hold still before the owner hears of it. A tab
+ * strip that changes rows, or a split being dragged, resizes the view many
+ * times in a row; the process behind it gets only the size it settles at.
+ */
+export const RESIZE_SETTLE_MS = 100;
+
 const PREVIEW_LINES = 6;
 const PREVIEW_COLUMNS = 160;
 let dialogCount = 0;
@@ -221,6 +228,15 @@ export const createTerminalView: CreateTerminalView = (host, options) => {
 
   let disposed = false;
   let dismissPaste: (() => void) | null = null;
+  let reported = { cols: term.cols, rows: term.rows };
+  let resizeTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const reportSize = (): void => {
+    resizeTimer = null;
+    if (disposed || (term.cols === reported.cols && term.rows === reported.rows)) return;
+    reported = { cols: term.cols, rows: term.rows };
+    options.onResize(term.cols, term.rows);
+  };
 
   const refit = (): void => {
     if (disposed || host.clientWidth === 0 || host.clientHeight === 0) return;
@@ -246,7 +262,10 @@ export const createTerminalView: CreateTerminalView = (host, options) => {
 
   const subscriptions = [
     term.onData((data) => options.onInput(data)),
-    term.onResize(({ cols, rows }) => options.onResize(cols, rows)),
+    term.onResize(() => {
+      if (resizeTimer !== null) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(reportSize, RESIZE_SETTLE_MS);
+    }),
     term.onTitleChange((title) => options.onTitle?.(title)),
     term.parser.registerOscHandler(7, (data) => {
       const parsed = parseOsc7(data);
@@ -287,6 +306,7 @@ export const createTerminalView: CreateTerminalView = (host, options) => {
       if (disposed) return;
       dismissPaste?.();
       disposed = true;
+      if (resizeTimer !== null) clearTimeout(resizeTimer);
       host.removeEventListener('paste', onPaste, true);
       for (const subscription of subscriptions) subscription.dispose();
       term.dispose();

@@ -17,13 +17,16 @@ export type HostRequest =
   | { type: 'write'; id: string; data: string }
   | { type: 'resize'; id: string; cols: number; rows: number }
   | { type: 'kill'; id: string }
+  /** Asks which program runs in the foreground. Answered with a 'foreground' event. */
+  | { type: 'foreground'; id: string; requestId: string }
   | { type: 'shutdown' };
 
 export type HostEvent =
   | { type: 'spawned'; id: string; pid: number }
   | { type: 'spawnError'; id: string; message: string }
   | { type: 'data'; id: string; data: string }
-  | { type: 'exit'; id: string; exitCode: number; signal?: number };
+  | { type: 'exit'; id: string; exitCode: number; signal?: number }
+  | { type: 'foreground'; id: string; requestId: string; busy: boolean; name: string | null };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -43,6 +46,12 @@ export function isHostEvent(value: unknown): value is HostEvent {
         typeof value['exitCode'] === 'number' &&
         (value['signal'] === undefined || typeof value['signal'] === 'number')
       );
+    case 'foreground':
+      return (
+        typeof value['requestId'] === 'string' &&
+        typeof value['busy'] === 'boolean' &&
+        (value['name'] === null || typeof value['name'] === 'string')
+      );
     default:
       return false;
   }
@@ -57,6 +66,8 @@ export function isHostRequest(value: unknown): value is HostRequest {
       return typeof value['id'] === 'string';
     case 'write':
       return typeof value['id'] === 'string' && typeof value['data'] === 'string';
+    case 'foreground':
+      return typeof value['id'] === 'string' && typeof value['requestId'] === 'string';
     case 'resize':
       return (
         typeof value['id'] === 'string' &&

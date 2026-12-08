@@ -4,9 +4,12 @@
  * starts it with utilityProcess.fork and talks to it over process.parentPort.
  */
 import { spawn, type IPty } from 'node-pty';
+import { foregroundOf } from './foreground';
 import { isHostRequest, type HostEvent, type HostRequest } from './protocol';
 
 const sessions = new Map<string, IPty>();
+/** The program each session started, to tell the shell from what runs in it. */
+const shellFiles = new Map<string, string>();
 const port = process.parentPort;
 
 function emit(event: HostEvent): void {
@@ -35,9 +38,11 @@ function handle(request: HostRequest): void {
         return;
       }
       sessions.set(request.id, pty);
+      shellFiles.set(request.id, request.file);
       pty.onData((data) => emit({ type: 'data', id: request.id, data }));
       pty.onExit(({ exitCode, signal }) => {
         sessions.delete(request.id);
+        shellFiles.delete(request.id);
         emit({
           type: 'exit',
           id: request.id,
@@ -57,9 +62,18 @@ function handle(request: HostRequest): void {
     case 'kill':
       sessions.get(request.id)?.kill();
       return;
+    case 'foreground': {
+      const pty = sessions.get(request.id);
+      const answer = pty
+        ? foregroundOf(pty.process, shellFiles.get(request.id) ?? '', process.platform)
+        : { busy: false, name: null };
+      emit({ type: 'foreground', id: request.id, requestId: request.requestId, ...answer });
+      return;
+    }
     case 'shutdown':
       for (const pty of sessions.values()) pty.kill();
       sessions.clear();
+      shellFiles.clear();
       process.exit(0);
       return;
   }

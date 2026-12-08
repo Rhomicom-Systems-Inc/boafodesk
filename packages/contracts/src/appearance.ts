@@ -1,0 +1,51 @@
+import { z } from 'zod';
+
+/**
+ * Themes and window appearance (M4.6). packages/ui owns the design tokens and
+ * applies a theme to the page. Main owns the native window materials.
+ */
+
+/** The six themes that ship. Ids are stored in settings: never rename one. */
+export const THEME_IDS = [
+  'classic-dark',
+  'classic-light',
+  'kente-night',
+  'dusk-glass',
+  'frost-glass',
+  'emerald-glass',
+] as const;
+export const themeIdSchema = z.enum(THEME_IDS);
+export type ThemeId = z.infer<typeof themeIdSchema>;
+export const DEFAULT_THEME_ID: ThemeId = 'classic-dark';
+
+/** Setting keys that more than one package reads. */
+export const SETTING_KEYS = {
+  /** ThemeId. Registered in main, which sets the window materials from it. */
+  theme: 'ui.theme',
+  /** Boolean. The tab strip wraps onto extra rows when tabs do not fit. */
+  tabsWrap: 'workspace.tabs.wrap',
+  /** Integer 1 to 10. Most rows a wrapped tab strip may use before it scrolls. */
+  tabsMaxRows: 'workspace.tabs.maxRows',
+} as const;
+
+/** How main has set up the sender's window for the current theme. */
+export const appearanceStateSchema = z.object({
+  themeId: themeIdSchema,
+  /**
+   * True when the window shows a native translucent material (macOS vibrancy,
+   * Windows Mica or Acrylic). False means the page must paint the solid form
+   * of a glass theme: on Linux, older Windows, or when the OS asks for
+   * reduced transparency or high contrast.
+   */
+  glass: z.boolean(),
+  /** The OS asks for high contrast colors. */
+  highContrast: z.boolean(),
+  /** The OS asks for less transparency. */
+  reducedTransparency: z.boolean(),
+  /**
+   * True when the window has to be reopened before the theme looks right,
+   * because a window option can only be set when the window is created.
+   */
+  reopenNeeded: z.boolean(),
+});
+export type AppearanceState = z.infer<typeof appearanceStateSchema>;
