@@ -159,6 +159,8 @@ test('connects, saves a password, uploads through the sidebar and stores no secr
   const second = await launch();
   try {
     // The restored tab waits for the user, also after launch() reloads the page.
+    // The speed dashboard opens in front at startup, so bring the SSH tab forward first.
+    await second.page.getByRole('tab', { name: 'tester@127.0.0.1' }).click();
     const restored = second.page.locator('[data-tab-kind="ssh"]').first();
     await expect(restored.getByText(/This session is no longer running/)).toBeVisible();
     await connectSession(second.page);
