@@ -37,7 +37,7 @@ Kentedesk is written from scratch. Every line of code is either ours or comes fr
 | Windows code signing | Start of M5 | Rhomicom Systems Inc. is a US company, so Microsoft's Artifact Signing should be open to it (about $10 a month [Likely]; Microsoft checks the company's identity first). Fallback: an OV certificate in a cloud HSM, roughly $200 to $500 a year [Likely] |
 | Signing secrets in GitHub Actions | M5 | Add them as repository secrets. Agents never see or handle them |
 | Name check for "Boafodesk" | Before M4.5 | Search the USPTO and Ghana registers, including names close to it in remote-support software, and confirm the npm scope, GitHub repo name and domain are free. If the name fails, M4.6 runs first and the rename waits for a new name |
-| Logo and themes | Before M4.5 | Pick a logo concept and the themes to build from the sample designs. The rename ships the new icons, M4.6 ships the themes |
+| Logo artwork | Before M4.5 | Decided 2026-12-08: the Weave Tile logo (record 0014, item 10). Supply final vector artwork, or approve the lead's vector drawing from the sample, before M4.5 starts |
 | Rename the GitHub repo | During M4.5 | Rename `kentedesk` to `boafodesk` in the organization's settings when the rename PR is ready. GitHub redirects the old URL while no new repo takes the old name [Likely] |
 | IEEE OUI list redistribution terms | M5 | Confirm. Until then the app downloads the list on first use |
 
@@ -139,7 +139,7 @@ docs/                   decisions, plan, user and contributor guides
 ### Themes
 
 - `packages/ui` owns one set of design tokens as CSS variables. Every package's styles use them, and the CodeMirror, Milkdown, xterm.js and dockview themes are built from them, so one switch restyles the whole window.
-- Starting set, final list chosen by the owner from the sample designs: Classic Dark, Classic Light, Kente Night, Dusk Glass, Frost Glass and Emerald Glass.
+- Six themes ship, all chosen by the owner from the sample designs: Classic Dark (the default), Classic Light, Kente Night, Dusk Glass, Frost Glass and Emerald Glass. Kente Night adds a woven band under the title bar and a woven-pattern background.
 - Glass themes use the OS's own window materials: vibrancy on macOS, Mica or Acrylic through `backgroundMaterial` on Windows 11 22H2 and later [Likely]. Only the title bar, tab strip, sidebars and menus are translucent. Editor and terminal surfaces stay opaque, for readability and because a transparent WebGL terminal is slower [Likely].
 - Linux and older Windows builds get a solid version of each glass theme, since there is no reliable blur there [Likely]. The OS settings for reduced transparency and high contrast also switch glass off.
 - Themes switch without a restart, except where window transparency has to be set when a window is created. Then the app offers to reopen the window [Likely].
@@ -231,11 +231,11 @@ Acceptance: a LibreSpeed container returns results that reach history and the ch
 
 ### M4.5: Rename to Boafodesk (v0.5)
 
-The owner confirms the name and picks a logo first (section 3). No release has reached users yet, so there is no data migration and no upgrade path from Kentedesk builds.
+The owner confirms the name first (section 3). The logo is the Weave Tile: a diagonal woven pattern in gold, green, red and black fills the app tile, with a white monitor showing a terminal prompt in the middle. No release has reached users yet, so there is no data migration and no upgrade path from Kentedesk builds.
 
 - One agent, no parallel streams, because the change touches every package. No other milestone branch is open while it runs.
 - Product name, app ID, executable and installer names, package scope (`@kentedesk/*` to `@boafodesk/*`), the preload global and its type, user-data folder and database file name, updater feed, README, NOTICE, docs and contributor guides.
-- New icons from the chosen logo for every target: macOS .icns, Windows .ico, Linux PNG sizes, the in-app logo and the favicon of exported HTML.
+- New icons from the Weave Tile logo for every target: macOS .icns, Windows .ico, Linux PNG sizes, the in-app logo and the favicon of exported HTML. The weave is busy at small sizes, so 32 px and below use a simplified version with wider stripes and a larger monitor.
 - Internal CSS class prefixes (`kd-`) and the `kd-speed` URL scheme stay, because end-to-end selectors depend on them and users never see them.
 - A CI check fails the build if the old name appears outside decision records.
 
@@ -247,7 +247,7 @@ Three streams: tabs and windows (`packages/workspace`), context menus (contract 
 
 - Tabs: multi-row tab strip, starting with a one-day spike against its pass mark, with the single-row tab list as fallback. Close others, to the left, to the right and all, with one combined confirmation. Merge all windows.
 - Right-click menus in every pane, plus keyboard access.
-- Theme tokens, the chosen themes, native glass materials with solid fallbacks, a theme picker in Settings with previews.
+- Theme tokens, all six themes, native glass materials with solid fallbacks, a theme picker in Settings with previews.
 
 Acceptance: with 60 tabs in one group every tab is visible or listed; while rows change a running terminal loses no output and its pty gets one resize per change; Close to the right over two unsaved files and a live SSH session shows one confirmation listing all three; Merge all windows across three windows, including a terminal and an unsaved editor, ends in one window with no lost state, and a restart restores it; right-click copy and paste work in the Markdown editor, the code editor, a text field and the terminal on every OS; axe finds no contrast failures in any theme (glass themes are checked in their solid form, since axe cannot see native materials); themes switch without a restart; cold start regresses less than 15%.
 
