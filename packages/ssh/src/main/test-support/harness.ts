@@ -228,6 +228,8 @@ export class Harness {
 
   async dispose(): Promise<void> {
     for (const listener of this.shutdown) await listener();
-    rmSync(this.root, { recursive: true, force: true });
+    // The SFTP server can still be closing files in the folder, which makes
+    // the first attempt fail with ENOTEMPTY. Retrying gives it time to finish.
+    rmSync(this.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 }
