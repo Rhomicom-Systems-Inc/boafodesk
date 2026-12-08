@@ -37,7 +37,7 @@ Kentedesk is written from scratch. Every line of code is either ours or comes fr
 | Windows code signing | Start of M5 | Rhomicom Systems Inc. is a US company, so Microsoft's Artifact Signing should be open to it (about $10 a month [Likely]; Microsoft checks the company's identity first). Fallback: an OV certificate in a cloud HSM, roughly $200 to $500 a year [Likely] |
 | Signing secrets in GitHub Actions | M5 | Add them as repository secrets. Agents never see or handle them |
 | Name check for "Boafodesk" | Before M4.5 | Search the USPTO and Ghana registers, including names close to it in remote-support software, and confirm the npm scope, GitHub repo name and domain are free. If the name fails, M4.6 runs first and the rename waits for a new name |
-| Logo artwork | Before M4.5 | Decided 2026-12-08: the Weave Tile logo (record 0014, item 10). Supply final vector artwork, or approve the lead's vector drawing from the sample, before M4.5 starts |
+| Logo artwork | Before M4.5 | Decided 2026-12-08: the Weave Tile logo (record 0014, item 10). Vector artwork approved 2026-12-08 and stored in `docs/brand/`: `boafodesk-logo.svg` (full), `boafodesk-logo-small.svg` (32 px and below) and `boafodesk-logo-mono.svg` (one color). M4.5 builds every icon from these files |
 | Rename the GitHub repo | During M4.5 | Rename `kentedesk` to `boafodesk` in the organization's settings when the rename PR is ready. GitHub redirects the old URL while no new repo takes the old name [Likely] |
 | IEEE OUI list redistribution terms | M5 | Confirm. Until then the app downloads the list on first use |
 
@@ -235,7 +235,7 @@ The owner confirms the name first (section 3). The logo is the Weave Tile: a dia
 
 - One agent, no parallel streams, because the change touches every package. No other milestone branch is open while it runs.
 - Product name, app ID, executable and installer names, package scope (`@kentedesk/*` to `@boafodesk/*`), the preload global and its type, user-data folder and database file name, updater feed, README, NOTICE, docs and contributor guides.
-- New icons from the Weave Tile logo for every target: macOS .icns, Windows .ico, Linux PNG sizes, the in-app logo and the favicon of exported HTML. The weave is busy at small sizes, so 32 px and below use a simplified version with wider stripes and a larger monitor.
+- New icons from the Weave Tile source artwork in `docs/brand/` for every target: macOS .icns, Windows .ico, Linux PNG sizes, the in-app logo and the favicon of exported HTML. The weave is busy at small sizes, so 32 px and below use a simplified version with wider stripes and a larger monitor.
 - Internal CSS class prefixes (`kd-`) and the `kd-speed` URL scheme stay, because end-to-end selectors depend on them and users never see them.
 - A CI check fails the build if the old name appears outside decision records.
 
