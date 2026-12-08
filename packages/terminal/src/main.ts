@@ -5,6 +5,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { app } from 'electron';
 import type { MainModule, MainRegistry, SecretStore } from '@boafodesk/contracts';
+import { isFlatpak, registerFlatpakTerminal } from './flatpak';
 import { processCwd } from './process-cwd';
 import type { HostEvent } from './protocol';
 import { PtyHostClient } from './pty-host-client';
@@ -103,6 +104,10 @@ function secretStore(registry: MainRegistry): SecretStore | null {
 function registerTerminal(registry: MainRegistry): void {
   // Main validates settings:set with these, so they must match the renderer's.
   for (const setting of settingDefinitions) registry.registerSetting(setting);
+  if (isFlatpak(process.env)) {
+    registerFlatpakTerminal(registry);
+    return;
+  }
 
   const sessions = new SessionTable();
   const restoreStore = new RestoreStore(join(app.getPath('userData'), 'terminals'), () =>
