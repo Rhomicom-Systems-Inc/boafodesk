@@ -30,6 +30,7 @@ import type {
   WorkbenchServices,
 } from '@boafodesk/contracts';
 import { CODE_KIND_ID, MARKDOWN_KIND_ID } from './commands';
+import { installContextMenu } from './context-menu';
 import { WorkbenchController, type PanelParams, type WindowInfo } from './controller';
 import { PopupMenu, type PopupMenuItem } from './PopupMenu';
 import { QuickPick } from './QuickPick';
@@ -53,6 +54,15 @@ function TabPanel({ params }: IDockviewPanelProps<PanelParams>) {
   useEffect(() => {
     if (!ref.current) return;
     return controller.attach(params.tabId, ref.current);
+  }, [controller, params.tabId]);
+  useEffect(() => {
+    if (!ref.current) return;
+    return installContextMenu(ref.current, {
+      resolve: (request) => controller.tabContextMenu(params.tabId, request),
+      popup: controller.popupMenu,
+      isMac: controller.isMac,
+      onError: controller.reportError,
+    });
   }, [controller, params.tabId]);
   return <div ref={ref} className="kd-panel" />;
 }

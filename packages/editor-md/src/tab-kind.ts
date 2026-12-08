@@ -689,6 +689,8 @@ function renderMarkdownTab(
     layout: () => {
       source?.view.requestMeasure();
     },
+    // The edit menu, with spelling suggestions where a word is misspelled.
+    contextMenu: () => 'edit',
     isDirty: () => doc.isDirty(),
     save: async () => {
       if (!canSave()) return false;

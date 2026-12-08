@@ -3,6 +3,9 @@ import type {
   ActiveTab,
   CloseRisk,
   Command,
+  ContextMenuItem,
+  ContextMenuRequest,
+  ContextMenuResult,
   FileHandler,
   InvokeResponse,
   BoafodeskApi,
@@ -22,6 +25,7 @@ import { parseAccelerator, matchesChord, type KeyChord, type KeyEventLike } from
 import { collectBufferIds } from './buffer-ids';
 import { ProjectsClient, SettingsClient } from './clients';
 import { createWorkbenchCommands } from './commands';
+import { isEditableTarget, type PopupMenu } from './context-menu';
 import { baseName, chooseFileHandler } from './file-handlers';
 import { createOutlineView } from './outline-view';
 import { restoreTab, serializeTab, type TabRecord } from './serialize';
@@ -1104,6 +1108,61 @@ export class WorkbenchController {
       }
       host.replaceChildren();
     };
+  }
+
+  // ---- Context menus ----
+
+  /** Shows a menu through main. */
+  popupMenu: PopupMenu = (request) => this.ipc.invoke('menu:popup', request);
+
+  /**
+   * The right-click menu for a point in a tab: the tab kind's own, or else
+   * the edit menu over a text field and the tab's actions elsewhere.
+   */
+  tabContextMenu(tabId: string, request: ContextMenuRequest): ContextMenuResult {
+    const instance = this.tabs.get(tabId)?.instance;
+    if (instance?.contextMenu) return instance.contextMenu(request);
+    if (isEditableTarget(request.target)) return 'edit';
+    return this.tabActions(tabId);
+  }
+
+  private tabActions(tabId: string): ContextMenuItem[] {
+    const keys = (commandId: string): { accelerator?: string } => {
+      const keybinding = this.commands.get(commandId)?.keybinding;
+      return keybinding ? { accelerator: keybinding } : {};
+    };
+    const splitTo = (direction: 'right' | 'below') => () => {
+      this.focusTab(tabId);
+      this.split(direction);
+    };
+    return [
+      {
+        id: 'workspace.splitRight',
+        label: this.translateKey('workspace:command.splitRight'),
+        ...keys('workspace.splitRight'),
+        run: splitTo('right'),
+      },
+      {
+        id: 'workspace.splitDown',
+        label: this.translateKey('workspace:command.splitDown'),
+        ...keys('workspace.splitDown'),
+        run: splitTo('below'),
+      },
+      {
+        id: 'workspace.moveToNewWindow',
+        label: this.t('moveToNewWindow'),
+        run: async () => {
+          await this.move(tabId, 'new');
+        },
+      },
+      { type: 'separator' },
+      {
+        id: 'workspace.closeTab',
+        label: this.t('closeTab'),
+        ...keys('workspace.closeTab'),
+        run: () => this.requestClose(tabId),
+      },
+    ];
   }
 
   // ---- Distraction-free mode ----

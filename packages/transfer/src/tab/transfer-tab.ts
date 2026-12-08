@@ -1,6 +1,9 @@
 import type {
   CloseRisk,
   ConnectSshWithoutShell,
+  ContextMenuItem,
+  ContextMenuRequest,
+  ContextMenuResult,
   EventPayload,
   BoafodeskApi,
   TabContext,
@@ -71,6 +74,8 @@ class TransferTab implements TabInstance<TransferTabState> {
   private inlineHost: HTMLElement | null = null;
   /** The FTP event watcher, which survives the switch from the connecting screen to the panes. */
   private ftpWatch: (() => void) | null = null;
+  /** The right-click menu of the file panes, while they show. */
+  private paneMenu: ((target: Element) => ContextMenuItem[] | null) | null = null;
 
   constructor(
     host: HTMLElement,
@@ -94,6 +99,16 @@ class TransferTab implements TabInstance<TransferTabState> {
 
   focus(): void {
     this.focusTarget?.();
+  }
+
+  /**
+   * Text fields get the edit menu. A file pane first selects the row that was
+   * right-clicked, then offers its toolbar's actions on the selection.
+   */
+  contextMenu(request: ContextMenuRequest): ContextMenuResult {
+    const target = request.target;
+    if (target?.closest('input, textarea')) return 'edit';
+    return (target && this.paneMenu?.(target)) ?? null;
   }
 
   async close(): Promise<void> {
@@ -140,6 +155,7 @@ class TransferTab implements TabInstance<TransferTabState> {
     this.ftpWatch?.();
     this.ftpWatch = null;
     this.inlineHost = null;
+    this.paneMenu = null;
     this.start = null;
     this.localPane = null;
     this.remotePane = null;
@@ -545,6 +561,45 @@ class TransferTab implements TabInstance<TransferTabState> {
       edit.disabled = selected.length !== 1 || selected[0]?.type !== 'file';
     };
     updateButtons();
+
+    // The menu repeats the toolbar buttons, so it acts on the same selection with the same checks.
+    const fromButton = (id: string, node: HTMLButtonElement): ContextMenuItem => ({
+      id,
+      label: node.textContent ?? '',
+      enabled: !node.disabled,
+      run: () => node.click(),
+    });
+    const refreshItem = (id: string, pane: FilePane): ContextMenuItem => ({
+      id,
+      label: t('refresh'),
+      run: async () => {
+        await pane.refresh();
+      },
+    });
+    this.paneMenu = (target) => {
+      if (local.element.contains(target)) {
+        local.selectForMenu(target);
+        return [
+          fromButton('transfer.upload', upload),
+          fromButton('transfer.chooseFolder', choose),
+          { type: 'separator' },
+          refreshItem('transfer.refreshLocal', local),
+        ];
+      }
+      if (remote.element.contains(target)) {
+        remote.selectForMenu(target);
+        return [
+          fromButton('transfer.download', download),
+          fromButton('transfer.edit', edit),
+          fromButton('transfer.rename', rename),
+          fromButton('transfer.delete', remove),
+          { type: 'separator' },
+          fromButton('transfer.newFolder', newFolder),
+          refreshItem('transfer.refreshRemote', remote),
+        ];
+      }
+      return null;
+    };
 
     this.root.append(
       el('div', { class: 'kd-transfer-panes' }, local.element, remote.element),

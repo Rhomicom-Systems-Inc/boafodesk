@@ -2,7 +2,13 @@ import { FitAddon } from '@xterm/addon-fit';
 import { WebglAddon } from '@xterm/addon-webgl';
 import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
-import type { CreateTerminalView, SettingsAccess, TerminalView } from '@boafodesk/contracts';
+import type {
+  ContextMenuRequest,
+  ContextMenuResult,
+  CreateTerminalView,
+  SettingsAccess,
+  TerminalView,
+} from '@boafodesk/contracts';
 import { parseOsc7 } from './osc7';
 import { countLines, hasMultipleLines } from './paste';
 import {
@@ -38,6 +44,69 @@ let settings: SettingsAccess | null = null;
 /** Sets the translated words for the paste confirm. Views read them when they ask. */
 export function setTerminalViewText(text: PasteText): void {
   pasteText = text;
+}
+
+/** The labels of the terminal's right-click menu. */
+export interface TerminalMenuText {
+  copy: string;
+  paste: string;
+  selectAll: string;
+  clear: string;
+}
+
+let menuText: TerminalMenuText = {
+  copy: 'Copy',
+  paste: 'Paste',
+  selectAll: 'Select all',
+  clear: 'Clear',
+};
+
+/** Sets the translated labels of the right-click menu. */
+export function setTerminalMenuText(text: TerminalMenuText): void {
+  menuText = text;
+}
+
+/** The xterm.js terminal of each open view, by its element. */
+const terminals = new WeakMap<Element, Terminal>();
+
+/**
+ * The right-click menu for a point in a terminal view, or undefined when the
+ * point is not in one. While the program in the terminal reads the mouse, a
+ * plain right-click belongs to it and shows no menu; Shift+right-click does.
+ * Copy and paste are roles that main runs on the focused element, which is
+ * xterm.js's textarea: its copy handler puts the terminal selection on the
+ * clipboard, and a paste goes through the multi-line paste confirm.
+ */
+export function terminalContextMenu(request: ContextMenuRequest): ContextMenuResult | undefined {
+  const element = request.target?.closest('.xterm');
+  const term = element ? terminals.get(element) : undefined;
+  if (!term) return undefined;
+  if (request.source === 'mouse' && !request.shiftKey && term.modes.mouseTrackingMode !== 'none') {
+    return null;
+  }
+  term.focus();
+  const text = menuText;
+  return [
+    { id: 'terminal.copy', label: text.copy, role: 'copy', enabled: term.hasSelection() },
+    { id: 'terminal.paste', label: text.paste, role: 'paste' },
+    { type: 'separator' },
+    {
+      id: 'terminal.selectAll',
+      label: text.selectAll,
+      run: () => {
+        term.selectAll();
+        term.focus();
+      },
+    },
+    {
+      id: 'terminal.clear',
+      label: text.clear,
+      run: () => {
+        term.clear();
+        term.focus();
+      },
+    },
+  ];
 }
 
 /**
@@ -219,6 +288,7 @@ export const createTerminalView: CreateTerminalView = (host, options) => {
   const fit = new FitAddon();
   term.loadAddon(fit);
   term.open(host);
+  if (term.element) terminals.set(term.element, term);
   // Off for broken graphics drivers, and in end-to-end tests, which read the
   // rows from the DOM renderer.
   if (access?.get<unknown>(GPU_RENDERING_KEY) !== false) enableWebgl(term);
@@ -309,6 +379,7 @@ export const createTerminalView: CreateTerminalView = (host, options) => {
       if (resizeTimer !== null) clearTimeout(resizeTimer);
       host.removeEventListener('paste', onPaste, true);
       for (const subscription of subscriptions) subscription.dispose();
+      if (term.element) terminals.delete(term.element);
       term.dispose();
     },
   };

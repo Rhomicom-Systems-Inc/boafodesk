@@ -196,4 +196,49 @@ describe('FilePane', () => {
     expect(pane.element.querySelector('[role=status]')?.textContent).toBe('Choose a folder');
     expect(pane.element.querySelector<HTMLElement>('.kd-transfer-table')?.hidden).toBe(true);
   });
+
+  describe('selectForMenu', () => {
+    const selectedNames = (pane: FilePane): string[] =>
+      pane.selectedEntries().map((item) => item.name);
+    const ctrlClick = (item: HTMLElement | undefined): void => {
+      item?.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+    };
+
+    it('selects only a row that was not selected', async () => {
+      let changes = 0;
+      const { pane } = makePane('remote', { selectionChanged: () => (changes += 1) });
+      await pane.navigate('/srv');
+      items(pane)[1]?.click();
+      changes = 0;
+      pane.selectForMenu(items(pane)[2]!.querySelector('.kd-transfer-col-name')!);
+      expect(selectedNames(pane)).toEqual(['b.txt']);
+      expect(items(pane)[2]?.getAttribute('aria-selected')).toBe('true');
+      expect(changes).toBe(1);
+    });
+
+    it('keeps the selection when the row is already part of it', async () => {
+      const { pane } = makePane('remote');
+      await pane.navigate('/srv');
+      items(pane)[1]?.click();
+      ctrlClick(items(pane)[2]);
+      pane.selectForMenu(items(pane)[1]!);
+      expect(selectedNames(pane)).toEqual(['a.txt', 'b.txt']);
+    });
+
+    it('clears the selection for empty space in the list', async () => {
+      const { pane } = makePane('remote');
+      await pane.navigate('/srv');
+      items(pane)[1]?.click();
+      pane.selectForMenu(list(pane));
+      expect(selectedNames(pane)).toEqual([]);
+    });
+
+    it('leaves the selection alone outside the list', async () => {
+      const { pane } = makePane('remote');
+      await pane.navigate('/srv');
+      items(pane)[1]?.click();
+      pane.selectForMenu(pane.element.querySelector('input')!);
+      expect(selectedNames(pane)).toEqual(['a.txt']);
+    });
+  });
 });
