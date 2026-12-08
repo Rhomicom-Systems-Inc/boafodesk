@@ -33,6 +33,11 @@ export interface WindowIpc {
    * counts the windows still open then.
    */
   mergeAll(targetWindowId: number): Promise<{ windows: number; failed: number }>;
+  /**
+   * mergeAll for the app menu, which has no renderer waiting on the result:
+   * the outcome goes to the target window as window:mergeDone.
+   */
+  mergeAllAndReport(targetWindowId: number): Promise<void>;
 }
 
 export function registerWindowIpc(registry: MainRegistry, windows: WindowManager): WindowIpc {
@@ -124,6 +129,11 @@ export function registerWindowIpc(registry: MainRegistry, windows: WindowManager
     return { windows: others.length - failed, failed };
   };
 
+  const mergeAllAndReport = async (targetWindowId: number): Promise<void> => {
+    const result = await mergeAll(targetWindowId);
+    if (windows.get(targetWindowId)) registry.send(targetWindowId, 'window:mergeDone', result);
+  };
+
   const createWindow = (): BrowserWindow => {
     const win = windows.create();
     track(win);
@@ -179,5 +189,6 @@ export function registerWindowIpc(registry: MainRegistry, windows: WindowManager
       orphanListeners.add(listener);
     },
     mergeAll,
+    mergeAllAndReport,
   };
 }

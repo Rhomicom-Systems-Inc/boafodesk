@@ -99,6 +99,19 @@ describe('registerWindowIpc', () => {
       expect(stuck.isDestroyed()).toBe(false);
     });
 
+    it('sends the outcome of a menu merge to the target window', async () => {
+      const { registry, windows, open, ipc } = setup();
+      const target = open();
+      open();
+      registry.onSend = (windowId, channel) => {
+        if (channel === 'window:mergeInto') {
+          queueMicrotask(() => (windows.get(windowId) as unknown as FakeWindow).close());
+        }
+      };
+      await ipc.mergeAllAndReport(target.id);
+      expect(registry.sentTo(target.id, 'window:mergeDone')).toEqual([{ windows: 1, failed: 0 }]);
+    });
+
     it('resolves at once when there is no other window', async () => {
       const { registry, open } = setup();
       const target = open();

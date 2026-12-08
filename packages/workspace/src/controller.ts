@@ -232,6 +232,9 @@ export class WorkbenchController {
       this.ipc.on('window:mergeInto', ({ targetWindowId }) => {
         this.mergeInto(targetWindowId).catch(this.reportError);
       }),
+      this.ipc.on('window:mergeDone', (result) => {
+        this.showMergeResult(result);
+      }),
       this.ipc.on('window:distractionFree', ({ enabled }) => {
         this.setState({ distractionFree: enabled });
       }),
@@ -769,7 +772,11 @@ export class WorkbenchController {
 
   /** Moves the tabs of every other window into this one and closes those windows. */
   async mergeWindows(): Promise<void> {
-    const { windows, failed } = await this.ipc.invoke('window:mergeAll');
+    this.showMergeResult(await this.ipc.invoke('window:mergeAll'));
+  }
+
+  /** Says how a merge into this window went. */
+  private showMergeResult({ windows, failed }: { windows: number; failed: number }): void {
     this.showStatus(
       failed > 0
         ? this.t('mergeFailed', { count: failed })

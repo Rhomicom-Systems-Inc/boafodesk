@@ -135,6 +135,9 @@ export class FakeWindowIpc implements WindowIpc {
   mergeAll(): Promise<{ windows: number; failed: number }> {
     return Promise.resolve({ windows: 0, failed: 0 });
   }
+  mergeAllAndReport(): Promise<void> {
+    return Promise.resolve();
+  }
 }
 
 export const textTab = (id: string, bufferId: string): SerializedTab => ({

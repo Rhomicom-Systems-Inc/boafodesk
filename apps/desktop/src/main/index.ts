@@ -62,7 +62,7 @@ if (process.argv.includes(SMOKE_FLAG)) {
       mergeAllWindows(windowId) {
         const target = menuTargetWindow(windowId);
         if (target === undefined) return;
-        windowIpc.mergeAll(target).catch((error: unknown) => {
+        windowIpc.mergeAllAndReport(target).catch((error: unknown) => {
           console.error('[desktop] Could not merge windows:', error);
         });
       },

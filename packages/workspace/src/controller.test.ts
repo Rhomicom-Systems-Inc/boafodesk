@@ -73,18 +73,23 @@ type Handler = (request: unknown) => unknown;
 
 function fakeIpc(handlers: Record<string, Handler>) {
   const calls: { channel: string; request: unknown }[] = [];
+  const listeners = new Map<string, (payload: unknown) => void>();
   const ipc = {
     windowId: 1,
     platform: 'darwin',
     grantDroppedFiles: async () => [],
-    on: () => () => undefined,
+    on: (channel: string, listener: (payload: unknown) => void) => {
+      listeners.set(channel, listener);
+      return () => listeners.delete(channel);
+    },
     invoke: async (channel: string, request?: unknown) => {
       calls.push({ channel, request });
       const handler = handlers[channel];
       return handler ? handler(request) : undefined;
     },
   };
-  return { ipc: ipc as unknown as BoafodeskApi, calls };
+  const emit = (channel: string, payload: unknown): void => listeners.get(channel)?.(payload);
+  return { ipc: ipc as unknown as BoafodeskApi, calls, emit };
 }
 
 const textKind = (
@@ -124,7 +129,7 @@ async function setup(options: {
   transfer?: Handler;
 }) {
   const dirty = new Set(options.dirtyBuffers ?? []);
-  const { ipc, calls } = fakeIpc({
+  const { ipc, calls, emit } = fakeIpc({
     'settings:getAll': () => ({}),
     'project:list': () => [],
     'session:get': () => options.session,
@@ -155,7 +160,7 @@ async function setup(options: {
   controller.setApi(api as unknown as DockviewApi);
   await vi.waitFor(() => expect(calls.some((c) => c.channel === 'window:ready')).toBe(true));
   const invoked = (channel: string) => calls.filter((c) => c.channel === channel);
-  return { controller, api, invoked };
+  return { controller, api, invoked, emit };
 }
 
 describe('WorkbenchController closing', () => {
@@ -375,5 +380,11 @@ describe('WorkbenchController merging windows', () => {
     const { controller } = await setup({ session: null });
     await controller.mergeWindows();
     expect(controller.getSnapshot().message).toBe('mergeDone {"count":2}');
+  });
+
+  it('reports a merge started from the app menu', async () => {
+    const { controller, emit } = await setup({ session: null });
+    emit('window:mergeDone', { windows: 0, failed: 1 });
+    expect(controller.getSnapshot().message).toBe('mergeFailed {"count":1}');
   });
 });
