@@ -1,13 +1,13 @@
 .kd-ssh {
-  --kd-ssh-text: #e6e6e6;
-  --kd-ssh-muted: #b8b8b8;
-  --kd-ssh-bg: #1e1f22;
-  --kd-ssh-surface: #2b2d31;
-  --kd-ssh-hover: #3a3d44;
-  --kd-ssh-border: #444;
-  --kd-ssh-accent: #6ea8fe;
-  --kd-ssh-accent-bg: #2f5fa8;
-  --kd-ssh-danger: #ff7b72;
+  --kd-ssh-text: var(--kd-text);
+  --kd-ssh-muted: var(--kd-text-muted);
+  --kd-ssh-bg: var(--kd-surface-bg);
+  --kd-ssh-surface: var(--kd-button-bg);
+  --kd-ssh-hover: var(--kd-button-hover-bg);
+  --kd-ssh-border: var(--kd-border);
+  --kd-ssh-accent: var(--kd-focus-ring);
+  --kd-ssh-accent-bg: var(--kd-selection-bg);
+  --kd-ssh-danger: var(--kd-danger);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -78,7 +78,7 @@
   justify-content: center;
   padding: 16px;
   box-sizing: border-box;
-  background: rgb(0 0 0 / 55%);
+  background: var(--kd-overlay-bg);
   overflow: auto;
 }
 
@@ -202,9 +202,11 @@
   cursor: default;
 }
 
-.kd-ssh-primary {
-  background: var(--kd-ssh-accent-bg);
-  border-color: var(--kd-ssh-accent);
+.kd-ssh-primary,
+.kd-ssh-primary:hover:not(:disabled) {
+  color: var(--kd-on-accent);
+  background: var(--kd-accent);
+  border-color: var(--kd-accent);
 }
 
 .kd-ssh input:focus-visible,

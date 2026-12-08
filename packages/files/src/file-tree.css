@@ -15,15 +15,15 @@
 .kd-files-button {
   font: inherit;
   color: inherit;
-  background: #2b2d31;
-  border: 1px solid #444;
+  background: var(--kd-button-bg);
+  border: 1px solid var(--kd-button-border);
   border-radius: 4px;
   padding: 2px 8px;
   cursor: pointer;
 }
 
 .kd-files-button:hover:not(:disabled) {
-  background: #3a3d44;
+  background: var(--kd-button-hover-bg);
 }
 
 .kd-files-button:disabled {
@@ -32,13 +32,13 @@
 }
 
 .kd-files-button:focus-visible {
-  outline: 2px solid #6ea8fe;
+  outline: 2px solid var(--kd-focus-ring);
   outline-offset: 1px;
 }
 
 .kd-files-empty {
   margin: 8px;
-  color: #b8b8b8;
+  color: var(--kd-text-muted);
 }
 
 .kd-files-tree,
@@ -88,15 +88,15 @@
 }
 
 .kd-files-row:hover {
-  background: #2b2d31;
+  background: var(--kd-button-hover-bg);
 }
 
 .kd-files-item[aria-selected='true'] > .kd-files-row {
-  background: #34373d;
+  background: var(--kd-selection-bg);
 }
 
 .kd-files-item:focus-visible > .kd-files-row {
-  outline: 2px solid #6ea8fe;
+  outline: 2px solid var(--kd-focus-ring);
   outline-offset: -2px;
 }
 

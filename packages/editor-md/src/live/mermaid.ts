@@ -63,12 +63,15 @@ const CACHE_LIMIT = 100;
  * it through sanitizeSvg first.
  */
 export function renderMermaid(source: string, doc: Document = document): Promise<MermaidResult> {
-  const cached = cache.get(source);
+  // Diagrams follow the app theme's light or dark scheme.
+  const theme = doc.documentElement.style.colorScheme === 'light' ? 'default' : 'dark';
+  const key = `${theme}\n${source}`;
+  const cached = cache.get(key);
   if (cached) return Promise.resolve(cached);
   return runMermaidExclusive(async (mermaid): Promise<MermaidResult> => {
     const id = `kd-mermaid-${++counter}`;
     try {
-      mermaid.initialize(CONFIG);
+      mermaid.initialize({ ...CONFIG, theme });
       const { svg } = await mermaid.render(id, source);
       return { svg };
     } catch (error) {
@@ -85,7 +88,7 @@ export function renderMermaid(source: string, doc: Document = document): Promise
     }))
     .then((result) => {
       if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value ?? '');
-      cache.set(source, result);
+      cache.set(key, result);
       return result;
     });
 }

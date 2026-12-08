@@ -1,14 +1,17 @@
-/* Built-in dark look of the Markdown tab. User themes are layered on top. */
+/*
+ * Built-in look of the Markdown tab, from the app theme's tokens. User
+ * themes are layered on top and may set the --kd-md-* variables.
+ */
 
 .kd-markdown {
-  --kd-md-text: #dcdde0;
-  --kd-md-muted: #8d9099;
-  --kd-md-bg: #1e1f22;
-  --kd-md-surface: #26282c;
-  --kd-md-border: #3a3d44;
-  --kd-md-accent: #6cb6ff;
-  --kd-md-code: #e8c27a;
-  --kd-md-error: #ff7b72;
+  --kd-md-text: var(--kd-text);
+  --kd-md-muted: var(--kd-text-muted);
+  --kd-md-bg: var(--kd-surface-bg);
+  --kd-md-surface: var(--kd-surface-alt-bg);
+  --kd-md-border: var(--kd-border);
+  --kd-md-accent: var(--kd-link);
+  --kd-md-code: var(--kd-syntax-definition);
+  --kd-md-error: var(--kd-danger);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -138,7 +141,7 @@
 }
 
 .kd-markdown .selectedCell {
-  background: rgb(108 182 255 / 18%);
+  background: var(--kd-selection-bg);
 }
 
 .kd-markdown li > p {
@@ -240,15 +243,15 @@
   font: inherit;
   font-size: 0.9em;
   color: var(--kd-md-text);
-  background: #2f3237;
-  border: 1px solid #4a4e56;
+  background: var(--kd-button-bg);
+  border: 1px solid var(--kd-button-border);
   border-radius: 4px;
   padding: 2px 10px;
   cursor: pointer;
 }
 
 .kd-markdown button:hover {
-  background: #3a3d44;
+  background: var(--kd-button-hover-bg);
 }
 
 .kd-markdown button:focus-visible,
@@ -290,9 +293,9 @@
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
-  color: #f2e3c4;
-  background: #4a3b1d;
-  border-bottom: 1px solid #6b5326;
+  color: var(--kd-text);
+  background: var(--kd-warning-bg);
+  border-bottom: 1px solid var(--kd-warning);
 }
 
 .kd-md-bar[hidden] {
@@ -341,7 +344,7 @@
 
 .kd-markdown .cm-selectionBackground,
 .kd-markdown .cm-focused .cm-selectionBackground {
-  background: rgb(108 182 255 / 25%);
+  background: var(--kd-selection-bg);
 }
 
 .kd-markdown.kd-typewriter .cm-content {
@@ -352,52 +355,52 @@
 /* Token colors, shared by code blocks in both modes. */
 .kd-markdown .tok-keyword,
 .kd-markdown .tok-operatorKeyword {
-  color: #ff8fa3;
+  color: var(--kd-syntax-keyword);
 }
 
 .kd-markdown .tok-string,
 .kd-markdown .tok-string2 {
-  color: #a5d6a7;
+  color: var(--kd-syntax-string);
 }
 
 .kd-markdown .tok-number,
 .kd-markdown .tok-bool,
 .kd-markdown .tok-atom {
-  color: #f6b26b;
+  color: var(--kd-syntax-number);
 }
 
 .kd-markdown .tok-comment {
-  color: #7d828c;
+  color: var(--kd-syntax-comment);
   font-style: italic;
 }
 
 .kd-markdown .tok-variableName.tok-definition,
 .kd-markdown .tok-propertyName.tok-definition {
-  color: #9ecbff;
+  color: var(--kd-syntax-definition);
 }
 
 .kd-markdown .tok-typeName,
 .kd-markdown .tok-className,
 .kd-markdown .tok-namespace {
-  color: #d7b4ff;
+  color: var(--kd-syntax-type);
 }
 
 .kd-markdown .tok-propertyName {
-  color: #b5d0ff;
+  color: var(--kd-syntax-property);
 }
 
 .kd-markdown .tok-punctuation,
 .kd-markdown .tok-operator {
-  color: #b4b8c0;
+  color: var(--kd-text-muted);
 }
 
 .kd-markdown .tok-meta,
 .kd-markdown .tok-processingInstruction {
-  color: #8d9099;
+  color: var(--kd-text-muted);
 }
 
 .kd-markdown .tok-heading {
-  color: #9ecbff;
+  color: var(--kd-syntax-heading);
   font-weight: 600;
 }
 

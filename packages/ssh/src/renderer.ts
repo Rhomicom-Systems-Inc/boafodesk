@@ -1,8 +1,10 @@
 import type { RendererModule, TabKind } from '@boafodesk/contracts';
 import {
   createTerminalView,
+  setTerminalMenuText,
   setTerminalViewSettings,
   setTerminalViewText,
+  terminalContextMenu,
 } from '@boafodesk/terminal/view';
 import { createSshCommands } from './renderer/commands';
 import { profileTabKind } from './renderer/profile-editor';
@@ -17,7 +19,7 @@ export { parseQuickConnect } from './renderer/quick-connect';
 
 /**
  * The SSH tab uses the terminal's view, which reads its font settings and the
- * paste confirm text from module state. Set them before every render, as the
+ * paste confirm and menu text from module state. Set them before every render, as the
  * terminal tab does, so an SSH tab opened first still gets them.
  */
 function withTerminalViewSettings(kind: TabKind<SshTabState>): TabKind<SshTabState> {
@@ -32,6 +34,12 @@ function withTerminalViewSettings(kind: TabKind<SshTabState>): TabKind<SshTabSta
         paste: translate('terminal:pasteConfirm'),
         cancel: translate('terminal:pasteCancel'),
       });
+      setTerminalMenuText({
+        copy: translate('terminal:menuCopy'),
+        paste: translate('terminal:menuPaste'),
+        selectAll: translate('terminal:menuSelectAll'),
+        clear: translate('terminal:menuClear'),
+      });
       return kind.render(host, state, context);
     },
   };
@@ -42,7 +50,9 @@ export const rendererModule: RendererModule = {
   register(registry) {
     registry.registerTranslations('ssh', 'en', sshStrings);
     registry.registerSetting(autoReconnectSetting);
-    registry.registerTabKind(withTerminalViewSettings(createSshTabKind(createTerminalView)));
+    registry.registerTabKind(
+      withTerminalViewSettings(createSshTabKind(createTerminalView, terminalContextMenu)),
+    );
     registry.registerTabKind(profileTabKind);
     registry.registerSidebarView(sessionsView);
     for (const command of createSshCommands()) registry.registerCommand(command);

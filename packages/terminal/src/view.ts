@@ -2,7 +2,13 @@ import { FitAddon } from '@xterm/addon-fit';
 import { WebglAddon } from '@xterm/addon-webgl';
 import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
-import type { CreateTerminalView, SettingsAccess, TerminalView } from '@boafodesk/contracts';
+import type {
+  ContextMenuRequest,
+  ContextMenuResult,
+  CreateTerminalView,
+  SettingsAccess,
+  TerminalView,
+} from '@boafodesk/contracts';
 import { parseOsc7 } from './osc7';
 import { countLines, hasMultipleLines } from './paste';
 import {
@@ -14,6 +20,7 @@ import {
   fontFamilySchema,
   fontSizeSchema,
 } from './settings';
+import { onThemeChange, readTerminalTheme } from './xterm-theme';
 
 export { parseOsc7 } from './osc7';
 
@@ -38,6 +45,69 @@ let settings: SettingsAccess | null = null;
 /** Sets the translated words for the paste confirm. Views read them when they ask. */
 export function setTerminalViewText(text: PasteText): void {
   pasteText = text;
+}
+
+/** The labels of the terminal's right-click menu. */
+export interface TerminalMenuText {
+  copy: string;
+  paste: string;
+  selectAll: string;
+  clear: string;
+}
+
+let menuText: TerminalMenuText = {
+  copy: 'Copy',
+  paste: 'Paste',
+  selectAll: 'Select all',
+  clear: 'Clear',
+};
+
+/** Sets the translated labels of the right-click menu. */
+export function setTerminalMenuText(text: TerminalMenuText): void {
+  menuText = text;
+}
+
+/** The xterm.js terminal of each open view, by its element. */
+const terminals = new WeakMap<Element, Terminal>();
+
+/**
+ * The right-click menu for a point in a terminal view, or undefined when the
+ * point is not in one. While the program in the terminal reads the mouse, a
+ * plain right-click belongs to it and shows no menu; Shift+right-click does.
+ * Copy and paste are roles that main runs on the focused element, which is
+ * xterm.js's textarea: its copy handler puts the terminal selection on the
+ * clipboard, and a paste goes through the multi-line paste confirm.
+ */
+export function terminalContextMenu(request: ContextMenuRequest): ContextMenuResult | undefined {
+  const element = request.target?.closest('.xterm');
+  const term = element ? terminals.get(element) : undefined;
+  if (!term) return undefined;
+  if (request.source === 'mouse' && !request.shiftKey && term.modes.mouseTrackingMode !== 'none') {
+    return null;
+  }
+  term.focus();
+  const text = menuText;
+  return [
+    { id: 'terminal.copy', label: text.copy, role: 'copy', enabled: term.hasSelection() },
+    { id: 'terminal.paste', label: text.paste, role: 'paste' },
+    { type: 'separator' },
+    {
+      id: 'terminal.selectAll',
+      label: text.selectAll,
+      run: () => {
+        term.selectAll();
+        term.focus();
+      },
+    },
+    {
+      id: 'terminal.clear',
+      label: text.clear,
+      run: () => {
+        term.clear();
+        term.focus();
+      },
+    },
+  ];
 }
 
 /**
@@ -113,7 +183,7 @@ function askToPaste(
     alignItems: 'flex-start',
     justifyContent: 'center',
     padding: '16px',
-    background: 'rgba(0, 0, 0, 0.45)',
+    background: 'var(--kd-overlay-bg)',
   });
 
   const panel = document.createElement('div');
@@ -126,9 +196,9 @@ function askToPaste(
     width: '560px',
     boxSizing: 'border-box',
     padding: '12px 16px',
-    background: '#1f1f1f',
-    color: '#ececec',
-    border: '1px solid #5a5a5a',
+    background: 'var(--kd-menu-bg)',
+    color: 'var(--kd-text)',
+    border: '1px solid var(--kd-border)',
     borderRadius: '6px',
     font: '13px system-ui, sans-serif',
   });
@@ -150,8 +220,8 @@ function askToPaste(
     padding: '8px',
     maxHeight: '160px',
     overflow: 'auto',
-    background: '#111',
-    border: '1px solid #3a3a3a',
+    background: 'var(--kd-code-bg)',
+    border: '1px solid var(--kd-border)',
     font: '12px ui-monospace, Menlo, Consolas, monospace',
   });
 
@@ -169,8 +239,8 @@ function askToPaste(
       padding: '4px 14px',
       font: 'inherit',
       color: 'inherit',
-      background: '#333',
-      border: '1px solid #6a6a6a',
+      background: 'var(--kd-button-bg)',
+      border: '1px solid var(--kd-button-border)',
       borderRadius: '4px',
       cursor: 'pointer',
     });
@@ -210,15 +280,18 @@ function askToPaste(
 /** An xterm.js screen with no process behind it. See CreateTerminalView. */
 export const createTerminalView: CreateTerminalView = (host, options) => {
   const access = settings;
+  const doc = host.ownerDocument;
   const term = new Terminal({
     cursorBlink: true,
     fontFamily: readFontFamily(access),
     fontSize: readFontSize(access),
     scrollback: 5000,
+    theme: readTerminalTheme(doc),
   });
   const fit = new FitAddon();
   term.loadAddon(fit);
   term.open(host);
+  if (term.element) terminals.set(term.element, term);
   // Off for broken graphics drivers, and in end-to-end tests, which read the
   // rows from the DOM renderer.
   if (access?.get<unknown>(GPU_RENDERING_KEY) !== false) enableWebgl(term);
@@ -274,6 +347,11 @@ export const createTerminalView: CreateTerminalView = (host, options) => {
     }),
     // A program must not write to the clipboard: the sequence is read and dropped.
     term.parser.registerOscHandler(52, () => true),
+    {
+      dispose: onThemeChange(doc, () => {
+        term.options.theme = readTerminalTheme(doc);
+      }),
+    },
   ];
   if (access) {
     subscriptions.push({
@@ -309,6 +387,7 @@ export const createTerminalView: CreateTerminalView = (host, options) => {
       if (resizeTimer !== null) clearTimeout(resizeTimer);
       host.removeEventListener('paste', onPaste, true);
       for (const subscription of subscriptions) subscription.dispose();
+      if (term.element) terminals.delete(term.element);
       term.dispose();
     },
   };
