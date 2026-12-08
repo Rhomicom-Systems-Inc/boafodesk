@@ -1,0 +1,6 @@
+
+Schnittstelle: 10.0.0.8 --- 0x7
+  Internetadresse       Physische Adresse     Typ
+  10.0.0.1              5c-e9-31-02-aa-01     dynamisch 
+  10.0.0.12             00-11-32-7f-00-0c     dynamisch 
+  10.0.0.255            ff-ff-ff-ff-ff-ff     statisch  
