@@ -104,10 +104,34 @@ describe('showPasswordDialog', () => {
     expect(submit).toHaveBeenLastCalledWith({ password: 'a', confirm: '' });
   });
 
-  it('shows the fixed failure message when submit throws', async () => {
+  it('shows the fixed failure message when submit throws and restores focus to first input', async () => {
     void showPasswordDialog(options({ submit: () => Promise.reject(new Error('detail')) }));
     dialog().requestSubmit();
     await flush();
     expect(dialog().querySelector('[role="alert"]')?.textContent).toBe('Failed');
+    expect(document.activeElement).toBe(inputs()[0]);
+  });
+
+  it('ignores Escape while submit is in flight and prevents stacking duplicate dialogs', async () => {
+    let release: (value: string | null) => void = () => undefined;
+    const result = showPasswordDialog(
+      options({
+        submit: () =>
+          new Promise<string | null>((resolve) => {
+            release = resolve;
+          }),
+      }),
+    );
+
+    const duplicate = await showPasswordDialog(options({ title: 'Second' }));
+    expect(duplicate).toBe(false);
+    expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+
+    dialog().requestSubmit();
+    key(document.body, 'Escape');
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+
+    release(null);
+    expect(await result).toBe(true);
   });
 });

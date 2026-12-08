@@ -63,8 +63,17 @@ describe('createTerminalView paste confirm', () => {
     const dialog = host.querySelector('[role="alertdialog"]');
     expect(dialog).not.toBeNull();
     expect(dialog?.textContent).toContain('Paste 2 lines?');
-    expect(document.activeElement?.textContent).toBe('Paste');
-    dialog?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(document.activeElement?.textContent).toBe('Cancel');
+    const [, paste] = [...host.querySelectorAll('button')];
+    const preview = host.querySelector<HTMLElement>('pre.kd-terminal-paste-preview');
+    paste?.focus();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    expect(document.activeElement).toBe(preview);
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }),
+    );
+    expect(document.activeElement).toBe(paste);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(host.querySelector('[role="alertdialog"]')).toBeNull();
     view.dispose();
   });

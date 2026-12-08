@@ -251,7 +251,13 @@ export class FilePane {
 
   private entryElement(entry: RemoteEntry, index: number): HTMLLIElement {
     const folder = isFolder(entry);
-    const modified = entry.mtimeMs > 0 ? new Date(entry.mtimeMs).toLocaleString() : '';
+    const modifiedDate = entry.mtimeMs > 0 ? new Date(entry.mtimeMs) : null;
+    const modified = modifiedDate
+      ? new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' }).format(
+          modifiedDate,
+        )
+      : '';
+    const modifiedTitle = modifiedDate ? modifiedDate.toLocaleString() : '';
     const size = entry.type === 'file' ? formatSize(entry.size) : '';
     const item = el(
       'li',
@@ -270,7 +276,14 @@ export class FilePane {
         folder ? `${entry.name}/` : entry.name,
       ),
       el('span', { class: 'kd-sftp-size kd-transfer-col-size' }, size),
-      el('span', { class: 'kd-sftp-size kd-transfer-col-modified' }, modified),
+      el(
+        'span',
+        {
+          class: 'kd-sftp-size kd-transfer-col-modified',
+          ...(modifiedTitle ? { title: modifiedTitle } : {}),
+        },
+        modified,
+      ),
     );
     item.addEventListener('click', (event) => {
       this.focusIndex = index;

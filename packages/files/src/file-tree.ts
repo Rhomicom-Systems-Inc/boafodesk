@@ -172,6 +172,7 @@ export class FileTree implements SidebarViewInstance {
     label.className = isDirectory ? 'kd-files-row kd-files-folder' : 'kd-files-row kd-files-file';
     label.style.setProperty('--kd-files-depth', String(depth - 1));
     label.textContent = name;
+    label.title = path;
     item.setAttribute('aria-labelledby', label.id);
     item.append(label);
 

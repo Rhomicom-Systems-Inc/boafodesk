@@ -43,7 +43,17 @@ function stackFor(doc: Document): ModalEntry[] {
     stack = [];
     modalStacks.set(doc, stack);
   }
+  for (let i = stack.length - 1; i >= 0; i -= 1) {
+    if (!stack[i]?.backdrop.isConnected) stack.splice(i, 1);
+  }
   return stack;
+}
+
+function topConnected(stack: ModalEntry[]): ModalEntry | undefined {
+  while (stack.length > 0 && !stack[stack.length - 1]?.backdrop.isConnected) {
+    stack.pop();
+  }
+  return stack[stack.length - 1];
 }
 
 /** Returns enabled, visible focusable controls inside `root`. */
@@ -111,7 +121,11 @@ export function openModal(options: OpenModalOptions): ModalHandle {
   };
 
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (stack[stack.length - 1] !== entry) return;
+    if (!backdrop.isConnected) {
+      doc.removeEventListener('keydown', onKeyDown, true);
+      return;
+    }
+    if (topConnected(stack) !== entry) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();

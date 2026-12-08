@@ -1,3 +1,4 @@
+import { openModal, type ModalHandle } from '@boafodesk/ui/modal';
 import './password-dialog.css';
 
 export interface PasswordField {
@@ -33,10 +34,6 @@ export function showPasswordDialog(
   doc: Document = document,
 ): Promise<boolean> {
   const id = `kd-vault-dialog-${nextDialogId++}`;
-  const previousFocus = doc.activeElement instanceof HTMLElement ? doc.activeElement : null;
-
-  const backdrop = doc.createElement('div');
-  backdrop.className = 'kd-vault-backdrop';
 
   const form = doc.createElement('form');
   form.className = 'kd-vault-dialog';
@@ -95,10 +92,6 @@ export function showPasswordDialog(
   submit.textContent = options.submitLabel;
   buttons.append(cancel, submit);
   form.append(buttons);
-  backdrop.append(form);
-
-  const focusable = (): HTMLElement[] =>
-    [...inputs.values(), cancel, submit].filter((element) => !element.disabled);
 
   const values = (): Record<string, string> =>
     Object.fromEntries([...inputs].map(([fieldId, input]) => [fieldId, input.value]));
@@ -117,43 +110,16 @@ export function showPasswordDialog(
 
   return new Promise<boolean>((resolve) => {
     let busy = false;
+    let settled = false;
+    let handle: ModalHandle | null = null;
 
     const close = (result: boolean): void => {
+      if (settled) return;
+      settled = true;
       for (const input of inputs.values()) input.value = '';
-      backdrop.remove();
-      previousFocus?.focus();
+      handle?.close();
       resolve(result);
     };
-
-    form.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        if (!busy) close(false);
-        return;
-      }
-      if (event.key !== 'Tab') return;
-      const items = focusable();
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (!first || !last) return;
-      const active = doc.activeElement;
-      if (event.shiftKey && (active === first || !form.contains(active))) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && (active === last || !form.contains(active))) {
-        event.preventDefault();
-        first.focus();
-      }
-    });
-
-    // Clicks on the backdrop must not reach the page behind the dialog.
-    backdrop.addEventListener('mousedown', (event) => {
-      if (event.target === backdrop) {
-        event.preventDefault();
-        focusable()[0]?.focus();
-      }
-    });
 
     cancel.addEventListener('click', () => {
       if (!busy) close(false);
@@ -186,11 +152,25 @@ export function showPasswordDialog(
           busy = false;
           setBusy(false);
           showError(options.failedMessage);
+          inputs.values().next().value?.focus();
         },
       );
     });
 
-    doc.body.append(backdrop);
-    inputs.values().next().value?.focus();
+    handle = openModal({
+      dialog: form,
+      container: doc.body,
+      doc,
+      backdropClass: 'kd-vault-backdrop',
+      singletonKey: 'vault-password',
+      isBusy: () => busy,
+      onEscape: () => close(false),
+      initialFocus: () => inputs.values().next().value ?? null,
+    });
+
+    if (handle.reused) {
+      settled = true;
+      resolve(false);
+    }
   });
 }

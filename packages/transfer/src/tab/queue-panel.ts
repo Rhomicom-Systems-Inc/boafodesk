@@ -154,7 +154,7 @@ export class QueuePanel {
       el('span', { class: 'kd-transfer-job-server' }, job.server),
       progress,
       el('span', { class: 'kd-sftp-size' }, done),
-      el('span', { class: 'kd-sftp-size' }, rate),
+      ...(rate !== '' ? [el('span', { class: 'kd-sftp-size' }, rate)] : []),
       el('span', { class: 'kd-transfer-job-state' }, state),
     );
     if (job.error) item.append(el('span', { class: 'kd-sftp-error' }, job.error));

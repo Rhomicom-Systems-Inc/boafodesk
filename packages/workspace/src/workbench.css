@@ -101,9 +101,11 @@
 }
 
 .kd-sidebar-host {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  overflow: hidden;
 }
 
 .kd-sidebar-resizer {
@@ -116,6 +118,14 @@
 .kd-sidebar-resizer:hover,
 .kd-sidebar-resizer:focus-visible {
   background: var(--kd-focus-ring);
+}
+
+.kd-outline {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
 }
 
 .kd-outline:focus-visible,

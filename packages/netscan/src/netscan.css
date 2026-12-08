@@ -64,7 +64,7 @@
   border-color: var(--kd-netscan-warning);
 }
 
-.kd-netscan-row {
+.kd-netscan-controls {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -143,8 +143,8 @@
 }
 
 .kd-netscan-primary:hover:not(:disabled) {
-  background: var(--kd-netscan-accent-bg);
-  filter: brightness(1.15);
+  background: var(--kd-accent-hover);
+  border-color: var(--kd-accent-hover);
 }
 
 .kd-netscan button:focus-visible,
@@ -153,6 +153,11 @@
 .kd-netscan-grid:focus-visible {
   outline: 2px solid var(--kd-netscan-accent);
   outline-offset: 1px;
+}
+
+.kd-netscan input[type='checkbox'],
+.kd-netscan progress {
+  accent-color: var(--kd-netscan-accent-bg);
 }
 
 .kd-netscan progress {
@@ -183,8 +188,16 @@
   overflow: auto;
 }
 
+.kd-netscan-header-group {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  min-width: 700px;
+}
+
 .kd-netscan-body {
   position: relative;
+  min-width: 700px;
 }
 
 .kd-netscan-row-grid {
@@ -193,6 +206,7 @@
       120px,
       1.5fr
     );
+  min-width: 700px;
   align-items: center;
 }
 
@@ -202,7 +216,7 @@
   font-weight: 600;
 }
 
-.kd-netscan-row {
+.kd-netscan-grid-row {
   position: absolute;
   left: 0;
   right: 0;
@@ -211,11 +225,11 @@
   user-select: text;
 }
 
-.kd-netscan-row:hover {
+.kd-netscan-grid-row:hover {
   background: var(--kd-netscan-hover);
 }
 
-.kd-netscan-row[aria-selected='true'] {
+.kd-netscan-grid-row[aria-selected='true'] {
   background: var(--kd-netscan-selected);
   color: var(--kd-netscan-text);
   box-shadow: inset 3px 0 0 var(--kd-netscan-accent);
@@ -308,19 +322,24 @@
 .kd-netscan-overlay {
   position: fixed;
   inset: 0;
-  z-index: 10;
+  z-index: var(--kd-z-modal, 2200);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
+  overflow-y: auto;
   background: var(--kd-overlay-bg);
 }
 
 .kd-netscan-dialog {
+  margin: auto;
+  width: min(460px, 100%);
   max-width: 460px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
   padding: 16px;
   color: var(--kd-netscan-text);
-  background: var(--kd-netscan-surface);
+  background: var(--kd-netscan-bg);
   border: 1px solid var(--kd-netscan-border);
   border-radius: 8px;
 }

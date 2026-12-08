@@ -73,7 +73,11 @@ export const editorTheme = EditorView.theme({
     color: FOREGROUND,
     border: BORDER,
   },
-  '.cm-panels': { backgroundColor: 'var(--kd-surface-alt-bg)', color: FOREGROUND },
+  '.cm-panels': {
+    backgroundColor: 'var(--kd-surface-alt-bg)',
+    color: FOREGROUND,
+    fontSize: '13px',
+  },
   '.cm-panels-top': { borderBottom: BORDER },
   '.cm-panels-bottom': { borderTop: BORDER },
   '.cm-panel input, .cm-panel button, .cm-panel label': { font: 'inherit' },
@@ -94,7 +98,12 @@ export const editorTheme = EditorView.theme({
     cursor: 'pointer',
   },
   '.cm-panel button:hover': { backgroundColor: 'var(--kd-button-hover-bg)' },
-  '.cm-panel button[name=close]': { color: FOREGROUND, backgroundColor: 'transparent' },
+  '.cm-panel button[name=close]': {
+    color: FOREGROUND,
+    backgroundColor: 'transparent',
+    border: 'none',
+    padding: '2px 6px',
+  },
   '.cm-panel button:focus-visible, .cm-panel input:focus-visible': {
     outline: FOCUS,
     outlineOffset: '1px',
@@ -108,6 +117,7 @@ export const editorTheme = EditorView.theme({
     backgroundColor: 'var(--kd-menu-bg)',
     border: BORDER,
     color: FOREGROUND,
+    fontSize: '13px',
   },
   '.cm-tooltip-autocomplete ul li[aria-selected]': {
     backgroundColor: 'var(--kd-accent)',
@@ -115,11 +125,13 @@ export const editorTheme = EditorView.theme({
   },
   '.kd-code-bar': {
     display: 'flex',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: '8px',
     padding: '6px 10px',
     backgroundColor: 'var(--kd-warning-bg)',
     color: FOREGROUND,
   },
-  '.kd-code-bar-message': { flex: '1' },
+  '.kd-code-bar-message': { flex: '1', minWidth: '0' },
+  '.kd-code-bar button': { flexShrink: '0', whiteSpace: 'nowrap' },
 });

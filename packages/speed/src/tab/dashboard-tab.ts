@@ -696,7 +696,8 @@ class DashboardTab implements TabInstance<DashboardTabState> {
     }
     if (typeof ResizeObserver !== 'undefined') {
       const observer = new ResizeObserver(() => this.resizePlots());
-      observer.observe(this.root);
+      observer.observe(this.liveChart.host);
+      observer.observe(this.historyChart.host);
       this.observers.push(observer);
     }
     if (typeof MutationObserver !== 'undefined') {
