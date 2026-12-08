@@ -1,6 +1,6 @@
 # Boafodesk UI review and enhancement plan
 
-Status: draft for owner review. Date: 2026-12-08. Target version: v0.7.0 (`8c24849`).
+Status: approved by owner. Date: 2026-12-08. Target version: v0.7.0 (`8c24849`). Approved choices are recorded in [decision record 0020](decisions/0020-ui-polish-plan.md).
 
 This document reviews the Boafodesk user interface across the desktop shell and all renderer packages, compares the current UI against the six approved theme samples (Classic Dark, Classic Light, Kente Night, Dusk Glass, Frost Glass, Emerald Glass) and the Weave Tile brand assets in `docs/brand/`, and sets out a phased enhancement plan. Code observations from source inspection are marked `[Verified]`. Visual or layout consequences inferred from CSS and DOM rules are marked `[Likely]`.
 
@@ -186,13 +186,13 @@ To eliminate drift across the seven UI packages without adding third-party UI fr
 4. Minimal original SVG icon set (`packages/ui/src/icons/`):
    - Author clean 16 px stroke SVG icons in-house (Apache-2.0 clean, zero icon-font downloads) for activity bar views (Files, Search, Sessions, SFTP, Outline), disclosure chevrons, tab close/all-tabs, file/folder/symlink indicators, symbol kinds, and connection status dots.
 
-## 5. Phased implementation plan (milestone M5.5: UI polish)
+## 5. Phased implementation plan (v0.7.1 hotfixes and M5.5 UI polish)
 
-This plan follows the repository workflow in `docs/development-plan.md` section 8 (contract commit first, isolated worktrees per stream, integration merge for E2E verification, PRs to `milestone/m5.5`, then to `main`).
+This plan follows the repository workflow in `docs/development-plan.md` section 8 (contract commit first, isolated worktrees per stream, integration merge for E2E verification, PRs to `milestone/m5.5`, then to `main`). Phase 1 ships first as a `v0.7.1` patch release so IP Scanner and broken layouts land immediately, followed by milestone `M5.5` for Phases 2 to 4.
 
-### Phase 1: Foundation and P0 layout hotfixes
+### Phase 1 (v0.7.1): Foundation and P0 layout hotfixes
 
-Single branch cut from `milestone/m5.5` (because it modifies shared `packages/ui` contracts and unblocks parallel stream work):
+Single branch cut from `main` (because it modifies shared `packages/ui` contracts and unblocks parallel stream work):
 
 1. Land `packages/ui` token additions, `themes.test.ts` contrast assertions, `theme.css` scrollbars and glass `backdrop-filter`, `primitives.css`, `modal.ts`, and `icons/`.
 2. Fix all P0 layout breaks so no controls overlap or clip:
@@ -205,26 +205,26 @@ Single branch cut from `milestone/m5.5` (because it modifies shared `packages/ui
    - `packages/terminal` and `packages/vault`: Move `askToPaste` and `password-dialog` onto `packages/ui` `modal.ts`, fixing short-window clipping and `z-index` collision inside SSH tabs.
    - `packages/files`, `packages/search`, `packages/workspace`: Cap indentation depth with `title` tooltips, wrap `.kd-search-row`, fix `.kd-search-file` ellipsis, and remove nested scroll traps inside `.kd-sidebar-host`.
 
-### Phase 2: Workbench chrome, tabs, menus, and theme sample parity
+### Phase 2 (M5.5): Workbench chrome, tabs, menus, and theme sample parity
 
 Dedicated stream touching `apps/desktop` and `packages/workspace`:
 
 1. Window titlebar and Kente band:
    - Update `WindowManager` and `WorkbenchController` so the window title tracks `<active tab title> · Boafodesk`.
-   - Support integrated window chrome (`titleBarStyle: 'hiddenInset'` on macOS, `titleBarOverlay` on Windows, native fallback on Linux) with a draggable titlebar strip displaying the centered `<active tab> · Boafodesk` title and theme label, and keep the Kente Night 4 px woven strip cleanly aligned below it.
+   - Use an integrated window titlebar (`titleBarStyle: 'hiddenInset'` on macOS, `titleBarOverlay` on Windows, native fallback on Linux) with a draggable titlebar strip displaying the centered `<active tab> · Boafodesk` title and theme label, and keep the Kente Night 4 px woven strip cleanly aligned below it.
 2. Compact top launcher bar:
    - Condense `.kd-toolbar` into a compact icon-plus-label launcher bar with `flex-wrap: wrap` and subtle ghost styling while preserving the exact accessible names (`New Markdown tab`, `New code tab`, `SSH: Quick connect`, `Open settings`, `New Terminal`, and dynamic tab kinds) so existing E2E selectors keep passing.
 3. Tab pills and badges:
-   - Update `.kd-dockview-theme` and `TabHeader` (`Workbench.tsx`, `workbench.css`) to render rounded `6 px` tab pills with `4 px` spacing, `16 px` / `11 px` uppercase kind/extension badges (`MD`, `TS`, `>_`, `SSH`, `SFTP`, `NET`, `IP`, `SET`, `TXT`) filled with `--kd-accent` / `--kd-on-accent` on the active tab, the 2 px bottom accent indicator, and hover-revealed `⋮` actions (keeping right-click and `Shift+F10` always active).
+   - Update `.kd-dockview-theme` and `TabHeader` (`Workbench.tsx`, `workbench.css`) to render rounded `6 px` tab pills with `4 px` spacing, `16 px` / `11 px` uppercase kind/extension badges (`MD`, `TS`, `>_`, `SSH`, `SFTP`, `NET`, `IP`, `SET`, `TXT`) filled with `--kd-accent` / `--kd-on-accent` on the active tab, the 2 px bottom accent indicator, and a per-tab `⋮` button revealed on tab hover / focus-within (keeping right-click and `Shift+F10` always active).
 4. Menus and QuickPick parity:
    - Restyle `.kd-menu` (`PopupMenu.tsx`) and `.kd-quickpick` (`QuickPick.tsx`) with `8` to `10 px` radius, transparent resting items, accent hover/selected highlight with `--kd-on-accent` text, optional right-aligned shortcut column, and frosted `backdrop-filter` in glass themes.
 5. Activity bar, sidebar resizer, status bar, and brand marks:
    - Replace vertical rotated text in `ActivityBar` (`Sidebar.tsx`) with 16 px SVG icons from `packages/ui/src/icons/` plus accessible `aria-label` and `title`.
    - Render `.kd-sidebar-resizer` as a 1 px visible hairline using `--kd-chrome-border` with a 4 px transparent hit area.
-   - Group `.kd-statusbar` into left metadata and right telemetry/status items with `·` separators, moving build/window debug info into Settings / About.
+   - Group `.kd-statusbar` into left active tab metadata and right optional live Speed throughput items with `·` separators, moving build/platform debug info into Settings / About.
    - Render the Weave Tile SVG (`docs/brand/boafodesk-logo.svg`) in `.kd-watermark` and the Settings header, and upgrade `settings-tab.ts` `preview()` cards to show the Kente band, glass transparency cue, sidebar/terminal contrast, and active tab pill.
 
-### Phase 3: Per-package UI polish and accessibility (3 parallel streams)
+### Phase 3 (M5.5): Per-package UI polish and accessibility (3 parallel streams)
 
 Run three independent worktree streams after Phase 1 lands:
 
@@ -241,7 +241,7 @@ Run three independent worktree streams after Phase 1 lands:
   - `packages/transfer`: Adopt `primitives.css`; fix `.kd-transfer-warning` border cascade and button text color leak; add primary button styling and semantic colors for `.kd-transfer-job-*` states; update progress rows in place instead of calling `replaceChildren()` on every progress tick; add empty-folder and loading states, file/folder icons, consistent symlink display, concise saved-site action labels with `aria-label`, `tabular-nums`, and `outline-offset: -2px` focus rings; fix `QueuePanel` Shift-range selection, `Ctrl/Cmd+A`, button disabled states, and toolbar semantics; fix `SftpView` empty-listbox focus, `mtimeMs === 0` string, `editSite()` focus return, and `remote.focus()`.
   - `packages/netscan`: Complete adoption of `primitives.css` and `modal.ts`; polish scan summary badges, sticky synced grid header, `tabular-nums` on IP/MAC/RTT columns, clear section hierarchy, and `accent-color` on checkboxes and `<progress>`.
 
-### Phase 4: Visual, geometry, and theme regression verification
+### Phase 4 (M5.5): Visual, geometry, and theme regression verification
 
 1. Add a Playwright layout-integrity helper (`apps/desktop/e2e/layout-checks.ts`) that verifies in a live window:
    - Zero bounding-box overlap between sibling form controls, labels, buttons, and section containers.
@@ -273,12 +273,14 @@ Concrete UI acceptance gates:
 4. Focus and keyboard flows: every modal traps `Tab`/`Shift+Tab`, dismisses on `Escape` even after clicking the backdrop or an async error, and restores focus to a connected trigger element; progress ticks in Transfer do not drop clicks or reset focus.
 5. Theme switching: Mermaid diagrams, CodeMirror, Milkdown, xterm.js, and uPlot update immediately on live theme switches without reopening tabs.
 
-## 7. Decisions for owner confirmation before implementation
+## 7. Approved decisions
 
-| # | Question | Options | Default recommendation |
+All five open questions were approved by the owner on 2026-12-08 and recorded in [decision record 0020](decisions/0020-ui-polish-plan.md).
+
+| # | Question | Options | Approved choice |
 | --- | --- | --- | --- |
 | 1 | Window titlebar style | Integrated titlebar (`hiddenInset` on macOS, `titleBarOverlay` on Windows, native on Linux) with centered `<active tab> · Boafodesk`, or keep native OS titlebar with dynamic window title | Integrated titlebar on macOS and Windows with native Linux fallback, matching the six theme samples |
 | 2 | Top launcher toolbar | Slim icon-plus-label bar integrated into chrome, or remove bar in favor of a `+` new-tab menu and Command Palette | Keep a compact icon-plus-label bar with `flex-wrap: wrap` and existing accessible labels so all six E2E suites remain valid |
-| 3 | Per-tab `⋮` actions button | Show `⋮` only on tab hover/focus-within (keeping right-click and `Shift+F10`), or remove `⋮` completely | Show on tab hover and keep right-click plus `Shift+F10` |
+| 3 | Per-tab `⋮` actions button | Show `⋮` only on tab hover/focus-within (keeping right-click and `Shift+F10`), or remove `⋮` completely | Show on tab hover / focus-within and keep right-click plus `Shift+F10` |
 | 4 | Status bar content | Show active tab metadata on the left and optional Speed throughput on the right (moving version/platform to Settings / About), or keep version/platform in the status bar | Move version/platform to Settings / About and group active tab + speed summary cleanly left/right |
 | 5 | Release pacing | Ship Phase 1 (P0 fixes) as an immediate `v0.7.1` patch PR followed by `M5.5` for Phases 2 to 4, or combine everything into one `M5.5` milestone | Ship Phase 1 P0 hotfixes first as `v0.7.1` so IP Scanner and broken layouts land immediately, then run `M5.5` for Phases 2 to 4 |
