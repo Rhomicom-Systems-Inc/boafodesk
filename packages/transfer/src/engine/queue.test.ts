@@ -561,8 +561,13 @@ describe('queue: retries and events (fake timers)', () => {
 
   async function until(predicate: () => boolean, limitMs = 60_000): Promise<void> {
     const end = Date.now() + limitMs;
+    // Local file writes are real I/O and do not follow the fake clock. On a busy
+    // machine the fake limit can pass before they finish, so also allow real time.
+    const realEnd = performance.now() + 3_000;
     while (!predicate()) {
-      if (Date.now() > end) throw new Error('Condition not reached');
+      if (Date.now() > end && performance.now() > realEnd) {
+        throw new Error('Condition not reached');
+      }
       await advance(10);
     }
   }
