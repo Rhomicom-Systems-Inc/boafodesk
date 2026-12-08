@@ -1,17 +1,21 @@
+import { existsSync } from 'node:fs';
 import { app, shell, type BrowserWindow } from 'electron';
 import { autoUpdater, type AppUpdater, type ProgressInfo, type UpdateInfo } from 'electron-updater';
 import { z } from 'zod';
 import type { MainRegistry, SettingDefinition, UpdateStatus } from '@boafodesk/contracts';
+import { macSignatureDeps, verifyMacSignature } from './mac-signature';
 
 /**
- * Checks GitHub Releases for new versions.
- *
- * Builds are unsigned until M5, so the policy depends on how the app was installed:
+ * Checks GitHub Releases for new versions. The policy depends on how the app was installed:
  * - Windows (NSIS) and Linux AppImage download in the background and install on quit or
  *   when the user clicks restart. electron-updater checks each download against the
  *   SHA-512 hash in the release metadata.
- * - macOS, .deb and .rpm only tell the user a new version exists. On macOS the notice links
- *   to the GitHub release page, because an unsigned app cannot replace itself.
+ * - macOS downloads and installs the same way only when the app is signed with the Developer
+ *   ID its build declared (mac-signature.ts). That is checked once, before the first check.
+ *   Other macOS builds get a notice that links to the GitHub release page, because an
+ *   unsigned app cannot replace itself.
+ * - .deb and .rpm only tell the user a new version exists.
+ * - Flatpak never checks. It updates through its package manager.
  */
 
 export const RELEASES_URL = 'https://github.com/Rhomicom-Systems-Inc/boafodesk/releases';
@@ -35,17 +39,21 @@ export interface PolicyInput {
   readonly enabled: boolean;
   /** Set by the AppImage runtime to the path of the running AppImage. */
   readonly appImagePath: string | undefined;
+  /** The app runs inside a Flatpak sandbox. */
+  readonly flatpak: boolean;
+  /** macOS only: the app bundle carries a valid Developer ID signature of its declared team. */
+  readonly macSigned: boolean;
 }
 
 export function updateMode(input: PolicyInput): UpdateMode {
-  if (!input.isPackaged || !input.enabled) return 'off';
+  if (!input.isPackaged || !input.enabled || input.flatpak) return 'off';
   switch (input.platform) {
     case 'win32':
       return 'auto';
     case 'linux':
       return input.appImagePath ? 'auto' : 'notify';
     case 'darwin':
-      return 'notify';
+      return input.macSigned ? 'auto' : 'notify';
     default:
       return 'off';
   }
@@ -76,6 +84,14 @@ export function isAllowedDownloadUrl(value: string): boolean {
   );
 }
 
+/** Flatpak sets FLATPAK_ID for the app and mounts /.flatpak-info in every sandbox. */
+export function isFlatpak(
+  env: NodeJS.ProcessEnv,
+  exists: (path: string) => boolean = existsSync,
+): boolean {
+  return Boolean(env['FLATPAK_ID']) || exists('/.flatpak-info');
+}
+
 export function errorMessage(error: unknown): string {
   const text = error instanceof Error ? error.message : String(error);
   const firstLine = text.split('\n', 1)[0] ?? '';
@@ -89,9 +105,15 @@ export interface UpdaterWindows {
 export interface UpdaterOptions {
   /** Reads the `updates.enabled` setting. Called after the setting is registered. */
   readonly isEnabled: () => boolean;
+  /**
+   * Checks the macOS app signature. Called at most once, before the first update check, and
+   * only on macOS. Defaults to verifyMacSignature for the running app.
+   */
+  readonly macSigned?: () => Promise<boolean>;
 }
 
 export interface UpdaterController {
+  /** On macOS this can change from 'notify' to 'auto' once the signature has been checked. */
   readonly mode: UpdateMode;
   status(): UpdateStatus;
   /** Starts the startup check (after a delay) and the periodic checks. */
@@ -105,12 +127,19 @@ export function setupUpdater(
   options: UpdaterOptions,
 ): UpdaterController {
   registry.registerSetting(updatesEnabledSetting);
-  const mode = updateMode({
+  const policy: PolicyInput = {
     platform: process.platform,
     isPackaged: app.isPackaged,
     enabled: options.isEnabled(),
     appImagePath: process.env['APPIMAGE'],
-  });
+    flatpak: isFlatpak(process.env),
+    macSigned: false,
+  };
+  let mode = updateMode(policy);
+  // Running codesign at startup would slow it down, so the signature waits for the first check.
+  const checkSignature = mode === 'notify' && policy.platform === 'darwin';
+  const macSigned =
+    options.macSigned ?? (() => verifyMacSignature(macSignatureDeps(app.getAppPath())));
 
   let current: UpdateStatus = { state: 'idle' };
   let startupTimer: NodeJS.Timeout | undefined;
@@ -127,8 +156,24 @@ export function setupUpdater(
     }
   };
 
+  let ready: Promise<void> | undefined;
+  const resolveMode = (): Promise<void> => {
+    ready ??= (async () => {
+      if (!checkSignature) return;
+      let signed = false;
+      try {
+        signed = await macSigned();
+      } catch (error) {
+        console.error('[updater] Cannot check the app signature:', error);
+      }
+      mode = updateMode({ ...policy, macSigned: signed });
+      configure(autoUpdater, mode === 'auto' ? 'auto' : 'notify');
+    })();
+    return ready;
+  };
+
   if (mode !== 'off') {
-    configure(autoUpdater, mode);
+    if (!checkSignature) configure(autoUpdater, mode);
     autoUpdater.on('checking-for-update', () => broadcast({ state: 'checking' }));
     autoUpdater.on('update-not-available', () => broadcast({ state: 'none' }));
     autoUpdater.on('update-available', (info: UpdateInfo) => {
@@ -158,6 +203,7 @@ export function setupUpdater(
 
   const check = async (): Promise<UpdateStatus> => {
     if (mode === 'off') return current;
+    await resolveMode();
     try {
       await autoUpdater.checkForUpdates();
     } catch (error) {
@@ -199,7 +245,9 @@ export function setupUpdater(
   registry.onShutdown(stop);
 
   return {
-    mode,
+    get mode() {
+      return mode;
+    },
     status: () => current,
     start() {
       if (mode === 'off' || startupTimer || intervalTimer) return;
