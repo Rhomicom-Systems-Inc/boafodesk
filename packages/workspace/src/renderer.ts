@@ -24,7 +24,6 @@ export const rendererModule: RendererModule = {
       tabActions: 'Actions for {{title}}',
       moveToNewWindow: 'Move to new window',
       moveToWindow: 'Move to window {{id}}',
-      closeTab: 'Close tab',
       closeTabNamed: 'Close {{title}}',
       unsaved: 'Unsaved changes',
       moveFailed: 'Could not move the tab: {{message}}',
