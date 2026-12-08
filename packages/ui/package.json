@@ -7,6 +7,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./themes": "./src/theme/themes.ts",
+    "./modal": "./src/components/modal.ts",
+    "./icons": "./src/icons/index.ts",
+    "./primitives.css": "./src/components/primitives.css",
     "./locales/en.json": "./src/locales/en.json"
   },
   "scripts": {

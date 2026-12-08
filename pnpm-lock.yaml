@@ -531,6 +531,9 @@ importers:
       '@boafodesk/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@boafodesk/ui':
+        specifier: workspace:*
+        version: link:../ui
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -575,6 +578,9 @@ importers:
       '@boafodesk/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@boafodesk/ui':
+        specifier: workspace:*
+        version: link:../ui
       '@cloudflare/speedtest':
         specifier: 'catalog:'
         version: 1.17.0
@@ -635,6 +641,9 @@ importers:
       '@boafodesk/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@boafodesk/ui':
+        specifier: workspace:*
+        version: link:../ui
       '@xterm/addon-fit':
         specifier: 'catalog:'
         version: 0.11.0
@@ -698,6 +707,9 @@ importers:
       '@boafodesk/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@boafodesk/ui':
+        specifier: workspace:*
+        version: link:../ui
       '@xmldom/xmldom':
         specifier: 'catalog:'
         version: 0.9.12
