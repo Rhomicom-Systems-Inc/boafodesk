@@ -251,6 +251,9 @@ export class Connection {
         );
       };
 
+      // SFTP sends many small request packets. With Nagle's algorithm on, each one can
+      // wait for a delayed ACK (about 40 ms on Linux), which makes transfers crawl.
+      client.on('connect', () => client.setNoDelay(true));
       client.on('handshake', () => {
         if (timer) clearTimeout(timer);
         timer = null;
