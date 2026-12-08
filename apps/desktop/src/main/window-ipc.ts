@@ -8,6 +8,9 @@ interface QueuedTab {
   readonly returnTo: number | null;
 }
 
+/** How long a merge waits for each window to send its tabs and close. */
+export const MERGE_TIMEOUT_MS = 15_000;
+
 /**
  * Window and tab-move channels. A tab sent to a window is delivered with
  * tab:adopt only once that window's renderer is ready to receive it. The
@@ -24,6 +27,12 @@ export interface WindowIpc {
    * window is open to take them, so they can be saved for the next start.
    */
   onOrphaned(listener: (tabs: SerializedTab[]) => void): void;
+  /**
+   * Asks every other window to move its tabs into the target window and
+   * close. Resolves once each has closed or MERGE_TIMEOUT_MS passed; failed
+   * counts the windows still open then.
+   */
+  mergeAll(targetWindowId: number): Promise<{ windows: number; failed: number }>;
 }
 
 export function registerWindowIpc(registry: MainRegistry, windows: WindowManager): WindowIpc {
@@ -31,6 +40,8 @@ export function registerWindowIpc(registry: MainRegistry, windows: WindowManager
   const queues = new Map<number, QueuedTab[]>();
   const tracked = new WeakSet<BrowserWindow>();
   const orphanListeners = new Set<(tabs: SerializedTab[]) => void>();
+  /** window:mergeInto targets for windows whose renderer is not ready yet. */
+  const pendingMerges = new Map<number, number>();
 
   const track = (win: BrowserWindow): void => {
     if (tracked.has(win)) return;
@@ -74,6 +85,43 @@ export function registerWindowIpc(registry: MainRegistry, windows: WindowManager
     const queued = queues.get(windowId) ?? [];
     queues.delete(windowId);
     for (const item of queued) registry.send(windowId, 'tab:adopt', { tab: item.tab });
+    const mergeTarget = pendingMerges.get(windowId);
+    if (mergeTarget !== undefined) {
+      pendingMerges.delete(windowId);
+      registry.send(windowId, 'window:mergeInto', { targetWindowId: mergeTarget });
+    }
+  };
+
+  const mergeOne = (win: BrowserWindow, targetWindowId: number): Promise<boolean> => {
+    const windowId = win.id;
+    return new Promise((resolve) => {
+      const onClosed = (): void => {
+        clearTimeout(timer);
+        resolve(true);
+      };
+      const timer = setTimeout(() => {
+        win.removeListener('closed', onClosed);
+        pendingMerges.delete(windowId);
+        resolve(false);
+      }, MERGE_TIMEOUT_MS);
+      win.once('closed', onClosed);
+      if (ready.has(windowId)) {
+        registry.send(windowId, 'window:mergeInto', { targetWindowId });
+      } else {
+        pendingMerges.set(windowId, targetWindowId);
+      }
+    });
+  };
+
+  const mergeAll = async (targetWindowId: number): Promise<{ windows: number; failed: number }> => {
+    const target = windows.get(targetWindowId);
+    if (!target) throw new Error(`No window with id ${targetWindowId}`);
+    track(target);
+    const others = windows.all().filter((win) => win.id !== targetWindowId);
+    for (const win of others) track(win);
+    const results = await Promise.all(others.map((win) => mergeOne(win, targetWindowId)));
+    const failed = results.filter((closed) => !closed).length;
+    return { windows: others.length - failed, failed };
   };
 
   const createWindow = (): BrowserWindow => {
@@ -95,6 +143,8 @@ export function registerWindowIpc(registry: MainRegistry, windows: WindowManager
   registry.handle('window:list', () => {
     return windows.all().map((win) => ({ windowId: win.id, title: win.getTitle() }));
   });
+
+  registry.handle('window:mergeAll', (_request, sender) => mergeAll(sender.windowId));
 
   registry.handle('tab:transfer', (request, sender) => {
     const { tab, targetWindowId } = request;
@@ -128,5 +178,6 @@ export function registerWindowIpc(registry: MainRegistry, windows: WindowManager
     onOrphaned(listener) {
       orphanListeners.add(listener);
     },
+    mergeAll,
   };
 }

@@ -1,9 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('electron', () => ({ Menu: {} }));
+vi.mock('electron', () => ({ Menu: {}, BrowserWindow: {} }));
 
 import type { MenuItemConstructorOptions } from 'electron';
-import { menuTemplate } from './menu';
+import { menuTemplate as buildTemplate, type MenuActions } from './menu';
+
+const noActions: MenuActions = { mergeAllWindows: () => {} };
+const menuTemplate = (platform: NodeJS.Platform, isPackaged: boolean, actions = noActions) =>
+  buildTemplate(platform, isPackaged, actions);
 
 function flatten(items: readonly MenuItemConstructorOptions[]): MenuItemConstructorOptions[] {
   return items.flatMap((item) => [
@@ -42,5 +46,21 @@ describe('menuTemplate', () => {
     for (const platform of platforms) {
       expect(menuTemplate(platform, true).map((item) => item.role)).toContain('editMenu');
     }
+  });
+
+  it.each(platforms)('offers Merge all windows in a Window menu on %s', (platform) => {
+    const mergeAllWindows = vi.fn();
+    const template = menuTemplate(platform, true, { mergeAllWindows });
+    const windowMenu = template.find((item) => item.role === 'window');
+    const merge = flatten(windowMenu ? [windowMenu] : []).find(
+      (item) => item.id === 'merge-all-windows',
+    );
+    expect(merge?.label).toMatch(/^Merge all windows$/i);
+    const click = merge?.click as unknown as (
+      item: unknown,
+      win: { id: number } | undefined,
+    ) => void;
+    click({}, { id: 7 });
+    expect(mergeAllWindows).toHaveBeenCalledWith(7);
   });
 });

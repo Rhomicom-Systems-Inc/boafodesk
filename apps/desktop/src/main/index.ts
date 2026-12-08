@@ -5,7 +5,7 @@ import { RUNNER_SCHEME_PRIVILEGES } from '@boafodesk/speed/main';
 import { createSqlDatabase, initStorage } from '@boafodesk/storage/main';
 import { createWorkspaceMain } from '@boafodesk/workspace/main';
 import { IpcRouter } from './ipc';
-import { installMenu } from './menu';
+import { installMenu, menuTargetWindow } from './menu';
 import { mainModules } from './modules';
 import { MainRegistryImpl } from './registry';
 import { createFrameGuard, installSecurity, resolveRendererEntry } from './security';
@@ -58,7 +58,15 @@ if (process.argv.includes(SMOKE_FLAG)) {
   });
 
   void app.whenReady().then(async () => {
-    installMenu(process.platform, app.isPackaged);
+    installMenu(process.platform, app.isPackaged, {
+      mergeAllWindows(windowId) {
+        const target = menuTargetWindow(windowId);
+        if (target === undefined) return;
+        windowIpc.mergeAll(target).catch((error: unknown) => {
+          console.error('[desktop] Could not merge windows:', error);
+        });
+      },
+    });
     await registry.registerAll([workspace.module, ...mainModules]);
     const storage = initStorage(
       registry,

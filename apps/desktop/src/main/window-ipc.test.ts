@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SerializedTab } from '@boafodesk/contracts';
-import { registerWindowIpc } from './window-ipc';
+import { MERGE_TIMEOUT_MS, registerWindowIpc } from './window-ipc';
 import { FakeRegistry, FakeWindows, textTab, type FakeWindow } from './window-test-fakes';
 
 function setup() {
@@ -51,5 +51,61 @@ describe('registerWindowIpc', () => {
     source.close();
     (windows.get(windowId) as unknown as FakeWindow).close();
     expect(orphans).toEqual([[textTab('a', 'buf-a')]]);
+  });
+
+  describe('mergeAll', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('asks every other window to merge and counts those that closed', async () => {
+      const { registry, windows, open } = setup();
+      const target = open();
+      const a = open();
+      const b = open();
+      registry.onSend = (windowId, channel) => {
+        if (channel === 'window:mergeInto') {
+          queueMicrotask(() => (windows.get(windowId) as unknown as FakeWindow).close());
+        }
+      };
+      const result = await registry.invoke('window:mergeAll', target.id);
+      expect(result).toEqual({ windows: 2, failed: 0 });
+      expect(registry.sentTo(a.id, 'window:mergeInto')).toEqual([{ targetWindowId: target.id }]);
+      expect(registry.sentTo(b.id, 'window:mergeInto')).toEqual([{ targetWindowId: target.id }]);
+      expect(registry.sentTo(target.id, 'window:mergeInto')).toEqual([]);
+      expect(windows.all().map((win) => win.id)).toEqual([target.id]);
+    });
+
+    it('waits for a window that is not ready before asking it', async () => {
+      const { registry, windows, open } = setup();
+      const target = open();
+      const late = windows.create() as unknown as FakeWindow;
+      const merged = registry.invoke('window:mergeAll', target.id) as Promise<unknown>;
+      expect(registry.sentTo(late.id, 'window:mergeInto')).toEqual([]);
+      registry.invoke('window:ready', late.id);
+      expect(registry.sentTo(late.id, 'window:mergeInto')).toEqual([{ targetWindowId: target.id }]);
+      late.close();
+      await expect(merged).resolves.toEqual({ windows: 1, failed: 0 });
+    });
+
+    it('reports windows that do not close in time as failed', async () => {
+      vi.useFakeTimers();
+      const { registry, open } = setup();
+      const target = open();
+      const stuck = open();
+      const merged = registry.invoke('window:mergeAll', target.id) as Promise<unknown>;
+      await vi.advanceTimersByTimeAsync(MERGE_TIMEOUT_MS);
+      await expect(merged).resolves.toEqual({ windows: 0, failed: 1 });
+      expect(stuck.isDestroyed()).toBe(false);
+    });
+
+    it('resolves at once when there is no other window', async () => {
+      const { registry, open } = setup();
+      const target = open();
+      await expect(registry.invoke('window:mergeAll', target.id)).resolves.toEqual({
+        windows: 0,
+        failed: 0,
+      });
+    });
   });
 });

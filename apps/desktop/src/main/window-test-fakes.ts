@@ -91,12 +91,15 @@ type Handler = (request: unknown, sender: { windowId: number }) => unknown;
 export class FakeRegistry {
   readonly handlers = new Map<string, Handler>();
   readonly sent: { windowId: number; channel: string; payload: unknown }[] = [];
+  /** Called after each send, so tests can answer a message. */
+  onSend: ((windowId: number, channel: string, payload: unknown) => void) | null = null;
 
   handle(channel: string, handler: Handler): void {
     this.handlers.set(channel, handler);
   }
   send(windowId: number, channel: string, payload: unknown): void {
     this.sent.push({ windowId, channel, payload });
+    this.onSend?.(windowId, channel, payload);
   }
   invoke(channel: string, windowId: number, request?: unknown): unknown {
     const handler = this.handlers.get(channel);
@@ -128,6 +131,9 @@ export class FakeWindowIpc implements WindowIpc {
   }
   onOrphaned(listener: (tabs: SerializedTab[]) => void): void {
     this.orphanListener = listener;
+  }
+  mergeAll(): Promise<{ windows: number; failed: number }> {
+    return Promise.resolve({ windows: 0, failed: 0 });
   }
 }
 
