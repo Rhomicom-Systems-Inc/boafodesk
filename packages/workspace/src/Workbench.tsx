@@ -7,15 +7,15 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type DragEvent,
-  type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { createPortal } from 'react-dom';
 import {
   DockviewReact,
   themeDark,
   type DockviewReadyEvent,
+  type IDockviewHeaderActionsProps,
   type IDockviewPanelHeaderProps,
   type IDockviewPanelProps,
   type IWatermarkPanelProps,
@@ -31,8 +31,11 @@ import type {
 } from '@boafodesk/contracts';
 import { CODE_KIND_ID, MARKDOWN_KIND_ID } from './commands';
 import { WorkbenchController, type PanelParams, type WindowInfo } from './controller';
+import { PopupMenu, type PopupMenuItem } from './PopupMenu';
 import { QuickPick } from './QuickPick';
 import { ActivityBar, SidebarPanel } from './Sidebar';
+import type { CloseRange } from './tab-close';
+import { DEFAULT_TABS_MAX_ROWS, TABS_MAX_ROWS_KEY, TABS_WRAP_KEY } from './tab-settings';
 import type { Translate } from './translate';
 import './workbench.css';
 
@@ -54,12 +57,6 @@ function TabPanel({ params }: IDockviewPanelProps<PanelParams>) {
   return <div ref={ref} className="kd-panel" />;
 }
 
-interface MenuItem {
-  key: string;
-  label: string;
-  run(): void;
-}
-
 function TabMenu({
   anchor,
   tabId,
@@ -72,8 +69,6 @@ function TabMenu({
   const controller = useController();
   const { t } = controller;
   const [windows, setWindows] = useState<WindowInfo[]>([]);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const rect = anchor.getBoundingClientRect();
 
   useEffect(() => {
     let live = true;
@@ -88,16 +83,21 @@ function TabMenu({
     };
   }, [controller]);
 
-  useEffect(() => {
-    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
-    const onPointerDown = (event: PointerEvent): void => {
-      if (!menuRef.current?.contains(event.target as Node)) onDone(false);
-    };
-    document.addEventListener('pointerdown', onPointerDown, true);
-    return () => document.removeEventListener('pointerdown', onPointerDown, true);
-  }, [onDone]);
-
-  const items: MenuItem[] = [
+  const closeRange = (range: CloseRange) => () =>
+    void controller.requestCloseRange(tabId, range).catch(controller.reportError);
+  const { left, right } = controller.tabNeighbors(tabId);
+  const items: PopupMenuItem[] = [
+    { key: 'close', label: t('close'), run: closeRange('one') },
+    {
+      key: 'close-others',
+      label: t('closeOthers'),
+      disabled: left + right === 0,
+      run: closeRange('others'),
+    },
+    { key: 'close-left', label: t('closeLeft'), disabled: left === 0, run: closeRange('left') },
+    { key: 'close-right', label: t('closeRight'), disabled: right === 0, run: closeRange('right') },
+    { key: 'close-all', label: t('closeAll'), run: closeRange('all') },
+    { key: 'separator', separator: true },
     {
       key: 'new',
       label: t('moveToNewWindow'),
@@ -109,71 +109,14 @@ function TabMenu({
       run: () => void controller.move(tabId, w.windowId),
     })),
     {
-      key: 'close',
-      label: t('closeTab'),
-      run: () => void controller.requestClose(tabId).catch(controller.reportError),
+      key: 'merge',
+      label: t('mergeWindows'),
+      disabled: windows.length === 0,
+      run: () => void controller.mergeWindows().catch(controller.reportError),
     },
   ];
 
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    const buttons = [
-      ...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []),
-    ];
-    const index = buttons.indexOf(document.activeElement as HTMLElement);
-    const focusAt = (i: number): void => buttons[(i + buttons.length) % buttons.length]?.focus();
-    switch (event.key) {
-      case 'ArrowDown':
-        focusAt(index + 1);
-        break;
-      case 'ArrowUp':
-        focusAt(index - 1);
-        break;
-      case 'Home':
-        focusAt(0);
-        break;
-      case 'End':
-        focusAt(buttons.length - 1);
-        break;
-      case 'Escape':
-        onDone(true);
-        break;
-      case 'Tab':
-        onDone(false);
-        return;
-      default:
-        return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-  };
-
-  return createPortal(
-    <div
-      ref={menuRef}
-      role="menu"
-      aria-label={t('tabMenu')}
-      className="kd-menu"
-      style={{ top: rect.bottom + 2, left: rect.left }}
-      onKeyDown={onKeyDown}
-    >
-      {items.map((item) => (
-        <button
-          key={item.key}
-          type="button"
-          role="menuitem"
-          tabIndex={-1}
-          className="kd-menu-item"
-          onClick={() => {
-            onDone(false);
-            item.run();
-          }}
-        >
-          {item.label}
-        </button>
-      ))}
-    </div>,
-    document.body,
-  );
+  return <PopupMenu anchor={anchor} label={t('tabMenu')} items={items} onDone={onDone} />;
 }
 
 function TabHeader({ api, params }: IDockviewPanelHeaderProps<PanelParams>) {
@@ -266,6 +209,67 @@ function TabHeader({ api, params }: IDockviewPanelHeaderProps<PanelParams>) {
       {menuAnchor && <TabMenu anchor={menuAnchor} tabId={params.tabId} onDone={closeMenu} />}
     </div>
   );
+}
+
+/** The group's "All tabs" button: lists every tab, including those past the row limit. */
+function AllTabsButton({ panels, activePanel }: IDockviewHeaderActionsProps) {
+  const controller = useController();
+  const { t } = controller;
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const onDone = useCallback((returnFocus: boolean) => {
+    setAnchor(null);
+    if (returnFocus) buttonRef.current?.focus();
+  }, []);
+  if (panels.length < 2) return null;
+  const items: PopupMenuItem[] = panels.map((panel) => ({
+    key: panel.id,
+    label: panel.title ?? panel.id,
+    current: panel.id === activePanel?.id,
+    run: () => panel.api.setActive(),
+  }));
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        className="kd-all-tabs"
+        aria-label={t('allTabs')}
+        title={t('allTabs')}
+        aria-haspopup="menu"
+        aria-expanded={anchor !== null}
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={(event) => {
+          const button = event.currentTarget;
+          setAnchor((open) => (open ? null : button));
+        }}
+      >
+        ⌄
+      </button>
+      {anchor && (
+        <PopupMenu
+          anchor={anchor}
+          label={t('allTabsMenu')}
+          items={items}
+          align="end"
+          onDone={onDone}
+        />
+      )}
+    </>
+  );
+}
+
+/** Reads a setting and follows its changes. Without its definition (as in some tests) gives the fallback. */
+function useSetting<T>(controller: WorkbenchController, key: string, fallback: T): T {
+  const subscribe = useCallback(
+    (onChange: () => void) => controller.settings.onChange(key, onChange),
+    [controller, key],
+  );
+  const read = useCallback(
+    () => (controller.config.settings.has(key) ? controller.settings.get<T>(key) : fallback),
+    [controller, key, fallback],
+  );
+  return useSyncExternalStore(subscribe, read);
 }
 
 function Watermark(_props: IWatermarkPanelProps) {
@@ -377,11 +381,14 @@ export function Workbench({
   );
   const newKinds = [...kinds.values()].filter((kind) => !HIDDEN_KINDS.has(kind.id));
   const focusMode = state.distractionFree;
+  const tabsWrap = useSetting(controller, TABS_WRAP_KEY, true);
+  const tabsMaxRows = useSetting(controller, TABS_MAX_ROWS_KEY, DEFAULT_TABS_MAX_ROWS);
 
   return (
     <ControllerContext.Provider value={controller}>
       <div
-        className={`kd-workbench${focusMode ? ' kd-distraction-free' : ''}`}
+        className={`kd-workbench${focusMode ? ' kd-distraction-free' : ''}${tabsWrap ? ' kd-tabs-wrap' : ''}`}
+        style={{ '--workspace-tab-rows': tabsMaxRows } as CSSProperties}
         onDragOver={onDragOver}
         onDrop={onDrop}
       >
@@ -425,6 +432,7 @@ export function Workbench({
               theme={themeDark}
               components={components}
               defaultTabComponent={TabHeader}
+              rightHeaderActionsComponent={AllTabsButton}
               watermarkComponent={Watermark}
               defaultRenderer="always"
               disableFloatingGroups

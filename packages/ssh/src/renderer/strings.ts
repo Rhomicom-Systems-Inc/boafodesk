@@ -40,6 +40,7 @@ export const sshStrings: TranslationResources = {
   placeholderDetached: 'This session is no longer running. Reconnect to start a new one.',
   placeholderEnded: 'The connection ended.',
   reconnect: 'Reconnect',
+  closeRiskConnected: 'The SSH session {{title}} is connected',
 
   // Prompts
   promptContinue: 'Continue',

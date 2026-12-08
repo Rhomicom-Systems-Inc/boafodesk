@@ -347,4 +347,17 @@ describe('SSH tab', () => {
       { channel: 'ssh:disconnect', request: { connectionId: 'c1' } },
     ]);
   });
+
+  it('lists a connected session as a close risk', async () => {
+    const h = harness();
+    h.fake.handlers.set('ssh:connect', () => ({ connectionId: 'c1', title: 't' }));
+    const tab = h.mount(sshTabStateSchema.parse({ target: { host: 'h' } }));
+    await flush();
+    expect(await tab.closeRisks?.()).toEqual([]);
+    h.fake.emit('ssh:status', { connectionId: 'c1', state: 'ready' });
+    const risks = await tab.closeRisks?.();
+    expect(risks).toHaveLength(1);
+    expect(risks?.[0]?.kind).toBe('ssh');
+    expect(risks?.[0]?.label).toContain('closeRiskConnected');
+  });
 });

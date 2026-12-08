@@ -12,6 +12,15 @@ interface PendingSpawn {
 const MAX_RESTARTS = 3;
 const RESTART_WINDOW_MS = 60_000;
 const STOP_GRACE_MS = 1_000;
+/** How long a foreground query waits before it answers "not busy". */
+const FOREGROUND_TIMEOUT_MS = 1_000;
+
+export interface Foreground {
+  readonly busy: boolean;
+  readonly name: string | null;
+}
+
+const NOT_BUSY: Foreground = { busy: false, name: null };
 
 /**
  * Starts the pty-host utility process, sends it requests and passes its
@@ -20,6 +29,8 @@ const STOP_GRACE_MS = 1_000;
 export class PtyHostClient {
   private child: UtilityProcess | null = null;
   private readonly pending = new Map<string, PendingSpawn>();
+  private readonly foregroundWaiters = new Map<string, (answer: Foreground) => void>();
+  private nextRequestId = 0;
   private restarts: number[] = [];
   private stopping = false;
 
@@ -70,6 +81,26 @@ export class PtyHostClient {
     });
   }
 
+  /**
+   * Asks which program runs in the foreground of a session. Resolves "not
+   * busy" when the host is not running or does not answer in time.
+   */
+  foreground(id: string): Promise<Foreground> {
+    const child = this.child;
+    if (!child) return Promise.resolve(NOT_BUSY);
+    const requestId = String((this.nextRequestId += 1));
+    return new Promise<Foreground>((resolve) => {
+      const timer = setTimeout(() => finish(NOT_BUSY), FOREGROUND_TIMEOUT_MS);
+      const finish = (answer: Foreground): void => {
+        clearTimeout(timer);
+        this.foregroundWaiters.delete(requestId);
+        resolve(answer);
+      };
+      this.foregroundWaiters.set(requestId, finish);
+      child.postMessage({ type: 'foreground', id, requestId } satisfies HostRequest);
+    });
+  }
+
   send(request: Exclude<HostRequest, SpawnRequest>): void {
     this.child?.postMessage(request);
   }
@@ -93,6 +124,10 @@ export class PtyHostClient {
       console.error('pty host sent a malformed message');
       return;
     }
+    if (message.type === 'foreground') {
+      this.foregroundWaiters.get(message.requestId)?.({ busy: message.busy, name: message.name });
+      return;
+    }
     if (message.type === 'spawned' || message.type === 'spawnError') {
       const waiter = this.pending.get(message.id);
       this.pending.delete(message.id);
@@ -106,5 +141,6 @@ export class PtyHostClient {
   private failPending(error: Error): void {
     for (const waiter of this.pending.values()) waiter.reject(error);
     this.pending.clear();
+    for (const finish of [...this.foregroundWaiters.values()]) finish(NOT_BUSY);
   }
 }

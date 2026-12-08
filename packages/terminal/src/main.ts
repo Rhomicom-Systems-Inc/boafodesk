@@ -213,6 +213,11 @@ function registerTerminal(registry: MainRegistry): void {
     host.send({ type: 'resize', id: request.sessionId, cols: request.cols, rows: request.rows });
   });
 
+  registry.handle('pty:foreground', (request, sender) => {
+    requireAttached(request.sessionId, sender.windowId);
+    return host.foreground(request.sessionId);
+  });
+
   registry.handle('pty:kill', async (request, sender) => {
     requireAttached(request.sessionId, sender.windowId);
     const restoreId = sessions.get(request.sessionId)?.restoreId;
