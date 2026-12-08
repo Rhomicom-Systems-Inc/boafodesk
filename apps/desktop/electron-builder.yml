@@ -42,6 +42,8 @@ afterPack: build/after-pack.cjs
 
 mac:
   category: public.app-category.developer-tools
+  # Built from docs/brand/ by scripts/build-icons.mjs.
+  icon: build/icon.icns
   # The architecture comes from the command line: --universal, --x64 or --arm64.
   target:
     - dmg
@@ -63,6 +65,7 @@ dmg:
   sign: false
 
 win:
+  icon: build/icon.ico
   target:
     - nsis
   files:
@@ -79,6 +82,7 @@ nsis:
 
 linux:
   category: Development
+  icon: build/icons
   maintainer: Rhomicom Systems Inc.
   # The npm package name is scoped, which makes a poor program name.
   executableName: boafodesk
