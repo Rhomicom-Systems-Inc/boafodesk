@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import type { ContextMenuRequest, ContextMenuResult } from './context-menu';
 import type { DocumentSymbol, TextLocation, WorkbenchServices } from './workbench';
 
 /**
@@ -58,6 +59,24 @@ export interface TabInstance<State = unknown> {
   reveal?(location: TextLocation): void;
   /** For tabs on a remote connection (SSH). The SFTP sidebar uses it. Null while not connected. */
   remote?(): RemoteTabInfo | null;
+  /**
+   * What closing the tab would end besides unsaved changes (isDirty covers
+   * those): a running program, a live SSH session, active transfers. The
+   * workbench lists them in one confirmation before a bulk close.
+   */
+  closeRisks?(): readonly CloseRisk[] | Promise<readonly CloseRisk[]>;
+  /**
+   * The right-click menu for a point in the tab. Absent means the workbench
+   * default: the edit menu over text fields, otherwise the tab's own actions.
+   */
+  contextMenu?(request: ContextMenuRequest): ContextMenuResult;
+}
+
+/** Something a tab would lose when closed, besides unsaved changes. */
+export interface CloseRisk {
+  readonly kind: 'process' | 'ssh' | 'transfer';
+  /** Translated, short, e.g. "vim is running" or "3 transfers in progress". */
+  readonly label: string;
 }
 
 /** What a tab on a remote connection tells the SFTP sidebar. */

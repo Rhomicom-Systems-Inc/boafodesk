@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { appearanceStateSchema } from './appearance';
+import { contextMenuItemSpecSchema } from './context-menu';
 import { eolSchema } from './document';
 import {
   activeForwardSchema,
@@ -950,6 +952,50 @@ export const invokeChannels = {
     request: z.void(),
     response: z.object({ openDashboard: z.boolean() }),
   },
+
+  // ---- M4.6 ----
+
+  /**
+   * Moves every tab of every other window into the sender's window, then
+   * closes the emptied windows. Main sends window:mergeInto to each of them.
+   * Resolves with the number of windows asked to merge.
+   */
+  'window:mergeAll': {
+    request: z.void(),
+    response: z.object({ windows: z.number().int().nonnegative() }),
+  },
+  /** Reopens the sender's window with its tabs, for a theme that needs a window option set at creation. */
+  'window:reopen': {
+    request: z.void(),
+    response: z.void(),
+  },
+  /**
+   * Shows a native menu at a point in the sender's window. Resolves with the
+   * id of the chosen item, or null when the menu closed without a choice.
+   * With edit, main adds cut, copy, paste and select all for the focused field.
+   */
+  'menu:popup': {
+    request: z.object({
+      items: z.array(contextMenuItemSpecSchema).max(64),
+      x: z.number().int().min(0).max(100_000),
+      y: z.number().int().min(0).max(100_000),
+      edit: z.boolean().optional(),
+    }),
+    response: z.object({ id: z.string().nullable() }),
+  },
+  /** The theme and native material main has set for the sender's window. */
+  'appearance:get': {
+    request: z.void(),
+    response: appearanceStateSchema,
+  },
+  /**
+   * Whether a program other than the shell runs in the foreground of a local
+   * terminal, and its name if known. busy is false when it cannot be told.
+   */
+  'pty:foreground': {
+    request: z.object({ sessionId }),
+    response: z.object({ busy: z.boolean(), name: z.string().max(256).nullable() }),
+  },
 } as const;
 
 /** One-way events sent from main to a renderer. */
@@ -1056,6 +1102,13 @@ export const eventChannels = {
   'speed:scheduler': schedulerStatusSchema,
   /** Networks were added, renamed, re-marked or merged, or the current network changed. */
   'speed:networksChanged': z.object({}),
+
+  // ---- M4.6 ----
+
+  /** Merge all windows: send every tab to this window with tab:transfer, then close. */
+  'window:mergeInto': z.object({ targetWindowId: windowId }),
+  /** The theme, the OS contrast or transparency settings, or the window material changed. */
+  'appearance:changed': appearanceStateSchema,
 } as const;
 
 /** Channels only the preload may call. BoafodeskApi.invoke refuses them. */
