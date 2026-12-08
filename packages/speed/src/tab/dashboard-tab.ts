@@ -62,6 +62,10 @@ const RUNNING_PHASES = new Set<SpeedTestStatus['phase']>([
   'upload',
 ]);
 
+/** The theme attributes packages/ui sets on <html>. A change means new colors. */
+const THEME_ATTRIBUTES = ['data-theme', 'data-glass', 'data-contrast'];
+
+/** Used only when the page has no theme tokens, as in unit tests. */
 const DEFAULT_COLORS: PlotColors = {
   text: '#b8b8b8',
   grid: '#444444',
@@ -676,6 +680,23 @@ class DashboardTab implements TabInstance<DashboardTabState> {
       observer.observe(this.root);
       this.observers.push(observer);
     }
+    if (typeof MutationObserver !== 'undefined') {
+      const observer = new MutationObserver(() => this.recolor());
+      observer.observe(document.documentElement, { attributeFilter: THEME_ATTRIBUTES });
+      this.observers.push(observer);
+    }
+  }
+
+  /** uPlot takes colors only at creation, so a theme change rebuilds the plots. */
+  private recolor(): void {
+    for (const chart of [this.liveChart, this.historyChart]) {
+      if (!chart.plot) continue;
+      chart.plot.destroy();
+      chart.plot = null;
+    }
+    this.liveDirty = true;
+    this.historyDirty = this.history !== null;
+    this.drawPending();
   }
 
   private resizePlots(): void {

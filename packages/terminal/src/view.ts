@@ -14,6 +14,7 @@ import {
   fontFamilySchema,
   fontSizeSchema,
 } from './settings';
+import { onThemeChange, readTerminalTheme } from './xterm-theme';
 
 export { parseOsc7 } from './osc7';
 
@@ -106,7 +107,7 @@ function askToPaste(
     alignItems: 'flex-start',
     justifyContent: 'center',
     padding: '16px',
-    background: 'rgba(0, 0, 0, 0.45)',
+    background: 'var(--kd-overlay-bg)',
   });
 
   const panel = document.createElement('div');
@@ -119,9 +120,9 @@ function askToPaste(
     width: '560px',
     boxSizing: 'border-box',
     padding: '12px 16px',
-    background: '#1f1f1f',
-    color: '#ececec',
-    border: '1px solid #5a5a5a',
+    background: 'var(--kd-menu-bg)',
+    color: 'var(--kd-text)',
+    border: '1px solid var(--kd-border)',
     borderRadius: '6px',
     font: '13px system-ui, sans-serif',
   });
@@ -143,8 +144,8 @@ function askToPaste(
     padding: '8px',
     maxHeight: '160px',
     overflow: 'auto',
-    background: '#111',
-    border: '1px solid #3a3a3a',
+    background: 'var(--kd-code-bg)',
+    border: '1px solid var(--kd-border)',
     font: '12px ui-monospace, Menlo, Consolas, monospace',
   });
 
@@ -162,8 +163,8 @@ function askToPaste(
       padding: '4px 14px',
       font: 'inherit',
       color: 'inherit',
-      background: '#333',
-      border: '1px solid #6a6a6a',
+      background: 'var(--kd-button-bg)',
+      border: '1px solid var(--kd-button-border)',
       borderRadius: '4px',
       cursor: 'pointer',
     });
@@ -203,11 +204,13 @@ function askToPaste(
 /** An xterm.js screen with no process behind it. See CreateTerminalView. */
 export const createTerminalView: CreateTerminalView = (host, options) => {
   const access = settings;
+  const doc = host.ownerDocument;
   const term = new Terminal({
     cursorBlink: true,
     fontFamily: readFontFamily(access),
     fontSize: readFontSize(access),
     scrollback: 5000,
+    theme: readTerminalTheme(doc),
   });
   const fit = new FitAddon();
   term.loadAddon(fit);
@@ -255,6 +258,11 @@ export const createTerminalView: CreateTerminalView = (host, options) => {
     }),
     // A program must not write to the clipboard: the sequence is read and dropped.
     term.parser.registerOscHandler(52, () => true),
+    {
+      dispose: onThemeChange(doc, () => {
+        term.options.theme = readTerminalTheme(doc);
+      }),
+    },
   ];
   if (access) {
     subscriptions.push({
