@@ -25,7 +25,8 @@
     "installers:win": "node scripts/build-installers.mjs win",
     "installers:linux": "node scripts/build-installers.mjs linux",
     "installers:collect": "node scripts/collect-installers.mjs",
-    "license-check": "node scripts/license-check.mjs"
+    "license-check": "node scripts/license-check.mjs",
+    "name-check": "node scripts/name-check.mjs"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
