@@ -2,6 +2,7 @@ import type { MainModule } from '@boafodesk/contracts';
 import { mainModule as editorCode } from '@boafodesk/editor-code/main';
 import { mainModule as editorMd } from '@boafodesk/editor-md/main';
 import { mainModule as files } from '@boafodesk/files/main';
+import { mainModule as netscan } from '@boafodesk/netscan/main';
 import { mainModule as search } from '@boafodesk/search/main';
 import { mainModule as speed } from '@boafodesk/speed/main';
 import { mainModule as ssh } from '@boafodesk/ssh/main';
@@ -27,4 +28,5 @@ export const mainModules: readonly MainModule[] = [
   editorCode,
   search,
   speed,
+  netscan,
 ];

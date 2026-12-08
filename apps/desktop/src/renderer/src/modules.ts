@@ -2,6 +2,7 @@ import type { RendererModule } from '@boafodesk/contracts';
 import { rendererModule as editorCode } from '@boafodesk/editor-code/renderer';
 import { rendererModule as editorMd } from '@boafodesk/editor-md/renderer';
 import { rendererModule as files } from '@boafodesk/files/renderer';
+import { rendererModule as netscan } from '@boafodesk/netscan/renderer';
 import { rendererModule as search } from '@boafodesk/search/renderer';
 import { rendererModule as speed } from '@boafodesk/speed/renderer';
 import { rendererModule as ssh } from '@boafodesk/ssh/renderer';
@@ -23,5 +24,6 @@ export const rendererModules: readonly RendererModule[] = [
   editorCode,
   search,
   speed,
+  netscan,
   settingsModule,
 ];

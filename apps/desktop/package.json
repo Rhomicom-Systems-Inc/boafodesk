@@ -24,6 +24,7 @@
     "@boafodesk/editor-code": "workspace:*",
     "@boafodesk/editor-md": "workspace:*",
     "@boafodesk/files": "workspace:*",
+    "@boafodesk/netscan": "workspace:*",
     "@boafodesk/search": "workspace:*",
     "@boafodesk/speed": "workspace:*",
     "@boafodesk/ssh": "workspace:*",
