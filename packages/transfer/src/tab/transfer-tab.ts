@@ -100,7 +100,10 @@ class TransferTab implements TabInstance<TransferTabState> {
     this.focusTarget?.();
   }
 
-  /** Text fields get the edit menu. A file pane offers its toolbar's actions on the selection. */
+  /**
+   * Text fields get the edit menu. A file pane first selects the row that was
+   * right-clicked, then offers its toolbar's actions on the selection.
+   */
   contextMenu(request: ContextMenuRequest): ContextMenuResult {
     const target = request.target;
     if (target?.closest('input, textarea')) return 'edit';
@@ -560,6 +563,7 @@ class TransferTab implements TabInstance<TransferTabState> {
     });
     this.paneMenu = (target) => {
       if (local.element.contains(target)) {
+        local.selectForMenu(target);
         return [
           fromButton('transfer.upload', upload),
           fromButton('transfer.chooseFolder', choose),
@@ -568,6 +572,7 @@ class TransferTab implements TabInstance<TransferTabState> {
         ];
       }
       if (remote.element.contains(target)) {
+        remote.selectForMenu(target);
         return [
           fromButton('transfer.download', download),
           fromButton('transfer.edit', edit),

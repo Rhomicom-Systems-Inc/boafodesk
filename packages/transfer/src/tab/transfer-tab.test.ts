@@ -385,6 +385,31 @@ describe('transfer tab', () => {
       { connectionId: 'f1', paths: ['/home/alice/notes.txt'] },
     ]);
   });
+
+  it('selects the right-clicked file before offering the remote menu', async () => {
+    const fixture = setup({ projects: ['/home/me'] });
+    const { api, host } = fixture;
+    api.handle('ftp:attach', () => ({ state: 'ready', title: 'Work', pendingPrompt: null }));
+    const tab = fixture.render({
+      target: { protocol: 'ftp', target: { siteId: 's1' } },
+      connectionId: 'f1',
+    });
+    await flush();
+    const row = host.querySelector<HTMLElement>('.kd-transfer-remote [role=option]')!;
+    expect(row.getAttribute('aria-selected')).toBe('false');
+    const result = tab.contextMenu?.({
+      target: row,
+      x: 0,
+      y: 0,
+      source: 'mouse',
+      shiftKey: false,
+    });
+    expect(row.getAttribute('aria-selected')).toBe('true');
+    const download = Array.isArray(result)
+      ? result.find((item) => item.type !== 'separator' && item.id === 'transfer.download')
+      : undefined;
+    expect(download).toMatchObject({ enabled: true });
+  });
 });
 
 describe('remote edit status', () => {

@@ -139,6 +139,27 @@ export class FilePane {
     return this.currentPath;
   }
 
+  /**
+   * Makes the selection match a right-click, as file managers do: a row that
+   * is not selected becomes the only selection, a selected row keeps the
+   * selection as it is, and empty space in the list clears it. A target
+   * outside the list, such as the path field, changes nothing.
+   */
+  selectForMenu(target: Element): void {
+    if (!this.list.contains(target)) return;
+    const row = target.closest<HTMLElement>('[role=option]');
+    const index = row ? [...this.list.querySelectorAll('[role=option]')].indexOf(row) : -1;
+    const entry = this.entries[index];
+    if (!entry) {
+      this.selected = new Set();
+      this.syncListState(false);
+      return;
+    }
+    this.focusIndex = index;
+    if (!this.selected.has(entry.name)) this.selectOnly(index);
+    this.syncListState(true);
+  }
+
   selectedEntries(): RemoteEntry[] {
     return this.entries.filter((entry) => this.selected.has(entry.name));
   }
