@@ -145,6 +145,11 @@ test('unsaved edits in 3 tabs across 2 windows come back byte for byte', async (
 
     await openFile(app, first, join(dir, 'notes.md'));
     await expect(tabNamed(first, 'notes.md')).toHaveAttribute('aria-selected', 'true');
+    // The tab is selected a moment before its editor is rendered. A toggle pressed
+    // in that gap has no editor to act on, so wait for the live editor first.
+    await expect(
+      first.locator('[data-tab-kind="markdown"]').getByRole('heading', { name: 'Notes' }),
+    ).toBeVisible();
     await first.keyboard.press(`${mod}+/`);
     await expect(first.locator('[data-tab-kind="markdown"] .cm-content')).toBeVisible();
     await editAtEnd(first, '[data-tab-kind="markdown"]', 'Added in source mode.');
