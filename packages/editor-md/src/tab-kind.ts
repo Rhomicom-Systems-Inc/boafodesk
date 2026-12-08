@@ -144,7 +144,10 @@ function renderMarkdownTab(
   context: TabContext,
   api: BoafodeskApi,
 ): TabInstance<MarkdownTabState> {
-  const { services, t } = context;
+  const { services } = context;
+  // The strings are registered under editor-md, not under the kind id.
+  const t = (key: string, values?: Record<string, string | number>): string =>
+    context.t(`editor-md:${key}`, values);
   const ownerDocument = host.ownerDocument;
   const tabState: MarkdownTabState = { ...initial };
   const bufferId = tabState.bufferId;
