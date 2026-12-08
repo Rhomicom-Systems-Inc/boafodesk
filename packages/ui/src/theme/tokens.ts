@@ -46,6 +46,25 @@ export const TOKEN_NAMES = [
   'terminal-accent',
   'terminal-cursor',
   'terminal-selection',
+  // Added with the themes (M4.6)
+  'window-bg',
+  'overlay-bg',
+  'shadow',
+  'mark-bg',
+  'warning-bg',
+  'chart-download',
+  'chart-upload',
+  'chart-latency',
+  'syntax-keyword',
+  'syntax-string',
+  'syntax-number',
+  'syntax-comment',
+  'syntax-function',
+  'syntax-definition',
+  'syntax-type',
+  'syntax-property',
+  'syntax-tag',
+  'syntax-heading',
 ] as const;
 
 export type TokenName = (typeof TOKEN_NAMES)[number];

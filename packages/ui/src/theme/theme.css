@@ -1,0 +1,61 @@
+/*
+ * Page-level theme rules. Token values come from applyTheme(), which sets
+ * them on the root element. Nothing here loads a file or a remote resource.
+ */
+
+html,
+body {
+  background: var(--kd-window-bg);
+  color: var(--kd-text);
+}
+
+/* Over a native material the page stays clear, so only the chrome tints it. */
+html[data-glass='on'],
+html[data-glass='on'] body {
+  background: transparent;
+}
+
+::selection {
+  background: var(--kd-selection-bg);
+  color: var(--kd-text);
+}
+
+/* Kente Night: a woven band along the top of the window... */
+html[data-theme='kente-night'] .kd-workbench::before {
+  content: '';
+  flex: none;
+  height: 4px;
+  background: repeating-linear-gradient(
+    90deg,
+    #e8a317 0 14px,
+    #1e7b4a 14px 22px,
+    #e8a317 22px 30px,
+    #b3261e 30px 36px,
+    #1a1a1a 36px 40px
+  );
+}
+
+/*
+ * ...and a woven pattern where no tab covers the window. A dark wash keeps
+ * it quiet. Text never sits on it directly: the no-tabs message has its
+ * own solid background.
+ */
+html[data-theme='kente-night'] .kd-watermark {
+  background:
+    linear-gradient(rgb(20 15 8 / 80%), rgb(20 15 8 / 80%)),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 50%) 0 2px, transparent 2px 22px),
+    repeating-linear-gradient(
+      0deg,
+      #e8a317 0 18px,
+      #1e7b4a 18px 30px,
+      #e8a317 30px 42px,
+      #b3261e 42px 50px,
+      #1a1a1a 50px 56px
+    );
+}
+
+html[data-theme='kente-night'] .kd-watermark > * {
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: var(--kd-surface-bg);
+}
