@@ -2,12 +2,19 @@
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import type { DockviewApi } from 'dockview-react';
-import type { BoafodeskApi, TabInstance, TabKind, WindowSession } from '@boafodesk/contracts';
+import type {
+  BoafodeskApi,
+  CloseRisk,
+  TabInstance,
+  TabKind,
+  WindowSession,
+} from '@boafodesk/contracts';
 import { WorkbenchController } from './controller';
 
 interface FakePanel {
   id: string;
   closed: boolean;
+  group: { id: string; panels: FakePanel[] };
   api: {
     setActive(): void;
     close(): void;
@@ -20,13 +27,14 @@ interface FakePanel {
 function fakeApi() {
   const panels: FakePanel[] = [];
   let active: FakePanel | null = null;
+  const group = { id: 'group-1', panels };
   const api = {
     panels,
     get activePanel() {
       return active;
     },
     activeGroup: null,
-    groups: [{ id: 'group-1' }],
+    groups: [group],
     addCalls: [] as unknown[],
     addPanel(options: { id: string }) {
       api.addCalls.push(options);
@@ -34,6 +42,7 @@ function fakeApi() {
       const panel: FakePanel = {
         id,
         closed: false,
+        group,
         api: {
           setActive: () => (active = panel),
           close: () => {
@@ -64,18 +73,23 @@ type Handler = (request: unknown) => unknown;
 
 function fakeIpc(handlers: Record<string, Handler>) {
   const calls: { channel: string; request: unknown }[] = [];
+  const listeners = new Map<string, (payload: unknown) => void>();
   const ipc = {
     windowId: 1,
     platform: 'darwin',
     grantDroppedFiles: async () => [],
-    on: () => () => undefined,
+    on: (channel: string, listener: (payload: unknown) => void) => {
+      listeners.set(channel, listener);
+      return () => listeners.delete(channel);
+    },
     invoke: async (channel: string, request?: unknown) => {
       calls.push({ channel, request });
       const handler = handlers[channel];
       return handler ? handler(request) : undefined;
     },
   };
-  return { ipc: ipc as unknown as BoafodeskApi, calls };
+  const emit = (channel: string, payload: unknown): void => listeners.get(channel)?.(payload);
+  return { ipc: ipc as unknown as BoafodeskApi, calls, emit };
 }
 
 const textKind = (
@@ -112,9 +126,10 @@ async function setup(options: {
   dialogResponse?: number;
   crashed?: boolean;
   kind?: TabKind<{ bufferId: string }>;
+  transfer?: Handler;
 }) {
   const dirty = new Set(options.dirtyBuffers ?? []);
-  const { ipc, calls } = fakeIpc({
+  const { ipc, calls, emit } = fakeIpc({
     'settings:getAll': () => ({}),
     'project:list': () => [],
     'session:get': () => options.session,
@@ -125,6 +140,8 @@ async function setup(options: {
       return { text: '', dirty: dirty.has(bufferId) };
     },
     'dialog:message': () => ({ response: options.dialogResponse ?? 0 }),
+    'tab:transfer': options.transfer ?? (() => ({ windowId: 2 })),
+    'window:mergeAll': () => ({ windows: 2, failed: 0 }),
   });
   const kind = options.kind ?? textKind();
   const controller = new WorkbenchController(
@@ -134,7 +151,7 @@ async function setup(options: {
       fileHandlers: [],
       sidebarViews: new Map(),
       settings: new Map(),
-      translate: (_namespace, key) => key,
+      translate: (_namespace, key, values) => (values ? `${key} ${JSON.stringify(values)}` : key),
     },
     ipc,
   );
@@ -143,7 +160,7 @@ async function setup(options: {
   controller.setApi(api as unknown as DockviewApi);
   await vi.waitFor(() => expect(calls.some((c) => c.channel === 'window:ready')).toBe(true));
   const invoked = (channel: string) => calls.filter((c) => c.channel === channel);
-  return { controller, api, invoked };
+  return { controller, api, invoked, emit };
 }
 
 describe('WorkbenchController closing', () => {
@@ -175,7 +192,7 @@ describe('WorkbenchController closing', () => {
     await controller.confirmWindowClose();
     expect(invoked('dialog:message')).toHaveLength(1);
     expect(invoked('window:close')).toHaveLength(0);
-    expect(controller.getSnapshot().message).toBe('cannotSaveAll');
+    expect(controller.getSnapshot().message).toMatch(/^cannotSaveAll /);
   });
 
   it("Don't save closes the window with unsaved unrendered tabs", async () => {
@@ -230,5 +247,144 @@ describe('WorkbenchController opening tabs', () => {
     });
     controller.openTab('text');
     expect(api.addCalls.at(-1)).not.toHaveProperty('position');
+  });
+});
+
+/** A text kind whose tabs report the close risks given for their buffer. */
+const riskyKind = (risks: Record<string, CloseRisk[]>): TabKind<{ bufferId: string }> => ({
+  ...textKind(),
+  render: (_host, state) => ({
+    serialize: () => state,
+    dispose: () => undefined,
+    closeRisks: () => risks[state.bufferId] ?? [],
+  }),
+});
+
+const render = (controller: WorkbenchController, ...tabIds: string[]): void => {
+  for (const tabId of tabIds) controller.attach(tabId, document.createElement('div'));
+};
+
+describe('WorkbenchController bulk close', () => {
+  it('closes the tabs to the right after one dialog listing unsaved tabs and risks', async () => {
+    const kind = riskyKind({ b4: [{ kind: 'ssh', label: 'connected' }] });
+    const { controller, api, invoked } = await setup({
+      session: session('b1', 'b2', 'b3', 'b4'),
+      dirtyBuffers: ['b2', 'b3'],
+      dialogResponse: 1,
+      kind,
+    });
+    // b2 and b3 stay unrendered, so their unsaved state comes from their buffers.
+    render(controller, 'tab-b1', 'tab-b4');
+    await controller.requestCloseRange('tab-b1', 'right');
+    const prompts = invoked('dialog:message');
+    expect(prompts).toHaveLength(1);
+    const request = prompts[0]?.request as { message: string; detail: string; buttons: string[] };
+    expect(request.message).toBe('closeTabsMessage {"count":3}');
+    expect(request.detail.split('\n')).toEqual([
+      'closeLossUnsaved {"title":"b2"}',
+      'closeLossUnsaved {"title":"b3"}',
+      'closeLossRisk {"title":"b4","label":"connected"}',
+    ]);
+    expect(request.buttons).toEqual(['saveAllAndClose', 'closeWithoutSaving', 'cancel']);
+    expect(api.panels.map((panel) => panel.id)).toEqual(['tab-b1']);
+  });
+
+  it('keeps every tab when the dialog is cancelled', async () => {
+    const { controller, api } = await setup({
+      session: session('b1', 'b2', 'b3'),
+      dirtyBuffers: ['b3'],
+      dialogResponse: 2,
+    });
+    await controller.requestCloseRange('tab-b2', 'others');
+    expect(api.panels).toHaveLength(3);
+  });
+
+  it('closes others without asking when nothing would be lost', async () => {
+    const { controller, api, invoked } = await setup({ session: session('b1', 'b2', 'b3') });
+    await controller.requestCloseRange('tab-b2', 'others');
+    expect(invoked('dialog:message')).toHaveLength(0);
+    expect(api.panels.map((panel) => panel.id)).toEqual(['tab-b2']);
+  });
+
+  it('offers only Close and Cancel when tabs have risks but no unsaved changes', async () => {
+    const kind = riskyKind({ b1: [{ kind: 'process', label: 'top is running' }] });
+    const { controller, api, invoked } = await setup({
+      session: session('b1', 'b2'),
+      dialogResponse: 1,
+      kind,
+    });
+    render(controller, 'tab-b1', 'tab-b2');
+    await controller.requestCloseRange('tab-b2', 'left');
+    const request = invoked('dialog:message')[0]?.request as { buttons: string[] };
+    expect(request.buttons).toEqual(['close', 'cancel']);
+    expect(api.panels).toHaveLength(2);
+  });
+
+  it('asks before closing a single clean tab that has a risk', async () => {
+    const kind = riskyKind({ b1: [{ kind: 'transfer', label: '2 transfers' }] });
+    const { controller, api, invoked } = await setup({
+      session: session('b1'),
+      dialogResponse: 0,
+      kind,
+    });
+    render(controller, 'tab-b1');
+    await controller.requestClose('tab-b1');
+    expect(invoked('dialog:message')).toHaveLength(1);
+    expect(api.panels).toHaveLength(0);
+  });
+
+  it('counts neighbors within the group', async () => {
+    const { controller } = await setup({ session: session('b1', 'b2', 'b3') });
+    expect(controller.tabNeighbors('tab-b1')).toEqual({ left: 0, right: 2 });
+    expect(controller.tabNeighbors('tab-b3')).toEqual({ left: 2, right: 0 });
+  });
+});
+
+describe('WorkbenchController merging windows', () => {
+  it('moves every tab in order to the target and then closes the window', async () => {
+    const moved: string[] = [];
+    const { controller, api, invoked } = await setup({
+      session: session('b1', 'b2', 'b3'),
+      transfer: (request) => {
+        const { tab, targetWindowId } = request as { tab: { id: string }; targetWindowId: number };
+        expect(targetWindowId).toBe(5);
+        moved.push(tab.id);
+        return { windowId: 5 };
+      },
+    });
+    await controller.mergeInto(5);
+    expect(moved).toEqual(['tab-b1', 'tab-b2', 'tab-b3']);
+    expect(api.panels).toHaveLength(0);
+    expect(invoked('window:close')).toHaveLength(1);
+  });
+
+  it('stops and keeps the window open when a move is refused', async () => {
+    const { controller, api, invoked } = await setup({
+      session: session('b1', 'b2'),
+      transfer: () => {
+        throw new Error('no');
+      },
+    });
+    await controller.mergeInto(5);
+    expect(api.panels).toHaveLength(2);
+    expect(invoked('window:close')).toHaveLength(0);
+  });
+
+  it('closes an empty window that is asked to merge', async () => {
+    const { controller, invoked } = await setup({ session: null });
+    await controller.mergeInto(5);
+    expect(invoked('window:close')).toHaveLength(1);
+  });
+
+  it('reports how many windows merged', async () => {
+    const { controller } = await setup({ session: null });
+    await controller.mergeWindows();
+    expect(controller.getSnapshot().message).toBe('mergeDone {"count":2}');
+  });
+
+  it('reports a merge started from the app menu', async () => {
+    const { controller, emit } = await setup({ session: null });
+    emit('window:mergeDone', { windows: 0, failed: 1 });
+    expect(controller.getSnapshot().message).toBe('mergeFailed {"count":1}');
   });
 });

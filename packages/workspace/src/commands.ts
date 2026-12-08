@@ -1,5 +1,6 @@
 import type { Command } from '@boafodesk/contracts';
 import type { WorkbenchController } from './controller';
+import { TABS_WRAP_KEY } from './tab-settings';
 
 export const MARKDOWN_KIND_ID = 'markdown';
 export const CODE_KIND_ID = 'code';
@@ -96,6 +97,21 @@ export function createWorkbenchCommands(controller: WorkbenchController): Comman
       titleKey: 'workspace:command.toggleDistractionFree',
       keybinding: 'CmdOrCtrl+Alt+F',
       run: () => controller.setDistractionFree(!controller.getSnapshot().distractionFree),
+    },
+    {
+      id: 'workspace.toggleTabWrap',
+      titleKey: 'workspace:command.toggleTabWrap',
+      async run() {
+        await controller.settings.set(
+          TABS_WRAP_KEY,
+          !controller.settings.get<boolean>(TABS_WRAP_KEY),
+        );
+      },
+    },
+    {
+      id: 'workspace.mergeWindows',
+      titleKey: 'workspace:command.mergeWindows',
+      run: () => controller.mergeWindows(),
     },
   ];
 }

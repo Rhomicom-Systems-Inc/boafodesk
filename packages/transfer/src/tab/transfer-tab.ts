@@ -1,4 +1,5 @@
 import type {
+  CloseRisk,
   ConnectSshWithoutShell,
   ContextMenuItem,
   ContextMenuRequest,
@@ -120,6 +121,20 @@ class TransferTab implements TabInstance<TransferTabState> {
     } catch {
       // The connection ended on its own meanwhile, so there is nothing left to close.
     }
+  }
+
+  /** Queued and running transfers of this tab's connection end when it closes. */
+  async closeRisks(): Promise<readonly CloseRisk[]> {
+    const { connectionId } = this.state;
+    if (connectionId === undefined || this.phase === 'lost') return [];
+    const jobs = await this.api.invoke('transfer:queue:list');
+    const count = jobs.filter(
+      (job) =>
+        job.connectionId === connectionId && (job.state === 'queued' || job.state === 'running'),
+    ).length;
+    return count === 0
+      ? []
+      : [{ kind: 'transfer', label: this.t('closeRiskTransfers', { count }) }];
   }
 
   dispose(): void {

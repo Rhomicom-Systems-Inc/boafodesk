@@ -1115,6 +1115,11 @@ export const eventChannels = {
 
   /** Merge all windows: send every tab to this window with tab:transfer, then close. */
   'window:mergeInto': z.object({ targetWindowId: windowId }),
+  /** How a merge started from the app menu went, sent to the window the tabs went to. */
+  'window:mergeDone': z.object({
+    windows: z.number().int().nonnegative(),
+    failed: z.number().int().nonnegative(),
+  }),
   /** The theme, the OS contrast or transparency settings, or the window material changed. */
   'appearance:changed': appearanceStateSchema,
 } as const;

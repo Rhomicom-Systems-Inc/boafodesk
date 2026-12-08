@@ -3,6 +3,7 @@ import type { MainModule } from '@boafodesk/contracts';
 import { BufferStore } from './buffer-store';
 import { SessionStore, type LoadResult } from './session-store';
 import { SettingsFileStore, type SettingDefinitions } from './settings-store';
+import { tabSettingDefinitions } from './tab-settings';
 
 export { clampBounds } from './bounds';
 export { BufferStore, collectBufferIds, isValidBufferId } from './buffer-store';
@@ -51,6 +52,8 @@ export function createWorkspaceMain(options: WorkspaceMainOptions): WorkspaceMai
   const module: MainModule = {
     id: 'workspace',
     async register(registry) {
+      // Main validates settings:set with these, so they must match the renderer's.
+      for (const setting of tabSettingDefinitions) registry.registerSetting(setting);
       await Promise.all([settings.load(), buffers.load()]);
       loadResult = await sessions.load();
       // Only trust the session file for cleanup when it was read: a missing

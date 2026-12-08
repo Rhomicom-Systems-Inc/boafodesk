@@ -171,6 +171,18 @@ function mountTerminal(host: HTMLElement, initial: TerminalState, context: TabCo
     },
     focus: () => view.focus(),
     layout: () => view.fit(),
+    closeRisks: async () => {
+      const sessionId = state.sessionId;
+      if (!attached || !sessionId) return [];
+      const { busy, name } = await api.invoke('pty:foreground', { sessionId });
+      if (!busy) return [];
+      return [
+        {
+          kind: 'process',
+          label: name ? context.t('closeRiskProcess', { name }) : context.t('closeRiskBusy'),
+        },
+      ];
+    },
     contextMenu: (request) => terminalContextMenu(request) ?? null,
   };
   return instance;
