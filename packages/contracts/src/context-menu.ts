@@ -85,7 +85,13 @@ function itemSpecSchema(depth: number): z.ZodType<ContextMenuItemSpec> {
   };
   return depth >= MAX_MENU_DEPTH
     ? z.object(base)
-    : z.object({ ...base, submenu: z.array(itemSpecSchema(depth + 1)).max(64).optional() });
+    : z.object({
+        ...base,
+        submenu: z
+          .array(itemSpecSchema(depth + 1))
+          .max(64)
+          .optional(),
+      });
 }
 
 export const contextMenuItemSpecSchema = itemSpecSchema(1);
