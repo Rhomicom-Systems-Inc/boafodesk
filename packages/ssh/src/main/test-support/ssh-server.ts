@@ -249,6 +249,9 @@ export async function startTestServer(options: TestServerOptions): Promise<TestS
   let shellChannels = 0;
   const server = new Server({ hostKeys: [hostKey.privateKey] }, (client) => {
     clients.add(client);
+    // Without this, each small SFTP reply can wait about 40 ms for a delayed ACK on Linux.
+    // ssh2 has setNoDelay on server connections, but its type definitions leave it out.
+    (client as typeof client & { setNoDelay(noDelay: boolean): void }).setNoDelay(true);
     client.on('close', () => clients.delete(client));
     client.on('error', () => {
       // A client that disconnects abruptly is normal in these tests.
