@@ -1,0 +1,189 @@
+# Boafodesk user guide
+
+Boafodesk is one desktop app for writing, coding, terminals, remote servers, file transfer and network checks. Everything opens as a tab, and all tabs come back after a restart.
+
+This guide describes the app as of version 0.7. Shortcuts are written for Windows and Linux. On macOS, use Cmd where the guide says Ctrl, except for shortcuts that say Ctrl on every platform (noted where they appear).
+
+## Install
+
+Download the installer for your system from the GitHub release page. Check it against the release's SHA256SUMS file before you run it.
+
+Releases are not signed yet, so macOS and Windows warn on the first launch. [Installing unsigned releases](install-unsigned.md) explains each warning, what to click and how to check a download.
+
+The Flatpak build is a test build. It has no local terminals, because a Flatpak sandbox cannot start shells on the host. SSH tabs and everything else work. See [Flatpak](#flatpak).
+
+## Tabs, splits and windows
+
+- Every tool opens as a tab. Drag a tab to reorder it, to split the view, or out of the window to give it its own window.
+- Split right (Ctrl+\\) and Split down divide the current group. Focus next group and Focus previous group move between them.
+- When tabs do not fit in one row, the tab strip wraps onto more rows. Turn this off, or set the most rows, under Settings, or use Toggle tab wrapping. With wrapping off, the list at the end of the tab strip shows every tab in the group.
+- Right-click a tab for Close others, Close to the left, Close to the right and Close all. If any of those tabs has unsaved changes, a running program, a connected SSH session or an active transfer, one confirmation lists all of them before anything closes.
+- Merge all windows (Window menu or command palette) moves every tab from the other windows into the current one and closes the empty windows. Terminals, SSH sessions and unsaved edits move with their tabs. Split layouts in the other windows are not kept.
+- Every pane has a right-click menu. Shift+F10 or the menu key opens it from the keyboard.
+- Close tab is Ctrl+W. Toggle sidebar is Ctrl+B. Toggle distraction-free mode is Ctrl+Alt+F.
+
+### Session restore
+
+When you quit, the app saves every window, tab and split. On the next launch they come back:
+
+- Editor tabs reopen their files. Unsaved changes are kept in a backup and restored even after a crash.
+- Local terminals reopen in their last folder with their scrollback. Scrollback is encrypted, because it can hold secrets. Turn it off under Settings if you prefer.
+- SSH and transfer tabs come back as placeholders with a Reconnect button. The app never reconnects to a server by itself.
+
+## Command palette and search
+
+- Show command palette: Ctrl+Shift+P. Every command in the app is listed here, with its shortcut.
+- Go to file: Ctrl+P. Type part of a file name. Add `:line` to jump to a line, start with `@` for a symbol in the current file, or start with `>` for commands.
+- Go to symbol: Ctrl+Shift+O.
+- Find in files: Ctrl+Shift+F. Searches the project folders, with optional regular expressions, and can replace across files.
+- Add project folder (command palette) adds a folder to the file tree in the sidebar.
+
+## Markdown editor
+
+- New Markdown tab: Ctrl+N. Open file: Ctrl+O. Save: Ctrl+S. Save as: Ctrl+Shift+S.
+- The editor renders Markdown as you type. The raw syntax shows only around the cursor.
+- Markdown: Toggle source mode (Ctrl+/) switches to plain Markdown text and back.
+- Tables, math (KaTeX), Mermaid diagrams and code blocks with highlighting are supported. Insert table is in the command palette.
+- Paste or drop an image to copy it into an assets folder next to the document and link it.
+- Images from the internet load only after you allow them (Markdown: Allow remote images in this document).
+- Focus mode dims everything except the current paragraph. Typewriter mode keeps the current line in the middle of the screen.
+- The outline in the sidebar lists the document's headings.
+- Export to HTML and PDF is built in. Export to DOCX and EPUB works when pandoc is installed.
+- Markdown: Choose theme picks a CSS theme for documents. Markdown: Open themes folder opens the folder where you can add your own.
+- Raw HTML inside Markdown is cleaned before it is shown, and diagrams run in a strict mode, so an untrusted document cannot run scripts.
+
+## Code editor
+
+- New code tab is in the command palette. Files that are not Markdown open in the code editor, and so does any file over 5 MB.
+- Multiple cursors, column selection, syntax highlighting and Go to line (Ctrl+G on every platform).
+- Files keep their line endings (CRLF or LF) and encoding as found.
+- When another program changes an open file, the editor asks whether to reload it.
+
+## Terminals
+
+- New terminal: Ctrl+Shift+` (Ctrl on every platform). New terminal with shell... lets you pick a shell. The app finds zsh, bash, PowerShell and, on Windows, WSL distributions.
+- Split the terminal with Ctrl+Shift+5 (Ctrl on every platform), or use Split right and Split down.
+- Right-click for Copy, Paste, Select all and Clear. Programs that use the mouse keep right-click, so use Shift+right-click for the menu there.
+- Pasting more than one line asks first, so a pasted command does not run by accident.
+- Programs running in the terminal cannot write to your clipboard.
+- Settings cover the font, font size, default shell, GPU rendering and saving scrollback for restore.
+- Closing a terminal with a running program asks first.
+
+## SSH
+
+- SSH: Quick connect (Ctrl+Alt+K) connects to `user@host:port`.
+- SSH: Show sessions (Ctrl+Alt+S) opens the saved sessions tree. SSH: New session creates one.
+- SSH: Import sessions from OpenSSH config reads `~/.ssh/config`, including `Include` and `Match`.
+- Sign-in methods: password, key file with passphrase, keyboard-interactive (for one-time codes) and the SSH agent. Jump hosts and ProxyCommand are supported.
+- The first time you connect to a host, the app shows its key fingerprint and asks you to accept it. Accepted keys go to `known_hosts`.
+- If a host's key has changed, the app refuses the connection and sends nothing to the server. The warning shows both keys and the line in `known_hosts` to remove if you trust the new key.
+- Port forwards: local, remote and dynamic (SOCKS) forwards are listed in the session's Active forwards panel, where you can add, stop and remove them.
+- Passwords and passphrases you choose to save are stored encrypted (see [Passwords and the vault](#passwords-and-the-vault)).
+
+### SFTP sidebar
+
+An SSH tab can show its remote files in the sidebar (SFTP files).
+
+- Follow terminal folder keeps the file list in the folder your remote shell is in. The remote shell must report its folder. Enable folder tracking gives you a one-line snippet that turns this on. Sync to terminal folder jumps there once.
+- Upload by dropping files on the list. Download, rename, delete and create folders from the right-click menu.
+
+## File transfer
+
+- Transfer: New transfer tab (Ctrl+Alt+T) opens a tab with a local pane and a remote pane. Drag files between them.
+- Protocols: SFTP through your saved SSH sessions, FTP, and FTPS (explicit and implicit). Plain FTP sends passwords unencrypted, and the app warns you.
+- FTPS servers must present a valid certificate. If the certificate cannot be checked, the app shows it and asks.
+- Transfers wait in a queue that you can pause and resume. Partial files resume where they stopped. Failed transfers retry, and Settings controls how often and how many run in parallel per server.
+- Open a remote file in an editor tab. Saving uploads it back, and the app warns you if the remote file changed since you opened it.
+- Import sessions from another app... (command palette) imports saved sessions from FileZilla, PuTTY, MobaXterm and Tabby files. Imported passwords go to the vault.
+
+## Speed dashboard
+
+- The speed dashboard opens as the first tab at startup. Turn that off under Settings, or open it later with Speed: Open speed dashboard.
+- The live graph shows your network throughput each second.
+- Run test measures download, upload, latency and jitter with the provider you choose: Cloudflare (the default), M-Lab, or your own LibreSpeed server.
+- Cloudflare and M-Lab keep the results of each test, and M-Lab publishes them with your IP address. The app tells you this before the first test with each provider. A LibreSpeed server you run yourself keeps nothing elsewhere.
+- Scheduled tests run every 60 minutes while the app is open. They are skipped on battery and on metered networks, and both rules can be changed in Settings.
+- History is kept for a year. Views cover 24 hours, 7 days, 30 days and 1 year, filtered by network, with CSV export.
+
+## IP scanner
+
+The scanner finds devices on your network and the services they offer. It needs no administrator rights, and results stay on your computer unless you export them.
+
+### Running a scan
+
+1. Open a scanner tab from the command palette.
+2. Pick one of your local subnets, or type a target: `192.168.1.0/24`, `10.0.0.5-10.0.0.40`, `10.0.0.5-40` or single addresses, separated by commas or spaces. Only IPv4 is supported.
+3. Choose which ports to check: none, the common list (SSH, web, file sharing, remote desktop, printers and similar), your own list such as `22, 80, 8000-8100`, or every port.
+4. Choose whether to look up names.
+
+The scanner finds hosts with ping and TCP connections. A host that ignores ping can still show up when it answers on a common port. For each host it shows the response time, MAC address and vendor (on your own subnet), names from reverse DNS, mDNS and NetBIOS, and open ports.
+
+You can cancel a scan at any time. Closing the tab that started a scan also cancels it.
+
+### Saved scans and Wake-on-LAN
+
+- Save a scan to keep its results. Compare two saved scans to see which devices appeared, went away or changed.
+- Export results as a CSV file.
+- Wake-on-LAN sends a wake-up packet to a device on your local subnet, using its MAC address.
+
+### Guardrails
+
+The scanner is meant for networks you are allowed to scan.
+
+- Your local subnets are the default target. Private ranges such as a VPN are allowed.
+- Before scanning public addresses, the app asks for confirmation in a system dialog.
+- Every-port scans are limited to 16 addresses, and the app asks first.
+- One scan covers at most 65,536 addresses, and only one scan runs at a time.
+- Settings set how many probes run at once (default 64, at most 256) and how many start per second (default 200, at most 1,000). You can lower these limits, not remove them.
+
+### Device vendor names
+
+Vendor names come from the IEEE list of network hardware makers. The list is not included with the app. The first time the scanner can use it, the app asks whether to download it from the IEEE website. If you agree, the list is downloaded once and kept with your app data. Without it, scans work the same and the vendor column stays empty.
+
+### macOS Local Network permission
+
+On macOS 15 and later, the system asks whether Boafodesk may find and connect to devices on your local network. Choose Allow. The same permission covers SSH and file transfer to computers on your local network.
+
+If you chose Don't Allow, the scanner says local network access was refused. To change it:
+
+1. Open System Settings, then Privacy & Security, then Local Network.
+2. Turn on Boafodesk.
+3. Run the scan again.
+
+macOS may ask again after an update, while releases are not yet signed.
+
+## Themes
+
+Settings (Ctrl+,) has a theme picker with previews. Six themes ship: Classic Dark (the default), Classic Light, Kente Night, Dusk Glass, Frost Glass and Emerald Glass.
+
+- Glass themes use the system's translucent window material on macOS and on Windows 11. Editors and terminals stay opaque so text is easy to read.
+- On Linux, on older Windows versions, or when the system's reduce transparency or high contrast setting is on, glass themes show a solid background. Settings tells you why.
+- Themes switch without a restart. When a window must be closed and reopened to change its transparency, Settings says so.
+
+## Passwords and the vault
+
+- Saved passwords and passphrases are encrypted with a key held by your operating system: the Keychain on macOS, DPAPI on Windows, or the secret service on Linux. They are never written in plain text.
+- On Linux without a secret service, the app requires a master-password vault instead.
+- Vault: Create master-password vault encrypts saved secrets with a password you choose. It cannot be recovered if you forget it. Vault: Unlock, Vault: Lock and Vault: Change master password manage it.
+- Vault: Export secrets and Vault: Import secrets move your saved secrets between computers as an encrypted file.
+
+## Updates
+
+The app checks GitHub Releases for new versions a short time after it starts and every 6 hours. Turn this off under Settings.
+
+- Windows and AppImage: the update downloads in the background and installs when you quit or click restart. Each download is checked against the hash published with the release.
+- macOS: a notice links to the release page. Download the new version and replace the app. Once releases are signed, macOS updates install in the background as on Windows.
+- .deb and .rpm: a notice tells you a new version exists. Install it with your package manager.
+- Flatpak: the app does not check. Update with `flatpak update`.
+
+## Flatpak
+
+The Flatpak is built in CI as a test artifact. It is not on Flathub yet.
+
+- Local terminals are not available. A terminal tab, including one restored from an earlier session, shows "Local terminals are not available in the Flatpak build of Boafodesk." Use an SSH tab to work in a shell.
+- The sandbox gives the app network access, your SSH agent, the secret service for saved passwords, the display and graphics, and your home folder for files, `~/.ssh` and projects.
+- Install a test bundle with `flatpak install --user <file>.flatpak`. It needs the Flathub remote for its runtime.
+
+## Privacy
+
+Boafodesk sends no usage data. The app connects to the internet only for what you ask: servers you connect to, speed tests with the provider you choose, the IEEE list when you agree to download it, remote Markdown images you allow, and update checks on GitHub Releases, which you can turn off.

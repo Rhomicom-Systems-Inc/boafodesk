@@ -257,6 +257,9 @@ importers:
       '@boafodesk/files':
         specifier: workspace:*
         version: link:../../packages/files
+      '@boafodesk/netscan':
+        specifier: workspace:*
+        version: link:../../packages/netscan
       '@boafodesk/search':
         specifier: workspace:*
         version: link:../../packages/search
@@ -522,6 +525,19 @@ importers:
       jsdom:
         specifier: 'catalog:'
         version: 29.1.1(@noble/hashes@1.8.2)
+
+  packages/netscan:
+    dependencies:
+      '@boafodesk/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      electron:
+        specifier: 'catalog:'
+        version: 45.6.1
 
   packages/search:
     dependencies:

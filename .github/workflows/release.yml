@@ -37,6 +37,8 @@ jobs:
     name: Installers (${{ matrix.name }})
     needs: draft
     runs-on: ${{ matrix.os }}
+    # A failed Flatpak leg is reported but does not block the checksums job.
+    continue-on-error: ${{ matrix.flatpak == true }}
     strategy:
       fail-fast: false
       matrix:
@@ -56,12 +58,28 @@ jobs:
             app: apps/desktop/release/win-arm64-unpacked/Boafodesk.exe
           - name: Linux x64
             os: ubuntu-latest
-            builder-args: --linux --x64
+            builder-args: --linux AppImage deb rpm --x64
             app: apps/desktop/release/linux-unpacked/boafodesk
+          # The Flatpak is a test bundle, not a Flathub submission. It has its own leg so a
+          # Flatpak failure cannot stop the other Linux installers from being uploaded.
+          - name: Linux x64 Flatpak
+            os: ubuntu-latest
+            builder-args: --linux flatpak --x64
+            app: apps/desktop/release/linux-unpacked/boafodesk
+            flatpak: true
           - name: Linux arm64
             os: ubuntu-24.04-arm
             builder-args: --linux --arm64
             app: apps/desktop/release/linux-arm64-unpacked/boafodesk
+    # Secrets are mapped here so the gate step below can test them. When they are empty the
+    # build is ad-hoc signed exactly as before. See docs/release-checklist.md for the names.
+    env:
+      MAC_CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+      MAC_CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+      APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+      APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+      APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -73,7 +91,54 @@ jobs:
       - name: Install build tools
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y python3 make g++ rpm
+      - name: Install Flatpak tools
+        if: matrix.flatpak
+        run: |
+          sudo apt-get install -y flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
       - run: pnpm install --frozen-lockfile
+      # Turns macOS signing and notarization on only when every secret is set. A partial set
+      # fails the build, so a release is never half signed. electron-builder treats a set but
+      # empty CSC_LINK as a certificate, so the variables are exported only when signing is on.
+      - name: Decide whether to sign
+        id: signing
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" != "macOS" ]; then
+            echo "mac=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          names=(MAC_CSC_LINK MAC_CSC_KEY_PASSWORD APPLE_API_KEY_P8 APPLE_API_KEY_ID APPLE_API_ISSUER APPLE_TEAM_ID)
+          missing=()
+          for name in "${names[@]}"; do
+            if [ -z "${!name}" ]; then missing+=("$name"); fi
+          done
+          if [ "${#missing[@]}" -eq "${#names[@]}" ]; then
+            echo "No macOS signing secrets are set. The app is ad-hoc signed and not notarized."
+            echo "mac=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "Some macOS signing secrets are missing: ${missing[*]}" >&2
+            exit 1
+          fi
+          key_path="$RUNNER_TEMP/apple-api-key.p8"
+          printf '%s\n' "$APPLE_API_KEY_P8" > "$key_path"
+          chmod 600 "$key_path"
+          # The multiline form with a random delimiter keeps a stray newline in a secret
+          # from ending the value early.
+          export_env() {
+            local delimiter
+            delimiter="EOF_$(openssl rand -hex 16)"
+            printf '%s<<%s\n%s\n%s\n' "$1" "$delimiter" "$2" "$delimiter" >> "$GITHUB_ENV"
+          }
+          export_env CSC_LINK "$MAC_CSC_LINK"
+          export_env CSC_KEY_PASSWORD "$MAC_CSC_KEY_PASSWORD"
+          export_env APPLE_API_KEY "$key_path"
+          export_env APPLE_API_KEY_ID "$APPLE_API_KEY_ID"
+          export_env APPLE_API_ISSUER "$APPLE_API_ISSUER"
+          echo "macOS signing and notarization are on."
+          echo "mac=true" >> "$GITHUB_OUTPUT"
       - name: Build installers and upload them to the draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -82,6 +147,14 @@ jobs:
         if: runner.os != 'Linux'
         shell: bash
         run: '"${{ matrix.app }}" --smoke-test | tee smoke.json && grep -q ''"ok":true'' smoke.json'
+      - name: Check the Developer ID signature
+        if: steps.signing.outputs.mac == 'true'
+        run: |
+          app="$(dirname "$(dirname "$(dirname "${{ matrix.app }}")")")"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign --display --verbose=2 "$app" 2>&1 | grep -q "TeamIdentifier=$APPLE_TEAM_ID"
+          spctl --assess --type execute --verbose=2 "$app"
+          xcrun stapler validate "$app"
       - name: Smoke test the packaged app (virtual display)
         if: runner.os == 'Linux'
         run: |
@@ -102,7 +175,8 @@ jobs:
           mkdir assets
           gh release download "${GITHUB_REF_NAME}" --dir assets \
             --pattern '*.dmg' --pattern '*.zip' --pattern '*.exe' \
-            --pattern '*.AppImage' --pattern '*.deb' --pattern '*.rpm'
+            --pattern '*.AppImage' --pattern '*.deb' --pattern '*.rpm' \
+            --pattern '*.flatpak'
           cd assets
           sha256sum -- * > SHA256SUMS
           cat SHA256SUMS

@@ -33,6 +33,7 @@ const {
   CHECK_INTERVAL_MS,
   STARTUP_DELAY_MS,
   isAllowedDownloadUrl,
+  isFlatpak,
   releasePageUrl,
   setupUpdater,
   updateMode,
@@ -88,7 +89,10 @@ beforeEach(() => {
   mocks.updater.quitAndInstall.mockReset();
   mocks.shell.openExternal.mockReset().mockResolvedValue(undefined);
   delete process.env['APPIMAGE'];
+  delete process.env['FLATPAK_ID'];
 });
+
+const unsigned = (): Promise<boolean> => Promise.resolve(false);
 
 afterEach(() => {
   setPlatform(originalPlatform);
@@ -96,7 +100,13 @@ afterEach(() => {
 });
 
 describe('updateMode', () => {
-  const base = { isPackaged: true, enabled: true, appImagePath: undefined };
+  const base = {
+    isPackaged: true,
+    enabled: true,
+    appImagePath: undefined,
+    flatpak: false,
+    macSigned: false,
+  };
 
   it('downloads on Windows and AppImage', () => {
     expect(updateMode({ ...base, platform: 'win32' })).toBe('auto');
@@ -105,7 +115,19 @@ describe('updateMode', () => {
     );
   });
 
-  it('only notifies on macOS and on .deb or .rpm installs', () => {
+  it('downloads on macOS only when the Developer ID signature checks out', () => {
+    expect(updateMode({ ...base, platform: 'darwin', macSigned: true })).toBe('auto');
+    expect(updateMode({ ...base, platform: 'darwin', macSigned: false })).toBe('notify');
+  });
+
+  it('is off under Flatpak', () => {
+    expect(updateMode({ ...base, platform: 'linux', flatpak: true })).toBe('off');
+    expect(
+      updateMode({ ...base, platform: 'linux', flatpak: true, appImagePath: '/tmp/K.AppImage' }),
+    ).toBe('off');
+  });
+
+  it('only notifies on unsigned macOS and on .deb or .rpm installs', () => {
     expect(updateMode({ ...base, platform: 'darwin' })).toBe('notify');
     expect(updateMode({ ...base, platform: 'linux' })).toBe('notify');
   });
@@ -114,6 +136,15 @@ describe('updateMode', () => {
     expect(updateMode({ ...base, platform: 'win32', isPackaged: false })).toBe('off');
     expect(updateMode({ ...base, platform: 'darwin', enabled: false })).toBe('off');
     expect(updateMode({ ...base, platform: 'freebsd' })).toBe('off');
+  });
+});
+
+describe('isFlatpak', () => {
+  it('detects FLATPAK_ID or /.flatpak-info', () => {
+    expect(isFlatpak({ FLATPAK_ID: 'com.rhomicom.boafodesk' }, () => false)).toBe(true);
+    expect(isFlatpak({}, (path) => path === '/.flatpak-info')).toBe(true);
+    expect(isFlatpak({ FLATPAK_ID: '' }, () => false)).toBe(false);
+    expect(isFlatpak({}, () => false)).toBe(false);
   });
 });
 
@@ -174,20 +205,33 @@ describe('setupUpdater', () => {
   it('never checks when the setting is off', async () => {
     setPlatform('darwin');
     const registry = new FakeRegistry();
-    const controller = setupUpdater(registry, windows, { isEnabled: () => false });
+    const macSigned = vi.fn(unsigned);
+    const controller = setupUpdater(registry, windows, { isEnabled: () => false, macSigned });
+    expect(controller.mode).toBe('off');
+    await registry.invoke('updater:check');
+    expect(mocks.updater.checkForUpdates).not.toHaveBeenCalled();
+    expect(macSigned).not.toHaveBeenCalled();
+  });
+
+  it('is off under Flatpak', async () => {
+    setPlatform('linux');
+    process.env['FLATPAK_ID'] = 'com.rhomicom.boafodesk';
+    process.env['APPIMAGE'] = '/tmp/Boafodesk.AppImage';
+    const registry = new FakeRegistry();
+    const controller = setupUpdater(registry, windows, { isEnabled: () => true });
     expect(controller.mode).toBe('off');
     await registry.invoke('updater:check');
     expect(mocks.updater.checkForUpdates).not.toHaveBeenCalled();
   });
 
-  it('on macOS reports the release page and never downloads', async () => {
+  it('on unsigned macOS reports the release page and never downloads', async () => {
     setPlatform('darwin');
+    mocks.updater.autoDownload = true;
     const registry = new FakeRegistry();
-    setupUpdater(registry, windows, { isEnabled: () => true });
-    expect(mocks.updater.autoDownload).toBe(false);
-    expect(mocks.updater.autoInstallOnAppQuit).toBe(false);
-    expect(mocks.updater.allowPrerelease).toBe(false);
-    expect(mocks.updater.allowDowngrade).toBe(false);
+    const controller = setupUpdater(registry, windows, {
+      isEnabled: () => true,
+      macSigned: unsigned,
+    });
 
     mocks.updater.checkForUpdates.mockImplementation(async () => {
       mocks.updater.emit('update-available', { version: '0.0.2' });
@@ -199,6 +243,11 @@ describe('setupUpdater', () => {
       downloadUrl: 'https://github.com/Rhomicom-Systems-Inc/boafodesk/releases/tag/v0.0.2',
     };
     await expect(registry.invoke('updater:check')).resolves.toEqual(expected);
+    expect(controller.mode).toBe('notify');
+    expect(mocks.updater.autoDownload).toBe(false);
+    expect(mocks.updater.autoInstallOnAppQuit).toBe(false);
+    expect(mocks.updater.allowPrerelease).toBe(false);
+    expect(mocks.updater.allowDowngrade).toBe(false);
     expect(registry.sent).toEqual([
       { windowId: 1, payload: expected },
       { windowId: 2, payload: expected },
@@ -210,6 +259,57 @@ describe('setupUpdater', () => {
     expect(mocks.shell.openExternal).toHaveBeenCalledWith(expected.downloadUrl);
     await expect(registry.invoke('updater:install')).rejects.toThrow('No update is ready');
     expect(mocks.updater.quitAndInstall).not.toHaveBeenCalled();
+  });
+
+  it('on signed macOS downloads, then installs when asked', async () => {
+    setPlatform('darwin');
+    mocks.updater.autoDownload = false;
+    const registry = new FakeRegistry();
+    const controller = setupUpdater(registry, windows, {
+      isEnabled: () => true,
+      macSigned: () => Promise.resolve(true),
+    });
+    await registry.invoke('updater:check');
+    expect(controller.mode).toBe('auto');
+    expect(mocks.updater.autoDownload).toBe(true);
+    expect(mocks.updater.autoInstallOnAppQuit).toBe(true);
+    mocks.updater.emit('update-downloaded', { version: '0.0.2' });
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    await registry.invoke('updater:install');
+    expect(mocks.updater.quitAndInstall).toHaveBeenCalledWith(true, true);
+  });
+
+  it('on macOS treats a failed signature check as unsigned', async () => {
+    setPlatform('darwin');
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const registry = new FakeRegistry();
+    const controller = setupUpdater(registry, windows, {
+      isEnabled: () => true,
+      macSigned: () => Promise.reject(new Error('codesign missing')),
+    });
+    await registry.invoke('updater:check');
+    expect(controller.mode).toBe('notify');
+    expect(mocks.updater.autoDownload).toBe(false);
+  });
+
+  it('on macOS checks the signature once, after the startup delay', async () => {
+    vi.useFakeTimers();
+    setPlatform('darwin');
+    const macSigned = vi.fn(unsigned);
+    const registry = new FakeRegistry();
+    const controller = setupUpdater(registry, windows, { isEnabled: () => true, macSigned });
+    controller.start();
+    expect(macSigned).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(STARTUP_DELAY_MS - 1);
+    expect(macSigned).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(macSigned).toHaveBeenCalledTimes(1);
+    expect(mocks.updater.checkForUpdates).toHaveBeenCalledTimes(1);
+    await registry.invoke('updater:check');
+    await vi.advanceTimersByTimeAsync(CHECK_INTERVAL_MS);
+    expect(mocks.updater.checkForUpdates).toHaveBeenCalledTimes(3);
+    expect(macSigned).toHaveBeenCalledTimes(1);
+    controller.stop();
   });
 
   it('on .deb or .rpm installs only notifies', () => {
@@ -283,7 +383,7 @@ describe('setupUpdater', () => {
   it('returns the current status to a window that asks later', async () => {
     setPlatform('darwin');
     const registry = new FakeRegistry();
-    setupUpdater(registry, windows, { isEnabled: () => true });
+    setupUpdater(registry, windows, { isEnabled: () => true, macSigned: unsigned });
     mocks.updater.emit('update-available', { version: '0.0.2' });
     await expect(registry.invoke('updater:getStatus')).resolves.toEqual(
       expect.objectContaining({ state: 'available', version: '0.0.2' }),

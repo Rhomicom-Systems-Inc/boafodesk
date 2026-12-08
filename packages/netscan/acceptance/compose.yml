@@ -1,0 +1,41 @@
+# Containers the scanner acceptance test must find. Fixed subnet and addresses, so
+# the test knows what each address should show.
+name: boafodesk-scan
+networks:
+  scan:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.99.0/24
+services:
+  ssh:
+    image: alpine:3.22
+    command: sh -c "apk add --no-cache openssh >/dev/null && ssh-keygen -A >/dev/null && exec /usr/sbin/sshd -D -e"
+    networks: { scan: { ipv4_address: 172.30.99.10 } }
+  web:
+    image: nginx:1.29-alpine
+    networks: { scan: { ipv4_address: 172.30.99.11 } }
+  quiet:
+    # Answers ping but has no open port.
+    image: alpine:3.22
+    command: sleep infinity
+    networks: { scan: { ipv4_address: 172.30.99.12 } }
+  noping:
+    # Drops ICMP, so only the TCP fallback finds it.
+    image: alpine:3.22
+    cap_add: [NET_ADMIN]
+    command: sh -c "apk add --no-cache iptables >/dev/null && iptables -A INPUT -p icmp -j DROP && while true; do nc -l -p 445 </dev/null; done"
+    networks: { scan: { ipv4_address: 172.30.99.13 } }
+  runner:
+    # Runs the acceptance test from inside the network, so ping, ARP and
+    # Docker's DNS behave as they do on a real LAN. Started only by run.sh.
+    image: node:24-bookworm
+    profiles: [test]
+    depends_on: [ssh, web, quiet, noping]
+    environment:
+      BOAFODESK_SCAN_ACCEPTANCE: '1'
+    volumes:
+      - ../../..:/src:ro
+    working_dir: /work
+    command: ['sh', '/src/packages/netscan/acceptance/runner.sh']
+    networks: { scan: { ipv4_address: 172.30.99.20 } }

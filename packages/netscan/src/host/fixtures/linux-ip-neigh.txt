@@ -1,0 +1,4 @@
+192.168.1.1 dev eth0 lladdr a0:04:6b:0c:1d:e2 router REACHABLE
+192.168.1.23 dev eth0 lladdr 3c:22:fb:9a:10:07 STALE
+192.168.1.40 dev eth0 INCOMPLETE
+192.168.1.41 dev eth0 lladdr 3c:22:fb:9a:10:08 FAILED

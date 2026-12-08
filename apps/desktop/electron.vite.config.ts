@@ -8,6 +8,7 @@ const workspacePackages = [
   '@boafodesk/editor-code',
   '@boafodesk/editor-md',
   '@boafodesk/files',
+  '@boafodesk/netscan',
   '@boafodesk/search',
   '@boafodesk/speed',
   '@boafodesk/ssh',
@@ -32,6 +33,8 @@ export default defineConfig({
           'remote-host': resolve(__dirname, 'src/main/remote-host.ts'),
           // Utility process for live throughput, network probes and (M5) the IP scanner.
           'net-host': resolve(__dirname, 'src/main/net-host.ts'),
+          // The netscan package's utility process for scan probes, loaded by path at runtime.
+          'scan-host': resolve(__dirname, '../../packages/netscan/src/scan-host.ts'),
           // The search package's worker thread, loaded by path at runtime.
           'search-worker': resolve(__dirname, '../../packages/search/src/worker.ts'),
         },

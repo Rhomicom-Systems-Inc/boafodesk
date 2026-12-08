@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Entitlements for builds signed with a Developer ID and the hardened runtime.
+  electron-builder.ts applies this file to the app and to every helper and
+  native module inside it, and only when signing secrets are present.
+
+  com.apple.security.cs.allow-jit
+    V8, the JavaScript engine in every Electron process, compiles code at run
+    time. The hardened runtime refuses that without this key.
+
+  Left out on purpose:
+  - allow-unsigned-executable-memory: not needed. The packaged app passes its
+    smoke test with allow-jit alone.
+  - disable-library-validation: not needed. electron-builder signs Electron's
+    frameworks and the native modules (better-sqlite3, node-pty) with the same
+    Developer ID, so library validation accepts them.
+-->
+<plist version="1.0">
+  <dict>
+    <key>com.apple.security.cs.allow-jit</key>
+    <true/>
+  </dict>
+</plist>

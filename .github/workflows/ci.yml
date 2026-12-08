@@ -55,6 +55,16 @@ jobs:
             apps/desktop/test-results
           retention-days: 7
 
+  scanner-acceptance:
+    name: Scanner acceptance (Docker network)
+    # Scans a Docker network of known containers with the real probes. The test
+    # runs in a container on that network; see packages/netscan/acceptance.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Scan the test network
+        run: sh packages/netscan/acceptance/run.sh
+
   package:
     name: Package (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
@@ -111,3 +121,66 @@ jobs:
           sudo apt-get install -y xvfb libgtk-3-0t64 libnss3 libgbm1 libasound2t64
           xvfb-run -a "${{ matrix.app }}" --no-sandbox --smoke-test | tee smoke.json
           grep -q '"ok":true' smoke.json
+
+  mac-signing:
+    name: Hardened runtime signing (macOS arm64)
+    # Signs with a throwaway self-signed certificate, so no repository secrets are used.
+    # It proves the hardened runtime and entitlements work. Release builds use a Developer ID.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Create a temporary keychain with a test certificate
+        run: scripts/mac-test-keychain.sh create "$RUNNER_TEMP/test-signing"
+      - name: Build and sign the app unpacked
+        run: pnpm --filter @boafodesk/desktop package --dir --mac --arm64 --config build/ci-test-signing.ts
+      - name: Verify the signature and the hardened runtime
+        run: |
+          app=apps/desktop/release/mac-arm64/Boafodesk.app
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign --display --verbose=2 "$app" 2>&1 | tee signature.txt
+          grep -q 'flags=0x10000(runtime)' signature.txt
+          grep -q 'Authority=Boafodesk CI Test Signing' signature.txt
+      - name: Smoke test the signed app
+        run: |
+          apps/desktop/release/mac-arm64/Boafodesk.app/Contents/MacOS/Boafodesk --smoke-test | tee smoke.json
+          grep -q '"ok":true' smoke.json
+      - name: Delete the temporary keychain
+        if: always()
+        run: scripts/mac-test-keychain.sh delete "$RUNNER_TEMP/test-signing"
+
+  flatpak:
+    name: Flatpak (Linux x64, test build)
+    # A test artifact only. It is not a Flathub submission.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install build tools for node-pty and Flatpak
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3 make g++ flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      - run: pnpm install --frozen-lockfile
+      - name: Build the Flatpak bundle
+        run: pnpm --filter @boafodesk/desktop package --linux flatpak --x64
+      - name: Install the bundle and show its permissions
+        run: |
+          bundle="$(ls apps/desktop/release/*.flatpak)"
+          flatpak install --user --noninteractive --bundle "$bundle"
+          flatpak info --user --show-permissions com.rhomicom.boafodesk
+      - name: Upload the Flatpak bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: flatpak-x64
+          path: apps/desktop/release/*.flatpak
+          retention-days: 14

@@ -1,0 +1,118 @@
+import type { ScanHost } from '@boafodesk/contracts';
+
+export type SortColumn = 'ip' | 'name' | 'mac' | 'vendor' | 'rtt' | 'ports';
+export type SortDirection = 'asc' | 'desc';
+
+export const SORT_COLUMNS: readonly SortColumn[] = ['ip', 'name', 'mac', 'vendor', 'rtt', 'ports'];
+
+/** An IPv4 address as a number, so 10.0.0.9 sorts before 10.0.0.10. */
+export function ipToNumber(ip: string): number {
+  return ip.split('.').reduce((total, part) => total * 256 + Number(part), 0);
+}
+
+/** The best name a host has: mDNS, then NetBIOS, then reverse DNS. Null when it has none. */
+export function bestName(host: ScanHost): string | null {
+  return host.mdnsName ?? host.netbiosName ?? host.reverseDns;
+}
+
+/** Merges a batch into the map. A later entry for an ip replaces the earlier one. */
+export function mergeHosts(into: Map<string, ScanHost>, batch: readonly ScanHost[]): void {
+  for (const host of batch) into.set(host.ip, host);
+}
+
+export function portText(
+  host: ScanHost,
+  withService: (port: number, service: string) => string,
+): string {
+  if (host.openPorts === null) return '';
+  return host.openPorts
+    .map((open) =>
+      open.service === null ? String(open.port) : withService(open.port, open.service),
+    )
+    .join(', ');
+}
+
+/** True when the host matches every word of the filter, in any visible field. */
+export function matchesFilter(host: ScanHost, filter: string): boolean {
+  const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  const haystack = [
+    host.ip,
+    bestName(host),
+    host.reverseDns,
+    host.mac,
+    host.vendor,
+    ...(host.openPorts ?? []).flatMap((open) => [String(open.port), open.service]),
+  ]
+    .filter((part): part is string => part !== null)
+    .join('\n')
+    .toLowerCase();
+  return words.every((word) => haystack.includes(word));
+}
+
+type SortKey = number | string | null;
+
+function sortKey(host: ScanHost, column: SortColumn): SortKey {
+  switch (column) {
+    case 'ip':
+      return ipToNumber(host.ip);
+    case 'name':
+      return bestName(host)?.toLowerCase() ?? null;
+    case 'mac':
+      return host.mac;
+    case 'vendor':
+      return host.vendor?.toLowerCase() ?? null;
+    case 'rtt':
+      return host.rttMs;
+    case 'ports':
+      return host.openPorts === null ? null : host.openPorts.length;
+  }
+}
+
+/** Filters and sorts. Hosts without a value for the column go last in either direction. */
+export function viewHosts(
+  hosts: Iterable<ScanHost>,
+  filter: string,
+  column: SortColumn,
+  direction: SortDirection,
+): ScanHost[] {
+  const rows: { host: ScanHost; key: SortKey; ip: number }[] = [];
+  for (const host of hosts) {
+    if (!host.alive || !matchesFilter(host, filter)) continue;
+    rows.push({ host, key: sortKey(host, column), ip: ipToNumber(host.ip) });
+  }
+  const sign = direction === 'asc' ? 1 : -1;
+  rows.sort((a, b) => {
+    if (a.key === null || b.key === null) {
+      if (a.key === b.key) return a.ip - b.ip;
+      return a.key === null ? 1 : -1;
+    }
+    const order = a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
+    return order !== 0 ? order * sign : a.ip - b.ip;
+  });
+  return rows.map((row) => row.host);
+}
+
+const SSH_DEFAULT_PORT = 22;
+
+/** The port to use for SSH and SFTP: an open port the scan named "ssh", else 22. */
+export function sshPort(host: ScanHost): number {
+  return host.openPorts?.find((open) => open.service === 'ssh')?.port ?? SSH_DEFAULT_PORT;
+}
+
+const WEB_PORTS: readonly { port: number; scheme: 'https' | 'http' }[] = [
+  { port: 443, scheme: 'https' },
+  { port: 8443, scheme: 'https' },
+  { port: 80, scheme: 'http' },
+  { port: 8080, scheme: 'http' },
+];
+
+/** Web addresses for the open web ports of a host, built from its IP and never from a name. */
+export function webUrls(host: ScanHost): string[] {
+  const open = new Set(host.openPorts?.map((item) => item.port));
+  return WEB_PORTS.filter((web) => open.has(web.port)).map((web) => {
+    const isDefault =
+      (web.scheme === 'https' && web.port === 443) || (web.scheme === 'http' && web.port === 80);
+    return `${web.scheme}://${host.ip}${isDefault ? '' : `:${web.port}`}/`;
+  });
+}

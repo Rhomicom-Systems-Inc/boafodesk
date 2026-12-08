@@ -59,8 +59,11 @@ Releases before 1.0 are unsigned. macOS blocks the first launch, and Windows sho
 
 ## Documentation
 
+- [User guide](docs/user-guide.md): every feature, with shortcuts.
+- [Installing unsigned releases](docs/install-unsigned.md): first launch and checking a download.
 - [Development plan](docs/development-plan.md): scope, architecture and milestones.
-- [Contributing](CONTRIBUTING.md): how to set up, branch and send changes.
+- [Contributing](CONTRIBUTING.md): setup, scripts, code layout, tests and the rules for changes.
+- [Release checklist](docs/release-checklist.md): how maintainers build, sign and publish a release.
 - [Security policy](SECURITY.md): how to report a vulnerability privately.
 
 ## License

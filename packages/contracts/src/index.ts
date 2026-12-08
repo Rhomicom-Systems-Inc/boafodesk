@@ -10,3 +10,4 @@ export * from './transfer';
 export * from './speed';
 export * from './appearance';
 export * from './context-menu';
+export * from './scanner';

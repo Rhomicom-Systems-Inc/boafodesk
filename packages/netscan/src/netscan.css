@@ -1,0 +1,336 @@
+.kd-netscan {
+  --kd-netscan-text: var(--kd-text);
+  --kd-netscan-muted: var(--kd-text-muted);
+  --kd-netscan-bg: var(--kd-surface-bg);
+  --kd-netscan-alt: var(--kd-surface-alt-bg);
+  --kd-netscan-surface: var(--kd-button-bg);
+  --kd-netscan-hover: var(--kd-button-hover-bg);
+  --kd-netscan-border: var(--kd-input-border);
+  --kd-netscan-accent: var(--kd-focus-ring);
+  --kd-netscan-accent-bg: var(--kd-accent);
+  --kd-netscan-danger: var(--kd-danger);
+  --kd-netscan-warning: var(--kd-warning);
+  --kd-netscan-warning-bg: var(--kd-warning-bg);
+  --kd-netscan-selected: var(--kd-selection-bg);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 12px;
+  overflow: auto;
+  color: var(--kd-netscan-text);
+  background: var(--kd-netscan-bg);
+  font:
+    13px system-ui,
+    sans-serif;
+}
+
+.kd-netscan h2,
+.kd-netscan h3,
+.kd-netscan h4 {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+
+.kd-netscan h2 {
+  font-size: 16px;
+}
+
+.kd-netscan h3 {
+  font-size: 14px;
+}
+
+.kd-netscan p {
+  margin: 4px 0;
+}
+
+.kd-netscan [hidden] {
+  display: none;
+}
+
+.kd-netscan-section {
+  padding: 10px;
+  background: var(--kd-netscan-alt);
+  border: 1px solid var(--kd-netscan-border);
+  border-radius: 6px;
+}
+
+.kd-netscan-warning {
+  background: var(--kd-netscan-warning-bg);
+  border-color: var(--kd-netscan-warning);
+}
+
+.kd-netscan-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.kd-netscan-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.kd-netscan-check {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.kd-netscan-muted {
+  color: var(--kd-netscan-muted);
+}
+
+.kd-netscan-error {
+  color: var(--kd-netscan-danger);
+}
+
+.kd-netscan-warn {
+  color: var(--kd-netscan-text);
+  font-weight: 600;
+  border-left: 3px solid var(--kd-netscan-warning);
+  padding-left: 6px;
+}
+
+.kd-netscan-error:empty,
+.kd-netscan-muted:empty {
+  display: none;
+}
+
+.kd-netscan-banner {
+  padding: 4px 8px;
+  background: var(--kd-netscan-surface);
+  border-radius: 4px;
+}
+
+.kd-netscan-button,
+.kd-netscan select,
+.kd-netscan input[type='text'],
+.kd-netscan input[type='search'] {
+  font: inherit;
+  color: inherit;
+  background: var(--kd-netscan-bg);
+  border: 1px solid var(--kd-netscan-border);
+  border-radius: 4px;
+  padding: 4px 8px;
+}
+
+.kd-netscan-button {
+  cursor: pointer;
+  background: var(--kd-netscan-surface);
+}
+
+.kd-netscan-button:hover:not(:disabled) {
+  background: var(--kd-netscan-hover);
+}
+
+.kd-netscan-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.kd-netscan-primary {
+  color: var(--kd-on-accent);
+  background: var(--kd-netscan-accent-bg);
+  border-color: var(--kd-netscan-accent-bg);
+}
+
+.kd-netscan-primary:hover:not(:disabled) {
+  background: var(--kd-netscan-accent-bg);
+  filter: brightness(1.15);
+}
+
+.kd-netscan button:focus-visible,
+.kd-netscan select:focus-visible,
+.kd-netscan input:focus-visible,
+.kd-netscan-grid:focus-visible {
+  outline: 2px solid var(--kd-netscan-accent);
+  outline-offset: 1px;
+}
+
+.kd-netscan progress {
+  width: 100%;
+  height: 10px;
+}
+
+/* Host grid */
+
+.kd-netscan-table {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.kd-netscan-grid {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--kd-netscan-border);
+  border-radius: 4px;
+  background: var(--kd-netscan-bg);
+}
+
+.kd-netscan-scroller {
+  position: relative;
+  max-height: 360px;
+  min-height: 120px;
+  overflow: auto;
+}
+
+.kd-netscan-body {
+  position: relative;
+}
+
+.kd-netscan-row-grid {
+  display: grid;
+  grid-template-columns: 130px minmax(120px, 1.5fr) 140px minmax(100px, 1.2fr) 90px minmax(
+      120px,
+      1.5fr
+    );
+  align-items: center;
+}
+
+.kd-netscan-header {
+  background: var(--kd-netscan-surface);
+  border-bottom: 1px solid var(--kd-netscan-border);
+  font-weight: 600;
+}
+
+.kd-netscan-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  box-sizing: border-box;
+  cursor: default;
+  user-select: text;
+}
+
+.kd-netscan-row:hover {
+  background: var(--kd-netscan-hover);
+}
+
+.kd-netscan-row[aria-selected='true'] {
+  background: var(--kd-netscan-selected);
+  color: var(--kd-netscan-text);
+  box-shadow: inset 3px 0 0 var(--kd-netscan-accent);
+}
+
+.kd-netscan-active {
+  outline: 1px dashed var(--kd-netscan-accent);
+  outline-offset: -2px;
+}
+
+.kd-netscan-cell {
+  padding: 0 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kd-netscan-sort {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  cursor: pointer;
+}
+
+[aria-sort='ascending'] .kd-netscan-sort::after {
+  content: ' \25B2';
+}
+
+[aria-sort='descending'] .kd-netscan-sort::after {
+  content: ' \25BC';
+}
+
+.kd-netscan-empty {
+  padding: 8px;
+}
+
+.kd-netscan-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+.kd-netscan-metric dt {
+  color: var(--kd-netscan-muted);
+}
+
+.kd-netscan-metric dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Saved scans and diffs */
+
+.kd-netscan-saved {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.kd-netscan-saved li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 0;
+}
+
+.kd-netscan-saved li span {
+  flex: 1 1 260px;
+}
+
+.kd-netscan-diff-list {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.kd-netscan-changed {
+  color: var(--kd-netscan-text);
+  background: var(--kd-mark-bg);
+  font-weight: 600;
+}
+
+.kd-netscan-ip {
+  font-variant-numeric: tabular-nums;
+}
+
+.kd-netscan-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--kd-overlay-bg);
+}
+
+.kd-netscan-dialog {
+  max-width: 460px;
+  padding: 16px;
+  color: var(--kd-netscan-text);
+  background: var(--kd-netscan-surface);
+  border: 1px solid var(--kd-netscan-border);
+  border-radius: 8px;
+}
+
+.kd-netscan-dialog .kd-netscan-input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.kd-netscan-dialog-actions {
+  justify-content: flex-end;
+  margin-top: 12px;
+}

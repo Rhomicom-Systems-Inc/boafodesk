@@ -1,5 +1,5 @@
 import { defineProject } from 'vitest/config';
 
 export default defineProject({
-  test: { name: 'desktop', include: ['src/**/*.test.ts'], passWithNoTests: true },
+  test: { name: 'desktop', include: ['src/**/*.test.ts', '*.test.ts'], passWithNoTests: true },
 });

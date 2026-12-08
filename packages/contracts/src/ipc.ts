@@ -31,6 +31,22 @@ import {
   transferSiteSchema,
 } from './transfer';
 import {
+  localSubnetSchema,
+  ouiStatusSchema,
+  savedScanIdSchema,
+  savedScanSchema,
+  savedScanSummarySchema,
+  scanDiffSchema,
+  scanHostSchema,
+  scanIdSchema,
+  scanRequestSchema,
+  scanSourceSchema,
+  scanStatusSchema,
+  scanTargetTextSchema,
+  targetCheckSchema,
+  wakeRequestSchema,
+} from './scanner';
+import {
   historyQuerySchema,
   liveSampleSchema,
   meteredModeSchema,
@@ -953,6 +969,93 @@ export const invokeChannels = {
     response: z.object({ openDashboard: z.boolean() }),
   },
 
+  // ---- IP scanner (packages/netscan, M5) ----
+
+  /** IPv4 subnets of this machine's interfaces, primary first. */
+  'scanner:subnets': {
+    request: z.void(),
+    response: z.array(localSubnetSchema),
+  },
+  /** Parses a target as the user types, without scanning. */
+  'scanner:targets:check': {
+    request: z.object({ target: scanTargetTextSchema }),
+    response: targetCheckSchema,
+  },
+  /**
+   * Starts a scan. Main shows a native confirmation on the sender's window
+   * first when the target is public or the port profile is "full", and
+   * resolves null if the user declined. Rejects when the target does not
+   * parse or is too large, or another scan runs (one at a time). Progress
+   * comes as scanner:progress, hosts in batches as scanner:hosts.
+   */
+  'scanner:start': {
+    request: scanRequestSchema,
+    response: z.object({ scanId: scanIdSchema }).nullable(),
+  },
+  'scanner:cancel': {
+    request: z.object({ scanId: scanIdSchema }),
+    response: z.void(),
+  },
+  /**
+   * The running or last finished scan with its hosts, or null. Main keeps
+   * only the latest scan until the app quits, so a tab that opens or moves
+   * windows can catch up.
+   */
+  'scanner:current': {
+    request: z.void(),
+    response: z
+      .object({ status: scanStatusSchema, hosts: z.array(scanHostSchema).max(65_536) })
+      .nullable(),
+  },
+  'scanner:saved:list': {
+    request: z.void(),
+    response: z.array(savedScanSummarySchema).max(10_000),
+  },
+  'scanner:saved:get': {
+    request: z.object({ id: savedScanIdSchema }),
+    response: savedScanSchema,
+  },
+  /** Saves the alive hosts of a finished scan held in main. */
+  'scanner:saved:save': {
+    request: z.object({ scanId: scanIdSchema, name: z.string().min(1).max(128) }),
+    response: savedScanSummarySchema,
+  },
+  'scanner:saved:rename': {
+    request: z.object({ id: savedScanIdSchema, name: z.string().min(1).max(128) }),
+    response: savedScanSummarySchema,
+  },
+  'scanner:saved:delete': {
+    request: z.object({ id: savedScanIdSchema }),
+    response: z.void(),
+  },
+  /** Compares an older scan with a newer one. */
+  'scanner:diff': {
+    request: z.object({ before: scanSourceSchema, after: scanSourceSchema }),
+    response: scanDiffSchema,
+  },
+  /** Asks where to save, then writes the scan's alive hosts as CSV. path is null if cancelled. */
+  'scanner:export': {
+    request: scanSourceSchema,
+    response: z.object({ path: absPath.nullable() }),
+  },
+  /** Sends a Wake-on-LAN magic packet. Rejects a broadcast address off the local subnets. */
+  'scanner:wake': {
+    request: wakeRequestSchema,
+    response: z.void(),
+  },
+  'scanner:oui:status': {
+    request: z.void(),
+    response: ouiStatusSchema,
+  },
+  /**
+   * Records the user's consent and downloads the IEEE vendor list. Resolves
+   * when the download ended; the status says whether it worked.
+   */
+  'scanner:oui:download': {
+    request: z.void(),
+    response: ouiStatusSchema,
+  },
+
   // ---- M4.6 ----
 
   /**
@@ -1122,6 +1225,18 @@ export const eventChannels = {
   }),
   /** The theme, the OS contrast or transparency settings, or the window material changed. */
   'appearance:changed': appearanceStateSchema,
+  // ---- M5 ----
+
+  /** Progress of the running scan. Sent to every window. */
+  'scanner:progress': scanStatusSchema,
+  /**
+   * Hosts found or updated since the last event, at most every 250 ms.
+   * Sent to every window, so a scanner tab that moves keeps its results.
+   */
+  'scanner:hosts': z.object({ scanId: scanIdSchema, hosts: z.array(scanHostSchema).max(65_536) }),
+  /** Saved scans were added, renamed or deleted. */
+  'scanner:savedChanged': z.object({}),
+  'scanner:oui': ouiStatusSchema,
 } as const;
 
 /** Channels only the preload may call. BoafodeskApi.invoke refuses them. */
