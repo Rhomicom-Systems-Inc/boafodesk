@@ -16,17 +16,20 @@ export interface WindowOptions {
 export class WindowManager {
   private readonly windows = new Map<number, BrowserWindow>();
   private readonly createdListeners = new Set<(win: BrowserWindow) => void>();
+  private backgroundColor: () => string | undefined = () => undefined;
 
   constructor(private readonly entry: RendererEntry) {}
 
   create(options: WindowOptions = {}): BrowserWindow {
     const bounds = options.bounds ?? null;
+    const backgroundColor = this.backgroundColor();
     const win = new BrowserWindow({
       ...(bounds ?? { width: 1280, height: 800 }),
       minWidth: 640,
       minHeight: 400,
       show: false,
       title: 'Boafodesk',
+      ...(backgroundColor ? { backgroundColor } : {}),
       ...(process.platform === 'linux' ? { icon: linuxIcon } : {}),
       webPreferences: {
         preload: join(__dirname, '../preload/index.js'),
@@ -56,6 +59,11 @@ export class WindowManager {
       void win.loadFile(this.entry.path);
     }
     return win;
+  }
+
+  /** The background of new windows, from the theme, so they open without a white flash. */
+  setBackgroundColor(provider: () => string): void {
+    this.backgroundColor = provider;
   }
 
   /** Called for every window this manager creates, before its page loads. */

@@ -1,0 +1,96 @@
+import type { ITheme } from '@xterm/xterm';
+
+/**
+ * Terminal colors from the app theme. packages/ui sets the --kd-* tokens on
+ * <html> and then the attributes below, so a change to any of them means
+ * new colors. This package does not import packages/ui.
+ */
+const THEME_ATTRIBUTES = ['data-theme', 'data-glass', 'data-contrast'];
+
+type Ansi = Pick<
+  ITheme,
+  | 'black'
+  | 'red'
+  | 'green'
+  | 'yellow'
+  | 'blue'
+  | 'magenta'
+  | 'cyan'
+  | 'white'
+  | 'brightBlack'
+  | 'brightRed'
+  | 'brightGreen'
+  | 'brightYellow'
+  | 'brightBlue'
+  | 'brightMagenta'
+  | 'brightCyan'
+  | 'brightWhite'
+>;
+
+/** For dark backgrounds: light enough to read, "black" still visible. */
+const DARK_ANSI: Ansi = {
+  black: '#3b3f46',
+  red: '#ef6b6b',
+  green: '#8fcf6f',
+  yellow: '#e6c15a',
+  blue: '#6aa6f0',
+  magenta: '#d08be0',
+  cyan: '#5cc8c8',
+  white: '#c8ccd2',
+  brightBlack: '#7a808b',
+  brightRed: '#ff8f8f',
+  brightGreen: '#a8e08c',
+  brightYellow: '#f2d47a',
+  brightBlue: '#8dbcf7',
+  brightMagenta: '#e0a8ee',
+  brightCyan: '#7fdcdc',
+  brightWhite: '#f2f3f5',
+};
+
+/** For light backgrounds: dark enough to read, "white" still visible. */
+const LIGHT_ANSI: Ansi = {
+  black: '#24272c',
+  red: '#b3261e',
+  green: '#1f7a32',
+  yellow: '#7d5800',
+  blue: '#1f5fbf',
+  magenta: '#8a3ea6',
+  cyan: '#0f6f78',
+  white: '#6b7078',
+  brightBlack: '#5a5f68',
+  brightRed: '#c9372c',
+  brightGreen: '#2b8a3e',
+  brightYellow: '#8f6500',
+  brightBlue: '#2c6fd6',
+  brightMagenta: '#9c4bb8',
+  brightCyan: '#147f89',
+  brightWhite: '#3e434b',
+};
+
+/** The xterm theme for the page's current app theme. Empty when no theme is applied. */
+export function readTerminalTheme(doc: Document): ITheme {
+  const root = doc.documentElement;
+  const style = doc.defaultView?.getComputedStyle(root);
+  const read = (name: string): string =>
+    root.style.getPropertyValue(name).trim() || (style?.getPropertyValue(name).trim() ?? '');
+  const background = read('--kd-terminal-bg');
+  if (!background) return {};
+  const ansi = root.style.colorScheme === 'light' ? LIGHT_ANSI : DARK_ANSI;
+  return {
+    ...ansi,
+    background,
+    foreground: read('--kd-terminal-fg'),
+    cursor: read('--kd-terminal-cursor'),
+    cursorAccent: background,
+    selectionBackground: read('--kd-terminal-selection'),
+  };
+}
+
+/** Calls `listener` after each app theme change. Returns the function that stops watching. */
+export function onThemeChange(doc: Document, listener: () => void): () => void {
+  const View = doc.defaultView?.MutationObserver;
+  if (!View) return () => undefined;
+  const observer = new View(() => listener());
+  observer.observe(doc.documentElement, { attributeFilter: THEME_ATTRIBUTES });
+  return () => observer.disconnect();
+}

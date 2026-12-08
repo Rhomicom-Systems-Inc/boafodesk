@@ -9,6 +9,7 @@ import { rendererModule as terminal } from '@boafodesk/terminal/renderer';
 import { rendererModule as transfer } from '@boafodesk/transfer/renderer';
 import { rendererModule as vault } from '@boafodesk/vault/renderer';
 import { rendererModule as workspace } from '@boafodesk/workspace/renderer';
+import { settingsModule } from './settings/module';
 
 /** Renderer-side modules, registered in this order at startup. */
 export const rendererModules: readonly RendererModule[] = [
@@ -22,4 +23,5 @@ export const rendererModules: readonly RendererModule[] = [
   editorCode,
   search,
   speed,
+  settingsModule,
 ];

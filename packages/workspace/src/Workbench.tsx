@@ -13,9 +13,9 @@ import {
 } from 'react';
 import {
   DockviewReact,
-  themeDark,
   type DockviewReadyEvent,
   type IDockviewHeaderActionsProps,
+  type DockviewTheme,
   type IDockviewPanelHeaderProps,
   type IDockviewPanelProps,
   type IWatermarkPanelProps,
@@ -132,15 +132,18 @@ function TabMenu({
 function TabHeader({ api, params }: IDockviewPanelHeaderProps<PanelParams>) {
   const controller = useController();
   const { t } = controller;
-  const [title, setTitle] = useState(api.title ?? '');
+  // Read through a store so a title set while the tab mounts is not missed.
+  const subscribeTitle = useCallback(
+    (onChange: () => void) => {
+      const sub = api.onDidTitleChange(onChange);
+      return () => sub.dispose();
+    },
+    [api],
+  );
+  const title = useSyncExternalStore(subscribeTitle, () => api.title ?? '');
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const actionsRef = useRef<HTMLSpanElement>(null);
-
-  useEffect(() => {
-    const sub = api.onDidTitleChange((event) => setTitle(event.title));
-    return () => sub.dispose();
-  }, [api]);
 
   const close = useCallback(
     () => void controller.requestClose(params.tabId).catch(controller.reportError),
@@ -284,18 +287,31 @@ function useSetting<T>(controller: WorkbenchController, key: string, fallback: T
 
 function Watermark(_props: IWatermarkPanelProps) {
   const controller = useController();
-  return <div className="kd-watermark">{controller.t('noTabs')}</div>;
+  return (
+    <div className="kd-watermark">
+      <span>{controller.t('noTabs')}</span>
+    </div>
+  );
 }
 
 const components = { tab: TabPanel };
+
+/** Colors come from the --kd-* tokens, so one theme object serves every app theme. */
+const dockviewTheme: DockviewTheme = { name: 'kd', className: 'kd-dockview-theme' };
 
 /**
  * Kinds without a generic New button: 'text' only serves tab moves and
  * tests, and Markdown and code tabs have their own commands.
  */
 // An SSH tab needs a target, so the toolbar offers quick connect for it.
-const HIDDEN_KINDS = new Set(['text', MARKDOWN_KIND_ID, CODE_KIND_ID, 'ssh']);
-const NEW_COMMANDS = ['workspace.newMarkdown', 'workspace.newCode', 'ssh.quickConnect'];
+// Settings has its own command, which focuses an open Settings tab.
+const HIDDEN_KINDS = new Set(['text', MARKDOWN_KIND_ID, CODE_KIND_ID, 'ssh', 'settings']);
+const NEW_COMMANDS = [
+  'workspace.newMarkdown',
+  'workspace.newCode',
+  'ssh.quickConnect',
+  'settings.open',
+];
 
 const emptyCommands: ReadonlyMap<string, Command> = new Map();
 const emptyViews: ReadonlyMap<string, SidebarView> = new Map();
@@ -439,7 +455,7 @@ export function Workbench({
           )}
           <main className="kd-dock">
             <DockviewReact
-              theme={themeDark}
+              theme={dockviewTheme}
               components={components}
               defaultTabComponent={TabHeader}
               rightHeaderActionsComponent={AllTabsButton}

@@ -20,7 +20,8 @@ const bannerStyle = {
   alignItems: 'center',
   gap: '0.75rem',
   padding: '0.5rem 0.75rem',
-  borderBottom: '1px solid rgba(128, 128, 128, 0.4)',
+  borderBottom: '1px solid var(--kd-chrome-border)',
+  background: 'var(--kd-surface-alt-bg)',
   fontSize: '0.875rem',
 } as const;
 

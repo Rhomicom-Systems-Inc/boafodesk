@@ -5,6 +5,7 @@ import { RUNNER_SCHEME_PRIVILEGES } from '@boafodesk/speed/main';
 import { createSqlDatabase, initStorage } from '@boafodesk/storage/main';
 import { createWorkspaceMain } from '@boafodesk/workspace/main';
 import { nativeShowMenu, recordingShowMenu, setupContextMenus } from './context-menu';
+import { setupNativeAppearance } from './appearance';
 import { IpcRouter } from './ipc';
 import { installMenu, menuTargetWindow } from './menu';
 import { mainModules } from './modules';
@@ -92,6 +93,8 @@ if (process.argv.includes(SMOKE_FLAG)) {
     if (!storage) return;
     registry.provide('database', createSqlDatabase(storage.db));
     await registry.ready();
+    const appearance = setupNativeAppearance(registry, workspace.settings, windows);
+    windows.setBackgroundColor(() => appearance.backgroundColor());
     const updater = setupUpdater(registry, windows, {
       isEnabled: () => workspace.settings.get<boolean>(UPDATES_ENABLED_KEY),
     });

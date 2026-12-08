@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./themes": "./src/theme/themes.ts",
     "./locales/en.json": "./src/locales/en.json"
   },
   "scripts": {

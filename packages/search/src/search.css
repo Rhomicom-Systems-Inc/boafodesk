@@ -5,7 +5,7 @@
   height: 100%;
   padding: 8px;
   box-sizing: border-box;
-  color: #e6e6e6;
+  color: var(--kd-text);
   font:
     13px system-ui,
     sans-serif;
@@ -23,8 +23,8 @@
   box-sizing: border-box;
   font: inherit;
   color: inherit;
-  background: #2b2d31;
-  border: 1px solid #555;
+  background: var(--kd-input-bg);
+  border: 1px solid var(--kd-input-border);
   border-radius: 4px;
   padding: 4px 6px;
 }
@@ -32,20 +32,22 @@
 .kd-search-button {
   font: inherit;
   color: inherit;
-  background: #2b2d31;
-  border: 1px solid #555;
+  background: var(--kd-button-bg);
+  border: 1px solid var(--kd-button-border);
   border-radius: 4px;
   padding: 3px 7px;
   cursor: pointer;
 }
 
 .kd-search-button:hover:not(:disabled) {
-  background: #3a3d44;
+  background: var(--kd-button-hover-bg);
 }
 
-.kd-search-button[aria-pressed='true'] {
-  background: #2f5fa8;
-  border-color: #6aa0ee;
+.kd-search-button[aria-pressed='true'],
+.kd-search-button[aria-pressed='true']:hover:not(:disabled) {
+  color: var(--kd-on-accent);
+  background: var(--kd-accent);
+  border-color: var(--kd-accent);
 }
 
 .kd-search-button:disabled {
@@ -56,7 +58,7 @@
 .kd-search-input:focus-visible,
 .kd-search-button:focus-visible,
 .kd-search-row-item:focus-visible {
-  outline: 2px solid #8ab4f8;
+  outline: 2px solid var(--kd-focus-ring);
   outline-offset: 1px;
 }
 
@@ -65,16 +67,16 @@
   flex-direction: column;
   gap: 2px;
   font-size: 12px;
-  color: #b8b8b8;
+  color: var(--kd-text-muted);
 }
 
 .kd-search-status {
   min-height: 1.4em;
-  color: #b8b8b8;
+  color: var(--kd-text-muted);
 }
 
 .kd-search-status[data-error='true'] {
-  color: #ff9c9c;
+  color: var(--kd-danger);
 }
 
 .kd-search-nofolder {
@@ -109,7 +111,7 @@
 }
 
 .kd-search-row-item:hover {
-  background: #2f3136;
+  background: var(--kd-button-hover-bg);
 }
 
 .kd-search-row-item[data-level='2'] {
@@ -123,21 +125,21 @@
 .kd-search-dir {
   overflow: hidden;
   text-overflow: ellipsis;
-  color: #9a9a9a;
+  color: var(--kd-text-muted);
 }
 
 .kd-search-count {
   margin-left: auto;
   padding: 0 6px;
   border-radius: 8px;
-  background: #3a3d44;
+  background: var(--kd-button-bg);
   font-size: 11px;
 }
 
 .kd-search-line {
   min-width: 3ch;
   text-align: right;
-  color: #9a9a9a;
+  color: var(--kd-text-muted);
 }
 
 .kd-search-preview {
@@ -147,14 +149,14 @@
 
 .kd-search-preview mark {
   color: inherit;
-  background: #6b4f00;
+  background: var(--kd-mark-bg);
   border-radius: 2px;
 }
 
 .kd-search-problems {
   margin: 0;
   padding-left: 18px;
-  color: #ffd27a;
+  color: var(--kd-warning);
   font-size: 12px;
   max-height: 20%;
   overflow: auto;

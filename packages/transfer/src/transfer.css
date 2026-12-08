@@ -1,12 +1,12 @@
 .kd-sftp {
-  --kd-sftp-text: #e6e6e6;
-  --kd-sftp-muted: #b8b8b8;
-  --kd-sftp-surface: #2b2d31;
-  --kd-sftp-hover: #3a3d44;
-  --kd-sftp-border: #444;
-  --kd-sftp-accent: #6ea8fe;
-  --kd-sftp-accent-bg: #2f5fa8;
-  --kd-sftp-danger: #ff7b72;
+  --kd-sftp-text: var(--kd-text);
+  --kd-sftp-muted: var(--kd-text-muted);
+  --kd-sftp-surface: var(--kd-button-bg);
+  --kd-sftp-hover: var(--kd-button-hover-bg);
+  --kd-sftp-border: var(--kd-border);
+  --kd-sftp-accent: var(--kd-focus-ring);
+  --kd-sftp-accent-bg: var(--kd-selection-bg);
+  --kd-sftp-danger: var(--kd-danger);
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -178,12 +178,12 @@
 /* ---- Transfer tab ---- */
 
 .kd-transfer {
-  --kd-sftp-warning: #f0b429;
-  --kd-sftp-warning-bg: #3d3214;
+  --kd-sftp-warning: var(--kd-warning);
+  --kd-sftp-warning-bg: var(--kd-warning-bg);
   overflow: auto;
   padding: 6px;
   gap: 6px;
-  background: #1e1f22;
+  background: var(--kd-surface-bg);
 }
 
 .kd-transfer [hidden] {
