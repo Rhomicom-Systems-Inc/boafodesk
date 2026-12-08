@@ -1,4 +1,5 @@
 import type { RendererModule } from '@boafodesk/contracts';
+import { tabSettingDefinitions } from './tab-settings';
 import { textKind } from './text-kind';
 
 export { Workbench, type WorkbenchProps } from './Workbench';
@@ -11,6 +12,7 @@ export const rendererModule: RendererModule = {
   id: 'workspace',
   register(registry) {
     registry.registerTabKind(textKind);
+    for (const setting of tabSettingDefinitions) registry.registerSetting(setting);
     registry.registerTranslations('text', 'en', {
       title: 'Text',
       editorLabel: 'Text editor',
@@ -22,7 +24,6 @@ export const rendererModule: RendererModule = {
       tabActions: 'Actions for {{title}}',
       moveToNewWindow: 'Move to new window',
       moveToWindow: 'Move to window {{id}}',
-      closeTab: 'Close tab',
       closeTabNamed: 'Close {{title}}',
       unsaved: 'Unsaved changes',
       moveFailed: 'Could not move the tab: {{message}}',
@@ -58,6 +59,31 @@ export const rendererModule: RendererModule = {
       outlineNoTab: 'Open a tab to see its outline.',
       outlineUnsupported: 'This tab has no outline.',
       outlineEmpty: 'No headings or symbols yet.',
+      close: 'Close',
+      closeOthers: 'Close others',
+      closeLeft: 'Close to the left',
+      closeRight: 'Close to the right',
+      closeAll: 'Close all',
+      saveAllAndClose: 'Save all and close',
+      closeWithoutSaving: 'Close without saving',
+      closeTabsMessage_one: 'Close {{count}} tab?',
+      closeTabsMessage_other: 'Close {{count}} tabs?',
+      closeLossUnsaved: '{{title}} has unsaved changes',
+      closeLossRisk: '{{title}}: {{label}}',
+      closeLossMore_one: 'and {{count}} more',
+      closeLossMore_other: 'and {{count}} more',
+      cannotSaveAllTabs: '"{{title}}" cannot be saved from here. Save or close it, then try again.',
+      mergeWindows: 'Merge all windows',
+      mergeDone_one: 'Merged {{count}} window into this one.',
+      mergeDone_other: 'Merged {{count}} windows into this one.',
+      mergeFailed_one: '{{count}} window could not be merged.',
+      mergeFailed_other: '{{count}} windows could not be merged.',
+      allTabs: 'All tabs',
+      allTabsMenu: 'All tabs in this group',
+      setting: {
+        tabsWrap: 'Wrap tabs onto more rows',
+        tabsMaxRows: 'Most tab rows',
+      },
       command: {
         newMarkdown: 'New Markdown tab',
         newCode: 'New code tab',
@@ -72,6 +98,8 @@ export const rendererModule: RendererModule = {
         focusNextGroup: 'Focus next group',
         focusPreviousGroup: 'Focus previous group',
         toggleDistractionFree: 'Toggle distraction-free mode',
+        mergeWindows: 'Merge all windows',
+        toggleTabWrap: 'Toggle tab wrapping',
       },
     });
   },

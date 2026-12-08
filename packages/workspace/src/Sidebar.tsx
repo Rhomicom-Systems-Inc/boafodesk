@@ -5,6 +5,7 @@ import {
   type WorkbenchController,
   type WorkbenchState,
 } from './controller';
+import { installContextMenu } from './context-menu';
 
 const RESIZE_STEP = 16;
 
@@ -59,6 +60,17 @@ export function SidebarPanel({
     if (!hostRef.current) return;
     return controller.mountSidebarView(viewId, hostRef.current);
   }, [controller, viewId]);
+
+  // Text fields get the edit menu. Chromium raises it, except for Shift+F10 on macOS.
+  useEffect(() => {
+    if (!hostRef.current) return;
+    return installContextMenu(hostRef.current, {
+      resolve: () => 'edit',
+      popup: controller.popupMenu,
+      isMac: controller.isMac,
+      onError: controller.reportError,
+    });
+  }, [controller]);
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>): void => {
     if (event.button !== 0) return;

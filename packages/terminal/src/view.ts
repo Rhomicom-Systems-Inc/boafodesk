@@ -2,7 +2,13 @@ import { FitAddon } from '@xterm/addon-fit';
 import { WebglAddon } from '@xterm/addon-webgl';
 import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
-import type { CreateTerminalView, SettingsAccess, TerminalView } from '@boafodesk/contracts';
+import type {
+  ContextMenuRequest,
+  ContextMenuResult,
+  CreateTerminalView,
+  SettingsAccess,
+  TerminalView,
+} from '@boafodesk/contracts';
 import { parseOsc7 } from './osc7';
 import { countLines, hasMultipleLines } from './paste';
 import {
@@ -41,6 +47,69 @@ export function setTerminalViewText(text: PasteText): void {
   pasteText = text;
 }
 
+/** The labels of the terminal's right-click menu. */
+export interface TerminalMenuText {
+  copy: string;
+  paste: string;
+  selectAll: string;
+  clear: string;
+}
+
+let menuText: TerminalMenuText = {
+  copy: 'Copy',
+  paste: 'Paste',
+  selectAll: 'Select all',
+  clear: 'Clear',
+};
+
+/** Sets the translated labels of the right-click menu. */
+export function setTerminalMenuText(text: TerminalMenuText): void {
+  menuText = text;
+}
+
+/** The xterm.js terminal of each open view, by its element. */
+const terminals = new WeakMap<Element, Terminal>();
+
+/**
+ * The right-click menu for a point in a terminal view, or undefined when the
+ * point is not in one. While the program in the terminal reads the mouse, a
+ * plain right-click belongs to it and shows no menu; Shift+right-click does.
+ * Copy and paste are roles that main runs on the focused element, which is
+ * xterm.js's textarea: its copy handler puts the terminal selection on the
+ * clipboard, and a paste goes through the multi-line paste confirm.
+ */
+export function terminalContextMenu(request: ContextMenuRequest): ContextMenuResult | undefined {
+  const element = request.target?.closest('.xterm');
+  const term = element ? terminals.get(element) : undefined;
+  if (!term) return undefined;
+  if (request.source === 'mouse' && !request.shiftKey && term.modes.mouseTrackingMode !== 'none') {
+    return null;
+  }
+  term.focus();
+  const text = menuText;
+  return [
+    { id: 'terminal.copy', label: text.copy, role: 'copy', enabled: term.hasSelection() },
+    { id: 'terminal.paste', label: text.paste, role: 'paste' },
+    { type: 'separator' },
+    {
+      id: 'terminal.selectAll',
+      label: text.selectAll,
+      run: () => {
+        term.selectAll();
+        term.focus();
+      },
+    },
+    {
+      id: 'terminal.clear',
+      label: text.clear,
+      run: () => {
+        term.clear();
+        term.focus();
+      },
+    },
+  ];
+}
+
 /**
  * Gives views access to the terminal.fontSize and terminal.fontFamily
  * settings. Views created afterwards use them and follow later changes. Call
@@ -73,6 +142,13 @@ function enableWebgl(term: Terminal): void {
     // No WebGL here: the DOM renderer stays.
   }
 }
+
+/**
+ * How long the size must hold still before the owner hears of it. A tab
+ * strip that changes rows, or a split being dragged, resizes the view many
+ * times in a row; the process behind it gets only the size it settles at.
+ */
+export const RESIZE_SETTLE_MS = 100;
 
 const PREVIEW_LINES = 6;
 const PREVIEW_COLUMNS = 160;
@@ -215,6 +291,7 @@ export const createTerminalView: CreateTerminalView = (host, options) => {
   const fit = new FitAddon();
   term.loadAddon(fit);
   term.open(host);
+  if (term.element) terminals.set(term.element, term);
   // Off for broken graphics drivers, and in end-to-end tests, which read the
   // rows from the DOM renderer.
   if (access?.get<unknown>(GPU_RENDERING_KEY) !== false) enableWebgl(term);
@@ -224,6 +301,15 @@ export const createTerminalView: CreateTerminalView = (host, options) => {
 
   let disposed = false;
   let dismissPaste: (() => void) | null = null;
+  let reported = { cols: term.cols, rows: term.rows };
+  let resizeTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const reportSize = (): void => {
+    resizeTimer = null;
+    if (disposed || (term.cols === reported.cols && term.rows === reported.rows)) return;
+    reported = { cols: term.cols, rows: term.rows };
+    options.onResize(term.cols, term.rows);
+  };
 
   const refit = (): void => {
     if (disposed || host.clientWidth === 0 || host.clientHeight === 0) return;
@@ -249,7 +335,10 @@ export const createTerminalView: CreateTerminalView = (host, options) => {
 
   const subscriptions = [
     term.onData((data) => options.onInput(data)),
-    term.onResize(({ cols, rows }) => options.onResize(cols, rows)),
+    term.onResize(() => {
+      if (resizeTimer !== null) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(reportSize, RESIZE_SETTLE_MS);
+    }),
     term.onTitleChange((title) => options.onTitle?.(title)),
     term.parser.registerOscHandler(7, (data) => {
       const parsed = parseOsc7(data);
@@ -295,8 +384,10 @@ export const createTerminalView: CreateTerminalView = (host, options) => {
       if (disposed) return;
       dismissPaste?.();
       disposed = true;
+      if (resizeTimer !== null) clearTimeout(resizeTimer);
       host.removeEventListener('paste', onPaste, true);
       for (const subscription of subscriptions) subscription.dispose();
+      if (term.element) terminals.delete(term.element);
       term.dispose();
     },
   };

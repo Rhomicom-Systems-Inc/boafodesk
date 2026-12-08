@@ -134,6 +134,8 @@ export const transferStrings: TranslationResources = {
   queueActions: 'Queue actions',
   queueEmpty: 'No transfers.',
   queueSummary: '{{active}} active of {{total}}',
+  closeRiskTransfers_one: '{{count}} transfer in progress',
+  closeRiskTransfers_other: '{{count}} transfers in progress',
   pause: 'Pause',
   resume: 'Resume',
   retry: 'Retry',

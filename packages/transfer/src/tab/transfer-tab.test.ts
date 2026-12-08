@@ -337,6 +337,45 @@ describe('transfer tab', () => {
     expect(fixture.api.requests('ftp:disconnect')).toEqual([{ connectionId: 'f1' }]);
   });
 
+  it('lists queued and running transfers of its connection as a close risk', async () => {
+    const fixture = setup();
+    fixture.api.handle('ftp:attach', () => ({
+      state: 'ready',
+      title: 'Work',
+      pendingPrompt: null,
+    }));
+    const job = (jobId: string, state: TransferJob['state'], connectionId = 'f1'): TransferJob => ({
+      jobId,
+      batchId: 'b1',
+      connectionId,
+      server: 'ftp.example.com:21',
+      direction: 'upload',
+      localPath: `/home/me/${jobId}`,
+      remotePath: `/www/${jobId}`,
+      bytesTotal: 10,
+      bytesDone: 0,
+      rate: 0,
+      state,
+      attempts: 0,
+    });
+    fixture.api.handle('transfer:queue:list', () => [
+      job('a', 'queued'),
+      job('b', 'running'),
+      job('c', 'done'),
+      job('d', 'running', 'other'),
+    ]);
+    const tab = fixture.render({
+      target: { protocol: 'ftp', target: { siteId: 's1' } },
+      connectionId: 'f1',
+    });
+    await flush();
+    expect(await tab.closeRisks?.()).toEqual([
+      { kind: 'transfer', label: 'closeRiskTransfers {"count":2}' },
+    ]);
+    fixture.api.handle('transfer:queue:list', () => [job('c', 'done')]);
+    expect(await tab.closeRisks?.()).toEqual([]);
+  });
+
   it('shows the placeholder when the connection ends while open', async () => {
     const fixture = setup();
     fixture.api.handle('ftp:attach', () => ({
@@ -384,6 +423,31 @@ describe('transfer tab', () => {
     expect(api.requests('transfer:fs:delete')).toEqual([
       { connectionId: 'f1', paths: ['/home/alice/notes.txt'] },
     ]);
+  });
+
+  it('selects the right-clicked file before offering the remote menu', async () => {
+    const fixture = setup({ projects: ['/home/me'] });
+    const { api, host } = fixture;
+    api.handle('ftp:attach', () => ({ state: 'ready', title: 'Work', pendingPrompt: null }));
+    const tab = fixture.render({
+      target: { protocol: 'ftp', target: { siteId: 's1' } },
+      connectionId: 'f1',
+    });
+    await flush();
+    const row = host.querySelector<HTMLElement>('.kd-transfer-remote [role=option]')!;
+    expect(row.getAttribute('aria-selected')).toBe('false');
+    const result = tab.contextMenu?.({
+      target: row,
+      x: 0,
+      y: 0,
+      source: 'mouse',
+      shiftKey: false,
+    });
+    expect(row.getAttribute('aria-selected')).toBe('true');
+    const download = Array.isArray(result)
+      ? result.find((item) => item.type !== 'separator' && item.id === 'transfer.download')
+      : undefined;
+    expect(download).toMatchObject({ enabled: true });
   });
 });
 

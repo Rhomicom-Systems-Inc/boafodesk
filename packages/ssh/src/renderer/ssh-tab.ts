@@ -1,5 +1,7 @@
 import {
   type ActiveForward,
+  type ContextMenuRequest,
+  type ContextMenuResult,
   type CreateTerminalView,
   type EventChannel,
   type EventPayload,
@@ -599,17 +601,35 @@ export function mountSshTab(
     },
     layout: () => view.fit(),
     remote: () => (status === 'ready' && connectionId ? remoteInfo : null),
+    closeRisks: () =>
+      status === 'ready' && connectionId
+        ? [{ kind: 'ssh', label: t('closeRiskConnected', { title: baseTitle() }) }]
+        : [],
   };
 }
 
-/** Builds the 'ssh' tab kind. The terminal view factory is a parameter so tests can fake it. */
-export function createSshTabKind(createView: CreateTerminalView): TabKind<SshTabState> {
+/** The terminal view's right-click menu, or undefined where the point is not in the terminal. */
+export type TerminalMenu = (request: ContextMenuRequest) => ContextMenuResult | undefined;
+
+/**
+ * Builds the 'ssh' tab kind. The terminal view factory and its menu are
+ * parameters so tests can fake them. Outside the terminal, text fields get
+ * the edit menu and the rest of the tab shows none.
+ */
+export function createSshTabKind(
+  createView: CreateTerminalView,
+  terminalMenu: TerminalMenu = () => undefined,
+): TabKind<SshTabState> {
   return {
     id: SSH_KIND_ID,
     titleKey: 'ssh:tabTitle',
     stateSchema: sshTabStateSchema,
     create: createSshTabState,
     restore: restoreSshTabState,
-    render: (host, state, context) => mountSshTab(host, state, context, createView),
+    render: (host, state, context) => ({
+      ...mountSshTab(host, state, context, createView),
+      contextMenu: (request) =>
+        terminalMenu(request) ?? (request.target?.closest('input, textarea') ? 'edit' : null),
+    }),
   };
 }

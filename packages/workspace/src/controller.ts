@@ -1,7 +1,11 @@
 import type { DockviewApi, IDockviewPanel, SerializedDockview } from 'dockview-react';
 import type {
   ActiveTab,
+  CloseRisk,
   Command,
+  ContextMenuItem,
+  ContextMenuRequest,
+  ContextMenuResult,
   FileHandler,
   InvokeResponse,
   BoafodeskApi,
@@ -21,9 +25,16 @@ import { parseAccelerator, matchesChord, type KeyChord, type KeyEventLike } from
 import { collectBufferIds } from './buffer-ids';
 import { ProjectsClient, SettingsClient } from './clients';
 import { createWorkbenchCommands } from './commands';
+import { isEditableTarget, type PopupMenu } from './context-menu';
 import { baseName, chooseFileHandler } from './file-handlers';
 import { createOutlineView } from './outline-view';
 import { restoreTab, serializeTab, type TabRecord } from './serialize';
+import {
+  buildCloseConfirmation,
+  selectCloseRange,
+  type CloseConfirmation,
+  type CloseRange,
+} from './tab-close';
 import type { Translate } from './translate';
 
 export type WindowInfo = InvokeResponse<'window:list'>[number];
@@ -75,6 +86,8 @@ export const SIDEBAR_MAX_WIDTH = 640;
 const SIDEBAR_DEFAULT_WIDTH = 260;
 /** Debounce for session:update. Main debounces the file write again. */
 const SESSION_DELAY_MS = 300;
+/** How long a close waits for a tab to say what it would lose. */
+const CLOSE_RISK_TIMEOUT_MS = 2000;
 
 function boafodesk(): BoafodeskApi {
   return (window as unknown as { boafodesk: BoafodeskApi }).boafodesk;
@@ -219,6 +232,12 @@ export class WorkbenchController {
       }),
       this.ipc.on('window:confirmClose', () => {
         this.confirmWindowClose().catch(this.reportError);
+      }),
+      this.ipc.on('window:mergeInto', ({ targetWindowId }) => {
+        this.mergeInto(targetWindowId).catch(this.reportError);
+      }),
+      this.ipc.on('window:mergeDone', (result) => {
+        this.showMergeResult(result);
       }),
       this.ipc.on('window:distractionFree', ({ enabled }) => {
         this.setState({ distractionFree: enabled });
@@ -521,11 +540,15 @@ export class WorkbenchController {
     this.api?.getPanel(tabId)?.api.close();
   }
 
-  /** Closes a tab, first asking to save it when it has unsaved changes. */
+  /**
+   * Closes a tab, first asking when it has unsaved changes or would end
+   * something still running, such as a program or an SSH session.
+   */
   async requestClose(tabId: string): Promise<void> {
     const tab = this.tabs.get(tabId);
     if (!tab) return;
-    if (await this.isTabDirty(tab)) {
+    const [dirty, risks] = await Promise.all([this.isTabDirty(tab), this.closeRisksOf(tab)]);
+    if (dirty) {
       const canSave = typeof tab.instance?.save === 'function';
       const buttons = canSave
         ? [this.t('save'), this.t('dontSave'), this.t('cancel')]
@@ -533,15 +556,124 @@ export class WorkbenchController {
       const { response } = await this.ipc.invoke('dialog:message', {
         type: 'warning',
         message: this.t('closeDirtyMessage', { title: tab.title }),
-        detail: this.t('closeDirtyDetail'),
+        detail: [this.t('closeDirtyDetail'), ...risks.map((risk) => risk.label)].join('\n'),
         buttons,
         defaultId: 0,
         cancelId: buttons.length - 1,
       });
       if (response === buttons.length - 1) return;
       if (canSave && response === 0 && !(await tab.instance?.save?.())) return;
+    } else if (risks.length > 0) {
+      const confirmation = buildCloseConfirmation(
+        [{ title: tab.title, dirty: false, risks }],
+        this.t,
+      );
+      if (confirmation && (await this.confirm(confirmation)) === confirmation.cancelId) return;
     }
     this.close(tabId);
+  }
+
+  /**
+   * Closes the tabs a tab menu entry covers: the tab, the others in its
+   * group, those to its left or right in its group, or the whole group.
+   */
+  async requestCloseRange(tabId: string, range: CloseRange): Promise<void> {
+    if (range === 'one') {
+      await this.requestClose(tabId);
+      return;
+    }
+    await this.closeTabs(selectCloseRange(this.groupTabIds(tabId), tabId, range));
+  }
+
+  /** How many tabs sit left and right of a tab in its group, for the tab menu. */
+  tabNeighbors(tabId: string): { left: number; right: number } {
+    const ids = this.groupTabIds(tabId);
+    const index = ids.indexOf(tabId);
+    if (index < 0) return { left: 0, right: 0 };
+    return { left: index, right: ids.length - index - 1 };
+  }
+
+  /** The open tabs of a tab's group, in strip order. */
+  private groupTabIds(tabId: string): string[] {
+    const group = this.api?.getPanel(tabId)?.group;
+    if (!group) return [];
+    return group.panels
+      .map((panel) => panel.id)
+      .filter((id) => this.tabs.has(id) && !this.moving.has(id));
+  }
+
+  /**
+   * Closes several tabs after one confirmation that lists everything they
+   * would lose: unsaved changes, running programs, SSH sessions and
+   * transfers. Resolves false when the user cancelled or a save failed.
+   */
+  async closeTabs(tabIds: readonly string[]): Promise<boolean> {
+    const tabs = tabIds
+      .map((id) => this.tabs.get(id))
+      .filter((tab): tab is OpenTab => tab !== undefined && !this.moving.has(tab.id));
+    if (tabs.length === 0) return true;
+    const losses = await Promise.all(
+      tabs.map(async (tab) => {
+        const [dirty, risks] = await Promise.all([this.isTabDirty(tab), this.closeRisksOf(tab)]);
+        return { tab, title: tab.title, dirty, risks };
+      }),
+    );
+    const confirmation = buildCloseConfirmation(losses, this.t);
+    if (confirmation) {
+      const response = await this.confirm(confirmation);
+      if (response === confirmation.cancelId) return false;
+      if (response === confirmation.saveId) {
+        const dirty = losses.filter((loss) => loss.dirty).map((loss) => loss.tab);
+        // Save all must not drop a tab it cannot save: stop and show it instead.
+        const unsavable = dirty.find((tab) => typeof tab.instance?.save !== 'function');
+        if (unsavable) {
+          this.focusTab(unsavable.id);
+          this.showStatus(this.t('cannotSaveAllTabs', { title: unsavable.title }));
+          return false;
+        }
+        for (const tab of dirty) {
+          this.focusTab(tab.id);
+          if (!(await tab.instance?.save?.())) return false;
+        }
+      }
+    }
+    for (const tab of tabs) this.close(tab.id);
+    return true;
+  }
+
+  /** Shows a close confirmation and resolves with the index of the chosen button. */
+  private async confirm(confirmation: CloseConfirmation): Promise<number> {
+    const { response } = await this.ipc.invoke('dialog:message', {
+      type: 'warning',
+      message: confirmation.message,
+      detail: confirmation.detail,
+      buttons: confirmation.buttons,
+      defaultId: 0,
+      cancelId: confirmation.cancelId,
+    });
+    return response;
+  }
+
+  /**
+   * What closing a tab would end besides unsaved changes. A tab that does
+   * not answer in time, or fails, is taken to risk nothing, so a broken tab
+   * cannot block closing.
+   */
+  private async closeRisksOf(tab: OpenTab): Promise<readonly CloseRisk[]> {
+    const instance = tab.instance;
+    if (!instance?.closeRisks) return [];
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const timeout = new Promise<readonly CloseRisk[]>((resolve) => {
+        timer = setTimeout(() => resolve([]), CLOSE_RISK_TIMEOUT_MS);
+      });
+      return await Promise.race([Promise.resolve(instance.closeRisks()), timeout]);
+    } catch (error) {
+      console.error(`[workspace] closeRisks() of tab ${tab.id} failed:`, error);
+      return [];
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /**
@@ -618,6 +750,42 @@ export class WorkbenchController {
       await this.ipc.invoke('window:close');
     }
     return true;
+  }
+
+  /**
+   * Answers window:mergeInto: sends every tab, in strip order group by
+   * group, to the target window, then closes this window. Live sessions
+   * reattach there by id. The split layout is not kept. Stops at the first
+   * tab main refuses, so nothing is lost and the window stays open.
+   */
+  async mergeInto(targetWindowId: number): Promise<void> {
+    await this.whenRestored();
+    const api = this.api;
+    if (!api) return;
+    const ids = api.groups.flatMap((group) => group.panels.map((panel) => panel.id));
+    for (const id of ids) {
+      if (!this.tabs.has(id) || this.moving.has(id)) continue;
+      // move() closes the window once its last tab is gone.
+      if (!(await this.move(id, targetWindowId))) return;
+    }
+    if (ids.length === 0) {
+      await this.flushSession();
+      await this.ipc.invoke('window:close');
+    }
+  }
+
+  /** Moves the tabs of every other window into this one and closes those windows. */
+  async mergeWindows(): Promise<void> {
+    this.showMergeResult(await this.ipc.invoke('window:mergeAll'));
+  }
+
+  /** Says how a merge into this window went. */
+  private showMergeResult({ windows, failed }: { windows: number; failed: number }): void {
+    this.showStatus(
+      failed > 0
+        ? this.t('mergeFailed', { count: failed })
+        : this.t('mergeDone', { count: windows }),
+    );
   }
 
   /** Recreates a tab sent from another window. */
@@ -940,6 +1108,61 @@ export class WorkbenchController {
       }
       host.replaceChildren();
     };
+  }
+
+  // ---- Context menus ----
+
+  /** Shows a menu through main. */
+  popupMenu: PopupMenu = (request) => this.ipc.invoke('menu:popup', request);
+
+  /**
+   * The right-click menu for a point in a tab: the tab kind's own, or else
+   * the edit menu over a text field and the tab's actions elsewhere.
+   */
+  tabContextMenu(tabId: string, request: ContextMenuRequest): ContextMenuResult {
+    const instance = this.tabs.get(tabId)?.instance;
+    if (instance?.contextMenu) return instance.contextMenu(request);
+    if (isEditableTarget(request.target)) return 'edit';
+    return this.tabActions(tabId);
+  }
+
+  private tabActions(tabId: string): ContextMenuItem[] {
+    const keys = (commandId: string): { accelerator?: string } => {
+      const keybinding = this.commands.get(commandId)?.keybinding;
+      return keybinding ? { accelerator: keybinding } : {};
+    };
+    const splitTo = (direction: 'right' | 'below') => () => {
+      this.focusTab(tabId);
+      this.split(direction);
+    };
+    return [
+      {
+        id: 'workspace.splitRight',
+        label: this.translateKey('workspace:command.splitRight'),
+        ...keys('workspace.splitRight'),
+        run: splitTo('right'),
+      },
+      {
+        id: 'workspace.splitDown',
+        label: this.translateKey('workspace:command.splitDown'),
+        ...keys('workspace.splitDown'),
+        run: splitTo('below'),
+      },
+      {
+        id: 'workspace.moveToNewWindow',
+        label: this.t('moveToNewWindow'),
+        run: async () => {
+          await this.move(tabId, 'new');
+        },
+      },
+      { type: 'separator' },
+      {
+        id: 'workspace.closeTab',
+        label: this.t('closeTab'),
+        ...keys('workspace.closeTab'),
+        run: () => this.requestClose(tabId),
+      },
+    ];
   }
 
   // ---- Distraction-free mode ----

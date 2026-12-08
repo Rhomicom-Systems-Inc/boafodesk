@@ -542,6 +542,8 @@ export function mountCode(
     focus: () => view?.focus(),
     layout: () => view?.requestMeasure(),
     isDirty: () => textDoc.isDirty(),
+    // The edit menu, with spelling suggestions where a word is misspelled.
+    contextMenu: () => 'edit',
     save: () => (view ? handleSave((text) => textDoc.save(text)) : Promise.resolve(false)),
     saveAs: () => (view ? handleSave((text) => textDoc.saveAs(text)) : Promise.resolve(false)),
     getText,

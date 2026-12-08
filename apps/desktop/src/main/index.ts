@@ -1,12 +1,13 @@
 import { join } from 'node:path';
-import { app, dialog, protocol } from 'electron';
+import { app, dialog, Menu, protocol } from 'electron';
 import { LOCAL_FILE_SCHEME_PRIVILEGES } from '@boafodesk/files/main';
 import { RUNNER_SCHEME_PRIVILEGES } from '@boafodesk/speed/main';
 import { createSqlDatabase, initStorage } from '@boafodesk/storage/main';
 import { createWorkspaceMain } from '@boafodesk/workspace/main';
+import { nativeShowMenu, recordingShowMenu, setupContextMenus } from './context-menu';
 import { setupNativeAppearance } from './appearance';
 import { IpcRouter } from './ipc';
-import { installMenu } from './menu';
+import { installMenu, menuTargetWindow } from './menu';
 import { mainModules } from './modules';
 import { MainRegistryImpl } from './registry';
 import { createFrameGuard, installSecurity, resolveRendererEntry } from './security';
@@ -15,6 +16,17 @@ import { setupWindowSessions } from './session-windows';
 import { setupUpdater, UPDATES_ENABLED_KEY } from './updater';
 import { registerWindowIpc } from './window-ipc';
 import { WindowManager } from './windows';
+
+/**
+ * End-to-end tests set BOAFODESK_E2E=1. They cannot click a menu the OS
+ * draws, so main keeps each menu for them to pick from instead of showing it.
+ */
+function contextMenuShow() {
+  if (process.env['BOAFODESK_E2E'] !== '1') return nativeShowMenu(Menu);
+  const recording = recordingShowMenu();
+  (globalThis as Record<string, unknown>)['boafodeskE2eMenus'] = recording.driver;
+  return recording.show;
+}
 
 const rendererEntry = resolveRendererEntry({
   devUrl: process.env['ELECTRON_RENDERER_URL'],
@@ -43,6 +55,7 @@ const workspace = createWorkspaceMain({
   windowIds: () => windows.all().map((win) => win.id),
 });
 const windowIpc = registerWindowIpc(registry, windows);
+setupContextMenus(registry, windows, contextMenuShow());
 const windowSessions = setupWindowSessions(registry, windows, windowIpc, workspace);
 
 if (process.argv.includes(SMOKE_FLAG)) {
@@ -59,7 +72,15 @@ if (process.argv.includes(SMOKE_FLAG)) {
   });
 
   void app.whenReady().then(async () => {
-    installMenu(process.platform, app.isPackaged);
+    installMenu(process.platform, app.isPackaged, {
+      mergeAllWindows(windowId) {
+        const target = menuTargetWindow(windowId);
+        if (target === undefined) return;
+        windowIpc.mergeAllAndReport(target).catch((error: unknown) => {
+          console.error('[desktop] Could not merge windows:', error);
+        });
+      },
+    });
     await registry.registerAll([workspace.module, ...mainModules]);
     const storage = initStorage(
       registry,

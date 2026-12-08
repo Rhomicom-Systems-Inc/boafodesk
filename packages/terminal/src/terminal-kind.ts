@@ -1,7 +1,13 @@
 import { z } from 'zod';
 import type { TabContext, TabInstance, TabKind } from '@boafodesk/contracts';
 import { boafodesk } from './api';
-import { createTerminalView, setTerminalViewSettings, setTerminalViewText } from './view';
+import {
+  createTerminalView,
+  setTerminalMenuText,
+  setTerminalViewSettings,
+  setTerminalViewText,
+  terminalContextMenu,
+} from './view';
 
 export const terminalStateSchema = z.object({
   sessionId: z.string().min(1).max(128).optional(),
@@ -40,6 +46,12 @@ function mountTerminal(host: HTMLElement, initial: TerminalState, context: TabCo
     description: context.t('pasteDescription'),
     paste: context.t('pasteConfirm'),
     cancel: context.t('pasteCancel'),
+  });
+  setTerminalMenuText({
+    copy: context.t('menuCopy'),
+    paste: context.t('menuPaste'),
+    selectAll: context.t('menuSelectAll'),
+    clear: context.t('menuClear'),
   });
 
   const view = createTerminalView(host, {
@@ -159,6 +171,19 @@ function mountTerminal(host: HTMLElement, initial: TerminalState, context: TabCo
     },
     focus: () => view.focus(),
     layout: () => view.fit(),
+    closeRisks: async () => {
+      const sessionId = state.sessionId;
+      if (!attached || !sessionId) return [];
+      const { busy, name } = await api.invoke('pty:foreground', { sessionId });
+      if (!busy) return [];
+      return [
+        {
+          kind: 'process',
+          label: name ? context.t('closeRiskProcess', { name }) : context.t('closeRiskBusy'),
+        },
+      ];
+    },
+    contextMenu: (request) => terminalContextMenu(request) ?? null,
   };
   return instance;
 }

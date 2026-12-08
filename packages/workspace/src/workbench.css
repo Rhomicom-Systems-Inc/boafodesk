@@ -360,6 +360,76 @@ body {
 }
 
 /*
+ * Multi-row tab strip (workspace.tabs.wrap). The tab list wraps and the
+ * header grows to fit, up to --workspace-tab-rows rows, then scrolls.
+ * dockview watches the header's size and shrinks the panels to match.
+ */
+.kd-tabs-wrap .dv-tabs-and-actions-container {
+  height: auto;
+  min-height: var(--dv-tabs-and-actions-container-height);
+  align-items: flex-start;
+}
+
+.kd-tabs-wrap .dv-tabs-and-actions-container > .dv-scrollable {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.kd-tabs-wrap .dv-tabs-and-actions-container .dv-tabs-container {
+  flex-wrap: wrap;
+  height: auto;
+  max-height: calc(var(--dv-tabs-and-actions-container-height) * var(--workspace-tab-rows, 3));
+  overflow-y: auto;
+}
+
+.kd-tabs-wrap .dv-tabs-and-actions-container .dv-tab {
+  height: var(--dv-tabs-and-actions-container-height);
+}
+
+.kd-tabs-wrap .dv-tabs-and-actions-container > .dv-void-container,
+.kd-tabs-wrap .dv-tabs-and-actions-container > .dv-right-actions-container {
+  height: var(--dv-tabs-and-actions-container-height);
+}
+
+.kd-all-tabs {
+  align-self: center;
+  margin: 0 4px;
+  padding: 0 6px;
+  font: inherit;
+  color: var(--kd-tab-text, #e6e6e6);
+  background: transparent;
+  border: 0;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.kd-all-tabs:hover {
+  background: var(--kd-button-hover-bg, #3a3d44);
+}
+
+.kd-all-tabs:focus-visible {
+  outline: 2px solid var(--kd-focus-ring, #6ea8fe);
+  outline-offset: -2px;
+}
+
+/* The menu is portaled to the body, outside the workbench's text color. */
+.kd-menu {
+  overflow-y: auto;
+  color: var(--kd-text, #e6e6e6);
+}
+
+.kd-menu-item:disabled {
+  color: var(--kd-text-muted, #a0a0a0);
+  cursor: default;
+}
+
+.kd-menu-separator {
+  height: 1px;
+  margin: 2px 0;
+  background: var(--kd-border, #444);
+}
+
+/*
  * The dockview theme. Structure first, then colors from the tokens. The tab
  * strip is chrome; a group's content pane is a surface and stays opaque.
  */
