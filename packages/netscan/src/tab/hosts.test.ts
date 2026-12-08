@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import { host } from './fake-api';
+import { bestName, ipToNumber, matchesFilter, sshPort, viewHosts, webUrls } from './hosts';
+
+describe('hosts', () => {
+  it('turns addresses into numbers that sort correctly', () => {
+    expect(ipToNumber('10.0.0.9')).toBeLessThan(ipToNumber('10.0.0.10'));
+    expect(ipToNumber('255.255.255.255')).toBe(4_294_967_295);
+  });
+
+  it('picks the best name in order: mDNS, NetBIOS, reverse DNS', () => {
+    expect(bestName(host('1.1.1.1', { reverseDns: 'r', netbiosName: 'n', mdnsName: 'm' }))).toBe(
+      'm',
+    );
+    expect(bestName(host('1.1.1.1', { reverseDns: 'r', netbiosName: 'n' }))).toBe('n');
+    expect(bestName(host('1.1.1.1', { reverseDns: 'r' }))).toBe('r');
+    expect(bestName(host('1.1.1.1'))).toBeNull();
+  });
+
+  it('matches every word of a filter', () => {
+    const item = host('10.0.0.5', {
+      vendor: 'Acme Corp',
+      openPorts: [{ port: 22, service: 'ssh' }],
+    });
+    expect(matchesFilter(item, 'acme ssh')).toBe(true);
+    expect(matchesFilter(item, 'acme rdp')).toBe(false);
+    expect(matchesFilter(item, '')).toBe(true);
+  });
+
+  it('breaks ties by IP address', () => {
+    const list = [host('10.0.0.3', { vendor: 'A' }), host('10.0.0.2', { vendor: 'A' })];
+    expect(viewHosts(list, '', 'vendor', 'desc').map((item) => item.ip)).toEqual([
+      '10.0.0.2',
+      '10.0.0.3',
+    ]);
+  });
+
+  it('builds web addresses from the IP and port, never a name', () => {
+    const item = host('10.0.0.5', {
+      mdnsName: 'evil.example',
+      openPorts: [
+        { port: 8080, service: null },
+        { port: 443, service: null },
+        { port: 80, service: null },
+        { port: 8443, service: null },
+      ],
+    });
+    expect(webUrls(item)).toEqual([
+      'https://10.0.0.5/',
+      'https://10.0.0.5:8443/',
+      'http://10.0.0.5/',
+      'http://10.0.0.5:8080/',
+    ]);
+    expect(webUrls(host('10.0.0.5'))).toEqual([]);
+  });
+
+  it('finds the SSH port', () => {
+    expect(sshPort(host('1.1.1.1', { openPorts: [{ port: 2200, service: 'ssh' }] }))).toBe(2200);
+    expect(sshPort(host('1.1.1.1'))).toBe(22);
+  });
+});
