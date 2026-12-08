@@ -19,7 +19,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Schibsted Gro
 .wrap{max-width:1000px;margin:0 auto}
 h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 14px;text-wrap:balance}
 .lede{font-size:17px;max-width:70ch;color:var(--mute);margin:0}
-.track{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:28px}
+.track{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:28px}
 .st{background:var(--panel);padding:14px 14px 16px;border-top:5px solid var(--ink)}
 .st.m0{border-top-color:var(--brick);background:var(--soft)}
 .st b{display:block;font-size:22px;line-height:1}
@@ -54,10 +54,10 @@ th{border-bottom:2px solid var(--ink)}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
 <body>
 <header class="band"><div class="wrap">
-<h1>Kentedesk: a foundation stage, then five releases to 1.0</h1>
-<p class="lede">Final draft, 2026-12-07. Built from scratch on open-source libraries, unsigned until M5. Section 3 lists what the owner still has to do, section 8 how the owner and Claude work together.</p>
+<h1>Kentedesk, becoming Boafodesk: a foundation stage, seven releases to 1.0, then remote assistance</h1>
+<p class="lede">Final draft, 2026-12-07, revised 2026-12-08 to add the rename to Boafodesk (M4.5), workbench polish and themes (M4.6) and remote assistance on the local network (M6). Built from scratch on open-source libraries, unsigned until M5. Section 3 lists what the owner still has to do, section 8 how the owner and Claude work together.</p>
 <div class="track" id="track"></div>
-<p class="legend">Bullets are the parallel work streams, one agent and one worktree each. M0 ships nothing to users. It proves packaging, the updater and the editor engine first.</p>
+<p class="legend">Bullets are the parallel work streams, one agent and one worktree each. M4.5 runs as one agent, so its bullets are tasks. M0 ships nothing to users. It proves packaging, the updater and the editor engine first.</p>
 </div></header>
 <nav class="scroll" id="nav" aria-label="Sections"></nav>
 <main class="band"><div class="wrap" id="doc"><pre id="raw" style="white-space:pre-wrap">Loading plan...</pre></div></main>
@@ -71,9 +71,12 @@ Kentedesk is one open-source (Apache-2.0) desktop app for macOS, Windows 11 and 
 - local terminals and SSH sessions,
 - SFTP, FTP and FTPS file transfer, as a sidebar on SSH tabs and as a dual-pane transfer tab,
 - an internet speed dashboard that doubles as the home page,
-- an IP scanner.
+- an IP scanner,
+- a choice of themes, including translucent glass themes.
 
 Everything opens as a tab. All tabs come back after a restart.
+
+The app is being renamed Boafodesk ("boafo" means helper in Akan). The rename happens in M4.5. Until then this plan uses the current name. After 1.0, M6 adds remote assistance: one copy of the app can view and, with permission, control another copy on the same local network, with no server in between.
 
 ## 2. Original work
 
@@ -93,7 +96,9 @@ Kentedesk is written from scratch. Every line of code is either ours or comes fr
 | Apple Developer Program, organization account | Start of M5 | Enroll Rhomicom Systems Inc. ($99 a year). Apple needs a D-U-N-S number for the company, and enrollment can take weeks, so apply about a month before M5 |
 | Windows code signing | Start of M5 | Rhomicom Systems Inc. is a US company, so Microsoft's Artifact Signing should be open to it (about $10 a month [Likely]; Microsoft checks the company's identity first). Fallback: an OV certificate in a cloud HSM, roughly $200 to $500 a year [Likely] |
 | Signing secrets in GitHub Actions | M5 | Add them as repository secrets. Agents never see or handle them |
-| Trademark search for "Kentedesk" | Before v1.0 | Search the USPTO and Ghana registers. The npm name, GitHub repo name and .com were free on 2026-12-07 [Verified] |
+| Name check for "Boafodesk" | Before M4.5 | Search the USPTO and Ghana registers, including names close to it in remote-support software, and confirm the npm scope, GitHub repo name and domain are free. If the name fails, M4.6 runs first and the rename waits for a new name |
+| Logo artwork | Before M4.5 | Decided 2026-12-08: the Weave Tile logo (record 0014, item 10). Vector artwork approved 2026-12-08 and stored in `docs/brand/`: `boafodesk-logo.svg` (full), `boafodesk-logo-small.svg` (32 px and below) and `boafodesk-logo-mono.svg` (one color). M4.5 builds every icon from these files |
+| Rename the GitHub repo | During M4.5 | Done 2026-12-08, ahead of M4.5: the repo is now `Rhomicom-Systems-Inc/boafodesk` and the local working folder is `boafodesk`. GitHub redirects the old URL while no new repo takes the old name [Likely]. The updater feed, `homepage` and release URLs in the code still name `kentedesk` and change in M4.5 |
 | IEEE OUI list redistribution terms | M5 | Confirm. Until then the app downloads the list on first use |
 
 ## 4. Architecture
@@ -118,6 +123,13 @@ Tabs and splits use dockview. Each window is an independent BrowserWindow with i
 
 Every tab kind (markdown, code, terminal, ssh, sftp-browser, transfer, dashboard, scanner, settings) implements one interface from `packages/contracts`: create, render, serialize, restore, dispose. Each package registers its kinds, commands, settings and translation namespace through its own `register()` entry, so no two agents edit a shared registry file. This interface is the future plugin seam (decision 34).
 
+From M4.6:
+
+- The tab strip wraps onto extra rows when tabs do not fit, so every tab stays visible. Wrapping is a setting with a row limit. Each row change resizes the panels below it, so terminals get one resize per change, not one per frame. If dockview cannot wrap cleanly, the fallback is a single row with a list of all tabs at its end.
+- The tab menu adds Close others, Close to the left, Close to the right and Close all. Left and right count within the tab's group. One confirmation lists everything that would be lost: unsaved files, terminals with a running process, SSH sessions and active transfers.
+- Merge all windows (Window menu and command palette) moves every tab from the other windows into the focused window and closes the emptied windows. Live sessions reattach by id, as when moving one tab. Split layouts in the other windows are not kept.
+- Every pane has a right-click menu. The tab-kind interface gains an optional context menu hook. Text fields and both editors get cut, copy, paste, select all and spelling suggestions. The terminal gets copy, paste (through the multi-line paste warning), select all and clear. Programs that use the mouse in the terminal keep right-click, and Shift+right-click opens the menu there. Shift+F10 and the menu key open the same menus from the keyboard.
+
 ### Repository layout
 
 ```
@@ -133,8 +145,9 @@ packages/transfer/      SFTP and FTP clients, connection pool, queue, remote edi
 packages/vault/         safeStorage adapter, master-password vault, importers
 packages/speed/         providers, scheduler, throughput sampler
 packages/netscan/       scanner, OUI data, Wake-on-LAN
+packages/remote/        remote assistance: pairing, screen sharing, input (M6)
 packages/storage/       SQLite schema and migrations
-packages/ui/            shared components, theming, i18n
+packages/ui/            shared components, theme tokens and themes, i18n
 docs/                   decisions, plan, user and contributor guides
 ```
 
@@ -183,13 +196,35 @@ docs/                   decisions, plan, user and contributor guides
 - macOS 15 and later asks for Local Network permission for LAN access, which also affects SSH to LAN hosts [Likely]. The app ships the usage text and explains what to do if the user denied it.
 - Guardrails: local subnets by default, confirmation before public ranges, rate limits the user can lower but not remove.
 
+### Themes
+
+- `packages/ui` owns one set of design tokens as CSS variables. Every package's styles use them, and the CodeMirror, Milkdown, xterm.js and dockview themes are built from them, so one switch restyles the whole window.
+- Six themes ship, all chosen by the owner from the sample designs: Classic Dark (the default), Classic Light, Kente Night, Dusk Glass, Frost Glass and Emerald Glass. Kente Night adds a woven band under the title bar and a woven-pattern background.
+- Glass themes use the OS's own window materials: vibrancy on macOS, Mica or Acrylic through `backgroundMaterial` on Windows 11 22H2 and later [Likely]. Only the title bar, tab strip, sidebars and menus are translucent. Editor and terminal surfaces stay opaque, for readability and because a transparent WebGL terminal is slower [Likely].
+- Linux and older Windows builds get a solid version of each glass theme, since there is no reliable blur there [Likely]. The OS settings for reduced transparency and high contrast also switch glass off.
+- Themes switch without a restart, except where window transparency has to be set when a window is created. Then the app offers to reopen the window [Likely].
+- Background images and patterns are local files shipped with the app or chosen by the user. Like custom CSS, themes cannot load remote resources. The M1 custom CSS themes for Markdown keep working on top of the tokens.
+
+### Remote assistance (M6, after 1.0)
+
+One copy of the app shares its screen with another copy on the same local network. There is no rendezvous or relay server: the two machines connect directly, so both must reach each other on a private network, a VPN included.
+
+- Off by default. The person being helped (the host) starts a session. The app then listens on one port on its private addresses only, shows that address and a one-time code, and announces itself over mDNS so the helper can pick it from a list or type the address.
+- Pairing: the two apps prove they know the same code with a password-authenticated key exchange (PAKE, a method that checks a shared code without sending it), so a wrong code or a machine in the middle fails. Three wrong attempts end the session. Each session gets a new code.
+- Screen: Electron's `desktopCapturer`, sent over WebRTC. WebRTC's setup messages go over the paired connection, with local candidates only and no STUN or TURN. The WebRTC certificate fingerprints are checked over the paired connection.
+- Control: sessions start view-only. The helper asks for control and the host approves it. Input is injected by a small native module per OS: `SendInput` on Windows, `CGEvent` on macOS (needs the Accessibility permission), XTest on X11. On Wayland the screen-cast portal provides the picture and the RemoteDesktop portal provides control where the desktop offers it. Otherwise the session stays view-only [Likely].
+- The host always sees who is connected, with a Stop button and a global shortcut that ends the session. Clipboard sharing is off by default. There is no unattended access and no file transfer in the first version. Each session is logged locally.
+- Public IP addresses are refused. Only private ranges (RFC 1918, link-local, IPv6 unique local) are allowed.
+- Not covered: the Windows sign-in screen and administrator prompts, which need a system service, and the macOS login window.
+- macOS grants Screen Recording and Accessibility to a signed app identity, so this feature comes after signing in M5.
+
 ## 5. Milestones
 
 M0 ships nothing to users. Every later milestone ends with a tagged release that installs and runs on all targets in section 6, with its acceptance checks passing in CI.
 
 ### Unsigned until M5
 
-Releases v0.1 to v0.4 ship unsigned, to keep costs at zero until the product is ready for wider use. What that means for users:
+Releases v0.1 to v0.6 ship unsigned, to keep costs at zero until the product is ready for wider use. What that means for users:
 
 - macOS: the first launch is blocked. The user opens System Settings, Privacy and Security, and chooses Open Anyway [Likely]. Updates come as a notice with a download link.
 - Windows: SmartScreen shows "Windows protected your PC". The user chooses More info, then Run anyway. Auto-update works.
@@ -254,6 +289,28 @@ Acceptance: queue 500 files of mixed sizes per protocol, cut the network mid-tra
 
 Acceptance: a LibreSpeed container returns results that reach history and the chart; one year of synthetic history (about 9,000 tests) renders each view in under 500 ms.
 
+### M4.5: Rename to Boafodesk (v0.5)
+
+The owner confirms the name first (section 3). The logo is the Weave Tile: a diagonal woven pattern in gold, green, red and black fills the app tile, with a white monitor showing a terminal prompt in the middle. No release has reached users yet, so there is no data migration and no upgrade path from Kentedesk builds.
+
+- One agent, no parallel streams, because the change touches every package. No other milestone branch is open while it runs.
+- Product name, app ID, executable and installer names, package scope (`@kentedesk/*` to `@boafodesk/*`), the preload global and its type, user-data folder and database file name, updater feed and release URLs (to `Rhomicom-Systems-Inc/boafodesk`), README, NOTICE, docs and contributor guides.
+- New icons from the Weave Tile source artwork in `docs/brand/` for every target: macOS .icns, Windows .ico, Linux PNG sizes, the in-app logo and the favicon of exported HTML. The weave is busy at small sizes, so 32 px and below use a simplified version with wider stripes and a larger monitor.
+- Internal CSS class prefixes (`kd-`) and the `kd-speed` URL scheme stay, because end-to-end selectors depend on them and users never see them.
+- A CI check fails the build if the old name appears outside decision records.
+
+Acceptance: the CI name check passes; installers build and launch on all eight target combinations; all unit, end-to-end and earlier acceptance checks pass; on a machine with a Kentedesk test build installed, Boafodesk starts clean and leaves the old build's data alone.
+
+### M4.6: Workbench polish and themes (v0.6)
+
+Three streams: tabs and windows (`packages/workspace`), context menus (contract hook plus each tab kind), themes (`packages/ui` and every package's styles). Details in section 4, "Windows and tabs" and "Themes".
+
+- Tabs: multi-row tab strip, starting with a one-day spike against its pass mark, with the single-row tab list as fallback. Close others, to the left, to the right and all, with one combined confirmation. Merge all windows.
+- Right-click menus in every pane, plus keyboard access.
+- Theme tokens, all six themes, native glass materials with solid fallbacks, a theme picker in Settings with previews.
+
+Acceptance: with 60 tabs in one group every tab is visible or listed; while rows change a running terminal loses no output and its pty gets one resize per change; Close to the right over two unsaved files and a live SSH session shows one confirmation listing all three; Merge all windows across three windows, including a terminal and an unsaved editor, ends in one window with no lost state, and a restart restores it; right-click copy and paste work in the Markdown editor, the code editor, a text field and the terminal on every OS; axe finds no contrast failures in any theme (glass themes are checked in their solid form, since axe cannot see native materials); themes switch without a restart; cold start regresses less than 15%.
+
 ### M5: IP scanner, signing and 1.0
 
 - Scanner with every feature in section 4.
@@ -264,6 +321,19 @@ Acceptance: a LibreSpeed container returns results that reach history and the ch
 - User guide, contributor guide, release checklist.
 
 Acceptance: scan a Docker network in CI and find every container with correct open ports and names; install 0.9 on each OS, update to 1.0, and confirm settings and tabs survive.
+
+### M6: Remote assistance on the local network (v1.1)
+
+Design in section 4, "Remote assistance". The milestone opens with a spike and a decision record, each with a pass mark:
+
+- A PAKE library under a permissive license, or our own implementation of a published PAKE on Node's crypto module, reviewed like the vault.
+- Input injection on each OS: our own small native module or a permissively licensed one that passes the license check. The spike also decides whether that module ships inside the app or as an optional download, since remote-control code can trip antivirus tools.
+- 1080p at 30 frames a second with under 100 ms from input to updated picture on a wired local network [Guess as a pass mark].
+- What works on Wayland and in the Flatpak build.
+
+Then: the remote package, a host panel (start, code, address, Stop), a helper tab that shows the remote screen as a tab like any other, the control request and approval flow, the local session log.
+
+Acceptance: on the macOS and Windows CI runners two packaged copies connect over a private address, pair with the code, stream frames, and deliver input to a test injector; a wrong code is refused and three wrong codes end the session; a public address is refused; Stop ends the session and closes the port within one second. The release checklist adds a manual run between two physical machines on each OS.
 
 ## 6. Targets
 
@@ -308,7 +378,7 @@ Kentedesk is built by the project owner and Claude (Anthropic's AI model, workin
 
 | Work | Model |
 |------|-------|
-| Lead, contracts, security-sensitive code (IPC, vault, SSH host keys, updater), final reviews | The most capable model available |
+| Lead, contracts, security-sensitive code (IPC, vault, SSH host keys, updater, remote assistance pairing and input), final reviews | The most capable model available |
 | Consultant for open questions | The most capable model available that is not running the lead |
 | Well-specified features (importers, CSV export, charts, scanner parsers) | A mid-tier model such as Sonnet |
 | Mechanical work (translation keys, doc formatting, fixture files) | A small model such as Haiku |
@@ -333,7 +403,7 @@ Before the lead hands over a milestone:
 
 ### Pace
 
-One milestone per working session. Running all six in one session would leave the owner a review of the whole product at once. The lead stops at the end of each milestone with its PRs open.
+One milestone per working session. Running all of them in one session would leave the owner a review of the whole product at once. The lead stops at the end of each milestone with its PRs open.
 
 ## 9. Risks
 
@@ -350,6 +420,11 @@ One milestone per working session. Running all six in one session would leave th
 | Decisions made without the owner pile up | Surprises at review | Decision records per choice, listed in every milestone report |
 | Scope: many tools in one app | Slow progress, bloat | Usable release per milestone, module seams, lazy-loaded tab kinds |
 | Electron memory with many tabs | Complaints on low-end machines | Measured per release, lazy loading |
+| Multi-row tab strip resizes panels | Terminals redraw and reflow as rows change | Row limit, one pty resize per change, single-row tab list as fallback |
+| Glass themes hurt readability or speed | Hard-to-read text, slower rendering | Glass on chrome only, opaque editor and terminal, solid fallback, OS reduced-transparency setting respected |
+| Old name left behind after the rename | Mixed branding, broken paths | One-agent rename, CI name check |
+| Remote assistance misused, for example by someone on a phone call talking a user into sharing | Someone takes control of a machine | Off by default, private networks only, new code per session, view-only until the host approves control, always-visible Stop, no unattended access |
+| Remote-control code flagged by antivirus | Warnings that taint the signed app | Comes after signing; the M6 spike decides whether input injection ships as an optional download |
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
 <script>
@@ -359,7 +434,10 @@ const T=[['M0','foundation','Foundation',['CI and packaging','Updater (unsigned)
 ['M2','v0.2','Terminals, SSH, keychain',['Terminal','SSH','Vault','SFTP sidebar']],
 ['M3','v0.3','File transfer',['Queue and pool','FTP and FTPS','Remote editing','Importers']],
 ['M4','v0.4','Speed dashboard',['Providers and scheduler','History and charts']],
-['M5','v1.0','Scanner, signing, 1.0',['Scanner','Signing and notarization','Linux packaging and docs']]];
+['M4.5','v0.5','Rename to Boafodesk',['One agent, every package','Weave Tile icons','CI old-name check']],
+['M4.6','v0.6','Polish and themes',['Tabs and windows','Context menus','Six themes']],
+['M5','v1.0','Scanner, signing, 1.0',['Scanner','Signing and notarization','Linux packaging and docs']],
+['M6','v1.1','LAN remote assistance',['PAKE and injection spike','Remote package','Host panel and helper tab']]];
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 document.getElementById('track').innerHTML=T.map((m,i)=>`<div class="st${i?'':' m0'}"><b>${m[0]}</b><span class="v">${m[1]}</span><div class="t">${esc(m[2])}</div><ul>${m[3].map(s=>`<li>${esc(s)}</li>`).join('')}</ul></div>`).join('');
 const src=document.getElementById('md').textContent,doc=document.getElementById('doc');
