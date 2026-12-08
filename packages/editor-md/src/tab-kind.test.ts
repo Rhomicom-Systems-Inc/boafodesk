@@ -52,7 +52,11 @@ function harness(services: Partial<WorkbenchServices> = {}): Harness {
       showStatus: (message) => messages.push(message),
       ...services,
     }),
-    t: (key, values) => (values ? `${key} ${JSON.stringify(values)}` : key),
+    // Like the app's translator, only keys in the editor-md namespace resolve.
+    t: (key, values) => {
+      const text = key.startsWith('editor-md:') ? key.slice('editor-md:'.length) : `missing:${key}`;
+      return values ? `${text} ${JSON.stringify(values)}` : text;
+    },
   };
   return {
     api,

@@ -39,7 +39,7 @@ describe('code state', () => {
 
   it('is the schema the tab kind uses', () => {
     expect(codeKind.id).toBe('code');
-    expect(codeKind.titleKey).toBe('title');
+    expect(codeKind.titleKey).toBe('editor-code:title');
     expect(codeKind.stateSchema).toBe(codeStateSchema);
     expect(codeKind.create({ path: '/x' }).path).toBe('/x');
   });
