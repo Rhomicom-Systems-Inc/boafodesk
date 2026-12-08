@@ -49,6 +49,13 @@ Linux does not show a signing warning.
   sudo dnf install ./<file>.rpm
   ```
 
+- Flatpak (test build, not on Flathub yet): add the Flathub remote for the runtime, then install the bundle. Local terminals are not available in the Flatpak build. SSH tabs work.
+
+  ```sh
+  flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+  flatpak install --user ./<file>.flatpak
+  ```
+
 ## Check the download
 
 Each release includes a SHA256SUMS file. Compute the SHA-256 hash of the file you downloaded, then find the line with the same file name in SHA256SUMS. The two values must match exactly.
