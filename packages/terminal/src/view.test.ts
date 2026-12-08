@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { SettingsAccess } from '@boafodesk/contracts';
-import { createTerminalView, setTerminalViewSettings } from './view';
+import { createTerminalView, setTerminalViewSettings, terminalContextMenu } from './view';
 
 const webgl = vi.hoisted(() => ({ attempts: 0 }));
 
@@ -96,6 +96,40 @@ describe('createTerminalView paste confirm', () => {
     host.querySelector('textarea')?.dispatchEvent(pasteEvent('a\nb'));
     view.dispose();
     expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+  });
+
+  function menuAt(target: Element | null, shiftKey = false) {
+    return terminalContextMenu({ target, x: 0, y: 0, source: 'mouse', shiftKey });
+  }
+
+  it('offers copy, paste, select all and clear in the terminal', () => {
+    const { view } = mount();
+    const textarea = host.querySelector('textarea');
+    const menu = menuAt(textarea);
+    expect(Array.isArray(menu)).toBe(true);
+    const items = menu as readonly { id?: string; role?: string; enabled?: boolean }[];
+    expect(items.map((item) => item.id ?? 'separator')).toEqual([
+      'terminal.copy',
+      'terminal.paste',
+      'separator',
+      'terminal.selectAll',
+      'terminal.clear',
+    ]);
+    expect(items[0]).toMatchObject({ role: 'copy', enabled: false });
+    expect(items[1]).toMatchObject({ role: 'paste' });
+    expect(menuAt(document.body)).toBeUndefined();
+    view.dispose();
+    expect(menuAt(textarea)).toBeUndefined();
+  });
+
+  it('leaves a plain right-click to a program that reads the mouse', async () => {
+    const { view } = mount();
+    const textarea = host.querySelector('textarea');
+    view.write('\x1b[?1000h');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(menuAt(textarea)).toBeNull();
+    expect(Array.isArray(menuAt(textarea, true))).toBe(true);
+    view.dispose();
   });
 
   it('skips WebGL when terminal.gpuRendering is off', () => {
