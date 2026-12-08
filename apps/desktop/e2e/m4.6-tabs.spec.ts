@@ -109,8 +109,14 @@ const tabNamed = (page: Page, title: string) =>
 
 /** Types into the text tab titled `title`, so it has unsaved changes. */
 async function makeDirty(page: Page, title: string, text: string): Promise<void> {
-  await tabNamed(page, title).click();
-  const editor = page.getByRole('textbox', { name: 'Text editor' });
+  const tab = tabNamed(page, title);
+  await tab.click();
+  // Look for the editor only once the switch has happened, or the locator can
+  // pick the previous tab's editor just before it is hidden.
+  await expect(tab).toHaveClass(/dv-active-tab/);
+  const editor = page
+    .locator('[data-tab-kind="text"]:visible')
+    .getByRole('textbox', { name: 'Text editor' });
   await expect(editor).toBeEnabled();
   await editor.fill(text);
   await expect(tabNamed(page, title).getByRole('img', { name: 'Unsaved changes' })).toBeVisible();
