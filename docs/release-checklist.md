@@ -21,7 +21,7 @@ git push origin v<version>
 The Release workflow (`.github/workflows/release.yml`) then:
 
 1. Creates a draft GitHub release for the tag.
-2. Builds installers on each runner and uploads them to the draft: macOS universal .dmg and .zip, Windows x64 and arm64 setup .exe, Linux x64 AppImage, .deb, .rpm and Flatpak, and Linux arm64 AppImage, .deb and .rpm.
+2. Builds installers on each runner and uploads them to the draft: macOS universal .dmg and .zip, Windows x64 and arm64 setup .exe, Linux x64 AppImage, .deb, .rpm and Flatpak, and Linux arm64 AppImage, .deb and .rpm. The Flatpak leg may fail without failing the run, so check its result before publishing.
 3. Runs `--smoke-test` on each packaged app. The smoke test loads the native modules (SQLite and the terminal's pty) and exits.
 4. Checks the Developer ID signature and notarization on macOS, when signing is on.
 5. Computes SHA256SUMS over every installer, the Flatpak included, and uploads it.

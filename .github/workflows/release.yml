@@ -37,6 +37,8 @@ jobs:
     name: Installers (${{ matrix.name }})
     needs: draft
     runs-on: ${{ matrix.os }}
+    # A failed Flatpak leg is reported but does not block the checksums job.
+    continue-on-error: ${{ matrix.flatpak == true }}
     strategy:
       fail-fast: false
       matrix:
@@ -54,10 +56,15 @@ jobs:
             os: windows-11-arm
             builder-args: --win --arm64
             app: apps/desktop/release/win-arm64-unpacked/Boafodesk.exe
-          # Only this leg builds the Flatpak, as a test bundle. It is not a Flathub submission.
           - name: Linux x64
             os: ubuntu-latest
-            builder-args: --linux AppImage deb rpm flatpak --x64
+            builder-args: --linux AppImage deb rpm --x64
+            app: apps/desktop/release/linux-unpacked/boafodesk
+          # The Flatpak is a test bundle, not a Flathub submission. It has its own leg so a
+          # Flatpak failure cannot stop the other Linux installers from being uploaded.
+          - name: Linux x64 Flatpak
+            os: ubuntu-latest
+            builder-args: --linux flatpak --x64
             app: apps/desktop/release/linux-unpacked/boafodesk
             flatpak: true
           - name: Linux arm64

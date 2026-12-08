@@ -1,5 +1,5 @@
 # Test-only packaging config for the updater spike. Production packaging lives in
-# apps/desktop/electron-builder.yml. The generic provider over plain http is only for a
+# apps/desktop/electron-builder.ts. The generic provider over plain http is only for a
 # local server on 127.0.0.1; releases use the github provider over https.
 appId: com.rhomicom.boafodesk.updaterspike
 productName: Boafodesk
