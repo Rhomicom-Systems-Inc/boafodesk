@@ -47,6 +47,7 @@ import { TextDocument, type SaveResult } from '@boafodesk/files/renderer';
 import { externalBarField, setExternalBar, type ExternalBarState } from './external-bar';
 import { BACKUP_LIMIT_CHARS, LARGE_DOCUMENT_CHARS } from './large-file';
 import { matchLanguage } from './languages';
+import { NAMESPACE } from './translations';
 import {
   FONT_SIZE_KEY,
   TAB_SIZE_KEY,
@@ -114,7 +115,10 @@ export function mountCode(
   state: CodeState,
   context: TabContext,
 ): CodeTabInstance {
-  const { services, t } = context;
+  const { services } = context;
+  // The strings are registered under editor-code, not under the kind id.
+  const t = (key: string, values?: Record<string, string | number>): string =>
+    context.t(`${NAMESPACE}:${key}`, values);
   const api = boafodesk();
   const root = document.createElement('div');
   root.style.height = '100%';
