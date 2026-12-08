@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { MainModule } from '@kentedesk/contracts';
+import type { MainModule } from '@boafodesk/contracts';
 import { BufferStore } from './buffer-store';
 import { SessionStore, type LoadResult } from './session-store';
 import { SettingsFileStore, type SettingDefinitions } from './settings-store';

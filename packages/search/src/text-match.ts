@@ -1,4 +1,4 @@
-import type { TextMatch } from '@kentedesk/contracts';
+import type { TextMatch } from '@boafodesk/contracts';
 
 /** The part of a text search query that decides what matches. */
 export interface PatternOptions {

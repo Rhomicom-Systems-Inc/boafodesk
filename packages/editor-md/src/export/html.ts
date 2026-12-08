@@ -6,7 +6,11 @@ import remarkMath from 'remark-math';
 import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
+import faviconSvg from '../../../../docs/brand/boafodesk-logo-small.svg?raw';
 import { baseCss, embeddedKatexCss } from './style';
+
+/** The app's small logo, as the exported page's tab icon. The page's CSP allows data: images. */
+export const EXPORT_FAVICON = `data:image/svg+xml;base64,${btoa(faviconSvg)}`;
 
 /** Blocks everything but inline styles and data: images and fonts. */
 export const EXPORT_CSP =
@@ -247,6 +251,7 @@ export async function markdownToHtml(markdown: string, options: HtmlOptions): Pr
 <meta http-equiv="Content-Security-Policy" content="${EXPORT_CSP}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(options.title)}</title>
+<link rel="icon" type="image/svg+xml" href="${EXPORT_FAVICON}">
 <style>${embeddedKatexCss()}</style>
 <style>${baseCss}</style>
 ${theme}

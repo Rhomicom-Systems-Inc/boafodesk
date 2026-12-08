@@ -1,9 +1,9 @@
 import type {
-  KentedeskApi,
+  BoafodeskApi,
   ProjectAccess,
   SettingDefinition,
   SettingsAccess,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 
 type Listener<T> = (value: T) => void;
 
@@ -17,7 +17,7 @@ export class SettingsClient implements SettingsAccess {
   private readonly listeners = new Map<string, Set<Listener<unknown>>>();
 
   constructor(
-    private readonly api: KentedeskApi,
+    private readonly api: BoafodeskApi,
     private readonly definitions: ReadonlyMap<string, SettingDefinition>,
   ) {}
 
@@ -72,7 +72,7 @@ export class ProjectsClient implements ProjectAccess {
   private folders: readonly string[] = [];
   private readonly listeners = new Set<Listener<readonly string[]>>();
 
-  constructor(private readonly api: KentedeskApi) {}
+  constructor(private readonly api: BoafodeskApi) {}
 
   connect(onError: (error: unknown) => void): () => void {
     const off = this.api.on('project:changed', ({ folders }) => this.apply(folders));

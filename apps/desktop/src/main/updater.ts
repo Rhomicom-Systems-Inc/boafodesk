@@ -1,7 +1,7 @@
 import { app, shell, type BrowserWindow } from 'electron';
 import { autoUpdater, type AppUpdater, type ProgressInfo, type UpdateInfo } from 'electron-updater';
 import { z } from 'zod';
-import type { MainRegistry, SettingDefinition, UpdateStatus } from '@kentedesk/contracts';
+import type { MainRegistry, SettingDefinition, UpdateStatus } from '@boafodesk/contracts';
 
 /**
  * Checks GitHub Releases for new versions.
@@ -14,7 +14,7 @@ import type { MainRegistry, SettingDefinition, UpdateStatus } from '@kentedesk/c
  *   to the GitHub release page, because an unsigned app cannot replace itself.
  */
 
-export const RELEASES_URL = 'https://github.com/Rhomicom-Systems-Inc/kentedesk/releases';
+export const RELEASES_URL = 'https://github.com/Rhomicom-Systems-Inc/boafodesk/releases';
 export const STARTUP_DELAY_MS = 10_000;
 export const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 export const UPDATES_ENABLED_KEY = 'updates.enabled';

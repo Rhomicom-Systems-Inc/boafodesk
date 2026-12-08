@@ -38,7 +38,7 @@ let userData: string;
 let sftpRoot: string;
 
 test.beforeEach(async () => {
-  root = mkdtempSync(join(tmpdir(), 'kentedesk-m2-'));
+  root = mkdtempSync(join(tmpdir(), 'boafodesk-m2-'));
   home = join(root, 'home');
   userData = join(root, 'user-data');
   sftpRoot = join(root, 'sftp');
@@ -64,9 +64,9 @@ async function launch(): Promise<{ app: ElectronApplication; page: Page }> {
   await page.evaluate(() =>
     (
       window as unknown as {
-        kentedesk: { invoke(channel: string, request: unknown): Promise<void> };
+        boafodesk: { invoke(channel: string, request: unknown): Promise<void> };
       }
-    ).kentedesk.invoke('settings:set', { key: 'terminal.gpuRendering', value: false }),
+    ).boafodesk.invoke('settings:set', { key: 'terminal.gpuRendering', value: false }),
   );
   await page.reload();
   await page.waitForLoadState('domcontentloaded');
@@ -127,7 +127,7 @@ test('connects, saves a password, uploads through the sidebar and stores no secr
     await page.keyboard.type('ping');
     await expect.poll(() => sshText(page), { timeout: 10_000 }).toContain('out:p');
 
-    // The accepted key went to Kentedesk's own file only.
+    // The accepted key went to Boafodesk's own file only.
     // Host names are hashed, so look for the key itself.
     expect(readFileSync(join(userData, 'known_hosts'), 'utf8')).toContain(
       server.hostKey.blob.toString('base64'),
@@ -159,6 +159,8 @@ test('connects, saves a password, uploads through the sidebar and stores no secr
   const second = await launch();
   try {
     // The restored tab waits for the user, also after launch() reloads the page.
+    // The speed dashboard opens in front at startup, so bring the SSH tab forward first.
+    await second.page.getByRole('tab', { name: 'tester@127.0.0.1' }).click();
     const restored = second.page.locator('[data-tab-kind="ssh"]').first();
     await expect(restored.getByText(/This session is no longer running/)).toBeVisible();
     await connectSession(second.page);

@@ -1,4 +1,4 @@
-import type { TransferJob } from '@kentedesk/contracts';
+import type { TransferJob } from '@boafodesk/contracts';
 
 export interface QueueChange {
   readonly jobs: TransferJob[];

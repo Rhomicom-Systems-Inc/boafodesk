@@ -1,5 +1,5 @@
-import type { RendererModule } from '@kentedesk/contracts';
-import { connectSshWithoutShell } from '@kentedesk/ssh/connect';
+import type { RendererModule } from '@boafodesk/contracts';
+import { connectSshWithoutShell } from '@boafodesk/ssh/connect';
 import { transferSettings } from './settings';
 import { sftpView } from './sftp-view';
 import { transferStrings } from './strings';

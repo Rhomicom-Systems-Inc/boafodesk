@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import type { TabInstance, TabKind } from '@kentedesk/contracts';
+import type { TabInstance, TabKind } from '@boafodesk/contracts';
 import { restoreTab, serializeTab, type TabRecord } from './serialize';
 
 const schema = z.object({ bufferId: z.string().min(1) });

@@ -1,4 +1,4 @@
-import { transferSiteSchema, type TransferSite } from '@kentedesk/contracts';
+import { transferSiteSchema, type TransferSite } from '@boafodesk/contracts';
 import { z } from 'zod';
 import { readJsonOrNull, SerialQueue, writeFileAtomic } from './files';
 

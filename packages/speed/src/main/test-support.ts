@@ -10,11 +10,11 @@ import {
   type Migration,
   type SettingsStore,
   type SqlDatabase,
-} from '@kentedesk/contracts';
-// @kentedesk/storage is not a dependency of this package, so tests reach its
+} from '@boafodesk/contracts';
+// @boafodesk/storage is not a dependency of this package, so tests reach its
 // source directly. Adding it as a devDependency would let them import it by name.
-import { applyMigrations, createSqlDatabase, openDatabase } from '@kentedesk/storage';
-import type { LiveSample } from '@kentedesk/contracts';
+import { applyMigrations, createSqlDatabase, openDatabase } from '@boafodesk/storage';
+import type { LiveSample } from '@boafodesk/contracts';
 import type { NetworkProbe } from '../host/protocol';
 import type { NetHostLink } from './net-host-client';
 import type { RunnerProgress, RunnerResult, RunnerTestSpec, SpeedTestRunner } from './runner-api';

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { UpdateStatus } from '@kentedesk/contracts';
-import { useTranslation } from '@kentedesk/ui';
+import type { UpdateStatus } from '@boafodesk/contracts';
+import { useTranslation } from '@boafodesk/ui';
 
 let userAskedToCheck = false;
 const askListeners = new Set<() => void>();
@@ -12,7 +12,7 @@ const askListeners = new Set<() => void>();
 export function requestUpdateCheck(): Promise<UpdateStatus> {
   userAskedToCheck = true;
   for (const listener of askListeners) listener();
-  return window.kentedesk.invoke('updater:check');
+  return window.boafodesk.invoke('updater:check');
 }
 
 const bannerStyle = {
@@ -35,13 +35,13 @@ export function UpdateNotice() {
     const onAsk = () => setAsked(true);
     askListeners.add(onAsk);
     let live = false;
-    const unsubscribe = window.kentedesk.on('updater:status', (next) => {
+    const unsubscribe = window.boafodesk.on('updater:status', (next) => {
       live = true;
       setActionError(null);
       setStatus(next);
     });
     // Main may have sent a status before this listener existed.
-    window.kentedesk
+    window.boafodesk
       .invoke('updater:getStatus')
       .then((initial) => {
         if (!live) setStatus(initial);
@@ -55,7 +55,7 @@ export function UpdateNotice() {
 
   const run = (channel: 'updater:openDownload' | 'updater:install') => {
     setActionError(null);
-    window.kentedesk
+    window.boafodesk
       .invoke(channel)
       .catch((e: unknown) => setActionError(e instanceof Error ? e.message : String(e)));
   };

@@ -1,5 +1,5 @@
 import { isAbsolute, join } from 'node:path';
-import type { JumpHost } from '@kentedesk/contracts';
+import type { JumpHost } from '@boafodesk/contracts';
 import { isConcreteHost, matchPattern, matchPatternList } from './patterns';
 import type { ConfigContext, ResolvedHost } from './types';
 

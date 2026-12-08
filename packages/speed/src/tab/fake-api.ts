@@ -4,18 +4,18 @@ import type {
   InvokeChannel,
   InvokeRequest,
   InvokeResponse,
-  KentedeskApi,
+  BoafodeskApi,
   SettingsAccess,
   SpeedHistory,
   SpeedNetwork,
   SpeedProviderInfo,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import type { PlotHandle, PlotSpec } from './plot';
 
 type Handler = (request: unknown) => unknown;
 
-/** A KentedeskApi for renderer tests: records calls and answers from handlers. */
-export class FakeApi implements KentedeskApi {
+/** A BoafodeskApi for renderer tests: records calls and answers from handlers. */
+export class FakeApi implements BoafodeskApi {
   readonly windowId = 1;
   platform = 'linux';
   readonly calls: { channel: InvokeChannel; request: unknown }[] = [];

@@ -1,7 +1,7 @@
 import { readFile, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { SecretStore, VaultStatus } from '@kentedesk/contracts';
+import type { SecretStore, VaultStatus } from '@boafodesk/contracts';
 import { writePrivateFile } from './atomic-write';
 import { decrypt, DEFAULT_KDF, encrypt, packSealed, unpackSealed, type KdfParams } from './crypto';
 import {

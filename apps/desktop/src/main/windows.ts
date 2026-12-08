@@ -1,7 +1,9 @@
 import { join } from 'node:path';
 import { BrowserWindow } from 'electron';
-import type { Bounds } from '@kentedesk/workspace/main';
+import type { Bounds } from '@boafodesk/workspace/main';
 import type { RendererEntry } from './security';
+// Linux takes the window and taskbar icon from the window. macOS and Windows use the app bundle's.
+import linuxIcon from '../../build/icons/512x512.png?asset';
 
 export interface WindowOptions {
   /** Position and size; the default size centered when absent. */
@@ -24,7 +26,8 @@ export class WindowManager {
       minWidth: 640,
       minHeight: 400,
       show: false,
-      title: 'Kentedesk',
+      title: 'Boafodesk',
+      ...(process.platform === 'linux' ? { icon: linuxIcon } : {}),
       webPreferences: {
         preload: join(__dirname, '../preload/index.js'),
         contextIsolation: true,

@@ -5,9 +5,9 @@ import {
   type EventChannel,
   type EventPayload,
   type InvokeChannel,
-  type KentedeskApi,
+  type BoafodeskApi,
   type SshConnectionState,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { connectSshWithoutShell } from './connect';
 import { sshStrings } from './strings';
 
@@ -40,7 +40,7 @@ class FakeApi {
     windowId: 1,
     platform: 'linux',
     grantDroppedFiles: () => Promise.resolve([]),
-  } as unknown as KentedeskApi;
+  } as unknown as BoafodeskApi;
 
   connected(connectionId = 'c1', title = 'alice@box'): Promise<void> {
     this.finishConnect({ connectionId, title });

@@ -11,7 +11,7 @@ import {
   type SecretStore,
   type SshProfile,
   type SshProfileWriter,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import type { ConfigContext } from '../config';
 import type { HostEvent, HostRequest } from '../host/protocol';
 import { ConnectionManager } from './connection-manager';

@@ -7,7 +7,7 @@ import {
   type SshProfileWriter,
   type TransferSite,
   type TransferSiteWriter,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import type { ImportEntry, ParseResult, SkippedEntry } from './common';
 
 export interface SaveDeps {

@@ -41,8 +41,8 @@ docker run --rm --platform "$platform" \
     cd /build
     corepack enable
     CI=true pnpm install --frozen-lockfile
-    pnpm --filter @kentedesk/desktop exec electron-vite build
-    pnpm --filter @kentedesk/desktop exec electron-builder --linux --$arch --publish never
+    pnpm --filter @boafodesk/desktop exec electron-vite build
+    pnpm --filter @boafodesk/desktop exec electron-builder --linux --$arch --publish never
     cp apps/desktop/release/*.AppImage apps/desktop/release/*.deb apps/desktop/release/*.rpm /out/
   "
 

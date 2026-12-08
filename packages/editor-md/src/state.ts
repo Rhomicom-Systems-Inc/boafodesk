@@ -1,4 +1,4 @@
-import { documentStateSchema, newDocumentState, type TextLocation } from '@kentedesk/contracts';
+import { documentStateSchema, newDocumentState, type TextLocation } from '@boafodesk/contracts';
 import { z } from 'zod';
 
 export const editorModeSchema = z.enum(['live', 'source']);

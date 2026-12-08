@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { documentStateSchema, newDocumentState } from '@kentedesk/contracts';
-import type { TextLocation } from '@kentedesk/contracts';
+import { documentStateSchema, newDocumentState } from '@boafodesk/contracts';
+import type { TextLocation } from '@boafodesk/contracts';
 
 const offset = z.number().int().nonnegative();
 

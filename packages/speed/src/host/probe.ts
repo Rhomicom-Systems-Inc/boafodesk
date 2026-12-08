@@ -1,4 +1,4 @@
-import type { NetworkKind } from '@kentedesk/contracts';
+import type { NetworkKind } from '@boafodesk/contracts';
 import { CommandError, type CommandRunner } from './exec';
 import type { PowerShellSession } from './powershell';
 import type { NetworkProbe } from './protocol';

@@ -1,4 +1,4 @@
-import type { TabKind } from '@kentedesk/contracts';
+import type { TabKind } from '@boafodesk/contracts';
 import { mountCode } from './code-tab';
 import { codeStateSchema, createCodeState, restoreCodeState, type CodeState } from './state';
 

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { RemoteEntry } from '@kentedesk/contracts';
+import type { RemoteEntry } from '@boafodesk/contracts';
 import type { EngineRequest } from '../engine/protocol';
 import { isSafeCacheName, STALE_CACHE_MS } from './remote-edit';
 import { Harness, type FakeEngine } from './test-support';

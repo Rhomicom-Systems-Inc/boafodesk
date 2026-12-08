@@ -581,7 +581,7 @@ export const invokeChannels = {
     request: z.object({ connectionId: connectionIdSchema }),
     response: z.array(activeForwardSchema),
   },
-  /** Removes a host's entries from Kentedesk's own known_hosts file. ~/.ssh/known_hosts is never written. */
+  /** Removes a host's entries from Boafodesk's own known_hosts file. ~/.ssh/known_hosts is never written. */
   'ssh:knownHosts:forget': {
     request: z.object({
       host: z.string().min(1).max(255),
@@ -1058,7 +1058,7 @@ export const eventChannels = {
   'speed:networksChanged': z.object({}),
 } as const;
 
-/** Channels only the preload may call. KentedeskApi.invoke refuses them. */
+/** Channels only the preload may call. BoafodeskApi.invoke refuses them. */
 export const preloadOnlyChannels: ReadonlySet<InvokeChannel> = new Set(['file:grantDropped']);
 
 export type InvokeChannel = keyof typeof invokeChannels;
@@ -1078,8 +1078,8 @@ export function isEventChannel(value: unknown): value is EventChannel {
   return typeof value === 'string' && Object.hasOwn(eventChannels, value);
 }
 
-/** The API the preload script exposes on `window.kentedesk`. */
-export interface KentedeskApi {
+/** The API the preload script exposes on `window.boafodesk`. */
+export interface BoafodeskApi {
   invoke<C extends InvokeChannel>(
     channel: C,
     ...args: InvokeRequest<C> extends void ? [] : [request: InvokeRequest<C>]

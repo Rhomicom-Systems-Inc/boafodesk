@@ -274,7 +274,7 @@ interface FlowState {
   lines: Map<number, string>;
 }
 
-const FLOW_KEY = 'kentedeskMathFlow';
+const FLOW_KEY = 'boafodeskMathFlow';
 
 const enterMathFlow: FromMarkdownHandle = function (token) {
   const node: MdastNode = { type: 'math', value: '', fence: '$$' };
@@ -379,7 +379,7 @@ function remarkMath(this: { data(): object }): void {
   addTo(data, 'toMarkdownExtensions', mathToMarkdown);
 }
 
-export const remarkMathPlugin = $remark('kentedeskMath', () => remarkMath);
+export const remarkMathPlugin = $remark('boafodeskMath', () => remarkMath);
 
 /** A math block. Its text is the formula source, edited like code. */
 export const mathBlockSchema = $nodeSchema('math_block', () => ({

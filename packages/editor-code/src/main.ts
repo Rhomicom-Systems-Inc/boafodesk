@@ -1,4 +1,4 @@
-import type { MainModule } from '@kentedesk/contracts';
+import type { MainModule } from '@boafodesk/contracts';
 import { settingDefinitions } from './settings';
 
 export const mainModule: MainModule = {

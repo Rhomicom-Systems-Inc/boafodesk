@@ -1,4 +1,4 @@
-import type { SpeedNetwork } from '@kentedesk/contracts';
+import type { SpeedNetwork } from '@boafodesk/contracts';
 import type { NetworkProbe } from '../host/protocol';
 import { networkId } from './network-id';
 import { UNKNOWN_NETWORK_ID, type SpeedStore } from './store';

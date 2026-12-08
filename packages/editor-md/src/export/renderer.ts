@@ -2,17 +2,17 @@ import type {
   Command,
   CommandContext,
   ExportFormat,
-  KentedeskApi,
+  BoafodeskApi,
   RendererRegistry,
   TabInstance,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { markdownToHtml, sanitizeThemeCss, type ExclusiveRunner } from './html';
 
 const NAMESPACE = 'editor-md-export';
 const PANDOC_URL = 'https://pandoc.org';
 
-function api(): KentedeskApi {
-  return (window as unknown as { kentedesk: KentedeskApi }).kentedesk;
+function api(): BoafodeskApi {
+  return (window as unknown as { boafodesk: BoafodeskApi }).boafodesk;
 }
 
 /** File name without its extension, or null when there is no path. */

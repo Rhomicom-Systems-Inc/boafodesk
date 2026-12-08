@@ -1,12 +1,12 @@
 import { dialog, screen, type BrowserWindow } from 'electron';
-import type { MainRegistry } from '@kentedesk/contracts';
+import type { MainRegistry } from '@boafodesk/contracts';
 import {
   clampBounds,
   collectBufferIds,
   isValidBufferId,
   type SavedWindow,
   type WorkspaceMain,
-} from '@kentedesk/workspace/main';
+} from '@boafodesk/workspace/main';
 import type { WindowIpc } from './window-ipc';
 import type { WindowManager } from './windows';
 

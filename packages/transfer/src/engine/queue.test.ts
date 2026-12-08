@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, stat, symlink, utimes, writeFile } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { TransferJob } from '@kentedesk/contracts';
+import type { TransferJob } from '@boafodesk/contracts';
 import { createEngineHarness, type EngineHarness } from './test-support/harness';
 import { removeTree } from './test-support/ftp-server';
 import { MemoryServer, type ChunkInfo } from './test-support/memory-fs';

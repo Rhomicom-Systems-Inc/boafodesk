@@ -1,5 +1,5 @@
-import { sshProfileSchema } from '@kentedesk/contracts';
-import type { ForwardSpec, JumpHost, SshProfile } from '@kentedesk/contracts';
+import { sshProfileSchema } from '@boafodesk/contracts';
+import type { ForwardSpec, JumpHost, SshProfile } from '@boafodesk/contracts';
 import {
   collectHostPatterns,
   parsePort,

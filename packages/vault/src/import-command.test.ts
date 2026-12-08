@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   unavailableWorkbenchServices,
   type ImportResult,
-  type KentedeskApi,
+  type BoafodeskApi,
   type QuickPickOptions,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { importSessionsCommand, MAX_LISTED_SKIPS } from './import-command';
 
 const detected = [
@@ -27,7 +27,7 @@ function setup(options: {
       }
       return { response: 0 };
     }),
-  } as unknown as KentedeskApi;
+  } as unknown as BoafodeskApi;
   let labels: string[] = [];
   const services = unavailableWorkbenchServices({
     translate: (key, values) => (values ? `${key} ${JSON.stringify(values)}` : key),

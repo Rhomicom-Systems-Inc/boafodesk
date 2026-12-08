@@ -1,7 +1,7 @@
 import { lstat, mkdir, open, readdir, stat, type FileHandle } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { posix } from 'node:path';
-import type { RemoteEntry, TransferProgress } from '@kentedesk/contracts';
+import type { RemoteEntry, TransferProgress } from '@boafodesk/contracts';
 import type { Attributes, Client, FileEntry, SFTPWrapper } from 'ssh2';
 
 /** Bytes per SFTP read or write request. Fits every server's packet limit. */

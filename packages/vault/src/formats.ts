@@ -43,7 +43,7 @@ function decodeSecrets(bytes: Buffer): Map<string, string> | null {
 
 // ---- Vault file ----
 
-export const VAULT_FORMAT = 'kentedesk-vault';
+export const VAULT_FORMAT = 'boafodesk-vault';
 
 /**
  * A random data key encrypts the secrets and sealed data. The data key is
@@ -128,7 +128,7 @@ export function decryptVaultSecrets(dataKey: Buffer, file: VaultFile): Map<strin
 
 // ---- Export file ----
 
-export const EXPORT_FORMAT = 'kentedesk-secrets-export';
+export const EXPORT_FORMAT = 'boafodesk-secrets-export';
 export const EXPORT_EXTENSION = 'kdsecrets';
 /** Export files larger than this are refused before parsing. */
 export const MAX_EXPORT_BYTES = 64 * 1024 * 1024;
@@ -142,7 +142,7 @@ const exportFileSchema = z.object({
 
 export class ExportFormatError extends Error {
   constructor() {
-    super('The file is not a Kentedesk secrets export, or it is from a newer version');
+    super('The file is not a Boafodesk secrets export, or it is from a newer version');
     this.name = 'ExportFormatError';
   }
 }

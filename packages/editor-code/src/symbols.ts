@@ -1,6 +1,6 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import type { EditorState, Text } from '@codemirror/state';
-import type { DocumentSymbol } from '@kentedesk/contracts';
+import type { DocumentSymbol } from '@boafodesk/contracts';
 
 type SymbolKind = DocumentSymbol['kind'];
 type SyntaxNode = ReturnType<typeof syntaxTree>['topNode'];

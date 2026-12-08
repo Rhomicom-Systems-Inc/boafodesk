@@ -1,4 +1,4 @@
-import type { SshProfile } from '@kentedesk/contracts';
+import type { SshProfile } from '@boafodesk/contracts';
 
 export interface FolderNode {
   readonly type: 'folder';

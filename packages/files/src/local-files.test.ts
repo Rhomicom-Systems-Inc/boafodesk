@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { localFileUrl } from '@kentedesk/contracts';
+import { localFileUrl } from '@boafodesk/contracts';
 import { serveLocalFile, SVG_CSP } from './local-files';
 import { PathAccessService } from './paths';
 

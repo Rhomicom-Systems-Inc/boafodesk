@@ -5,7 +5,7 @@ import {
   type ActiveTab,
   type DocumentSymbol,
   type TabInstance,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { OutlineView, outlineTree } from './outline-view';
 
 const symbols: DocumentSymbol[] = [

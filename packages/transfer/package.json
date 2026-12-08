@@ -1,5 +1,5 @@
 {
-  "name": "@kentedesk/transfer",
+  "name": "@boafodesk/transfer",
   "version": "0.0.0",
   "private": true,
   "license": "Apache-2.0",
@@ -13,8 +13,8 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@kentedesk/contracts": "workspace:*",
-    "@kentedesk/ssh": "workspace:*",
+    "@boafodesk/contracts": "workspace:*",
+    "@boafodesk/ssh": "workspace:*",
     "basic-ftp": "catalog:",
     "zod": "catalog:"
   },

@@ -33,7 +33,7 @@ export class PtyHostClient {
   start(): void {
     if (this.child || this.stopping) return;
     const child = utilityProcess.fork(this.modulePath, [], {
-      serviceName: 'Kentedesk pty host',
+      serviceName: 'Boafodesk pty host',
       stdio: 'inherit',
     });
     this.child = child;

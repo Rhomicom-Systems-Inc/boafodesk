@@ -1,4 +1,4 @@
-import type { SchedulerSkipReason, SchedulerStatus } from '@kentedesk/contracts';
+import type { SchedulerSkipReason, SchedulerStatus } from '@boafodesk/contracts';
 import { describe, expect, it } from 'vitest';
 import { Scheduler } from './scheduler';
 import { FakeClock } from './test-support';

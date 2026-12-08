@@ -1,4 +1,4 @@
-import type { CertificateInfo, CertificateProblem } from '@kentedesk/contracts';
+import type { CertificateInfo, CertificateProblem } from '@boafodesk/contracts';
 import { z } from 'zod';
 import type { PeerCertificate } from '../engine/protocol';
 import { readJsonOrNull, SerialQueue, writeFileAtomic } from './files';

@@ -1,4 +1,4 @@
-import type { RendererModule } from '@kentedesk/contracts';
+import type { RendererModule } from '@boafodesk/contracts';
 import { fileTreeStrings, fileTreeView } from './file-tree';
 
 export {

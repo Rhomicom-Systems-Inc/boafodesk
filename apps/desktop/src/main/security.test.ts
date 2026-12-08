@@ -27,7 +27,7 @@ import {
   type RendererEntry,
 } from './security';
 
-const indexHtmlPath = resolve('/opt/Kentedesk/resources/app.asar/out/renderer/index.html');
+const indexHtmlPath = resolve('/opt/Boafodesk/resources/app.asar/out/renderer/index.html');
 const fileEntry: RendererEntry = { kind: 'file', path: indexHtmlPath };
 const fileUrl = pathToFileURL(indexHtmlPath).href;
 const devEntry: RendererEntry = {

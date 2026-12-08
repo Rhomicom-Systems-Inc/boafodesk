@@ -3,7 +3,7 @@ import {
   speedProviderIdSchema,
   type SettingDefinition,
   type SpeedProviderId,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 
 /**
  * Speed dashboard settings. Registered in main (so settings:set validates them

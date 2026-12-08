@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { app } from 'electron';
-import type { MainModule } from '@kentedesk/contracts';
+import type { MainModule } from '@boafodesk/contracts';
 import { registerSearchHandlers } from './handlers';
 
 export const mainModule: MainModule = {

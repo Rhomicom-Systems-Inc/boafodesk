@@ -14,7 +14,7 @@ import {
   type MainServices,
   type PathAccess,
   type SecretStore,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { hostEventSchema, hostRequestSchema, type HostRequest } from '../../host/protocol';
 import { RemoteHostService } from '../../host/service';
 import type { ConnectionManager } from '../connection-manager';

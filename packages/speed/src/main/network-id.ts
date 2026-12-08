@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { NetworkKind } from '@kentedesk/contracts';
+import type { NetworkKind } from '@boafodesk/contracts';
 import { UNKNOWN_NETWORK_ID } from './store';
 
 /**

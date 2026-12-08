@@ -1,7 +1,7 @@
-# Packaging for every Kentedesk target. Code signing and notarization arrive in M5,
+# Packaging for every Boafodesk target. Code signing and notarization arrive in M5,
 # so macOS builds are ad-hoc signed and Windows builds are unsigned.
-appId: com.rhomicom.kentedesk
-productName: Kentedesk
+appId: com.rhomicom.boafodesk
+productName: Boafodesk
 copyright: Copyright (c) Rhomicom Systems Inc.
 directories:
   output: release
@@ -29,7 +29,7 @@ asarUnpack:
 files:
   - out/**
   - package.json
-  - '!node_modules/@kentedesk/**'
+  - '!node_modules/@boafodesk/**'
   - '!node_modules/better-sqlite3/{deps,src}/**'
   - '!node_modules/{better-sqlite3,node-pty}/build/**/{obj.target,.deps}/**'
   - '!node_modules/node-pty/{deps,src,third_party,scripts,typings}/**'
@@ -42,6 +42,8 @@ afterPack: build/after-pack.cjs
 
 mac:
   category: public.app-category.developer-tools
+  # Built from docs/brand/ by scripts/build-icons.mjs.
+  icon: build/icon.icns
   # The architecture comes from the command line: --universal, --x64 or --arm64.
   target:
     - dmg
@@ -57,12 +59,13 @@ mac:
     - '!node_modules/better-sqlite3/prebuilds/{win32,linux,linuxmusl}-*.node'
     - '!node_modules/node-pty/prebuilds/win32-*/**'
   extendInfo:
-    NSLocalNetworkUsageDescription: Kentedesk scans your local network to find devices and measure speed when you ask it to.
+    NSLocalNetworkUsageDescription: Boafodesk scans your local network to find devices and measure speed when you ask it to.
 
 dmg:
   sign: false
 
 win:
+  icon: build/icon.ico
   target:
     - nsis
   files:
@@ -79,9 +82,10 @@ nsis:
 
 linux:
   category: Development
+  icon: build/icons
   maintainer: Rhomicom Systems Inc.
   # The npm package name is scoped, which makes a poor program name.
-  executableName: kentedesk
+  executableName: boafodesk
   target:
     - AppImage
     - deb
@@ -91,15 +95,15 @@ linux:
     - '!node_modules/node-pty/prebuilds/{darwin,win32}-*/**'
 
 deb:
-  packageName: kentedesk
+  packageName: boafodesk
 
 rpm:
-  packageName: kentedesk
+  packageName: boafodesk
 
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
 
 publish:
   provider: github
   owner: Rhomicom-Systems-Inc
-  repo: kentedesk
+  repo: boafodesk
   releaseType: draft

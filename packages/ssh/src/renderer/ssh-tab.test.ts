@@ -5,11 +5,11 @@ import {
   type EventChannel,
   type EventPayload,
   type InvokeChannel,
-  type KentedeskApi,
+  type BoafodeskApi,
   type TabContext,
   type TerminalView,
   type TerminalViewOptions,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { mountSshTab } from './ssh-tab';
 import { sshTabStateSchema, type SshTabState } from './tab-state';
 
@@ -35,7 +35,7 @@ class FakeApi {
     windowId: 1,
     platform: 'linux',
     grantDroppedFiles: () => Promise.resolve([]),
-  } as unknown as KentedeskApi;
+  } as unknown as BoafodeskApi;
 
   emit<C extends EventChannel>(channel: C, payload: EventPayload<C>): void {
     for (const listener of [...(this.listeners.get(channel) ?? [])]) listener(payload as never);

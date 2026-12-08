@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { speedProviderIdSchema } from '@kentedesk/contracts';
+import { speedProviderIdSchema } from '@boafodesk/contracts';
 
 /**
  * Messages between main and the hidden speed-test page, sent over a

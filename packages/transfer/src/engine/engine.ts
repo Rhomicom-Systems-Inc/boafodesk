@@ -3,7 +3,7 @@ import type {
   CreateRemoteHostExtension,
   RemoteHostExtension,
   RemoteHostExtensionContext,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { runCall } from './calls';
 import { CONNECTION_CLOSED, Connection } from './connection';
 import { FtpFs, FtpOpenError } from './ftp/ftp-fs';

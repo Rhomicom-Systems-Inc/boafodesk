@@ -1,4 +1,4 @@
-import type { Migration } from '@kentedesk/contracts';
+import type { Migration } from '@boafodesk/contracts';
 import { openDatabase, type Storage } from './database';
 import { storageMigrations } from './kv';
 import { applyMigrations } from './migrations';
@@ -32,7 +32,7 @@ export function initStorage(
   } catch (error) {
     storage?.close();
     const reason = error instanceof Error ? error.message : String(error);
-    onFatal(`Kentedesk could not open its database at ${filePath}.\n\n${reason}`);
+    onFatal(`Boafodesk could not open its database at ${filePath}.\n\n${reason}`);
     return undefined;
   }
   const opened = storage;

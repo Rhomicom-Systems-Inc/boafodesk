@@ -1,4 +1,4 @@
-import type { TranslationResources } from '@kentedesk/contracts';
+import type { TranslationResources } from '@boafodesk/contracts';
 
 export const speedStrings: TranslationResources = {
   tabTitle: 'Speed',
@@ -137,7 +137,7 @@ export const speedStrings: TranslationResources = {
   // Privacy notice
   consentTitle: 'Before testing with {{provider}}',
   'consent.cloudflare':
-    'Cloudflare runs the test on its own servers. It sees your IP address and the test traffic, and it may keep server logs. Kentedesk does not send Cloudflare your results.',
+    'Cloudflare runs the test on its own servers. It sees your IP address and the test traffic, and it may keep server logs. Boafodesk does not send Cloudflare your results.',
   'consent.mlab':
     'M-Lab runs the test on its own servers. It publishes every test, including your IP address, as open data.',
   'consent.librespeed':

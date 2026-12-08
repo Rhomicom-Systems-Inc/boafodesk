@@ -3,7 +3,7 @@ import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { ExportFormat, MainRegistry } from '@kentedesk/contracts';
+import type { ExportFormat, MainRegistry } from '@boafodesk/contracts';
 import { app, BrowserWindow, dialog, type FileFilter, type Session } from 'electron';
 import { inlineLocalImages } from './images';
 import {

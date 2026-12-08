@@ -1,4 +1,4 @@
-import type { SshTarget } from '@kentedesk/contracts';
+import type { SshTarget } from '@boafodesk/contracts';
 
 type HostTarget = Extract<SshTarget, { host: string }>;
 

@@ -12,14 +12,14 @@ import { serveReleaseDir, type ReleaseServer } from './server';
  * never download the update.
  */
 
-const EXPECTED_URL = 'https://github.com/Rhomicom-Systems-Inc/kentedesk/releases/tag/v0.0.2';
+const EXPECTED_URL = 'https://github.com/Rhomicom-Systems-Inc/boafodesk/releases/tag/v0.0.2';
 const executablePath = join(
   releaseDir('0.0.1'),
   `mac-${process.arch}`,
-  'Kentedesk.app',
+  'Boafodesk.app',
   'Contents',
   'MacOS',
-  'Kentedesk',
+  'Boafodesk',
 );
 
 test.skip(process.platform !== 'darwin', 'macOS only');
@@ -32,7 +32,7 @@ test.beforeAll(async () => {
   feedDir = mkdtempSync(join(tmpdir(), 'kd-updater-feed-'));
   // The app only checks on macOS, so the zip named here is never fetched. Its hash is real
   // so the metadata has the same shape electron-builder writes.
-  const zipName = 'Kentedesk-0.0.2-arm64-mac.zip';
+  const zipName = 'Boafodesk-0.0.2-arm64-mac.zip';
   const zip = Buffer.from('placeholder for the 0.0.2 zip');
   writeFileSync(join(feedDir, zipName), zip);
   const sha512 = createHash('sha512').update(zip).digest('base64');
@@ -77,7 +77,7 @@ test('finds 0.0.2 at startup and opens its release page', async () => {
     expect(server.requests).toContain('/latest-mac.yml');
 
     // A manual check returns the same status.
-    const status = await page.evaluate(() => window.kentedesk.invoke('updater:check'));
+    const status = await page.evaluate(() => window.boafodesk.invoke('updater:check'));
     expect(status).toEqual({ state: 'available', version: '0.0.2', downloadUrl: EXPECTED_URL });
 
     // Record what the app asks the OS to open instead of opening a browser.
@@ -96,7 +96,7 @@ test('finds 0.0.2 at startup and opens its release page', async () => {
       .poll(() => app.evaluate(() => (globalThis as { __opened?: string[] }).__opened ?? []))
       .toEqual([EXPECTED_URL]);
 
-    await expect(page.evaluate(() => window.kentedesk.invoke('updater:install'))).rejects.toThrow(
+    await expect(page.evaluate(() => window.boafodesk.invoke('updater:install'))).rejects.toThrow(
       /No update is ready/,
     );
     expect(server.requests.filter((p) => p.endsWith('.zip'))).toEqual([]);
@@ -113,7 +113,7 @@ test('does not check when updates are turned off', async () => {
   const app = await launch(userData);
   try {
     const page = await app.firstWindow();
-    const status = await page.evaluate(() => window.kentedesk.invoke('updater:check'));
+    const status = await page.evaluate(() => window.boafodesk.invoke('updater:check'));
     expect(status).toEqual({ state: 'idle' });
     await page.waitForTimeout(12_000);
     await expect(page.getByTestId('update-notice')).toHaveAttribute('data-state', 'idle');

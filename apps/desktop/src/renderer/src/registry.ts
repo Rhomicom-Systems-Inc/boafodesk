@@ -8,7 +8,7 @@ import type {
   TabKind,
   TranslationResources,
   WorkbenchServices,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 
 /** Collects what each package contributes on the renderer side. */
 export class RendererRegistryImpl implements RendererRegistry {

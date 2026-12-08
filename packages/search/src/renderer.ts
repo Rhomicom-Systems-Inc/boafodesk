@@ -1,4 +1,4 @@
-import type { RendererModule, SidebarViewInstance } from '@kentedesk/contracts';
+import type { RendererModule, SidebarViewInstance } from '@boafodesk/contracts';
 import { FIND_IN_FILES_VIEW_ID, FindInFilesView } from './find-view';
 import { showCommandPalette, showGoToAnything } from './palette';
 

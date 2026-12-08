@@ -1,7 +1,7 @@
 import type { Dirent, Stats } from 'node:fs';
 import { lstat, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import type { RemoteEntry } from '@kentedesk/contracts';
+import type { RemoteEntry } from '@boafodesk/contracts';
 import { sortEntries } from '../paths';
 
 function typeOf(info: Stats): RemoteEntry['type'] {

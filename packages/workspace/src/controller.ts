@@ -4,7 +4,7 @@ import type {
   Command,
   FileHandler,
   InvokeResponse,
-  KentedeskApi,
+  BoafodeskApi,
   QuickPickOptions,
   SerializedTab,
   SettingDefinition,
@@ -16,7 +16,7 @@ import type {
   TextLocation,
   WindowSession,
   WorkbenchServices,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { parseAccelerator, matchesChord, type KeyChord, type KeyEventLike } from './accelerator';
 import { collectBufferIds } from './buffer-ids';
 import { ProjectsClient, SettingsClient } from './clients';
@@ -76,8 +76,8 @@ const SIDEBAR_DEFAULT_WIDTH = 260;
 /** Debounce for session:update. Main debounces the file write again. */
 const SESSION_DELAY_MS = 300;
 
-function kentedesk(): KentedeskApi {
-  return (window as unknown as { kentedesk: KentedeskApi }).kentedesk;
+function boafodesk(): BoafodeskApi {
+  return (window as unknown as { boafodesk: BoafodeskApi }).boafodesk;
 }
 
 function errorText(error: unknown): string {
@@ -144,7 +144,7 @@ export class WorkbenchController {
 
   constructor(
     readonly config: WorkbenchConfig,
-    private readonly ipc: KentedeskApi = kentedesk(),
+    private readonly ipc: BoafodeskApi = boafodesk(),
   ) {
     this.isMac = ipc.platform === 'darwin';
     this.settings = new SettingsClient(ipc, config.settings);

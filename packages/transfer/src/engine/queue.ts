@@ -5,7 +5,7 @@ import type {
   TransferDirection,
   TransferJob,
   TransferJobState,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { abortError } from './abort';
 import { CONNECTION_CLOSED, type Connection } from './connection';
 import { expandDownload, expandUpload, type FoundFile } from './expand';

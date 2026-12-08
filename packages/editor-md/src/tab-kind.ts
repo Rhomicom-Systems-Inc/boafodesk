@@ -1,15 +1,15 @@
 import {
   type DocumentState,
   type DocumentSymbol,
-  type KentedeskApi,
+  type BoafodeskApi,
   LARGE_FILE_BYTES,
   type TabContext,
   type TabInstance,
   type TabKind,
   type TextLocation,
   type WorkbenchServices,
-} from '@kentedesk/contracts';
-import { type ExternalChange, type SaveResult, TextDocument } from '@kentedesk/files/renderer';
+} from '@boafodesk/contracts';
+import { type ExternalChange, type SaveResult, TextDocument } from '@boafodesk/files/renderer';
 import { createMarkdownEditor, type MarkdownEditor } from './editor';
 import {
   altFromFileName,
@@ -113,13 +113,13 @@ function documentStateOf(state: MarkdownTabState): DocumentState {
   return { bufferId, path, encoding, bom, eol, diskMtimeMs };
 }
 
-function defaultApi(): KentedeskApi {
-  return (window as unknown as { kentedesk: KentedeskApi }).kentedesk;
+function defaultApi(): BoafodeskApi {
+  return (window as unknown as { boafodesk: BoafodeskApi }).boafodesk;
 }
 
 export interface MarkdownTabKindOptions {
   /** The preload API. Tests pass an in-memory one. */
-  api?: () => KentedeskApi;
+  api?: () => BoafodeskApi;
 }
 
 export function createMarkdownTabKind(
@@ -142,7 +142,7 @@ function renderMarkdownTab(
   host: HTMLElement,
   initial: MarkdownTabState,
   context: TabContext,
-  api: KentedeskApi,
+  api: BoafodeskApi,
 ): TabInstance<MarkdownTabState> {
   const { services, t } = context;
   const ownerDocument = host.ownerDocument;

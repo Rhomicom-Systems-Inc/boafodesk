@@ -1,10 +1,10 @@
 import type {
-  KentedeskApi,
+  BoafodeskApi,
   SidebarTranslate,
   SidebarView,
   SidebarViewInstance,
   WorkbenchServices,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import './file-tree.css';
 
 export const FILE_TREE_VIEW_ID = 'files.tree';
@@ -25,8 +25,8 @@ interface TreeNode {
   loadId: number;
 }
 
-function kentedesk(): KentedeskApi {
-  return (window as unknown as { kentedesk: KentedeskApi }).kentedesk;
+function boafodesk(): BoafodeskApi {
+  return (window as unknown as { boafodesk: BoafodeskApi }).boafodesk;
 }
 
 function errorText(error: unknown): string {
@@ -75,7 +75,7 @@ export class FileTree implements SidebarViewInstance {
     private readonly host: HTMLElement,
     private readonly services: WorkbenchServices,
     private readonly t: SidebarTranslate,
-    private readonly api: KentedeskApi = kentedesk(),
+    private readonly api: BoafodeskApi = boafodesk(),
   ) {
     this.root = document.createElement('div');
     this.root.className = 'kd-files';

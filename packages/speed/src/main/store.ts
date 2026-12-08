@@ -14,7 +14,7 @@ import {
   type SpeedProviderId,
   type SpeedResult,
   type SqlDatabase,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 
 const DAY_MS = 86_400_000;
 

@@ -4,15 +4,15 @@ import {
   type EventChannel,
   type EventPayload,
   type HostKeyMismatch,
-  type KentedeskApi,
+  type BoafodeskApi,
   type RemoteTabInfo,
   type SshConnectionState,
   type SshPrompt,
   type TabContext,
   type TabInstance,
   type TabKind,
-} from '@kentedesk/contracts';
-import { el, errorText, kentedesk } from './dom';
+} from '@boafodesk/contracts';
+import { el, errorText, boafodesk } from './dom';
 import { createForwardForm, describeForward } from './forwards';
 import { createPromptForm } from './prompt-form';
 import { formatHostTarget } from './quick-connect';
@@ -51,7 +51,7 @@ export function mountSshTab(
   initial: SshTabState,
   context: TabContext,
   createView: CreateTerminalView,
-  api: KentedeskApi = kentedesk(),
+  api: BoafodeskApi = boafodesk(),
 ): TabInstance<SshTabState> {
   const t = (key: string, values?: Record<string, string | number>): string =>
     context.t(`ssh:${key}`, values);

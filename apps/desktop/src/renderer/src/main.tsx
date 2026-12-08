@@ -1,7 +1,7 @@
 import '@vitejs/plugin-react/preamble';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { I18nProvider } from '@kentedesk/ui';
+import { I18nProvider } from '@boafodesk/ui';
 import { App } from './App';
 import { createAppI18n } from './i18n';
 import { rendererModules } from './modules';

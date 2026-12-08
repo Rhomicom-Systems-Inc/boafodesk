@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { connectionIdSchema, ftpTargetSchema, sshTargetSchema } from '@kentedesk/contracts';
+import { connectionIdSchema, ftpTargetSchema, sshTargetSchema } from '@boafodesk/contracts';
 
 /** What a transfer tab connects to. SFTP goes over SSH, FTP and FTPS over the FTP engine. */
 export const transferTargetSchema = z.discriminatedUnion('protocol', [

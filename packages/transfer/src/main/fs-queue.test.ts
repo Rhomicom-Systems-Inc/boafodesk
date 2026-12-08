@@ -1,7 +1,7 @@
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { TransferJob } from '@kentedesk/contracts';
+import type { TransferJob } from '@boafodesk/contracts';
 import type { EngineRequest } from '../engine/protocol';
 import { Harness, tick, type FakeEngine } from './test-support';
 

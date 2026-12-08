@@ -1,4 +1,4 @@
-import type { LiveSample } from '@kentedesk/contracts';
+import type { LiveSample } from '@boafodesk/contracts';
 import type { CommandRunner } from './exec';
 import type { PowerShellSession } from './powershell';
 

@@ -1,4 +1,4 @@
-import { sshProfileSchema, type ForwardSpec, type SshProfile } from '@kentedesk/contracts';
+import { sshProfileSchema, type ForwardSpec, type SshProfile } from '@boafodesk/contracts';
 
 export interface JumpDraft {
   host: string;

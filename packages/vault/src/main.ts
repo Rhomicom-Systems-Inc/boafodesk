@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { app, BrowserWindow, dialog, safeStorage } from 'electron';
-import type { ImportSource, IpcSender, MainModule } from '@kentedesk/contracts';
+import type { ImportSource, IpcSender, MainModule } from '@boafodesk/contracts';
 import { EXPORT_EXTENSION } from './formats';
 import { detectSources, runImport, type ImporterDeps } from './import/importer';
 import { listDirectory, pathKind, queryPuttyRegistry, readFileCapped } from './import/node-deps';
@@ -9,7 +9,7 @@ import { SecretStoreError, VaultSecretStore } from './store';
 
 export { VaultSecretStore } from './store';
 
-const EXPORT_FILTERS = [{ name: 'Kentedesk secrets', extensions: [EXPORT_EXTENSION] }];
+const EXPORT_FILTERS = [{ name: 'Boafodesk secrets', extensions: [EXPORT_EXTENSION] }];
 
 const IMPORT_FILTERS: Record<ImportSource, Electron.FileFilter[]> = {
   filezilla: [{ name: 'FileZilla site manager', extensions: ['xml'] }],
@@ -99,7 +99,7 @@ export const mainModule: MainModule = {
     registry.handle('vault:export', async (request, sender) => {
       requireAvailable();
       const options: Electron.SaveDialogOptions = {
-        defaultPath: `kentedesk-secrets.${EXPORT_EXTENSION}`,
+        defaultPath: `boafodesk-secrets.${EXPORT_EXTENSION}`,
         filters: EXPORT_FILTERS,
       };
       const win = senderWindow(sender);

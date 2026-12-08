@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FileHandler } from '@kentedesk/contracts';
+import type { FileHandler } from '@boafodesk/contracts';
 import { baseName, chooseFileHandler, extensionOf } from './file-handlers';
 
 function handler(

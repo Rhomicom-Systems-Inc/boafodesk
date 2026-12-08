@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { SettingsAccess } from '@kentedesk/contracts';
+import type { SettingsAccess } from '@boafodesk/contracts';
 import { createTerminalView, setTerminalViewSettings } from './view';
 
 const webgl = vi.hoisted(() => ({ attempts: 0 }));

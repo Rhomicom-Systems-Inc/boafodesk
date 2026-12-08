@@ -1,4 +1,4 @@
-import type { SettingsAccess, SpeedProviderId, SpeedProviderInfo } from '@kentedesk/contracts';
+import type { SettingsAccess, SpeedProviderId, SpeedProviderInfo } from '@boafodesk/contracts';
 import { el, field, setOptions, type Translate } from './dom';
 
 export const SCHEDULE_CHOICES = [0, 15, 30, 60, 120, 240, 360, 720, 1440] as const;

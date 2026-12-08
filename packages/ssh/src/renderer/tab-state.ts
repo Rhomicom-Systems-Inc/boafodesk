@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { connectionIdSchema, sshTargetSchema } from '@kentedesk/contracts';
+import { connectionIdSchema, sshTargetSchema } from '@boafodesk/contracts';
 import { parseQuickConnect } from './quick-connect';
 
 /** Saved state of an SSH tab. The connection id is from the run that created it. */

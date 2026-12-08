@@ -4,7 +4,7 @@ import type {
   MainServices,
   Migration,
   SettingDefinition,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import type { IpcRouter } from './ipc';
 
 /** Collects what each package contributes on the main side. */

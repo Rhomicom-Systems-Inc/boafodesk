@@ -1,4 +1,4 @@
-import type { FileHandler } from '@kentedesk/contracts';
+import type { FileHandler } from '@boafodesk/contracts';
 
 /** The last part of a path, with either separator. */
 export function baseName(path: string): string {

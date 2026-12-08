@@ -1,5 +1,5 @@
 import { posix, win32 } from 'node:path';
-import type { ImportResult, ImportSource, IpcSender } from '@kentedesk/contracts';
+import type { ImportResult, ImportSource, IpcSender } from '@boafodesk/contracts';
 import {
   assertInputSize,
   decodeText,

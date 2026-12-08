@@ -1,4 +1,4 @@
-import type { CertificateInfo, FtpPrompt, FtpPromptAnswer } from '@kentedesk/contracts';
+import type { CertificateInfo, FtpPrompt, FtpPromptAnswer } from '@boafodesk/contracts';
 import { button, el, field, uniqueId, type Translate } from './dom';
 
 /**

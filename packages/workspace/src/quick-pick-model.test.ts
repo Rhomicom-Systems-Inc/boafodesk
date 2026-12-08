@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { QuickPickItem } from '@kentedesk/contracts';
+import type { QuickPickItem } from '@boafodesk/contracts';
 import { QuickPickModel } from './quick-pick-model';
 
 const item = (label: string): QuickPickItem<string> => ({ label, value: label });

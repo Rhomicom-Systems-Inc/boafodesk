@@ -1,10 +1,10 @@
 import type {
   EventPayload,
-  KentedeskApi,
+  BoafodeskApi,
   SidebarViewInstance,
   TextSearchQuery,
   WorkbenchServices,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { splitGlobList } from './glob';
 import './search.css';
 
@@ -49,8 +49,8 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-function fileApi(): KentedeskApi {
-  return (window as unknown as { kentedesk: KentedeskApi }).kentedesk;
+function fileApi(): BoafodeskApi {
+  return (window as unknown as { boafodesk: BoafodeskApi }).boafodesk;
 }
 
 function errorMessage(error: unknown): string {
@@ -87,7 +87,7 @@ export class FindInFilesView implements SidebarViewInstance {
   constructor(
     private readonly host: HTMLElement,
     private readonly services: WorkbenchServices,
-    private readonly api: KentedeskApi = fileApi(),
+    private readonly api: BoafodeskApi = fileApi(),
   ) {
     const t = (key: string) => this.t(key);
     this.queryInput = el('input', {

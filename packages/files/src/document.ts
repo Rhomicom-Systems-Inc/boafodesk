@@ -1,4 +1,4 @@
-import type { DocumentState, EventPayload, KentedeskApi } from '@kentedesk/contracts';
+import type { DocumentState, EventPayload, BoafodeskApi } from '@boafodesk/contracts';
 
 /** How long typing must pause before unsaved text goes to main (hot exit backup). */
 export const BUFFER_SYNC_DELAY_MS = 150;
@@ -32,8 +32,8 @@ export interface LoadedDocument {
   readonly dirty: boolean;
 }
 
-function kentedesk(): KentedeskApi {
-  return (window as unknown as { kentedesk: KentedeskApi }).kentedesk;
+function boafodesk(): BoafodeskApi {
+  return (window as unknown as { boafodesk: BoafodeskApi }).boafodesk;
 }
 
 /**
@@ -62,7 +62,7 @@ export class TextDocument {
   constructor(
     state: DocumentState,
     private readonly callbacks: DocumentCallbacks,
-    private readonly api: KentedeskApi = kentedesk(),
+    private readonly api: BoafodeskApi = boafodesk(),
   ) {
     this.stateValue = { ...state };
   }

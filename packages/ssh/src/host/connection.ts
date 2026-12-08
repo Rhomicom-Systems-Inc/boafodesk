@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import type { Duplex } from 'node:stream';
 import { StringDecoder } from 'node:string_decoder';
-import type { ActiveForward, ForwardSpec, TransferProgress } from '@kentedesk/contracts';
+import type { ActiveForward, ForwardSpec, TransferProgress } from '@boafodesk/contracts';
 import { Client, type ClientChannel, type SFTPWrapper } from 'ssh2';
 import { HopAuthenticator } from './auth';
 import { ForwardManager } from './forwards';

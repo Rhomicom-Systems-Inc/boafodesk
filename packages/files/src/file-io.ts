@@ -4,7 +4,7 @@ import {
   type FileStat,
   type InvokeRequest,
   type InvokeResponse,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { writeFileAtomic } from './atomic-write';
 import { decodeText, encodeText } from './text-codec';
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { RemoteEntry } from '@kentedesk/contracts';
+import type { RemoteEntry } from '@boafodesk/contracts';
 import {
   formatSize,
   isValidEntryName,

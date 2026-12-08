@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { RUNNER_CONTENT_SECURITY_POLICY, withRunnerCspHeader } from './runner-csp';
 import { runnerAssetPath, runnerPageUrl } from './runner-scheme';
 
-const root = resolve('/opt/Kentedesk/out/renderer');
+const root = resolve('/opt/Boafodesk/out/renderer');
 
 describe('runnerAssetPath', () => {
   it('maps runner URLs to files inside the root', () => {
@@ -27,7 +27,7 @@ describe('runnerAssetPath', () => {
     expect(runnerAssetPath(root, 'kd-speed://runner/%00')).toBeNull();
     expect(runnerAssetPath(root, 'kd-speed://runner/%E0%A4%A')).toBeNull();
     expect(runnerAssetPath(root, 'kd-speed://other/speed-runner.html')).toBeNull();
-    expect(runnerAssetPath(root, 'file:///opt/Kentedesk/out/renderer/index.html')).toBeNull();
+    expect(runnerAssetPath(root, 'file:///opt/Boafodesk/out/renderer/index.html')).toBeNull();
     expect(runnerAssetPath(root, 'kd-speed://runner/')).toBeNull();
   });
 

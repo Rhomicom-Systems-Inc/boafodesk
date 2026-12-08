@@ -1,4 +1,4 @@
-import type { KentedeskApi, WorkbenchServices } from '@kentedesk/contracts';
+import type { BoafodeskApi, WorkbenchServices } from '@boafodesk/contracts';
 import { themeSetting } from './settings';
 import { scopeThemeCss, sanitizeThemeCss } from './theme-css';
 
@@ -23,7 +23,7 @@ export function readSetting<T>(services: WorkbenchServices, key: string, fallbac
 async function applyTheme(
   doc: Document,
   id: string,
-  api: KentedeskApi,
+  api: BoafodeskApi,
   report: (message: string) => void,
   isCurrent: () => boolean,
 ): Promise<void> {
@@ -58,7 +58,7 @@ async function applyTheme(
 export function useMarkdownTheme(
   doc: Document,
   services: WorkbenchServices,
-  api: KentedeskApi,
+  api: BoafodeskApi,
   report: (message: string) => void,
 ): () => void {
   let host = hosts.get(doc);

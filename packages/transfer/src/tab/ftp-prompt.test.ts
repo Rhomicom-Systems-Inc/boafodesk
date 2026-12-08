@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import type { CertificateInfo, FtpPromptAnswer } from '@kentedesk/contracts';
+import type { CertificateInfo, FtpPromptAnswer } from '@boafodesk/contracts';
 import { key, translate } from './fake-api';
 import { showFtpPrompt } from './ftp-prompt';
 

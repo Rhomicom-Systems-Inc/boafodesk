@@ -1,4 +1,4 @@
-import type { KentedeskApi, RendererModule } from '@kentedesk/contracts';
+import type { BoafodeskApi, RendererModule } from '@boafodesk/contracts';
 import { vaultCommands, VaultStatusTracker } from './commands';
 import { importSessionsCommand } from './import-command';
 
@@ -62,8 +62,8 @@ const translations = {
   imported: 'Imported {{count}} secrets',
 };
 
-function preloadApi(): KentedeskApi {
-  return (window as unknown as { kentedesk: KentedeskApi }).kentedesk;
+function preloadApi(): BoafodeskApi {
+  return (window as unknown as { boafodesk: BoafodeskApi }).boafodesk;
 }
 
 const tracker = new VaultStatusTracker(preloadApi);

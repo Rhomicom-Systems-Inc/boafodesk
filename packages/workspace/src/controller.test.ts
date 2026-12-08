@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import type { DockviewApi } from 'dockview-react';
-import type { KentedeskApi, TabInstance, TabKind, WindowSession } from '@kentedesk/contracts';
+import type { BoafodeskApi, TabInstance, TabKind, WindowSession } from '@boafodesk/contracts';
 import { WorkbenchController } from './controller';
 
 interface FakePanel {
@@ -75,7 +75,7 @@ function fakeIpc(handlers: Record<string, Handler>) {
       return handler ? handler(request) : undefined;
     },
   };
-  return { ipc: ipc as unknown as KentedeskApi, calls };
+  return { ipc: ipc as unknown as BoafodeskApi, calls };
 }
 
 const textKind = (

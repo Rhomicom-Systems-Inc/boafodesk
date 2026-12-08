@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Kentedesk is pre-1.0. Only the latest release gets security fixes. Earlier releases do not.
+Boafodesk is pre-1.0. Only the latest release gets security fixes. Earlier releases do not.
 
 ## Reporting a vulnerability
 
@@ -16,7 +16,7 @@ GitHub shows the report only to the maintainers.
 
 Include the following in your report:
 
-- The Kentedesk version or commit, and your operating system.
+- The Boafodesk version or commit, and your operating system.
 - Steps to reproduce the problem. A short example helps most.
 - What an attacker could do, and what you expected to happen.
 - Logs or screenshots, with passwords, keys and tokens removed.

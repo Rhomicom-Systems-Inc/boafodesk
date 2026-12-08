@@ -11,7 +11,7 @@ import {
   type SshPrompt,
   type SshPromptAnswer,
   type TransferProgress,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { z } from 'zod';
 import {
   listResultSchema,

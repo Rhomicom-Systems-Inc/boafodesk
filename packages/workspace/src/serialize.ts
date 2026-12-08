@@ -1,4 +1,4 @@
-import type { SerializedTab, TabInstance, TabKind } from '@kentedesk/contracts';
+import type { SerializedTab, TabInstance, TabKind } from '@boafodesk/contracts';
 
 /** What the workbench knows about one open tab. */
 export interface TabRecord {

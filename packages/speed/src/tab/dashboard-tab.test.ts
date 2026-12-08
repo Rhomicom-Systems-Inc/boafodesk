@@ -6,7 +6,7 @@ import {
   type SpeedTestStatus,
   type TabContext,
   type TabInstance,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { createDashboardTabKind } from './dashboard-tab';
 import {
   disabledResponse,

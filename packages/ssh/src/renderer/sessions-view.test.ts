@@ -5,8 +5,8 @@ import {
   unavailableWorkbenchServices,
   type EventChannel,
   type InvokeChannel,
-  type KentedeskApi,
-} from '@kentedesk/contracts';
+  type BoafodeskApi,
+} from '@boafodesk/contracts';
 import { SessionsView } from './sessions-view';
 
 const profiles = [
@@ -33,7 +33,7 @@ function setup() {
       if (channel === 'ssh:profilesChanged') changed = listener;
       return () => undefined;
     },
-  } as unknown as KentedeskApi;
+  } as unknown as BoafodeskApi;
   const services = unavailableWorkbenchServices({
     openTab: (kind, init) => {
       opened.push({ kind, init });

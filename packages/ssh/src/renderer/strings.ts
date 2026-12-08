@@ -1,4 +1,4 @@
-import type { TranslationResources } from '@kentedesk/contracts';
+import type { TranslationResources } from '@boafodesk/contracts';
 
 export const sshStrings: TranslationResources = {
   tabTitle: 'SSH',
@@ -58,7 +58,7 @@ export const sshStrings: TranslationResources = {
   promptHostKeyBody:
     'The authenticity of {{hop}} cannot be checked because it is not in any known_hosts file.',
   promptHostKeyAdvice:
-    "Compare the fingerprint with one from the server owner. Accepting stores the key in Kentedesk's own known_hosts file.",
+    "Compare the fingerprint with one from the server owner. Accepting stores the key in Boafodesk's own known_hosts file.",
   promptKeyType: 'Key type',
   promptFingerprint: 'Fingerprint',
 
@@ -67,14 +67,14 @@ export const sshStrings: TranslationResources = {
   mismatchChanged:
     'The key that {{hop}} presented does not match the key on file. Someone may be intercepting the connection, or the server was reinstalled.',
   mismatchRevoked: 'The key that {{hop}} presented is marked as revoked.',
-  mismatchRefused: 'Kentedesk refused the connection and sent nothing to the server.',
+  mismatchRefused: 'Boafodesk refused the connection and sent nothing to the server.',
   mismatchServerKey: 'Key presented now',
   mismatchKnownKey: 'Key on file',
   mismatchNoKnownKey: 'none of this type',
   mismatchFile: 'File and line',
   mismatchFix: 'If you trust the new key, remove line {{line}} from {{file}}, then reconnect.',
   mismatchFixOwn:
-    'If that file is Kentedesk\'s own known_hosts, run the command "{{command}}" instead.',
+    'If that file is Boafodesk\'s own known_hosts, run the command "{{command}}" instead.',
   mismatchForget: 'Forget host key',
 
   // Forwards
@@ -142,10 +142,10 @@ export const sshStrings: TranslationResources = {
   forgetNoHost: 'The saved session for this tab no longer exists.',
   forgetConfirm: 'Forget the host key of {{host}}?',
   forgetDetail:
-    "Removes its entries from Kentedesk's own known_hosts file. Your ~/.ssh/known_hosts is not changed.",
+    "Removes its entries from Boafodesk's own known_hosts file. Your ~/.ssh/known_hosts is not changed.",
   forget: 'Forget',
   forgetDone: 'Removed {{count}} host key entries for {{host}}.',
-  forgetNone: "No entry for {{host}} in Kentedesk's known_hosts file.",
+  forgetNone: "No entry for {{host}} in Boafodesk's known_hosts file.",
   forgetFailed: 'Could not forget the host key: {{message}}',
   settingAutoReconnect: 'Reconnect SSH tabs automatically after a restart',
 

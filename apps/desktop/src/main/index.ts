@@ -1,9 +1,9 @@
 import { join } from 'node:path';
 import { app, dialog, protocol } from 'electron';
-import { LOCAL_FILE_SCHEME_PRIVILEGES } from '@kentedesk/files/main';
-import { RUNNER_SCHEME_PRIVILEGES } from '@kentedesk/speed/main';
-import { createSqlDatabase, initStorage } from '@kentedesk/storage/main';
-import { createWorkspaceMain } from '@kentedesk/workspace/main';
+import { LOCAL_FILE_SCHEME_PRIVILEGES } from '@boafodesk/files/main';
+import { RUNNER_SCHEME_PRIVILEGES } from '@boafodesk/speed/main';
+import { createSqlDatabase, initStorage } from '@boafodesk/storage/main';
+import { createWorkspaceMain } from '@boafodesk/workspace/main';
 import { IpcRouter } from './ipc';
 import { installMenu } from './menu';
 import { mainModules } from './modules';
@@ -62,9 +62,9 @@ if (process.argv.includes(SMOKE_FLAG)) {
     await registry.registerAll([workspace.module, ...mainModules]);
     const storage = initStorage(
       registry,
-      join(app.getPath('userData'), 'kentedesk.db'),
+      join(app.getPath('userData'), 'boafodesk.db'),
       (message) => {
-        dialog.showErrorBox('Kentedesk cannot start', message);
+        dialog.showErrorBox('Boafodesk cannot start', message);
         app.quit();
       },
     );

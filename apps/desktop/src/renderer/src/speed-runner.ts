@@ -1,3 +1,3 @@
-import { startRunner, windowPortBridge } from '@kentedesk/speed/runner';
+import { startRunner, windowPortBridge } from '@boafodesk/speed/runner';
 
 startRunner(windowPortBridge(window));

@@ -1,5 +1,5 @@
 {
-  "name": "kentedesk-monorepo",
+  "name": "boafodesk-monorepo",
   "private": true,
   "license": "Apache-2.0",
   "packageManager": "pnpm@10.18.0",
@@ -7,25 +7,26 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "dev": "pnpm --filter @kentedesk/desktop dev",
-    "build": "pnpm --filter @kentedesk/desktop build",
+    "dev": "pnpm --filter @boafodesk/desktop dev",
+    "build": "pnpm --filter @boafodesk/desktop build",
     "typecheck": "pnpm -r --parallel typecheck",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "pnpm --filter @kentedesk/desktop test:e2e",
+    "test:e2e": "pnpm --filter @boafodesk/desktop test:e2e",
     "postinstall": "node scripts/postinstall.mjs",
-    "package": "pnpm --filter @kentedesk/desktop package",
-    "package:mac": "pnpm --filter @kentedesk/desktop package:mac",
-    "package:win": "pnpm --filter @kentedesk/desktop package:win",
-    "package:linux": "pnpm --filter @kentedesk/desktop package:linux",
+    "package": "pnpm --filter @boafodesk/desktop package",
+    "package:mac": "pnpm --filter @boafodesk/desktop package:mac",
+    "package:win": "pnpm --filter @boafodesk/desktop package:win",
+    "package:linux": "pnpm --filter @boafodesk/desktop package:linux",
     "installers:mac": "node scripts/build-installers.mjs mac",
     "installers:win": "node scripts/build-installers.mjs win",
     "installers:linux": "node scripts/build-installers.mjs linux",
     "installers:collect": "node scripts/collect-installers.mjs",
-    "license-check": "node scripts/license-check.mjs"
+    "license-check": "node scripts/license-check.mjs",
+    "name-check": "node scripts/name-check.mjs"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",

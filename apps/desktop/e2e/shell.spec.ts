@@ -10,13 +10,13 @@ test.describe('app shell', () => {
       arch: process.arch,
     }));
 
-    await expect(page.getByRole('heading', { level: 1, name: 'Kentedesk' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Boafodesk' })).toBeVisible();
     await expect(page.getByRole('contentinfo')).toContainText(
       `${info.version} · ${info.platform}/${info.arch} · window `,
     );
     // The dock keeps an empty live region for its own announcements.
     await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(0);
-    await expect(page).toHaveTitle('Kentedesk');
+    await expect(page).toHaveTitle('Boafodesk');
   });
 
   test('uses the user-data folder of the test', async ({ electronApp, userDataDir }) => {
@@ -112,13 +112,13 @@ test.describe('app shell', () => {
         )) as unknown,
       };
     });
-    expect(after).toEqual({ url: appUrl, heading: 'Kentedesk' });
+    expect(after).toEqual({ url: appUrl, heading: 'Boafodesk' });
   });
 
   test('rejects IPC with a bad payload or an unknown channel', async ({ page }) => {
     const outcome = await page.evaluate(async () => {
-      const { kentedesk: api } = window as unknown as {
-        kentedesk: { invoke(channel: string, request?: unknown): Promise<unknown> };
+      const { boafodesk: api } = window as unknown as {
+        boafodesk: { invoke(channel: string, request?: unknown): Promise<unknown> };
       };
       const message = (call: Promise<unknown>) =>
         call.then(

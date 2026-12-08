@@ -1,11 +1,11 @@
-import type { RemoteEntry } from '@kentedesk/contracts';
+import type { RemoteEntry } from '@boafodesk/contracts';
 import { formatSize } from '../paths';
 import { button, el, errorText, uniqueId, type Translate } from './dom';
 
 export type PaneSide = 'local' | 'remote';
 
 /** Drag data type for files dragged from one pane to the other. */
-export const PANE_DRAG_TYPE = 'application/x-kentedesk-transfer';
+export const PANE_DRAG_TYPE = 'application/x-boafodesk-transfer';
 
 interface PaneDrag {
   readonly side: PaneSide;

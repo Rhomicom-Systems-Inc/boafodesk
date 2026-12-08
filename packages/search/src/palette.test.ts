@@ -5,8 +5,8 @@ import type {
   QuickPickOptions,
   TabInstance,
   WorkbenchServices,
-} from '@kentedesk/contracts';
-import { unavailableWorkbenchServices } from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
+import { unavailableWorkbenchServices } from '@boafodesk/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { showCommandPalette, showGoToAnything, type Choice } from './palette';
 
@@ -73,7 +73,7 @@ function harness(options: {
     },
   });
   (globalThis as unknown as { window: unknown }).window = {
-    kentedesk: {
+    boafodesk: {
       invoke: (_channel: string, request: { root: string }) =>
         Promise.resolve({ files: options.files?.[request.root] ?? [], truncated: false }),
     },

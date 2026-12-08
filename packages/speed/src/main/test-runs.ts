@@ -3,7 +3,7 @@ import type {
   SpeedResult,
   SpeedTestStatus,
   SpeedTrigger,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import type { RunnerProgress, SpeedTestRunner } from './runner-api';
 import type { NewResult } from './store';
 

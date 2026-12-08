@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   unavailableWorkbenchServices,
   type FolderEntry,
-  type KentedeskApi,
+  type BoafodeskApi,
   type WorkbenchServices,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { baseName, FileTree, fileTreeStrings, joinPath } from './file-tree';
 
 const listings: Record<string, FolderEntry[]> = {
@@ -22,7 +22,7 @@ const listings: Record<string, FolderEntry[]> = {
   '/q': [{ name: 'notes.txt', isDirectory: false }],
 };
 
-function fakeApi(): KentedeskApi & { listCalls: string[] } {
+function fakeApi(): BoafodeskApi & { listCalls: string[] } {
   const listCalls: string[] = [];
   return {
     listCalls,
@@ -33,7 +33,7 @@ function fakeApi(): KentedeskApi & { listCalls: string[] } {
       listCalls.push(request.path);
       const entries = listings[request.path];
       return entries ? Promise.resolve(entries) : Promise.reject(new Error('denied'));
-    }) as KentedeskApi['invoke'],
+    }) as BoafodeskApi['invoke'],
     on: () => () => undefined,
     grantDroppedFiles: () => Promise.resolve([]),
   };

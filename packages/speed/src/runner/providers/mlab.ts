@@ -114,7 +114,7 @@ export function createMlabProvider(options: MlabOptions): SpeedProvider {
         userAcceptedDataPolicy: true,
         downloadworkerfile: options.downloadWorkerUrl,
         uploadworkerfile: options.uploadWorkerUrl,
-        metadata: { client_name: 'kentedesk' },
+        metadata: { client_name: 'boafodesk' },
       };
       let failed = false;
       let server: string | null = null;

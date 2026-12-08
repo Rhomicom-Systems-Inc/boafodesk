@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { app, BrowserWindow, dialog, powerMonitor, type SaveDialogOptions } from 'electron';
-import type { MainModule, MainRegistry } from '@kentedesk/contracts';
+import type { MainModule, MainRegistry } from '@boafodesk/contracts';
 import { NetHostClient } from './main/net-host-client';
 import { createRunnerWindow } from './main/runner-window';
 import { registerSpeedMain } from './main/speed-main';

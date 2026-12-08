@@ -1,5 +1,5 @@
 import { posix } from 'node:path';
-import type { RemoteEntry, RemoteFs } from '@kentedesk/contracts';
+import type { RemoteEntry, RemoteFs } from '@boafodesk/contracts';
 import { abortError } from '../abort';
 
 /**

@@ -1,9 +1,9 @@
 import {
   DASHBOARD_TAB_KIND,
   type Command,
-  type KentedeskApi,
+  type BoafodeskApi,
   type WorkbenchServices,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 
 /** Focuses this window's dashboard tab, or opens one. `first` puts a new tab at the front. */
 export function openOrFocusDashboard(services: WorkbenchServices, first = false): void {
@@ -22,7 +22,7 @@ export function openOrFocusDashboard(services: WorkbenchServices, first = false)
  */
 export async function openDashboardAtStartup(
   services: WorkbenchServices,
-  api: KentedeskApi,
+  api: BoafodeskApi,
 ): Promise<void> {
   try {
     await services.whenRestored();

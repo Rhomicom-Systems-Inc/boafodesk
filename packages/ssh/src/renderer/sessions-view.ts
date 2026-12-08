@@ -1,13 +1,13 @@
 import type {
-  KentedeskApi,
+  BoafodeskApi,
   SidebarTranslate,
   SidebarView,
   SidebarViewInstance,
   SshProfile,
   WorkbenchServices,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { confirmDelete, connectProfile, editProfile, importOpenSshConfig } from './actions';
-import { el, errorText, kentedesk } from './dom';
+import { el, errorText, boafodesk } from './dom';
 import {
   allFolderPaths,
   buildSessionTree,
@@ -51,7 +51,7 @@ export class SessionsView implements SidebarViewInstance {
     private readonly host: HTMLElement,
     private readonly services: WorkbenchServices,
     private readonly t: SidebarTranslate,
-    private readonly api: KentedeskApi = kentedesk(),
+    private readonly api: BoafodeskApi = boafodesk(),
   ) {
     this.root = el('div', { class: 'kd-ssh kd-ssh-sessions' });
     const toolbar = el('div', {

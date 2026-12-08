@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sshProfileSchema, type SshProfile } from '@kentedesk/contracts';
+import { sshProfileSchema, type SshProfile } from '@boafodesk/contracts';
 import {
   allFolderPaths,
   buildSessionTree,

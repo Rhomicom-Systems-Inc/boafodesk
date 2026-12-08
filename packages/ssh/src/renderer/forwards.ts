@@ -1,4 +1,4 @@
-import { forwardSpecSchema, type ForwardSpec } from '@kentedesk/contracts';
+import { forwardSpecSchema, type ForwardSpec } from '@boafodesk/contracts';
 import { el, uniqueId, type Translate } from './dom';
 
 export interface ForwardInput {

@@ -1,4 +1,4 @@
-import type { Command, CommandContext, QuickPickItem, TextLocation } from '@kentedesk/contracts';
+import type { Command, CommandContext, QuickPickItem, TextLocation } from '@boafodesk/contracts';
 import { CODE_KIND_ID } from './kind';
 import { DEFAULT_SETTINGS, WORD_WRAP_KEY } from './settings';
 

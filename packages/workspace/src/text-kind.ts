@@ -1,13 +1,13 @@
 import { z } from 'zod';
-import type { KentedeskApi, TabContext, TabInstance, TabKind } from '@kentedesk/contracts';
+import type { BoafodeskApi, TabContext, TabInstance, TabKind } from '@boafodesk/contracts';
 
 export const textStateSchema = z.object({ bufferId: z.string().min(1).max(128) });
 export type TextState = z.infer<typeof textStateSchema>;
 
 const SAVE_DELAY_MS = 150;
 
-function kentedesk(): KentedeskApi {
-  return (window as unknown as { kentedesk: KentedeskApi }).kentedesk;
+function boafodesk(): BoafodeskApi {
+  return (window as unknown as { boafodesk: BoafodeskApi }).boafodesk;
 }
 
 /**
@@ -20,7 +20,7 @@ function mountText(
   state: TextState,
   context: TabContext,
 ): TabInstance<TextState> {
-  const api = kentedesk();
+  const api = boafodesk();
   const textarea = document.createElement('textarea');
   textarea.className = 'kd-text-tab';
   textarea.spellcheck = false;

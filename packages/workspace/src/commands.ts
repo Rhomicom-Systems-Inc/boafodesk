@@ -1,4 +1,4 @@
-import type { Command } from '@kentedesk/contracts';
+import type { Command } from '@boafodesk/contracts';
 import type { WorkbenchController } from './controller';
 
 export const MARKDOWN_KIND_ID = 'markdown';

@@ -1,5 +1,5 @@
 import type {
-  KentedeskApi,
+  BoafodeskApi,
   RemoteEntry,
   RemoteTabInfo,
   SidebarTranslate,
@@ -7,7 +7,7 @@ import type {
   SidebarViewInstance,
   TransferProgress,
   WorkbenchServices,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { folderTrackingCommand } from './osc7';
 import {
   formatSize,
@@ -40,8 +40,8 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-function kentedesk(): KentedeskApi {
-  return (window as unknown as { kentedesk: KentedeskApi }).kentedesk;
+function boafodesk(): BoafodeskApi {
+  return (window as unknown as { boafodesk: BoafodeskApi }).boafodesk;
 }
 
 function errorText(error: unknown): string {
@@ -102,7 +102,7 @@ export class SftpView implements SidebarViewInstance {
     host: HTMLElement,
     private readonly services: WorkbenchServices,
     private readonly t: SidebarTranslate,
-    private readonly api: KentedeskApi = kentedesk(),
+    private readonly api: BoafodeskApi = boafodesk(),
   ) {
     const id = `kd-sftp-${(nextId += 1)}`;
     this.root = el('div', { class: 'kd-sftp' });

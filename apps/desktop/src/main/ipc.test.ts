@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { InvokeHandler } from '@kentedesk/contracts';
+import type { InvokeHandler } from '@boafodesk/contracts';
 
 type Listener = (event: unknown, ...args: unknown[]) => unknown;
 
@@ -53,7 +53,7 @@ function invoke(channel: string, event: unknown, payload?: unknown): Promise<unk
 }
 
 const trustedEvent = { sender: webContents, senderFrame: topFrame };
-const appInfo = { name: 'Kentedesk', version: '1.0.0', platform: 'x', arch: 'y', locale: 'en' };
+const appInfo = { name: 'Boafodesk', version: '1.0.0', platform: 'x', arch: 'y', locale: 'en' };
 
 describe('IpcRouter', () => {
   let errorLog: ReturnType<typeof vi.spyOn>;

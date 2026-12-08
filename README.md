@@ -1,6 +1,6 @@
-# Kentedesk
+# Boafodesk
 
-Kentedesk is an open-source desktop app for macOS, Windows 11 and Linux. It puts these tools in one window, each as a tab:
+Boafodesk is an open-source desktop app for macOS, Windows 11 and Linux. It puts these tools in one window, each as a tab:
 
 - A Markdown editor that renders as you type and shows the raw syntax only where the cursor is.
 - A code and text editor with multiple cursors, a command palette and project-wide search.
@@ -13,7 +13,7 @@ All tabs come back after a restart.
 
 ## Status
 
-Kentedesk is pre-release. The editors (milestone M1) are done, and milestone M2 adds local terminals, SSH, the SFTP sidebar and the secrets vault. Builds are meant for testers: you can build installers yourself (see below).
+Boafodesk is pre-release. The editors (milestone M1) are done, and milestone M2 adds local terminals, SSH, the SFTP sidebar and the secrets vault. Builds are meant for testers: you can build installers yourself (see below).
 
 ## Planned platforms
 
@@ -65,4 +65,4 @@ Releases before 1.0 are unsigned. macOS blocks the first launch, and Windows sho
 
 ## License
 
-Kentedesk is licensed under the Apache License 2.0. Copyright 2026 Rhomicom Systems Inc. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Boafodesk is licensed under the Apache License 2.0. Copyright 2026 Rhomicom Systems Inc. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

@@ -4,7 +4,7 @@ import { accessSync, constants, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { app } from 'electron';
-import type { MainModule, MainRegistry, SecretStore } from '@kentedesk/contracts';
+import type { MainModule, MainRegistry, SecretStore } from '@boafodesk/contracts';
 import { processCwd } from './process-cwd';
 import type { HostEvent } from './protocol';
 import { PtyHostClient } from './pty-host-client';

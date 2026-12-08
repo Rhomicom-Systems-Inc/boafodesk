@@ -9,6 +9,7 @@ vi.mock('mermaid', () => ({ default: mermaidMock }));
 
 import {
   EXPORT_CSP,
+  EXPORT_FAVICON,
   EXPORT_MERMAID_ID_PREFIX,
   markdownToHtml,
   renderMermaidSvg,
@@ -76,6 +77,14 @@ describe('markdownToHtml', () => {
     const meta = doc.querySelector('meta[http-equiv="Content-Security-Policy"]');
     expect(meta?.getAttribute('content')).toBe(EXPORT_CSP);
     expect(EXPORT_CSP).toContain("default-src 'none'");
+  });
+
+  it('uses the small app logo as an inline tab icon', async () => {
+    const doc = parse(await render('x'));
+    const icon = doc.querySelector('link[rel="icon"]');
+    expect(icon?.getAttribute('href')).toBe(EXPORT_FAVICON);
+    expect(EXPORT_FAVICON).toMatch(/^data:image\/svg\+xml;base64,/);
+    expect(atob(EXPORT_FAVICON.split(',')[1] ?? '')).toContain('aria-label="Boafodesk"');
   });
 
   it('never points at remote or file URLs', async () => {

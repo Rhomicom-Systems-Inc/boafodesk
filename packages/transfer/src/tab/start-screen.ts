@@ -1,4 +1,4 @@
-import type { FtpSecurity, KentedeskApi, SshProfile, TransferSite } from '@kentedesk/contracts';
+import type { FtpSecurity, BoafodeskApi, SshProfile, TransferSite } from '@boafodesk/contracts';
 import { button, el, errorText, field, type Translate } from './dom';
 import type { TransferTarget } from './tab-state';
 
@@ -39,7 +39,7 @@ export function quickConnectTarget(fields: QuickConnectFields): TransferTarget |
 }
 
 export interface StartScreenOptions {
-  readonly api: KentedeskApi;
+  readonly api: BoafodeskApi;
   readonly t: Translate;
   connect(target: TransferTarget, remoteDir?: string): void;
 }

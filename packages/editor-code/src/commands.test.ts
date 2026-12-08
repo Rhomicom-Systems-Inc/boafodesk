@@ -3,7 +3,7 @@ import {
   unavailableWorkbenchServices,
   type ActiveTab,
   type QuickPickOptions,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { goToLineCommand, parseLocation, toggleWordWrapCommand } from './commands';
 
 const tab = (kindId: string, reveal = vi.fn()): ActiveTab => ({

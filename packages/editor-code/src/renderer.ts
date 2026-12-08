@@ -1,4 +1,4 @@
-import { MAX_OPEN_FILE_BYTES, type RendererModule } from '@kentedesk/contracts';
+import { MAX_OPEN_FILE_BYTES, type RendererModule } from '@boafodesk/contracts';
 import { goToLineCommand, toggleWordWrapCommand } from './commands';
 import { CODE_KIND_ID, codeKind } from './kind';
 import { settingDefinitions } from './settings';

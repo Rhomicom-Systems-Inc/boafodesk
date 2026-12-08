@@ -19,7 +19,7 @@ const appDir = resolve(__dirname, '..');
 
 function windowIdOf(page: Page): Promise<number> {
   return page.evaluate(
-    () => (window as unknown as { kentedesk: { windowId: number } }).kentedesk.windowId,
+    () => (window as unknown as { boafodesk: { windowId: number } }).boafodesk.windowId,
   );
 }
 
@@ -61,7 +61,7 @@ function processAlive(pid: string): boolean {
 }
 
 async function launch() {
-  const userData = mkdtempSync(join(tmpdir(), 'kentedesk-e2e-'));
+  const userData = mkdtempSync(join(tmpdir(), 'boafodesk-e2e-'));
   const app = await electron.launch({ args: ['.', `--user-data-dir=${userData}`], cwd: appDir });
   // The tests read terminal text from the DOM, so keep xterm on its DOM
   // renderer: with WebGL the rows are drawn on a canvas.
@@ -70,9 +70,9 @@ async function launch() {
   await page.evaluate(() =>
     (
       window as unknown as {
-        kentedesk: { invoke(channel: string, request: unknown): Promise<void> };
+        boafodesk: { invoke(channel: string, request: unknown): Promise<void> };
       }
-    ).kentedesk.invoke('settings:set', { key: 'terminal.gpuRendering', value: false }),
+    ).boafodesk.invoke('settings:set', { key: 'terminal.gpuRendering', value: false }),
   );
   await page.reload();
   return { app, userData };
@@ -88,9 +88,9 @@ async function addTextTab(app: ElectronApplication, page: Page, title: string): 
   await page.evaluate(() =>
     (
       window as unknown as {
-        kentedesk: { invoke(channel: string, request: unknown): Promise<unknown> };
+        boafodesk: { invoke(channel: string, request: unknown): Promise<unknown> };
       }
-    ).kentedesk.invoke('window:create', {}),
+    ).boafodesk.invoke('window:create', {}),
   );
   const helper = await helperPromise;
   await helper.waitForLoadState('domcontentloaded');
@@ -98,9 +98,9 @@ async function addTextTab(app: ElectronApplication, page: Page, title: string): 
     ({ target, tabTitle }) =>
       (
         window as unknown as {
-          kentedesk: { invoke(channel: string, request: unknown): Promise<unknown> };
+          boafodesk: { invoke(channel: string, request: unknown): Promise<unknown> };
         }
-      ).kentedesk.invoke('tab:transfer', {
+      ).boafodesk.invoke('tab:transfer', {
         tab: {
           id: crypto.randomUUID(),
           kind: 'text',

@@ -1,7 +1,7 @@
 import {
   DASHBOARD_TAB_KIND,
   type HistoryRange,
-  type KentedeskApi,
+  type BoafodeskApi,
   type LiveSample,
   type SchedulerStatus,
   type SpeedNetwork,
@@ -11,7 +11,7 @@ import {
   type TabContext,
   type TabInstance,
   type TabKind,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import {
   buildHistoryData,
   LiveBuffer,
@@ -19,7 +19,7 @@ import {
   type HistoryChartData,
 } from './chart-data';
 import { showDialog } from './dialog';
-import { button, el, field, kentedesk, setOptions } from './dom';
+import { button, el, field, boafodesk, setOptions } from './dom';
 import { formatMs, formatRate, formatTime, networkLabel } from './format';
 import { NetworkPanel } from './network-panel';
 import type { PlotColors, PlotFactory, PlotHandle, PlotSeriesSpec } from './plot';
@@ -35,7 +35,7 @@ import '../speed.css';
 export interface DashboardTabDeps {
   /** Creates a chart. The real one needs a canvas, so tests pass a fake. */
   readonly createPlot: PlotFactory;
-  readonly api?: () => KentedeskApi;
+  readonly api?: () => BoafodeskApi;
 }
 
 export function createDashboardTabKind(deps: DashboardTabDeps): TabKind<DashboardTabState> {
@@ -46,7 +46,7 @@ export function createDashboardTabKind(deps: DashboardTabDeps): TabKind<Dashboar
     create: createDashboardTabState,
     restore: restoreDashboardTabState,
     render(host, state, context) {
-      return new DashboardTab(host, state, context, deps.createPlot, (deps.api ?? kentedesk)());
+      return new DashboardTab(host, state, context, deps.createPlot, (deps.api ?? boafodesk)());
     },
   };
 }
@@ -141,7 +141,7 @@ class DashboardTab implements TabInstance<DashboardTabState> {
     state: DashboardTabState,
     private readonly context: TabContext,
     private readonly createPlot: PlotFactory,
-    private readonly api: KentedeskApi,
+    private readonly api: BoafodeskApi,
   ) {
     // The tab kind id is not the strings namespace, so name it on every key.
     this.t = (key, values) => context.t(`speed:${key}`, values);

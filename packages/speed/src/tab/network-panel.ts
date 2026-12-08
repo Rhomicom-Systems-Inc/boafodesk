@@ -1,10 +1,10 @@
-import type { KentedeskApi, MeteredMode, SpeedNetwork } from '@kentedesk/contracts';
+import type { BoafodeskApi, MeteredMode, SpeedNetwork } from '@boafodesk/contracts';
 import { showDialog } from './dialog';
 import { button, el, field, setOptions, type Translate } from './dom';
 import { networkLabel } from './format';
 
 export interface NetworkPanelDeps {
-  readonly api: KentedeskApi;
+  readonly api: BoafodeskApi;
   readonly t: Translate;
   /** Where merge confirmations are shown. */
   readonly dialogHost: HTMLElement;

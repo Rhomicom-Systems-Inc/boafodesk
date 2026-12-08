@@ -1,4 +1,4 @@
-import type { KentedeskApi } from '@kentedesk/contracts';
+import type { BoafodeskApi } from '@boafodesk/contracts';
 
 type Attributes = Record<string, string>;
 
@@ -24,8 +24,8 @@ export function button(label: string, run: () => void, extraClass = ''): HTMLBut
   return node;
 }
 
-export function kentedesk(): KentedeskApi {
-  return (window as unknown as { kentedesk: KentedeskApi }).kentedesk;
+export function boafodesk(): BoafodeskApi {
+  return (window as unknown as { boafodesk: BoafodeskApi }).boafodesk;
 }
 
 export type Translate = (key: string, values?: Record<string, string | number>) => string;

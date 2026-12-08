@@ -1,13 +1,13 @@
-import type { MainModule } from '@kentedesk/contracts';
-import { mainModule as editorCode } from '@kentedesk/editor-code/main';
-import { mainModule as editorMd } from '@kentedesk/editor-md/main';
-import { mainModule as files } from '@kentedesk/files/main';
-import { mainModule as search } from '@kentedesk/search/main';
-import { mainModule as speed } from '@kentedesk/speed/main';
-import { mainModule as ssh } from '@kentedesk/ssh/main';
-import { mainModule as terminal } from '@kentedesk/terminal/main';
-import { mainModule as transfer } from '@kentedesk/transfer/main';
-import { mainModule as vault } from '@kentedesk/vault/main';
+import type { MainModule } from '@boafodesk/contracts';
+import { mainModule as editorCode } from '@boafodesk/editor-code/main';
+import { mainModule as editorMd } from '@boafodesk/editor-md/main';
+import { mainModule as files } from '@boafodesk/files/main';
+import { mainModule as search } from '@boafodesk/search/main';
+import { mainModule as speed } from '@boafodesk/speed/main';
+import { mainModule as ssh } from '@boafodesk/ssh/main';
+import { mainModule as terminal } from '@boafodesk/terminal/main';
+import { mainModule as transfer } from '@boafodesk/transfer/main';
+import { mainModule as vault } from '@boafodesk/vault/main';
 
 /**
  * Main-side modules, registered in this order at startup. The workspace

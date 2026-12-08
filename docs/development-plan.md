@@ -1,10 +1,10 @@
-# Kentedesk development plan
+# Boafodesk development plan
 
-Status: final draft for owner approval. Date: 2026-12-07, revised 2026-12-08. Builds on [decision record 0001](decisions/0001-product-decisions.md). The 2026-12-08 revision adds milestones M4.5, M4.6 and M6 ([decision record 0014](decisions/0014-rename-polish-and-remote-assistance.md)).
+Status: final draft for owner approval. Date: 2026-12-07, revised 2026-12-08. Builds on [decision record 0001](decisions/0001-product-decisions.md). The 2026-12-08 revision adds milestones M4.5, M4.6 and M6 ([decision record 0014](decisions/0014-rename-polish-and-remote-assistance.md)). M4.5 renamed the app from its working name to Boafodesk ([decision record 0015](decisions/0015-m4.5-rename.md)).
 
 ## 1. What we are building
 
-Kentedesk is one open-source (Apache-2.0) desktop app for macOS, Windows 11 and Linux that combines:
+Boafodesk is one open-source (Apache-2.0) desktop app for macOS, Windows 11 and Linux that combines:
 
 - a Markdown editor that renders as you type and shows the raw syntax only where the cursor is,
 - a code and plain-text editor with multiple cursors, a command palette and project-wide search,
@@ -16,11 +16,11 @@ Kentedesk is one open-source (Apache-2.0) desktop app for macOS, Windows 11 and 
 
 Everything opens as a tab. All tabs come back after a restart.
 
-The app is being renamed Boafodesk ("boafo" means helper in Akan). The rename happens in M4.5. Until then this plan uses the current name. After 1.0, M6 adds remote assistance: one copy of the app can view and, with permission, control another copy on the same local network, with no server in between.
+The name means "helper's desk": "boafo" is Akan for helper. The app took this name in M4.5. After 1.0, M6 adds remote assistance: one copy of the app can view and, with permission, control another copy on the same local network, with no server in between.
 
 ## 2. Original work
 
-Kentedesk is written from scratch. Every line of code is either ours or comes from an open-source library used under its license.
+Boafodesk is written from scratch. Every line of code is either ours or comes from an open-source library used under its license.
 
 - No code, assets, styles or text are copied from any other application, and no application is decompiled or inspected internally.
 - Dependencies must be under permissive licenses (MIT, BSD, ISC, Apache-2.0, MPL-2.0 used as a library). A CI license check fails the build on GPL or AGPL dependencies.
@@ -32,13 +32,13 @@ Kentedesk is written from scratch. Every line of code is either ours or comes fr
 
 | Item | Needed by | Owner action |
 |------|-----------|--------------|
-| GitHub organization and empty `kentedesk` repo | Before the first push | Create both, push `main` |
+| GitHub organization and empty repo | Before the first push | Done. The repo is `Rhomicom-Systems-Inc/boafodesk` |
 | Apple Developer Program, organization account | Start of M5 | Enroll Rhomicom Systems Inc. ($99 a year). Apple needs a D-U-N-S number for the company, and enrollment can take weeks, so apply about a month before M5 |
 | Windows code signing | Start of M5 | Rhomicom Systems Inc. is a US company, so Microsoft's Artifact Signing should be open to it (about $10 a month [Likely]; Microsoft checks the company's identity first). Fallback: an OV certificate in a cloud HSM, roughly $200 to $500 a year [Likely] |
 | Signing secrets in GitHub Actions | M5 | Add them as repository secrets. Agents never see or handle them |
-| Name check for "Boafodesk" | Before M4.5 | Search the USPTO and Ghana registers, including names close to it in remote-support software, and confirm the npm scope, GitHub repo name and domain are free. If the name fails, M4.6 runs first and the rename waits for a new name |
+| Name check for "Boafodesk" | Before M4.5 | Taken as confirmed when the owner renamed the GitHub repo on 2026-12-08 (record 0015, owner should review). Search the USPTO and Ghana registers, including names close to it in remote-support software, and confirm the npm scope, GitHub repo name and domain are free. If the name fails, M4.6 runs first and the rename waits for a new name |
 | Logo artwork | Before M4.5 | Decided 2026-12-08: the Weave Tile logo (record 0014, item 10). Vector artwork approved 2026-12-08 and stored in `docs/brand/`: `boafodesk-logo.svg` (full), `boafodesk-logo-small.svg` (32 px and below) and `boafodesk-logo-mono.svg` (one color). M4.5 builds every icon from these files |
-| Rename the GitHub repo | During M4.5 | Done 2026-12-08, ahead of M4.5: the repo is now `Rhomicom-Systems-Inc/boafodesk` and the local working folder is `boafodesk`. GitHub redirects the old URL while no new repo takes the old name [Likely]. The updater feed, `homepage` and release URLs in the code still name `kentedesk` and change in M4.5 |
+| Rename the GitHub repo | During M4.5 | Done 2026-12-08, ahead of M4.5: the repo is now `Rhomicom-Systems-Inc/boafodesk` and the local working folder is `boafodesk`. GitHub redirects the old URL while no new repo takes the old name [Likely]. M4.5 points the updater feed, `homepage` and release URLs at the new repo |
 | IEEE OUI list redistribution terms | M5 | Confirm. Until then the app downloads the list on first use |
 
 ## 4. Architecture
@@ -231,15 +231,15 @@ Acceptance: a LibreSpeed container returns results that reach history and the ch
 
 ### M4.5: Rename to Boafodesk (v0.5)
 
-The owner confirms the name first (section 3). The logo is the Weave Tile: a diagonal woven pattern in gold, green, red and black fills the app tile, with a white monitor showing a terminal prompt in the middle. No release has reached users yet, so there is no data migration and no upgrade path from Kentedesk builds.
+The owner confirms the name first (section 3). The logo is the Weave Tile: a diagonal woven pattern in gold, green, red and black fills the app tile, with a white monitor showing a terminal prompt in the middle. No release has reached users yet, so there is no data migration and no upgrade path from builds under the working name.
 
 - One agent, no parallel streams, because the change touches every package. No other milestone branch is open while it runs.
-- Product name, app ID, executable and installer names, package scope (`@kentedesk/*` to `@boafodesk/*`), the preload global and its type, user-data folder and database file name, updater feed and release URLs (to `Rhomicom-Systems-Inc/boafodesk`), README, NOTICE, docs and contributor guides.
+- Product name, app ID, executable and installer names, package scope (`@boafodesk/*`), the preload global and its type, user-data folder and database file name, updater feed and release URLs (to `Rhomicom-Systems-Inc/boafodesk`), README, NOTICE, docs and contributor guides.
 - New icons from the Weave Tile source artwork in `docs/brand/` for every target: macOS .icns, Windows .ico, Linux PNG sizes, the in-app logo and the favicon of exported HTML. The weave is busy at small sizes, so 32 px and below use a simplified version with wider stripes and a larger monitor.
 - Internal CSS class prefixes (`kd-`) and the `kd-speed` URL scheme stay, because end-to-end selectors depend on them and users never see them.
 - A CI check fails the build if the old name appears outside decision records.
 
-Acceptance: the CI name check passes; installers build and launch on all eight target combinations; all unit, end-to-end and earlier acceptance checks pass; on a machine with a Kentedesk test build installed, Boafodesk starts clean and leaves the old build's data alone.
+Acceptance: the CI name check passes; installers build and launch on all eight target combinations; all unit, end-to-end and earlier acceptance checks pass; on a machine with a test build under the working name installed, Boafodesk starts clean and leaves the old build's data alone.
 
 ### M4.6: Workbench polish and themes (v0.6)
 
@@ -296,7 +296,7 @@ Native modules are built natively on each runner architecture. The macOS univers
 
 ## 8. How we work
 
-Kentedesk is built by the project owner and Claude (Anthropic's AI model, working through Claude Code). The owner sets direction and merges. Claude plans, writes, tests and reviews the code, and runs other AI agents for parallel work.
+Boafodesk is built by the project owner and Claude (Anthropic's AI model, working through Claude Code). The owner sets direction and merges. Claude plans, writes, tests and reviews the code, and runs other AI agents for parallel work.
 
 ### Roles
 

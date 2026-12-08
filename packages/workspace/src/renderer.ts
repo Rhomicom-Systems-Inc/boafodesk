@@ -1,4 +1,4 @@
-import type { RendererModule } from '@kentedesk/contracts';
+import type { RendererModule } from '@boafodesk/contracts';
 import { textKind } from './text-kind';
 
 export { Workbench, type WorkbenchProps } from './Workbench';

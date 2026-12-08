@@ -1,6 +1,6 @@
 import { connect as netConnect, createServer, type Server, type Socket } from 'node:net';
 import type { Duplex } from 'node:stream';
-import type { ActiveForward, ForwardSpec } from '@kentedesk/contracts';
+import type { ActiveForward, ForwardSpec } from '@boafodesk/contracts';
 import type { Client, ClientChannel, TcpConnectionDetails } from 'ssh2';
 import { serveSocks5 } from './socks5';
 

@@ -111,7 +111,7 @@ export const sshPromptSchema = z.discriminatedUnion('kind', [
     instructions: z.string(),
     questions: z.array(z.object({ text: z.string(), echo: z.boolean() })).max(16),
   }),
-  /** The host is not in any known_hosts file. Accepting stores the key in Kentedesk's own known_hosts. */
+  /** The host is not in any known_hosts file. Accepting stores the key in Boafodesk's own known_hosts. */
   z.object({
     kind: z.literal('host-key-unknown'),
     hop: z.string(),

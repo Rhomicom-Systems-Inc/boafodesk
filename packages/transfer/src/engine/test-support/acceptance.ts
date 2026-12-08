@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join, posix, relative, sep } from 'node:path';
-import type { TransferJob } from '@kentedesk/contracts';
+import type { TransferJob } from '@boafodesk/contracts';
 import { PART_SUFFIX } from '../transfer';
 import type { EngineHarness } from './harness';
 

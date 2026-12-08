@@ -1,6 +1,6 @@
-import type { KentedeskApi } from '@kentedesk/contracts';
+import type { BoafodeskApi } from '@boafodesk/contracts';
 
 /** The IPC bridge the preload script puts on the window. */
-export function kentedesk(): KentedeskApi {
-  return (window as unknown as { kentedesk: KentedeskApi }).kentedesk;
+export function boafodesk(): BoafodeskApi {
+  return (window as unknown as { boafodesk: BoafodeskApi }).boafodesk;
 }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import type { TransferJob } from '@kentedesk/contracts';
+import type { TransferJob } from '@boafodesk/contracts';
 import { FakeApi, flush, key, translate } from './fake-api';
 import { QueuePanel } from './queue-panel';
 

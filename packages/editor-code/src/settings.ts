@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { SettingDefinition, WorkbenchServices } from '@kentedesk/contracts';
+import type { SettingDefinition, WorkbenchServices } from '@boafodesk/contracts';
 
 export interface CodeSettings {
   fontSize: number;

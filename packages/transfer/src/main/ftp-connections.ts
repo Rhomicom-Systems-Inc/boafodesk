@@ -8,7 +8,7 @@ import type {
   SecretStore,
   SshConnectionState,
   TransferSite,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import type { EngineNotice } from './engine-link';
 import { decideCertificate, serverKey, type CertificateStore } from './certificates';
 import type { FtpPlan, EngineRequest } from '../engine/protocol';

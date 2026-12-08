@@ -1,6 +1,6 @@
 import { readFile, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { pathFromLocalFileUrl, type PathAccess } from '@kentedesk/contracts';
+import { pathFromLocalFileUrl, type PathAccess } from '@boafodesk/contracts';
 import { extensionOf, IMAGE_CONTENT_TYPES } from './assets';
 
 /** Larger images are refused rather than read into memory. */

@@ -9,8 +9,8 @@ import {
   type TabKind,
   unavailableWorkbenchServices,
   type WorkbenchServices,
-} from '@kentedesk/contracts';
-import { LARGE_FILE_BYTES } from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
+import { LARGE_FILE_BYTES } from '@boafodesk/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MemoryApi } from './memory-api';
 import { rendererModule } from './renderer';

@@ -1,14 +1,14 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { app, BrowserWindow, dialog, type OpenDialogOptions } from 'electron';
-import type { MainModule, MainRegistry } from '@kentedesk/contracts';
+import type { MainModule, MainRegistry } from '@boafodesk/contracts';
 import * as config from './config';
 import { configContext } from './main/environment';
 import { RemoteHostClient } from './main/host-client';
 import { registerSshMain } from './main/ssh-main';
 import { autoReconnectSetting } from './renderer/settings';
 
-/** known_hosts files every host is checked against, besides Kentedesk's own. */
+/** known_hosts files every host is checked against, besides Boafodesk's own. */
 function sharedKnownHosts(home: string): string[] {
   const files = [join(home, '.ssh', 'known_hosts')];
   if (process.platform === 'win32') {

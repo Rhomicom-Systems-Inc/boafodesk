@@ -1,5 +1,5 @@
 import { posix, win32 } from 'node:path';
-import type { ImportSource } from '@kentedesk/contracts';
+import type { ImportSource } from '@boafodesk/contracts';
 
 export interface Environment {
   platform: NodeJS.Platform;

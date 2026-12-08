@@ -1,4 +1,4 @@
-import type { LiveSample, SpeedHistory } from '@kentedesk/contracts';
+import type { LiveSample, SpeedHistory } from '@boafodesk/contracts';
 
 /** Column data for uPlot: x in epoch seconds, one array per series, null for gaps. */
 export interface HistoryChartData {

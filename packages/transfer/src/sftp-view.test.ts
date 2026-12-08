@@ -6,10 +6,10 @@ import {
   type EventChannel,
   type EventPayload,
   type InvokeChannel,
-  type KentedeskApi,
+  type BoafodeskApi,
   type RemoteEntry,
   type RemoteTabInfo,
-} from '@kentedesk/contracts';
+} from '@boafodesk/contracts';
 import { SftpView } from './sftp-view';
 
 const entry = (name: string, type: RemoteEntry['type'], size = 10): RemoteEntry => ({
@@ -75,7 +75,7 @@ class Fixture {
     windowId: 1,
     platform: 'linux',
     grantDroppedFiles: () => Promise.resolve([]),
-  } as unknown as KentedeskApi;
+  } as unknown as BoafodeskApi;
 
   readonly services = unavailableWorkbenchServices({
     activeTab: () => this.active,
