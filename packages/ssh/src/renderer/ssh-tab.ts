@@ -599,6 +599,10 @@ export function mountSshTab(
     },
     layout: () => view.fit(),
     remote: () => (status === 'ready' && connectionId ? remoteInfo : null),
+    closeRisks: () =>
+      status === 'ready' && connectionId
+        ? [{ kind: 'ssh', label: t('closeRiskConnected', { title: baseTitle() }) }]
+        : [],
   };
 }
 
