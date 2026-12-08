@@ -388,7 +388,7 @@ body {
   margin: 0 4px;
   padding: 0 6px;
   font: inherit;
-  color: var(--kd-tab-text);
+  color: var(--kd-tab-text, #e6e6e6);
   background: transparent;
   border: 0;
   border-radius: 3px;
@@ -396,25 +396,27 @@ body {
 }
 
 .kd-all-tabs:hover {
-  background: var(--kd-button-hover-bg);
+  background: var(--kd-button-hover-bg, #3a3d44);
 }
 
 .kd-all-tabs:focus-visible {
-  outline: 2px solid var(--kd-focus-ring);
+  outline: 2px solid var(--kd-focus-ring, #6ea8fe);
   outline-offset: -2px;
 }
 
+/* The menu is portaled to the body, outside the workbench's text color. */
 .kd-menu {
   overflow-y: auto;
+  color: var(--kd-text, #e6e6e6);
 }
 
 .kd-menu-item:disabled {
-  color: var(--kd-text-muted);
+  color: var(--kd-text-muted, #a0a0a0);
   cursor: default;
 }
 
 .kd-menu-separator {
   height: 1px;
   margin: 2px 0;
-  background: var(--kd-border);
+  background: var(--kd-border, #444);
 }
