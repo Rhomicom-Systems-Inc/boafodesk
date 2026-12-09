@@ -40,6 +40,8 @@ function mountTerminal(host: HTMLElement, initial: TerminalState, context: TabCo
   let attached = false;
   let disposed = false;
 
+  host.classList.add('kd-terminal-host');
+
   setTerminalViewSettings(context.services.settings);
   setTerminalViewText({
     title: (lineCount) => context.t('pasteTitle', { count: lineCount }),
@@ -151,6 +153,7 @@ function mountTerminal(host: HTMLElement, initial: TerminalState, context: TabCo
     if (disposed) return;
     disposed = true;
     attached = false;
+    host.classList.remove('kd-terminal-host');
     observer.disconnect();
     offData();
     offExit();

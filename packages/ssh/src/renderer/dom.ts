@@ -1,4 +1,5 @@
 import type { BoafodeskApi } from '@boafodesk/contracts';
+import { getFocusableElements } from '@boafodesk/ui/modal';
 
 type Attributes = Record<string, string>;
 
@@ -30,4 +31,21 @@ let nextId = 0;
 export function uniqueId(prefix: string): string {
   nextId += 1;
   return `${prefix}-${nextId}`;
+}
+
+/** Keeps Tab / Shift+Tab focus inside an inline modal container. */
+export function trapTabKey(container: HTMLElement, event: KeyboardEvent): void {
+  if (event.key !== 'Tab') return;
+  const items = getFocusableElements(container);
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (!first || !last) return;
+  const active = container.ownerDocument.activeElement;
+  if (event.shiftKey && (active === first || !container.contains(active))) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && (active === last || !container.contains(active))) {
+    event.preventDefault();
+    first.focus();
+  }
 }

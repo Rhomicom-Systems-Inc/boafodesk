@@ -149,6 +149,10 @@ describe('SSH tab', () => {
       state: 'authenticating',
       hop: 'me@example.com:22',
     });
+    expect(h.titles.at(-1)).toContain('state.authenticating');
+    expect(h.host.querySelector('.kd-ssh-status')?.textContent).toContain(
+      'statusBadge.authenticating',
+    );
     h.fake.emit('ssh:prompt', {
       connectionId: 'c1',
       promptId: 'q1',
@@ -177,6 +181,7 @@ describe('SSH tab', () => {
     h.fake.emit('ssh:status', { connectionId: 'c1', state: 'ready' });
     expect(tab.remote?.()?.connectionId).toBe('c1');
     expect(h.titles.at(-1)).toBe('me@example.com');
+    expect(h.host.querySelector('.kd-ssh-status')?.textContent).toBe('statusBadge.ready');
 
     h.fake.emit('ssh:data', { connectionId: 'c1', data: 'hello' });
     h.fake.emit('ssh:data', { connectionId: 'other', data: 'ignored' });
@@ -197,7 +202,7 @@ describe('SSH tab', () => {
     });
   });
 
-  it('cancels the prompt on Escape', async () => {
+  it('rejects host-key-unknown prompt on Escape', async () => {
     const h = harness();
     h.fake.handlers.set('ssh:connect', () => ({ connectionId: 'c1', title: 't' }));
     h.mount(sshTabStateSchema.parse({ target: { host: 'h' } }));
@@ -216,7 +221,9 @@ describe('SSH tab', () => {
       .querySelector('form')
       ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await flush();
-    expect(h.fake.callsTo('ssh:answer')[0]?.request).toMatchObject({ answer: { kind: 'cancel' } });
+    expect(h.fake.callsTo('ssh:answer')[0]?.request).toMatchObject({
+      answer: { kind: 'host-key', accept: false },
+    });
   });
 
   it('shows a placeholder with Reconnect when the connection is gone', async () => {
@@ -304,10 +311,25 @@ describe('SSH tab', () => {
         reason: 'changed',
       },
     });
-    const text = h.host.querySelector('[role=alertdialog]')?.textContent ?? '';
+    const dialog = h.host.querySelector<HTMLElement>('[role=alertdialog]');
+    expect(dialog?.getAttribute('aria-modal')).toBe('true');
+    const describedBy = dialog?.getAttribute('aria-describedby') ?? '';
+    expect(describedBy).toBeTruthy();
+    expect(document.getElementById(describedBy)).not.toBeNull();
+    const text = dialog?.textContent ?? '';
     expect(text).toContain('SHA256:new');
     expect(text).toContain('SHA256:old');
     expect(text).toContain('/home/me/.ssh/known_hosts:7');
+
+    const buttons = [...(dialog?.querySelectorAll('button') ?? [])];
+    const [forget, retry] = buttons;
+    retry?.focus();
+    dialog?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    expect(document.activeElement).toBe(forget);
+    dialog?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }),
+    );
+    expect(document.activeElement).toBe(retry);
   });
 
   it('reports the folder from OSC 7 through remote()', async () => {

@@ -26,6 +26,11 @@ interface TextField {
   readonly error: HTMLElement;
 }
 
+interface ErrorSlot {
+  readonly slot: HTMLElement;
+  readonly input: HTMLInputElement | null;
+}
+
 export function mountProfileEditor(
   host: HTMLElement,
   initial: ProfileTabState,
@@ -39,7 +44,7 @@ export function mountProfileEditor(
   let dirty = false;
   let disposed = false;
   let saving = false;
-  const errorSlots = new Map<string, HTMLElement>();
+  const errorSlots = new Map<string, ErrorSlot>();
 
   const root = el('div', { class: 'kd-ssh kd-ssh-editor' });
   const form = el('form', { class: 'kd-ssh-form', novalidate: '' });
@@ -66,13 +71,15 @@ export function mountProfileEditor(
   ): TextField {
     const id = uniqueId('kd-ssh-pf');
     const errorId = `${id}-error`;
+    const hintId = options.hint ? `${id}-hint` : null;
     const input = el('input', {
       id,
       type: options.type ?? 'text',
       value,
       autocomplete: options.autocomplete ?? 'off',
       spellcheck: 'false',
-      'aria-describedby': errorId,
+      'data-focus-key': key,
+      'aria-describedby': hintId ? `${hintId} ${errorId}` : errorId,
     });
     input.value = value;
     input.addEventListener('input', () => {
@@ -80,18 +87,19 @@ export function mountProfileEditor(
       markDirty();
     });
     const error = el('div', { id: errorId, class: 'kd-ssh-error' });
-    errorSlots.set(key, error);
+    errorSlots.set(key, { slot: error, input });
     const row = el('div', { class: 'kd-ssh-field' }, el('label', { for: id }, label), input);
-    if (options.hint) row.append(el('div', { class: 'kd-ssh-hint' }, options.hint));
+    if (options.hint && hintId) {
+      row.append(el('div', { id: hintId, class: 'kd-ssh-hint' }, options.hint));
+    }
     row.append(error);
     return { row, input, error };
   }
 
   function showErrors(errors: Readonly<Record<string, string>>): void {
-    for (const [key, slot] of errorSlots) {
+    for (const [key, { slot, input }] of errorSlots) {
       const errorKey = errors[key];
       slot.textContent = errorKey ? t(errorKey) : '';
-      const input = slot.parentElement?.querySelector('input');
       if (input) input.setAttribute('aria-invalid', errorKey ? 'true' : 'false');
     }
     const first = form.querySelector<HTMLElement>('[aria-invalid="true"]');
@@ -102,9 +110,14 @@ export function mountProfileEditor(
     label: string,
     checked: boolean,
     onChange: (value: boolean) => void,
+    focusKey?: string,
   ): HTMLElement {
     const id = uniqueId('kd-ssh-pf');
-    const input = el('input', { id, type: 'checkbox' });
+    const input = el('input', {
+      id,
+      type: 'checkbox',
+      ...(focusKey ? { 'data-focus-key': focusKey } : {}),
+    });
     input.checked = checked;
     input.addEventListener('change', () => {
       onChange(input.checked);
@@ -142,6 +155,7 @@ export function mountProfileEditor(
           field.input.disabled = checked;
           if (checked) field.input.value = '';
         },
+        `secret.${kind}.clear`,
       );
       field.row.append(clear);
     }
@@ -157,8 +171,15 @@ export function mountProfileEditor(
   function jumpList(): HTMLElement {
     const wrap = el('div', { class: 'kd-ssh-list' });
     const list = el('ul', { class: 'kd-ssh-rows', 'aria-label': t('fieldJumpHosts') });
-    const addButton = el('button', { type: 'button', class: 'kd-ssh-button' }, t('jumpAdd'));
+    const addButton = el(
+      'button',
+      { type: 'button', class: 'kd-ssh-button', 'data-focus-key': 'jumpAdd' },
+      t('jumpAdd'),
+    );
     const rebuild = (): void => {
+      for (const key of [...errorSlots.keys()]) {
+        if (key.startsWith('jump.')) errorSlots.delete(key);
+      }
       list.replaceChildren();
       draft.jumpHosts.forEach((jump: JumpDraft, index) => {
         const n = index + 1;
@@ -171,12 +192,27 @@ export function mountProfileEditor(
         const userField = textField(`jump.${index}.username`, t('jumpUser', { n }), jump.username, {
           onInput: (value) => (jump.username = value),
         });
-        const remove = el('button', { type: 'button', class: 'kd-ssh-button' }, t('jumpRemove'));
+        const remove = el(
+          'button',
+          {
+            type: 'button',
+            class: 'kd-ssh-button',
+            'data-focus-key': `jump.${index}.remove`,
+          },
+          t('jumpRemove'),
+        );
         remove.setAttribute('aria-label', t('jumpRemoveLabel', { n }));
         remove.addEventListener('click', () => {
+          const hadFocus = list.contains(host.ownerDocument.activeElement);
           draft.jumpHosts.splice(index, 1);
           markDirty();
           rebuild();
+          if (hadFocus) {
+            const nextRow = list.children[Math.min(index, draft.jumpHosts.length - 1)] as
+              HTMLElement | undefined;
+            const target = nextRow?.querySelector<HTMLElement>('button') ?? addButton;
+            target.focus();
+          }
         });
         list.append(
           el('li', { class: 'kd-ssh-row' }, hostField.row, portField.row, userField.row, remove),
@@ -189,9 +225,10 @@ export function mountProfileEditor(
       rebuild();
       list.querySelector<HTMLInputElement>('li:last-child input')?.focus();
     });
-    errorSlots.set('jumpHosts', el('div', { class: 'kd-ssh-error' }));
+    const jumpHostsError = el('div', { class: 'kd-ssh-error' });
+    errorSlots.set('jumpHosts', { slot: jumpHostsError, input: null });
     rebuild();
-    wrap.append(list, addButton, errorSlots.get('jumpHosts') as HTMLElement);
+    wrap.append(list, addButton, jumpHostsError);
     return wrap;
   }
 
@@ -202,12 +239,29 @@ export function mountProfileEditor(
       list.replaceChildren();
       draft.forwards.forEach((spec, index) => {
         const text = describeForward(spec, t);
-        const remove = el('button', { type: 'button', class: 'kd-ssh-button' }, t('forwardRemove'));
+        const remove = el(
+          'button',
+          {
+            type: 'button',
+            class: 'kd-ssh-button',
+            'data-focus-key': `forward.${index}.remove`,
+          },
+          t('forwardRemove'),
+        );
         remove.setAttribute('aria-label', t('forwardRemoveLabel', { forward: text }));
         remove.addEventListener('click', () => {
+          const hadFocus = list.contains(host.ownerDocument.activeElement);
           draft.forwards.splice(index, 1);
           markDirty();
           rebuild();
+          if (hadFocus) {
+            const nextRow = list.children[Math.min(index, draft.forwards.length - 1)] as
+              HTMLElement | undefined;
+            const target =
+              nextRow?.querySelector<HTMLElement>('button') ??
+              wrap.querySelector<HTMLElement>('select, input, button');
+            target?.focus();
+          }
         });
         list.append(el('li', { class: 'kd-ssh-row' }, el('span', {}, text), remove));
       });
@@ -229,7 +283,11 @@ export function mountProfileEditor(
       hint: t('hintIdentityFile'),
       onInput: (value) => (draft.identityFile = value),
     });
-    const browse = el('button', { type: 'button', class: 'kd-ssh-button' }, t('browse'));
+    const browse = el(
+      'button',
+      { type: 'button', class: 'kd-ssh-button', 'data-focus-key': 'identityFile.browse' },
+      t('browse'),
+    );
     browse.addEventListener('click', () => {
       api
         .invoke('dialog:openFiles', {})
@@ -254,6 +312,11 @@ export function mountProfileEditor(
   }
 
   function buildForm(): void {
+    const active = host.ownerDocument.activeElement;
+    const focusKey =
+      active instanceof HTMLElement && form.contains(active)
+        ? active.dataset['focusKey']
+        : undefined;
     errorSlots.clear();
     form.replaceChildren();
     const text = (key: keyof ProfileDraft & string, label: string, hint?: string) =>
@@ -265,11 +328,16 @@ export function mountProfileEditor(
         },
       }).row;
 
-    const save = el('button', { type: 'submit', class: 'kd-ssh-button kd-ssh-primary' }, t('save'));
+    const save = el(
+      'button',
+      { type: 'submit', class: 'kd-ssh-button kd-ssh-primary', 'data-focus-key': 'save' },
+      t('save'),
+    );
     const useAgent = checkbox(
       t('fieldUseAgent'),
       draft.useAgent,
       (value) => (draft.useAgent = value),
+      'useAgent',
     );
     form.append(
       group(
@@ -300,6 +368,14 @@ export function mountProfileEditor(
       el('div', { class: 'kd-ssh-panel-buttons' }, save),
       message,
     );
+    if (focusKey) {
+      const byKey = (key: string): HTMLElement | null =>
+        [...form.querySelectorAll<HTMLElement>('[data-focus-key]')].find(
+          (node) => node.dataset['focusKey'] === key,
+        ) ?? null;
+      const fallbackKey = focusKey.endsWith('.clear') ? focusKey.slice(0, -'.clear'.length) : null;
+      (byKey(focusKey) ?? (fallbackKey ? byKey(fallbackKey) : null) ?? save).focus();
+    }
   }
 
   async function saveProfile(): Promise<boolean> {

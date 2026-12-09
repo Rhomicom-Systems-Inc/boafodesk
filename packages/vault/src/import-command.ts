@@ -1,4 +1,10 @@
-import type { Command, ImportResult, ImportSource, BoafodeskApi } from '@boafodesk/contracts';
+import type {
+  Command,
+  ImportResult,
+  ImportSource,
+  BoafodeskApi,
+  QuickPickItem,
+} from '@boafodesk/contracts';
 
 /** Skipped entries listed in the result dialog. The rest are counted. */
 export const MAX_LISTED_SKIPS = 15;
@@ -54,13 +60,13 @@ export function importSessionsCommand(api: () => BoafodeskApi): Command {
       let result: ImportResult | null;
       try {
         const detected = await api().invoke('import:detect');
-        const items = [
+        const items: QuickPickItem<Choice>[] = [
           ...detected.map((found) => ({
             label: t('vault:importDetected', {
               name: SOURCES.find((s) => s.source === found.source)?.name ?? found.source,
-              location: found.location,
               count: found.entries,
             }),
+            detail: found.location,
             value: { source: found.source, file: 'default' } as Choice,
           })),
           ...SOURCES.map((s) => ({
@@ -70,8 +76,14 @@ export function importSessionsCommand(api: () => BoafodeskApi): Command {
         ];
         const choice = await services.showQuickPick<Choice>({
           placeholder: t('vault:importPlaceholder'),
-          items: (query) =>
-            items.filter((item) => item.label.toLowerCase().includes(query.trim().toLowerCase())),
+          items: (query) => {
+            const needle = query.trim().toLowerCase();
+            return items.filter(
+              (item) =>
+                item.label.toLowerCase().includes(needle) ||
+                (item.detail?.toLowerCase().includes(needle) ?? false),
+            );
+          },
         });
         if (choice === null) return;
         result = await api().invoke('import:run', choice);

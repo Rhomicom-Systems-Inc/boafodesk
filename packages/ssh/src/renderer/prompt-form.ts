@@ -1,5 +1,5 @@
 import type { SshPrompt, SshPromptAnswer } from '@boafodesk/contracts';
-import { el, uniqueId, type Translate } from './dom';
+import { el, trapTabKey, uniqueId, type Translate } from './dom';
 
 /** What the user entered in a prompt form. */
 export interface PromptInput {
@@ -61,6 +61,7 @@ export function createPromptForm(
   const form = el('form', {
     class: 'kd-ssh-panel',
     role: 'dialog',
+    'aria-modal': 'true',
     'aria-labelledby': titleId,
     'aria-describedby': bodyId,
     novalidate: '',
@@ -143,7 +144,7 @@ export function createPromptForm(
     submitLabel,
   );
   const cancel = el('button', { type: 'button', class: 'kd-ssh-button' }, cancelLabel);
-  buttons.append(submit, cancel);
+  buttons.append(cancel, submit);
   form.append(buttons);
 
   const reject = (): SshPromptAnswer =>
@@ -163,10 +164,13 @@ export function createPromptForm(
   });
   cancel.addEventListener('click', () => onAnswer(reject()));
   form.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape') return;
-    event.preventDefault();
-    event.stopPropagation();
-    onAnswer(CANCEL_ANSWER);
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      onAnswer(reject());
+      return;
+    }
+    trapTabKey(form, event);
   });
 
   return { element: form, focus: () => (firstFocus ?? submit).focus() };

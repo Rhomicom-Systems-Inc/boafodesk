@@ -7,13 +7,15 @@ const root = document.documentElement;
 afterEach(() => {
   root.removeAttribute('style');
   root.removeAttribute('data-theme');
+  root.removeAttribute('data-contrast');
 });
 
-function setTokens(scheme: 'light' | 'dark'): void {
+function setTokens(scheme: 'light' | 'dark', accent?: string): void {
   root.style.setProperty('--kd-terminal-bg', '#101010');
   root.style.setProperty('--kd-terminal-fg', '#eeeeee');
   root.style.setProperty('--kd-terminal-cursor', '#ffcc00');
   root.style.setProperty('--kd-terminal-selection', '#334455');
+  if (accent) root.style.setProperty('--kd-terminal-accent', accent);
   root.style.colorScheme = scheme;
 }
 
@@ -30,6 +32,44 @@ describe('readTerminalTheme', () => {
     expect(theme.cursor).toBe('#ffcc00');
     expect(theme.cursorAccent).toBe('#101010');
     expect(theme.selectionBackground).toBe('#334455');
+    expect(theme.selectionForeground).toBe('#eeeeee');
+    expect(theme.selectionInactiveBackground).toBe('#334455');
+  });
+
+  it('wires --kd-terminal-accent into the palette', () => {
+    setTokens('dark', '#7fd18b');
+    expect(readTerminalTheme(document).green).toBe('#7fd18b');
+  });
+
+  it('uses a high-contrast ANSI black on dark themes when data-contrast=high', () => {
+    setTokens('dark');
+    const normal = readTerminalTheme(document);
+    root.dataset['contrast'] = 'high';
+    const highContrast = readTerminalTheme(document);
+    expect(highContrast.black).not.toBe(normal.black);
+    expect(highContrast.black).toBe('#949aa6');
+  });
+
+  it('falls back to computed colorScheme when inline root.style.colorScheme is unset', () => {
+    setTokens('dark');
+    root.style.removeProperty('color-scheme');
+    const origGetComputedStyle = window.getComputedStyle;
+    const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation((elt, pseudoElt) => {
+      const style = origGetComputedStyle(elt, pseudoElt);
+      return new Proxy(style, {
+        get(target, prop) {
+          if (prop === 'colorScheme') return 'light';
+          const value = Reflect.get(target, prop, target);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+    });
+    try {
+      const theme = readTerminalTheme(document);
+      expect(theme.red).toBe('#b3261e');
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('picks a different ANSI palette for light themes', () => {

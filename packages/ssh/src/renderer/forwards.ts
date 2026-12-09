@@ -66,7 +66,8 @@ export function createForwardForm(t: Translate, onAdd: (spec: ForwardSpec) => vo
     role: 'group',
     'aria-label': t('forwardNew'),
   });
-  const error = el('p', { class: 'kd-ssh-error', role: 'alert' });
+  const errorId = uniqueId('kd-ssh-fwd-err');
+  const error = el('p', { id: errorId, class: 'kd-ssh-error', role: 'alert' });
 
   const typeId = uniqueId('kd-ssh-fwd');
   const type = el('select', { id: typeId });
@@ -80,7 +81,14 @@ export function createForwardForm(t: Translate, onAdd: (spec: ForwardSpec) => vo
 
   const makeInput = (labelKey: string, value: string, size: string) => {
     const id = uniqueId('kd-ssh-fwd');
-    const input = el('input', { id, type: 'text', value, size, spellcheck: 'false' });
+    const input = el('input', {
+      id,
+      type: 'text',
+      value,
+      size,
+      spellcheck: 'false',
+      'aria-describedby': errorId,
+    });
     const wrap = el('div', { class: 'kd-ssh-field' }, el('label', { for: id }, t(labelKey)), input);
     return { input, wrap };
   };
@@ -100,15 +108,35 @@ export function createForwardForm(t: Translate, onAdd: (spec: ForwardSpec) => vo
     error,
   );
 
+  const allInputs = [bindHost.input, bindPort.input, destHost.input, destPort.input];
+  const clearInvalid = (): void => {
+    for (const input of allInputs) input.removeAttribute('aria-invalid');
+  };
+  const inputForError = (errorKey: string): HTMLInputElement | null => {
+    switch (errorKey) {
+      case 'forwardBadBindPort':
+        return bindPort.input;
+      case 'forwardBadDestHost':
+        return destHost.input;
+      case 'forwardBadDestPort':
+        return destPort.input;
+      default:
+        return null;
+    }
+  };
+
   const syncType = (): void => {
     const hidden = type.value === 'dynamic';
     destHost.wrap.hidden = hidden;
     destPort.wrap.hidden = hidden;
+    clearInvalid();
+    error.textContent = '';
   };
   type.addEventListener('change', syncType);
   syncType();
 
   const submit = (): void => {
+    clearInvalid();
     const result = parseForwardInput({
       type: type.value as ForwardSpec['type'],
       bindHost: bindHost.input.value,
@@ -118,6 +146,11 @@ export function createForwardForm(t: Translate, onAdd: (spec: ForwardSpec) => vo
     });
     if (!result.ok) {
       error.textContent = t(result.errorKey);
+      const invalidInput = inputForError(result.errorKey);
+      if (invalidInput) {
+        invalidInput.setAttribute('aria-invalid', 'true');
+        invalidInput.focus();
+      }
       return;
     }
     error.textContent = '';

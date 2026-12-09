@@ -1,5 +1,9 @@
 import type { Command, BoafodeskApi, VaultStatus, WorkbenchServices } from '@boafodesk/contracts';
-import { showPasswordDialog, type PasswordDialogOptions } from './password-dialog';
+import {
+  showPasswordDialog,
+  type PasswordDialogOptions,
+  type PasswordValidationError,
+} from './password-dialog';
 
 /** The shortest master password or export passphrase main accepts. */
 export const MIN_PASSWORD_LENGTH = 8;
@@ -60,19 +64,21 @@ export class VaultStatusTracker {
 }
 
 function passwordRules(t: Translate, field: string, confirmField: string) {
-  return (values: Readonly<Record<string, string>>): string | null => {
+  return (values: Readonly<Record<string, string>>): PasswordValidationError | null => {
     const value = values[field] ?? '';
     if (value.length < MIN_PASSWORD_LENGTH) {
-      return t('vault:tooShort', { count: MIN_PASSWORD_LENGTH });
+      return { message: t('vault:tooShort', { count: MIN_PASSWORD_LENGTH }), fields: [field] };
     }
-    if (value !== values[confirmField]) return t('vault:mismatch');
+    if (value !== values[confirmField]) {
+      return { message: t('vault:mismatch'), fields: [field, confirmField] };
+    }
     return null;
   };
 }
 
 function required(t: Translate, field: string) {
-  return (values: Readonly<Record<string, string>>): string | null =>
-    (values[field] ?? '') === '' ? t('vault:required') : null;
+  return (values: Readonly<Record<string, string>>): PasswordValidationError | null =>
+    (values[field] ?? '') === '' ? { message: t('vault:required'), fields: [field] } : null;
 }
 
 /** The vault commands. `showDialog` is replaceable for tests. */
@@ -93,7 +99,15 @@ export function vaultCommands(
   const begin = (services: WorkbenchServices) => {
     tracker.attach(services);
     const t: Translate = (key, values) => services.translate(key, values);
-    return { t, common: { cancelLabel: t('vault:cancel'), failedMessage: t('vault:failed') } };
+    return {
+      t,
+      common: {
+        cancelLabel: t('vault:cancel'),
+        failedMessage: t('vault:failed'),
+        showPasswordLabel: t('vault:showPassword'),
+        hidePasswordLabel: t('vault:hidePassword'),
+      },
+    };
   };
 
   const secretsUsable = (s: VaultStatus) => s.backend !== 'none' && !s.locked;
@@ -188,7 +202,7 @@ export function vaultCommands(
               oldPassword: values.current ?? '',
               newPassword: values.password ?? '',
             });
-            return result.ok ? null : t('vault:wrongPassword');
+            return result.ok ? null : { message: t('vault:wrongPassword'), fields: ['current'] };
           },
         });
         if (changed) services.showStatus(t('vault:passwordChanged'));
