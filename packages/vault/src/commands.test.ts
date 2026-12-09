@@ -6,7 +6,7 @@ import {
   type VaultStatus,
 } from '@boafodesk/contracts';
 import { STATUS_ITEM_ID, vaultCommands, VaultStatusTracker } from './commands';
-import type { PasswordDialogOptions } from './password-dialog';
+import type { PasswordDialogOptions, PasswordValidationError } from './password-dialog';
 
 const locked: VaultStatus = {
   backend: 'vault',
@@ -41,15 +41,20 @@ function setup(initial: VaultStatus, responses: Record<string, unknown> = {}) {
   let dialogValues: Record<string, string> = {};
   const dialogs: PasswordDialogOptions[] = [];
   const results: (string | null)[] = [];
+  const rawErrors: (PasswordValidationError | null)[] = [];
+  const unwrap = (err: PasswordValidationError | null): string | null =>
+    typeof err === 'string' ? err : (err?.message ?? null);
   const showDialog = async (options: PasswordDialogOptions) => {
     dialogs.push(options);
     const invalid = options.validate?.(dialogValues) ?? null;
     if (invalid !== null) {
-      results.push(invalid);
+      rawErrors.push(invalid);
+      results.push(unwrap(invalid));
       return false;
     }
     const failure = await options.submit(dialogValues);
-    results.push(failure);
+    rawErrors.push(failure);
+    results.push(unwrap(failure));
     return failure === null;
   };
   const commands = new Map<string, Command>(
@@ -64,6 +69,7 @@ function setup(initial: VaultStatus, responses: Record<string, unknown> = {}) {
     commands,
     dialogs,
     results,
+    rawErrors,
     emit: (status: VaultStatus) => changed?.(status),
     setValues: (values: Record<string, string>) => (dialogValues = values),
   };
@@ -115,15 +121,34 @@ describe('vault commands', () => {
     await vi.waitFor(() => expect(statusItems.get(STATUS_ITEM_ID)).toBe('vault:statusLocked'));
   });
 
-  it('checks the new password locally before asking main', async () => {
-    const { commands, services, calls, results, setValues } = setup(osOnly);
+  it('checks the new password locally before asking main and reports per-field errors', async () => {
+    const { commands, services, calls, results, rawErrors, setValues } = setup(osOnly);
     setValues({ password: 'short', confirm: 'short' });
     await command(commands, 'vault.create').run(services);
     expect(results).toEqual(['vault:tooShort {"count":8}']);
+    expect(rawErrors[0]).toEqual({ message: 'vault:tooShort {"count":8}', fields: ['password'] });
     setValues({ password: 'long enough', confirm: 'different' });
     await command(commands, 'vault.create').run(services);
     expect(results[1]).toBe('vault:mismatch');
+    expect(rawErrors[1]).toEqual({ message: 'vault:mismatch', fields: ['password', 'confirm'] });
     expect(calls.map((c) => c.channel)).toEqual(['vault:status']);
+  });
+
+  it('targets only the failing field in changePassword and export', async () => {
+    const { commands, services, rawErrors, setValues } = setup(unlocked, {
+      'vault:changePassword': { ok: false },
+    });
+    setValues({ current: '', password: 'long enough', confirm: 'long enough' });
+    await command(commands, 'vault.changePassword').run(services);
+    expect(rawErrors[0]).toEqual({ message: 'vault:required', fields: ['current'] });
+
+    setValues({ current: 'old', password: 'long enough', confirm: 'long enough' });
+    await command(commands, 'vault.changePassword').run(services);
+    expect(rawErrors[1]).toEqual({ message: 'vault:wrongPassword', fields: ['current'] });
+
+    setValues({ passphrase: 'short', confirm: 'short' });
+    await command(commands, 'vault.export').run(services);
+    expect(rawErrors[2]).toEqual({ message: 'vault:tooShort {"count":8}', fields: ['passphrase'] });
   });
 
   it('creates a vault', async () => {

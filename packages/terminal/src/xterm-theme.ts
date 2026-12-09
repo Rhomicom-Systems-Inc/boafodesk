@@ -3,7 +3,7 @@ import type { ITheme } from '@xterm/xterm';
 /**
  * Terminal colors from the app theme. packages/ui sets the --kd-* tokens on
  * <html> and then the attributes below, so a change to any of them means
- * new colors. This package does not import packages/ui.
+ * new colors. This module reads the CSS tokens directly instead of importing packages/ui.
  */
 const THEME_ATTRIBUTES = ['data-theme', 'data-glass', 'data-contrast'];
 
@@ -67,6 +67,9 @@ const LIGHT_ANSI: Ansi = {
   brightWhite: '#3e434b',
 };
 
+/** Accessible ANSI black for dark backgrounds when OS high-contrast mode is active. */
+const HIGH_CONTRAST_DARK_BLACK = '#949aa6';
+
 /** The xterm theme for the page's current app theme. Empty when no theme is applied. */
 export function readTerminalTheme(doc: Document): ITheme {
   const root = doc.documentElement;
@@ -75,14 +78,24 @@ export function readTerminalTheme(doc: Document): ITheme {
     root.style.getPropertyValue(name).trim() || (style?.getPropertyValue(name).trim() ?? '');
   const background = read('--kd-terminal-bg');
   if (!background) return {};
-  const ansi = root.style.colorScheme === 'light' ? LIGHT_ANSI : DARK_ANSI;
+  const colorScheme = root.style.colorScheme || style?.colorScheme;
+  const isLight = colorScheme === 'light';
+  const highContrast = root.dataset['contrast'] === 'high';
+  const ansiBase = isLight ? LIGHT_ANSI : DARK_ANSI;
+  const accent = read('--kd-terminal-accent');
+  const foreground = read('--kd-terminal-fg');
+  const selection = read('--kd-terminal-selection');
   return {
-    ...ansi,
+    ...ansiBase,
+    ...(!isLight && highContrast ? { black: HIGH_CONTRAST_DARK_BLACK } : {}),
+    ...(accent ? { green: accent } : {}),
     background,
-    foreground: read('--kd-terminal-fg'),
+    foreground,
     cursor: read('--kd-terminal-cursor'),
     cursorAccent: background,
-    selectionBackground: read('--kd-terminal-selection'),
+    selectionBackground: selection,
+    selectionForeground: foreground,
+    selectionInactiveBackground: selection,
   };
 }
 

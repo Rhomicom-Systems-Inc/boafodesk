@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   sshProfileSchema,
   unavailableWorkbenchServices,
+  type ActiveTab,
   type EventChannel,
+  type EventPayload,
   type InvokeChannel,
   type BoafodeskApi,
 } from '@boafodesk/contracts';
@@ -20,7 +22,9 @@ const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 
 function setup() {
   const opened: { kind: string; init: unknown }[] = [];
   const calls: { channel: string; request: unknown }[] = [];
-  let changed: (() => void) | null = null;
+  const listeners = new Map<string, Set<(payload: never) => void>>();
+  let tabs: ActiveTab[] = [];
+  let onActiveTab: ((tab: ActiveTab | null) => void) | null = null;
   let answer = 0;
   const api = {
     invoke: (channel: InvokeChannel, request?: unknown) => {
@@ -29,15 +33,24 @@ function setup() {
       if (channel === 'dialog:message') return Promise.resolve({ response: answer });
       return Promise.resolve(undefined);
     },
-    on: (channel: EventChannel, listener: () => void) => {
-      if (channel === 'ssh:profilesChanged') changed = listener;
-      return () => undefined;
+    on: (channel: EventChannel, listener: (payload: never) => void) => {
+      const set = listeners.get(channel) ?? new Set();
+      set.add(listener);
+      listeners.set(channel, set);
+      return () => set.delete(listener);
     },
   } as unknown as BoafodeskApi;
   const services = unavailableWorkbenchServices({
     openTab: (kind, init) => {
       opened.push({ kind, init });
       return 'tab';
+    },
+    listTabs: () => tabs,
+    onActiveTabChange: (listener) => {
+      onActiveTab = listener;
+      return () => {
+        onActiveTab = null;
+      };
     },
     translate: (key) => key,
   });
@@ -49,7 +62,20 @@ function setup() {
     view,
     opened,
     calls,
-    fireChanged: () => changed?.(),
+    fireChanged: () => {
+      for (const listener of listeners.get('ssh:profilesChanged') ?? []) {
+        (listener as () => void)();
+      }
+    },
+    emitStatus: (payload: EventPayload<'ssh:status'>) => {
+      for (const listener of listeners.get('ssh:status') ?? []) {
+        (listener as (p: EventPayload<'ssh:status'>) => void)(payload);
+      }
+    },
+    setTabs: (next: ActiveTab[]) => {
+      tabs = next;
+      onActiveTab?.(next[0] ?? null);
+    },
     setAnswer: (n: number) => (answer = n),
   };
 }
@@ -107,5 +133,101 @@ describe('SessionsView', () => {
     expect(calls.find((call) => call.channel === 'ssh:profiles:delete')?.request).toEqual({
       id: 'a',
     });
+  });
+
+  it('uses SVG chevron twisties, toggles folders on single-click and Space, and preserves profile double-click', async () => {
+    const { host, opened } = setup();
+    await flush();
+    const folder = host.querySelector<HTMLElement>('[role=treeitem][data-key="f:work"]');
+    expect(folder?.querySelector('.kd-ssh-twisty svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(folder?.querySelector('.kd-ssh-twisty')?.textContent).toBe('');
+
+    folder?.click();
+    expect(labels(host)).toEqual(['work', 'Beta']);
+    expect(
+      host.querySelector('[role=treeitem][data-key="f:work"]')?.getAttribute('aria-expanded'),
+    ).toBe('false');
+
+    const tree = host.querySelector<HTMLElement>('[role=tree]');
+    tree?.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    expect(labels(host)).toEqual(['work', 'Alpha', 'Beta']);
+
+    const beta = host.querySelector<HTMLElement>('[role=treeitem][data-key="p:b"]');
+    beta?.click();
+    expect(opened).toHaveLength(0);
+    expect(beta?.getAttribute('aria-selected')).toBe('true');
+    beta?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    expect(opened).toEqual([{ kind: 'ssh', init: { target: { profileId: 'b' }, title: 'Beta' } }]);
+  });
+
+  it('tracks connected/idle status dots without changing accessible names', async () => {
+    const { host, setTabs, emitStatus } = setup();
+    await flush();
+    const dotA = () =>
+      host.querySelector<HTMLElement>('.kd-status-dot[data-profile-id="a"]')?.dataset['state'];
+    const dotB = () =>
+      host.querySelector<HTMLElement>('.kd-status-dot[data-profile-id="b"]')?.dataset['state'];
+    expect(dotA()).toBe('idle');
+    expect(dotB()).toBe('idle');
+    expect(
+      host.querySelector('[role=treeitem][data-key="p:a"]')?.getAttribute('aria-label'),
+    ).toContain('Alpha');
+
+    let ready = true;
+    setTabs([
+      {
+        tabId: 't1',
+        kindId: 'ssh',
+        title: 'Alpha',
+        instance: {
+          serialize: () => ({ target: { profileId: 'a' }, connectionId: 'c1' }),
+          dispose: () => undefined,
+          remote: () =>
+            ready
+              ? {
+                  connectionId: 'c1',
+                  cwd: () => null,
+                  onCwdChange: () => () => undefined,
+                  sendText: () => undefined,
+                }
+              : null,
+        },
+      },
+    ]);
+    expect(dotA()).toBe('connected');
+    expect(dotB()).toBe('idle');
+
+    ready = false;
+    emitStatus({ connectionId: 'c1', state: 'closed' });
+    expect(dotA()).toBe('idle');
+  });
+
+  it('supports ArrowLeft/ArrowRight/Home/End on the toolbar and preserves tree focus on render', async () => {
+    const { host, fireChanged } = setup();
+    await flush();
+    const tree = host.querySelector<HTMLElement>('[role=tree]');
+    const beta = host.querySelector<HTMLElement>('[role=treeitem][data-key="p:b"]');
+    beta?.click();
+    beta?.focus();
+    expect(document.activeElement).toBe(beta);
+
+    fireChanged();
+    await flush();
+    const newBeta = host.querySelector<HTMLElement>('[role=treeitem][data-key="p:b"]');
+    expect(document.activeElement).toBe(newBeta);
+    expect(tree?.contains(document.activeElement)).toBe(true);
+
+    const toolbar = host.querySelector<HTMLElement>('[role=toolbar]');
+    const buttons = [...(toolbar?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
+    expect(buttons).toHaveLength(5);
+    buttons[0]?.focus();
+    toolbar?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(document.activeElement).toBe(buttons[1]);
+    toolbar?.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    expect(document.activeElement).toBe(buttons[4]);
+    toolbar?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+    expect(document.activeElement).toBe(buttons[0]);
+    toolbar?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    expect(document.activeElement).toBe(buttons[4]);
   });
 });
