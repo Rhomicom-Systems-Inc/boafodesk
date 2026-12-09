@@ -1,11 +1,20 @@
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import {
+  defaultKeymap,
+  history,
+  historyKeymap,
+  indentLess,
+  indentMore,
+  toggleTabFocusMode,
+} from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { syntaxHighlighting } from '@codemirror/language';
 import { languages } from '@codemirror/language-data';
+import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
 import {
   Compartment,
   EditorState,
   type Extension,
+  Prec,
   RangeSetBuilder,
   StateEffect,
   StateField,
@@ -18,8 +27,8 @@ import {
   ViewPlugin,
   type ViewUpdate,
 } from '@codemirror/view';
-import { classHighlighter } from '@lezer/highlight';
 import type { ImageLink, LiveFeatures } from '../live/features';
+import { markdownHighlighters } from '../live/highlight';
 
 export interface SourceEditorOptions {
   /** Called right after each change the user makes. Not called for setText. */
@@ -168,6 +177,71 @@ function imageHandlers(
   ];
 }
 
+const isMac = (): boolean => /Mac/i.test(globalThis.navigator?.platform ?? '');
+
+const TAB_ESCAPE_MS = 2000;
+const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock']);
+
+/** Lets keyboard users escape the editor via `Esc` then `Tab`, or `Ctrl+M` toggle. */
+function tabEscapeExtension(): Extension {
+  let locked = false;
+  let escapeUntil = 0;
+
+  const isEscaping = (): boolean => locked || Date.now() <= escapeUntil;
+  const disarmEscape = (): void => {
+    escapeUntil = 0;
+  };
+  const toggleLock = (view: EditorView): boolean => {
+    locked = !locked;
+    disarmEscape();
+    view.setTabFocusMode(locked);
+    return true;
+  };
+
+  return [
+    EditorView.domEventHandlers({
+      keydown: (event) => {
+        if (
+          escapeUntil > 0 &&
+          event.key !== 'Escape' &&
+          event.key !== 'Tab' &&
+          !MODIFIER_KEYS.has(event.key)
+        ) {
+          disarmEscape();
+        }
+        return false;
+      },
+      blur: () => {
+        disarmEscape();
+        return false;
+      },
+    }),
+    keymap.of([
+      { key: 'Ctrl-m', run: toggleLock },
+      { key: 'Shift-Alt-m', run: toggleLock },
+      {
+        key: 'Tab',
+        run: (view) => (isEscaping() ? false : indentMore(view)),
+        shift: (view) => (isEscaping() ? false : indentLess(view)),
+      },
+    ]),
+    Prec.lowest(
+      keymap.of([
+        {
+          key: 'Escape',
+          run: (view) => {
+            if (!locked) {
+              escapeUntil = Date.now() + TAB_ESCAPE_MS;
+              view.setTabFocusMode(TAB_ESCAPE_MS);
+            }
+            return false;
+          },
+        },
+      ]),
+    ),
+  ];
+}
+
 /** The Markdown source editor: plain text with Markdown coloring. */
 export function createSourceEditor(
   host: HTMLElement,
@@ -177,15 +251,27 @@ export function createSourceEditor(
   let silent = false;
   let destroyed = false;
   const focus = new Compartment();
+  const searchKeys = searchKeymap.filter(
+    // Go to line is a workbench command on Ctrl+G, and Mod-Alt-g opens a
+    // panel the workbench replaces.
+    (binding) => binding.key !== 'Mod-Alt-g' && (isMac() || binding.key !== 'Mod-g'),
+  );
   const view = new EditorView({
     parent: host,
     state: EditorState.create({
       doc: text,
       extensions: [
         history(),
-        keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+        search({ top: true }),
+        highlightSelectionMatches(),
+        keymap.of([
+          ...defaultKeymap.filter((binding) => binding.run !== toggleTabFocusMode),
+          ...searchKeys,
+          ...historyKeymap,
+        ]),
+        tabEscapeExtension(),
         markdown({ base: markdownLanguage, codeLanguages: languages }),
-        syntaxHighlighting(classHighlighter),
+        ...markdownHighlighters.map((highlighter) => syntaxHighlighting(highlighter)),
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({
           'aria-label': options.features?.t('sourceLabel') ?? 'Markdown source',

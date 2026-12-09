@@ -20,6 +20,7 @@ const listings: Record<string, FolderEntry[]> = {
     { name: 'renderer.ts', isDirectory: false },
   ],
   '/q': [{ name: 'notes.txt', isDirectory: false }],
+  '/empty': [],
 };
 
 function fakeApi(): BoafodeskApi & { listCalls: string[] } {
@@ -259,7 +260,7 @@ describe('FileTree', () => {
     expect(names()).toEqual(['q']);
   });
 
-  it('removes the project folder of the selected item', async () => {
+  it('removes the project folder of the selected item with root-named aria-label', async () => {
     tree.focus();
     press('ArrowRight');
     await settle();
@@ -267,9 +268,39 @@ describe('FileTree', () => {
     const remove = [...host.querySelectorAll('button')].find(
       (b) => b.textContent === 'files:removeFolder',
     );
+    expect(remove?.getAttribute('aria-label')).toBe('files:removeFolderNamed {"name":"p"}');
     remove?.click();
     await settle();
     expect(removeProject).toHaveBeenCalledWith('/p');
+  });
+
+  it('supports arrow, Home, and End navigation in the toolbar', () => {
+    const buttons = [...host.querySelectorAll<HTMLButtonElement>('[role="toolbar"] button')];
+    buttons[0]!.focus();
+    press('ArrowRight');
+    expect(document.activeElement).toBe(buttons[1]);
+    press('ArrowRight');
+    expect(document.activeElement).toBe(buttons[0]);
+    press('End');
+    expect(document.activeElement).toBe(buttons[1]);
+    press('Home');
+    expect(document.activeElement).toBe(buttons[0]);
+    press('ArrowLeft');
+    expect(document.activeElement).toBe(buttons[1]);
+  });
+
+  it('renders an empty-folder row and SVG icons with aria-hidden', async () => {
+    const firstSvg = item('/p').querySelectorAll('svg');
+    expect(firstSvg.length).toBe(2);
+    for (const svg of firstSvg) expect(svg.getAttribute('aria-hidden')).toBe('true');
+
+    projectListeners.forEach((listener) => listener(['/empty']));
+    tree.focus();
+    press('ArrowRight');
+    await settle();
+    const emptyRow = item('/empty').querySelector<HTMLLIElement>('.kd-files-empty-folder');
+    expect(emptyRow?.getAttribute('role')).toBe('presentation');
+    expect(emptyRow?.textContent).toBe('files:emptyFolder');
   });
 
   it('has an English string for every key it uses', () => {

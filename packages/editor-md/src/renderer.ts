@@ -13,6 +13,7 @@ export const MARKDOWN_EXTENSIONS = ['md', 'markdown', 'mdown', 'mkd', 'mkdn'] as
 
 const translations = {
   untitled: 'Untitled',
+  loading: 'Loading file',
   loadFailed: 'The editor could not start: {{message}}',
   editorLabel: 'Markdown document',
   sourceLabel: 'Markdown source',
@@ -34,6 +35,8 @@ const translations = {
   reload: 'Reload',
   keepMine: 'Keep my version',
   keep: 'Keep',
+  closeTab: 'Close tab',
+  closeFailed: 'Could not close the tab: {{message}}',
   reloadFailed: 'The file could not be reloaded: {{message}}',
   saveConflict: 'This file changed on disk since you opened it.',
   saveConflictDetail: 'Overwrite it with your version?',

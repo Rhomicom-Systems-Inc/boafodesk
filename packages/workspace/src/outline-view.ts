@@ -5,8 +5,19 @@ import type {
   SidebarViewInstance,
   WorkbenchServices,
 } from '@boafodesk/contracts';
+import { createIcon, type IconName } from '@boafodesk/ui/icons';
 
 export const OUTLINE_VIEW_ID = 'workspace.outline';
+
+const TYPE_AHEAD_RESET_MS = 600;
+
+const SYMBOL_ICONS: Record<DocumentSymbol['kind'], IconName> = {
+  heading: 'symbolHeading',
+  function: 'symbolFunction',
+  class: 'symbolClass',
+  variable: 'symbolVariable',
+  other: 'symbolOther',
+};
 
 export interface OutlineNode {
   /** 1-based depth in the tree. */
@@ -65,6 +76,8 @@ export class OutlineView implements SidebarViewInstance {
   private nodes: readonly OutlineNode[] = [];
   private tabId: string | null = null;
   private focused = 0;
+  private typed = '';
+  private typedAt = 0;
 
   constructor(
     host: HTMLElement,
@@ -113,7 +126,13 @@ export class OutlineView implements SidebarViewInstance {
   /** Rebuilds the tree from the active tab's symbols. */
   refresh(): void {
     const active = this.services.activeTab();
-    this.tabId = active?.tabId ?? null;
+    const nextTabId = active?.tabId ?? null;
+    if (nextTabId !== this.tabId) {
+      this.focused = 0;
+      this.typed = '';
+      this.typedAt = 0;
+    }
+    this.tabId = nextTabId;
     const instance = active?.instance ?? null;
     const hadFocus = this.tree.contains(this.root.ownerDocument.activeElement);
     this.symbols = instance?.getSymbols ? instance.getSymbols() : [];
@@ -138,7 +157,15 @@ export class OutlineView implements SidebarViewInstance {
       item.setAttribute('aria-posinset', String(node.posInSet));
       item.style.paddingInlineStart = `${8 + Math.min(node.level - 1, 6) * 12}px`;
       item.title = symbol.name;
-      item.textContent = symbol.name;
+      const icon = createIcon(
+        SYMBOL_ICONS[symbol.kind],
+        { size: 14, className: 'kd-outline-icon' },
+        doc,
+      );
+      const label = doc.createElement('span');
+      label.className = 'kd-outline-label';
+      label.textContent = symbol.name;
+      item.append(icon, label);
       this.tree.append(item);
     });
     this.focused = Math.min(this.focused, Math.max(this.symbols.length - 1, 0));
@@ -152,7 +179,9 @@ export class OutlineView implements SidebarViewInstance {
 
   private updateTabStops(): void {
     this.items().forEach((item, index) => {
-      item.tabIndex = index === this.focused ? 0 : -1;
+      const selected = index === this.focused;
+      item.tabIndex = selected ? 0 : -1;
+      item.setAttribute('aria-selected', String(selected));
     });
   }
 
@@ -186,6 +215,13 @@ export class OutlineView implements SidebarViewInstance {
         if (parent >= 0) this.moveFocus(parent);
         break;
       }
+      case 'ArrowRight': {
+        const child = this.nodes.findIndex(
+          (node, index) => index > this.focused && node.parent === this.focused,
+        );
+        if (child >= 0) this.moveFocus(child);
+        break;
+      }
       case 'Home':
         this.moveFocus(0);
         break;
@@ -193,14 +229,51 @@ export class OutlineView implements SidebarViewInstance {
         this.moveFocus(this.symbols.length - 1);
         break;
       case 'Enter':
-      case ' ':
         this.activate(this.focused);
         break;
+      case ' ':
+        // Space acts like Enter, except inside a type-ahead name such as "my symbol".
+        if (this.typingAhead()) {
+          if (!this.typeAhead(event)) return;
+        } else {
+          this.activate(this.focused);
+        }
+        break;
       default:
-        return;
+        if (!this.typeAhead(event)) return;
     }
     event.preventDefault();
   };
+
+  private typingAhead(): boolean {
+    return this.typed !== '' && Date.now() - this.typedAt <= TYPE_AHEAD_RESET_MS;
+  }
+
+  private typeAhead(event: KeyboardEvent): boolean {
+    if (
+      this.symbols.length === 0 ||
+      event.key.length !== 1 ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey
+    ) {
+      return false;
+    }
+    const now = Date.now();
+    this.typed = now - this.typedAt > TYPE_AHEAD_RESET_MS ? event.key : this.typed + event.key;
+    this.typedAt = now;
+    const query = this.typed.toLowerCase();
+    // A single letter moves past the current item; a longer query may stay on it.
+    const start = this.typed.length === 1 ? this.focused + 1 : this.focused;
+    for (let i = 0; i < this.symbols.length; i++) {
+      const candidateIndex = (start + i) % this.symbols.length;
+      if (this.symbols[candidateIndex]?.name.toLowerCase().startsWith(query)) {
+        this.moveFocus(candidateIndex);
+        break;
+      }
+    }
+    return true;
+  }
 
   private readonly onClick = (event: MouseEvent): void => {
     const item = (event.target as Element | null)?.closest<HTMLElement>('[role="treeitem"]');

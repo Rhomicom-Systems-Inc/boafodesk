@@ -1,7 +1,17 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMarkdownEditor, type MarkdownEditor } from '../editor';
 import type { LiveFeatures } from './features';
+import { highlightCode } from './highlight';
 import { renderMath } from './views';
+
+const mermaidInitialize = vi.fn();
+const mermaidRender = vi.fn(async (id: string) => ({
+  svg: `<svg id="${id}" data-theme="ok"></svg>`,
+}));
+
+vi.mock('mermaid', () => ({
+  default: { initialize: mermaidInitialize, render: mermaidRender },
+}));
 
 const open: MarkdownEditor[] = [];
 
@@ -35,15 +45,20 @@ async function make(markdown: string, live: LiveFeatures = features()): Promise<
 afterEach(async () => {
   for (const editor of open.splice(0)) await editor.destroy();
   document.body.innerHTML = '';
+  document.documentElement.removeAttribute('data-theme');
+  document.documentElement.style.colorScheme = '';
+  mermaidInitialize.mockClear();
+  mermaidRender.mockClear();
 });
 
 describe('renderMath', () => {
-  it('renders TeX and shows errors inline', () => {
+  it('renders TeX and shows errors inline using --kd-md-error', () => {
     const target = document.createElement('span');
     renderMath(target, 'x^2', false);
     expect(target.querySelector('.katex')).not.toBeNull();
     renderMath(target, '\\frac{', false);
     expect(target.textContent).not.toBe('');
+    expect(target.innerHTML).toContain('var(--kd-md-error)');
   });
 
   it('does not let a formula add links', () => {
@@ -88,5 +103,43 @@ describe('live views', () => {
   it('asks to save before showing relative images in an untitled document', async () => {
     const host = await make('![a](img/a.png)\n', features({ documentPath: () => null }));
     expect(host.querySelector('.kd-image')?.textContent).toBe('imageNeedsSave');
+  });
+
+  it('re-renders Mermaid diagrams when theme attributes change and disconnects on destroy', async () => {
+    const host = await make('```mermaid\ngraph TD\n  A-->B\n```\n');
+    await vi.waitFor(() => expect(host.querySelector('.kd-mermaid svg')).not.toBeNull());
+    expect(mermaidInitialize).toHaveBeenLastCalledWith(expect.objectContaining({ theme: 'dark' }));
+    const initialCalls = mermaidRender.mock.calls.length;
+
+    document.documentElement.style.colorScheme = 'light';
+    document.documentElement.setAttribute('data-theme', 'classic-light');
+    await vi.waitFor(() => expect(mermaidRender.mock.calls.length).toBeGreaterThan(initialCalls));
+    expect(mermaidInitialize).toHaveBeenLastCalledWith(
+      expect.objectContaining({ theme: 'default' }),
+    );
+
+    const afterThemeCalls = mermaidRender.mock.calls.length;
+    for (const editor of open.splice(0)) await editor.destroy();
+    document.documentElement.style.colorScheme = 'dark';
+    document.documentElement.setAttribute('data-theme', 'classic-dark');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(mermaidRender.mock.calls.length).toBe(afterThemeCalls);
+  });
+
+  it('emits function, tagName, and angleBracket token classes in code highlighting', async () => {
+    const jsRanges = highlightCode('foo(1);\n', 'javascript');
+    if (jsRanges === null) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    const loadedJs = highlightCode('foo(1);\n', 'javascript') ?? [];
+    expect(loadedJs.some((r) => r.classes.includes('tok-function'))).toBe(true);
+
+    const htmlRanges = highlightCode('<div>hi</div>\n', 'html');
+    if (htmlRanges === null) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    const loadedHtml = highlightCode('<div>hi</div>\n', 'html') ?? [];
+    expect(loadedHtml.some((r) => r.classes.includes('tok-tagName'))).toBe(true);
+    expect(loadedHtml.some((r) => r.classes.includes('tok-angleBracket'))).toBe(true);
   });
 });

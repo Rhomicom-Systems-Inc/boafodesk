@@ -135,5 +135,5 @@ export function sanitizeThemeCss(css: string): string {
 
 /** The cleaned CSS, limited to the rendered Markdown inside `.kd-markdown`. */
 export function scopeThemeCss(css: string, scope = '.kd-markdown'): string {
-  return `@scope (${scope}) {\n${sanitizeThemeCss(css)}\n}\n`;
+  return `@scope (${scope}) to (.kd-md-bar, .kd-md-error) {\n${sanitizeThemeCss(css)}\n}\n`;
 }

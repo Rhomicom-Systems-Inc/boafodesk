@@ -54,8 +54,12 @@ export const editorTheme = EditorView.theme({
   '.cm-content': { caretColor: FOREGROUND },
   '&.cm-focused': { outline: FOCUS, outlineOffset: '-2px' },
   '.cm-cursor, .cm-dropCursor': { borderLeftColor: FOREGROUND },
-  '.cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground':
-    { backgroundColor: 'var(--kd-selection-bg)' },
+  '.cm-selectionBackground': {
+    backgroundColor: 'color-mix(in srgb, var(--kd-selection-bg) 55%, transparent)',
+  },
+  '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': {
+    backgroundColor: 'var(--kd-selection-bg)',
+  },
   '.cm-activeLine': { backgroundColor: FAINT },
   '.cm-selectionMatch': { backgroundColor: 'var(--kd-mark-bg)' },
   '&.cm-focused .cm-matchingBracket': {
@@ -97,7 +101,11 @@ export const editorTheme = EditorView.theme({
     padding: '2px 8px',
     cursor: 'pointer',
   },
-  '.cm-panel button:hover': { backgroundColor: 'var(--kd-button-hover-bg)' },
+  '.cm-panel button:hover:not(:disabled)': { backgroundColor: 'var(--kd-button-hover-bg)' },
+  '.cm-panel button:disabled, .cm-panel input:disabled': {
+    opacity: '0.5',
+    cursor: 'default',
+  },
   '.cm-panel button[name=close]': {
     color: FOREGROUND,
     backgroundColor: 'transparent',
@@ -112,10 +120,15 @@ export const editorTheme = EditorView.theme({
     backgroundColor: 'var(--kd-mark-bg)',
     outline: '1px solid var(--kd-warning)',
   },
-  '.cm-searchMatch-selected': { backgroundColor: 'var(--kd-selection-bg)' },
+  '.cm-searchMatch-selected': {
+    backgroundColor: 'var(--kd-selection-bg)',
+    outline: '2px solid var(--kd-accent)',
+  },
   '.cm-tooltip': {
     backgroundColor: 'var(--kd-menu-bg)',
     border: BORDER,
+    borderRadius: 'var(--kd-radius-md)',
+    boxShadow: '0 8px 24px var(--kd-shadow)',
     color: FOREGROUND,
     fontSize: '13px',
   },
@@ -128,10 +141,25 @@ export const editorTheme = EditorView.theme({
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: '8px',
-    padding: '6px 10px',
+    padding: '6px 12px',
+    fontSize: '13px',
     backgroundColor: 'var(--kd-warning-bg)',
+    borderBottom: '1px solid var(--kd-warning)',
     color: FOREGROUND,
   },
   '.kd-code-bar-message': { flex: '1', minWidth: '0' },
-  '.kd-code-bar button': { flexShrink: '0', whiteSpace: 'nowrap' },
+  '.kd-code-bar button': {
+    flexShrink: '0',
+    whiteSpace: 'nowrap',
+    font: 'inherit',
+    color: FOREGROUND,
+    backgroundColor: 'var(--kd-button-bg)',
+    border: '1px solid var(--kd-button-border)',
+    borderRadius: '4px',
+    padding: '2px 10px',
+    cursor: 'pointer',
+  },
+  '.kd-code-bar button:hover': { backgroundColor: 'var(--kd-button-hover-bg)' },
+  '.kd-code-bar button:focus-visible': { outline: FOCUS, outlineOffset: '-2px' },
+  '.kd-code-loading': { padding: '12px', color: MUTED },
 });

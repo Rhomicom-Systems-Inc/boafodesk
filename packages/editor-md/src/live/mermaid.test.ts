@@ -61,4 +61,30 @@ describe('renderMermaid', () => {
       svg: expect.stringContaining('<svg') as unknown,
     });
   });
+
+  it('uses light theme from inline colorScheme or computed fallback when inline is unset', async () => {
+    const doc = document.implementation.createHTMLDocument('mermaid');
+    doc.documentElement.style.colorScheme = 'light';
+    calls.length = 0;
+    await renderMermaid('graph E', doc);
+    expect(calls).toEqual(['init default', 'render graph E']);
+
+    doc.documentElement.style.colorScheme = '';
+    const win = {
+      getComputedStyle: () => ({ colorScheme: 'light' }),
+    };
+    const fallbackDoc = {
+      documentElement: doc.documentElement,
+      defaultView: win,
+      getElementById: (id: string) => doc.getElementById(id),
+    } as unknown as Document;
+    calls.length = 0;
+    await renderMermaid('graph F', fallbackDoc);
+    expect(calls).toEqual(['init default', 'render graph F']);
+
+    doc.documentElement.style.colorScheme = 'dark';
+    calls.length = 0;
+    await renderMermaid('graph G', fallbackDoc);
+    expect(calls).toEqual(['init dark', 'render graph G']);
+  });
 });
