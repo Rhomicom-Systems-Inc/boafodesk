@@ -766,5 +766,35 @@ describe('tab state', () => {
     const scroller = element.querySelector('.kd-netscan-scroller');
     expect(scroller?.querySelector('.kd-netscan-header')).not.toBeNull();
     expect(scroller?.querySelector('.kd-netscan-body .kd-netscan-grid-row')).not.toBeNull();
+    expect(scroller?.querySelector('.kd-netscan-rtt')).not.toBeNull();
+  });
+
+  it('renders scan summary badges and primitive UI classes', async () => {
+    const { element } = await setup({
+      current: done([
+        host('192.168.1.5', {
+          openPorts: [
+            { port: 22, service: 'ssh' },
+            { port: 80, service: 'http' },
+          ],
+        }),
+      ]),
+    });
+    const badges = [...element.querySelectorAll('.kd-badge')]
+      .filter((node) => !node.hasAttribute('hidden'))
+      .map((node) => node.textContent);
+    expect(badges).toContain('scopeBadge.local');
+    expect(badges).toContain('phase.done');
+    expect(badges).toContain('hostsAlive {"count":2}');
+    expect(badges).toContain('openPortsCount {"count":2}');
+    expect(buttonByText(element, 'start').classList.contains('kd-btn-primary')).toBe(true);
+    expect(element.querySelectorAll('.kd-card').length).toBeGreaterThan(0);
+
+    click(element, 'saveScan');
+    const modal = dialog(element);
+    expect(modal.querySelector('.kd-dialog-title')).not.toBeNull();
+    expect(modal.querySelector('.kd-dialog-body')).not.toBeNull();
+    expect(modal.querySelector('.kd-dialog-actions')).not.toBeNull();
+    expect(modal.querySelector('.kd-btn-primary')).not.toBeNull();
   });
 });

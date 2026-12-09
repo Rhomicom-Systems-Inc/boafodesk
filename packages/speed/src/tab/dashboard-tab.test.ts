@@ -206,10 +206,45 @@ describe('dashboard tab: charts and history', () => {
 
   it('labels charts and provides a text summary', async () => {
     const { host } = await setup();
-    expect(chart(host, 'history').getAttribute('role')).toBe('img');
-    expect(chart(host, 'history').getAttribute('aria-label')).toBe('historyChartLabel');
-    expect(chart(host, 'live').getAttribute('aria-label')).toBe('liveChartLabel');
+    const historyImg = chart(host, 'history').querySelector('[role="img"]');
+    const liveImg = chart(host, 'live').querySelector('[role="img"]');
+    expect(chart(host, 'history').getAttribute('role')).toBeNull();
+    expect(historyImg?.getAttribute('aria-label')).toBe('historyChartLabel');
+    expect(liveImg?.getAttribute('aria-label')).toBe('liveChartLabel');
     expect(host.querySelectorAll('.kd-speed-sr').length).toBe(2);
+  });
+
+  it('shows a visible live empty state until samples arrive', async () => {
+    const { host, api } = await setup();
+    expect(chart(host, 'live').hidden).toBe(true);
+    expect(host.textContent).toContain('liveSummaryEmpty');
+    api.emit('speed:live', { samples: [{ t: 1_000_000, rxBps: 4e6, txBps: 2e6 }] });
+    expect(chart(host, 'live').hidden).toBe(false);
+  });
+
+  it('shows a top-level load error banner when initial loading fails', async () => {
+    const api = new FakeApi();
+    api.handle('speed:history', () => {
+      throw new Error('db unavailable');
+    });
+    const kind = createDashboardTabKind({ createPlot: (_h, s) => new FakePlot(s), api: () => api });
+    const host = document.createElement('div');
+    document.body.append(host);
+    const instance = kind.render(host, kind.create(), {
+      tabId: 't',
+      setTitle: () => undefined,
+      setDirty: () => undefined,
+      symbolsChanged: () => undefined,
+      stateChanged: () => undefined,
+      services: unavailableWorkbenchServices({ settings: new FakeSettings() }),
+      t: tabTranslate,
+    });
+    mounted.push(instance);
+    await flush();
+    const banner = host.querySelector('.kd-banner');
+    expect(banner?.getAttribute('role')).toBe('alert');
+    expect(banner?.textContent).toBe('loadFailed');
+    expect(banner?.hasAttribute('hidden')).toBe(false);
   });
 });
 
@@ -333,6 +368,7 @@ describe('dashboard tab: running a test', () => {
     const { host, api } = await setup();
     expect(host.textContent).toContain('scheduleNext');
     expect(host.textContent).toContain('"reason":"skip.battery"');
+    expect(host.textContent).toContain(' · ');
     api.emit('speed:scheduler', {
       enabled: false,
       nextRunAt: null,
@@ -446,17 +482,21 @@ describe('dashboard tab: settings', () => {
   it('validates the LibreSpeed URL as http or https', async () => {
     const { host, settings, api } = await setup();
     const url = input(host, 'settingLibreSpeedUrl');
+    expect(url.placeholder).toBe('libreSpeedUrlPlaceholder');
+    expect(url.getAttribute('aria-describedby')).toBeTruthy();
     url.value = 'ftp://example.com';
     url.dispatchEvent(new Event('change', { bubbles: true }));
     await flush();
     expect(settings.sets).toEqual([]);
     expect(host.textContent).toContain('libreSpeedUrlInvalid');
+    expect(url.getAttribute('aria-invalid')).toBe('true');
     const providerCalls = api.requests('speed:providers').length;
     url.value = 'https://speed.example.com';
-    url.dispatchEvent(new Event('change', { bubbles: true }));
+    click(host, 'libreSpeedUrlSave');
     await flush();
     expect(settings.sets).toEqual([['speed.libreSpeedUrl', 'https://speed.example.com']]);
     expect(host.textContent).not.toContain('libreSpeedUrlInvalid');
+    expect(url.hasAttribute('aria-invalid')).toBe(false);
     expect(api.requests('speed:providers').length).toBeGreaterThan(providerCalls);
   });
 
@@ -539,6 +579,15 @@ describe('dashboard tab: network panel', () => {
     await flush();
     expect(api.requests('speed:networks:merge')).toEqual([{ from: 'n1', into: 'n2' }]);
     expect(instance.serialize().networkId).toBe('n2');
+  });
+
+  it('preserves focus across network updates', async () => {
+    const { host } = await selectNetwork('n1');
+    const metered = select(host, 'meteredLabel');
+    metered.focus();
+    choose(metered, 'yes');
+    await flush();
+    expect(document.activeElement).toBe(select(host, 'meteredLabel'));
   });
 
   it('says so when there is nothing to merge into', async () => {

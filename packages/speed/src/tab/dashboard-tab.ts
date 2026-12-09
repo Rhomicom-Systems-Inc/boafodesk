@@ -21,7 +21,7 @@ import {
   type HistoryChartData,
 } from './chart-data';
 import { showDialog } from './dialog';
-import { button, el, field, boafodesk, setOptions } from './dom';
+import { button, el, field, boafodesk, setOptions, uniqueId } from './dom';
 import { formatMs, formatRate, formatTime, networkLabel } from './format';
 import { NetworkPanel } from './network-panel';
 import type { PlotColors, PlotFactory, PlotHandle, PlotSeriesSpec } from './plot';
@@ -32,6 +32,7 @@ import {
   restoreDashboardTabState,
   type DashboardTabState,
 } from './tab-state';
+import '@boafodesk/ui/primitives.css';
 import '../speed.css';
 
 export interface DashboardTabDeps {
@@ -78,6 +79,8 @@ const DEFAULT_COLORS: PlotColors = {
 
 interface Chart {
   readonly host: HTMLElement;
+  readonly surface: HTMLElement;
+  readonly legend: HTMLElement;
   readonly summary: HTMLElement;
   plot: PlotHandle | null;
 }
@@ -117,6 +120,7 @@ class DashboardTab implements TabInstance<DashboardTabState> {
   private readonly unsubscribe: (() => void)[] = [];
   private readonly observers: { disconnect(): void }[] = [];
 
+  private readonly loadError = el('div', { class: 'kd-banner kd-speed-error', hidden: '' });
   private readonly providerSelect = el('select', {});
   private readonly providerHint = el('p', { class: 'kd-speed-muted', 'aria-live': 'polite' });
   private readonly runButton: HTMLButtonElement;
@@ -125,7 +129,7 @@ class DashboardTab implements TabInstance<DashboardTabState> {
   private readonly cardHeading = el('h3', {});
   private readonly cardPhase = el('p', { 'aria-live': 'polite' });
   private readonly cardError = el('p', { class: 'kd-speed-error', role: 'alert' });
-  private readonly progress = el('progress', { max: '1', value: '0' });
+  private readonly progress = el('progress', { class: 'kd-progress', max: '1', value: '0' });
   private readonly values = {
     download: el('dd', {}),
     upload: el('dd', {}),
@@ -135,7 +139,8 @@ class DashboardTab implements TabInstance<DashboardTabState> {
   private readonly rangeButtons = new Map<HistoryRange, HTMLButtonElement>();
   private readonly networkSelect = el('select', {});
   private readonly exportStatus = el('p', { class: 'kd-speed-muted', 'aria-live': 'polite' });
-  private readonly empty = el('p', { class: 'kd-speed-muted' });
+  private readonly liveEmpty = el('p', { class: 'kd-speed-muted kd-empty-state' });
+  private readonly empty = el('p', { class: 'kd-speed-muted kd-empty-state' });
   private readonly liveChart: Chart;
   private readonly historyChart: Chart;
   private readonly networkPanel: NetworkPanel;
@@ -156,7 +161,11 @@ class DashboardTab implements TabInstance<DashboardTabState> {
     context.setTitle(t('tabTitle'));
     this.chosenProvider = context.services.settings.get<SpeedProviderId>('speed.provider');
 
-    this.runButton = button(t('runTest'), () => void this.runTest(), 'kd-speed-primary');
+    this.runButton = button(
+      t('runTest'),
+      () => void this.runTest(),
+      'kd-btn-primary kd-speed-primary',
+    );
     this.cancelButton = button(t('cancelTest'), () => void this.cancelTest());
     this.cancelButton.hidden = true;
     this.providerSelect.addEventListener('change', () => {
@@ -184,6 +193,7 @@ class DashboardTab implements TabInstance<DashboardTabState> {
       onUrlChanged: () => void this.refreshProviders(),
     });
     this.root.append(
+      this.loadError,
       this.buildHeader(),
       this.buildCard(),
       this.buildLive(),
@@ -260,13 +270,14 @@ class DashboardTab implements TabInstance<DashboardTabState> {
   // ---- Layout ----
 
   private makeChart(kind: 'live' | 'history', label: string): Chart {
-    const host = el('div', {
-      class: 'kd-speed-chart',
+    const surface = el('div', {
+      class: 'kd-speed-chart-plot',
       role: 'img',
       'aria-label': label,
-      'data-chart': kind,
     });
-    return { host, summary: el('p', { class: 'kd-speed-sr' }), plot: null };
+    const legend = el('div', { class: 'kd-speed-chart-legend' });
+    const host = el('div', { class: 'kd-speed-chart', 'data-chart': kind }, surface, legend);
+    return { host, surface, legend, summary: el('p', { class: 'kd-speed-sr' }), plot: null };
   }
 
   private buildHeader(): HTMLElement {
@@ -294,7 +305,7 @@ class DashboardTab implements TabInstance<DashboardTabState> {
       el('div', { class: 'kd-speed-metric' }, el('dt', {}, label), value);
     return el(
       'section',
-      { class: 'kd-speed-section', 'aria-label': t('testCardLabel') },
+      { class: 'kd-speed-section kd-card', 'aria-label': t('testCardLabel') },
       this.cardHeading,
       this.cardPhase,
       this.progress,
@@ -311,10 +322,12 @@ class DashboardTab implements TabInstance<DashboardTabState> {
   }
 
   private buildLive(): HTMLElement {
+    const headingId = uniqueId('kd-speed-live-heading');
     return el(
       'section',
-      { class: 'kd-speed-section', 'aria-labelledby': 'kd-speed-live-heading' },
-      el('h3', { id: 'kd-speed-live-heading' }, this.t('liveHeading')),
+      { class: 'kd-speed-section kd-card', 'aria-labelledby': headingId },
+      el('h3', { id: headingId }, this.t('liveHeading')),
+      this.liveEmpty,
       this.liveChart.host,
       this.liveChart.summary,
     );
@@ -322,13 +335,16 @@ class DashboardTab implements TabInstance<DashboardTabState> {
 
   private buildHistory(): HTMLElement {
     const { t } = this;
+    const headingId = uniqueId('kd-speed-history-heading');
     const group = el('div', {
       class: 'kd-speed-ranges',
       role: 'group',
       'aria-label': t('rangeLabel'),
     });
     for (const range of RANGES) {
-      const node = button(t(`range.${range}`), () => this.setRange(range));
+      const label = t(`range.${range}`);
+      const node = button(label, () => this.setRange(range));
+      node.dataset['label'] = label;
       this.rangeButtons.set(range, node);
       group.append(node);
     }
@@ -340,8 +356,8 @@ class DashboardTab implements TabInstance<DashboardTabState> {
     this.updateRangeButtons();
     return el(
       'section',
-      { class: 'kd-speed-section', 'aria-labelledby': 'kd-speed-history-heading' },
-      el('h3', { id: 'kd-speed-history-heading' }, t('historyHeading')),
+      { class: 'kd-speed-section kd-card', 'aria-labelledby': headingId },
+      el('h3', { id: headingId }, t('historyHeading')),
       el(
         'div',
         { class: 'kd-speed-row' },
@@ -358,7 +374,20 @@ class DashboardTab implements TabInstance<DashboardTabState> {
 
   // ---- Loading ----
 
+  private setLoadError(message: string | null): void {
+    if (message === null) {
+      this.loadError.textContent = '';
+      this.loadError.hidden = true;
+      this.loadError.removeAttribute('role');
+      return;
+    }
+    this.loadError.textContent = message;
+    this.loadError.hidden = false;
+    this.loadError.setAttribute('role', 'alert');
+  }
+
   private async load(): Promise<void> {
+    this.setLoadError(null);
     await Promise.all([
       this.guard(async () => {
         this.status = await this.api.invoke('speed:test:current');
@@ -380,7 +409,7 @@ class DashboardTab implements TabInstance<DashboardTabState> {
     try {
       await step();
     } catch {
-      if (!this.disposed) this.exportStatus.textContent = this.t('loadFailed');
+      if (!this.disposed) this.setLoadError(this.t('loadFailed'));
     }
   }
 
@@ -426,7 +455,7 @@ class DashboardTab implements TabInstance<DashboardTabState> {
       this.drawPending();
     } catch {
       if (!this.disposed && seq === this.historySeq) {
-        this.exportStatus.textContent = this.t('loadFailed');
+        this.setLoadError(this.t('loadFailed'));
       }
     }
   }
@@ -600,7 +629,7 @@ class DashboardTab implements TabInstance<DashboardTabState> {
         }),
       );
     }
-    this.scheduleLine.textContent = parts.join(' ');
+    this.scheduleLine.textContent = parts.join(' · ');
   }
 
   private renderStatus(startError = ''): void {
@@ -732,7 +761,7 @@ class DashboardTab implements TabInstance<DashboardTabState> {
       style.getPropertyValue(name).trim() || fallback;
     return {
       text: read('--kd-speed-muted', DEFAULT_COLORS.text),
-      grid: read('--kd-speed-border', DEFAULT_COLORS.grid),
+      grid: read('--kd-border', DEFAULT_COLORS.grid),
       download: read('--kd-speed-download', DEFAULT_COLORS.download),
       upload: read('--kd-speed-upload', DEFAULT_COLORS.upload),
       latency: read('--kd-speed-latency', DEFAULT_COLORS.latency),
@@ -741,12 +770,13 @@ class DashboardTab implements TabInstance<DashboardTabState> {
 
   private plotFor(chart: Chart, series: readonly PlotSeriesSpec[]): PlotHandle {
     if (!chart.plot) {
-      chart.plot = this.createPlot(chart.host, {
+      chart.plot = this.createPlot(chart.surface, {
         height: CHART_HEIGHT,
         colors: this.colors(),
         series,
         mbpsAxisLabel: this.t('axisMbps'),
         msAxisLabel: this.t('axisMs'),
+        legendHost: chart.legend,
       });
     }
     return chart.plot;
@@ -768,10 +798,17 @@ class DashboardTab implements TabInstance<DashboardTabState> {
   private drawLive(): void {
     const { t } = this;
     const data = this.live.toData();
+    const count = data.x.length;
+    const wasHidden = this.liveChart.host.hidden;
+    this.liveEmpty.textContent = count === 0 ? t('liveSummaryEmpty') : '';
+    this.liveChart.host.hidden = count === 0;
     this.plotFor(this.liveChart, [
       { label: t('seriesReceive'), color: 'download', scale: 'mbps', dash: [] },
       { label: t('seriesSend'), color: 'upload', scale: 'mbps', dash: [6, 4] },
     ]).setData(data.x, [data.rx, data.tx]);
+    if (wasHidden && count > 0 && this.liveChart.host.clientWidth > 0) {
+      this.liveChart.plot?.resize(this.liveChart.host.clientWidth, CHART_HEIGHT);
+    }
     const latest = this.live.latest();
     this.liveChart.summary.textContent = latest
       ? t('liveSummary', { down: formatRate(latest.rx * 1e6), up: formatRate(latest.tx * 1e6) })
@@ -784,6 +821,7 @@ class DashboardTab implements TabInstance<DashboardTabState> {
     const data = this.history;
     if (!data) return;
     const count = data.x.length;
+    const wasHidden = this.historyChart.host.hidden;
     this.empty.textContent = count === 0 ? t('historyEmpty') : '';
     this.historyChart.host.hidden = count === 0;
     if (count > 0) {
@@ -792,6 +830,9 @@ class DashboardTab implements TabInstance<DashboardTabState> {
         { label: t('upload'), color: 'upload', scale: 'mbps', dash: [6, 4] },
         { label: t('latency'), color: 'latency', scale: 'ms', dash: [2, 3] },
       ]).setData(data.x, [data.download, data.upload, data.latency]);
+      if (wasHidden && this.historyChart.host.clientWidth > 0) {
+        this.historyChart.plot?.resize(this.historyChart.host.clientWidth, CHART_HEIGHT);
+      }
       const summary = summarizeHistory(data);
       const mbps = (value: number | null): string =>
         value === null ? t('notMeasured') : formatRate(value * 1e6);

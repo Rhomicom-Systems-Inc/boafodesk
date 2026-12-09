@@ -25,6 +25,7 @@ export interface PlotSpec {
   readonly series: readonly PlotSeriesSpec[];
   readonly mbpsAxisLabel: string;
   readonly msAxisLabel: string;
+  readonly legendHost?: HTMLElement;
 }
 
 export interface PlotHandle {

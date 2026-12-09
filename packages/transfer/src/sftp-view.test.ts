@@ -250,10 +250,49 @@ describe('SftpView', () => {
       bytesTotal: 10,
       state: 'running',
     });
-    expect(host.querySelector('progress')).not.toBeNull();
-    [...host.querySelectorAll('button')].find((b) => b.textContent === 'cancelTransfer')?.click();
+    const progressRow = host.querySelector('.kd-sftp-transfer');
+    const cancelBtn = [...host.querySelectorAll('button')].find(
+      (b) => b.textContent === 'cancelTransfer',
+    )!;
+    cancelBtn.focus();
+    fixture.emit('sftp:progress', {
+      transferId: 'x1',
+      connectionId: 'c1',
+      direction: 'upload',
+      file: '/home/me/a.txt',
+      filesDone: 0,
+      filesTotal: 1,
+      bytesDone: 8,
+      bytesTotal: 10,
+      state: 'running',
+    });
+    expect(host.querySelector('.kd-sftp-transfer')).toBe(progressRow);
+    expect(document.activeElement).toBe(cancelBtn);
+    expect(host.querySelector('progress')?.value).toBe(8);
+    cancelBtn.click();
     await flush();
     expect(fixture.callsTo('sftp:cancel')[0]?.request).toEqual({ transferId: 'x1' });
+  });
+
+  it('omits empty modified clause when mtimeMs is 0 and keeps empty listbox focusable', async () => {
+    const fixture = new Fixture();
+    fixture.listings.set('/empty', []);
+    fixture.setActive(fixture.remote);
+    const { host } = mount(fixture);
+    await flush();
+    const fileItem = host.querySelectorAll<HTMLElement>('[role=option]')[1]!;
+    expect(fileItem.getAttribute('aria-label')).toContain('itemLabelFileNoDate');
+
+    const input = host.querySelector<HTMLInputElement>('input[type=text]')!;
+    input.value = '/empty';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await flush();
+    const listbox = host.querySelector<HTMLElement>('[role=listbox]')!;
+    expect(listbox.tabIndex).toBe(0);
+    expect(listbox.children).toHaveLength(0);
+    expect(host.querySelector<HTMLElement>('.kd-sftp-list-status')?.textContent).toBe(
+      'folderEmpty',
+    );
   });
 
   it('goes back to the empty state when the tab changes to a non-SSH tab', async () => {

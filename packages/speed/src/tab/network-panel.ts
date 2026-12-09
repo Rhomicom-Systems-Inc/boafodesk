@@ -1,6 +1,6 @@
 import type { BoafodeskApi, MeteredMode, SpeedNetwork } from '@boafodesk/contracts';
 import { showDialog } from './dialog';
-import { button, el, field, setOptions, type Translate } from './dom';
+import { button, el, field, setOptions, uniqueId, type Translate } from './dom';
 import { networkLabel } from './format';
 
 export interface NetworkPanelDeps {
@@ -22,10 +22,11 @@ export class NetworkPanel {
 
   constructor(private readonly deps: NetworkPanelDeps) {
     this.body = el('div', { class: 'kd-speed-network-body' });
+    const headingId = uniqueId('kd-speed-network-heading');
     this.element = el(
       'section',
-      { class: 'kd-speed-section', 'aria-labelledby': 'kd-speed-network-heading' },
-      el('h3', { id: 'kd-speed-network-heading' }, deps.t('networkPanelHeading')),
+      { class: 'kd-speed-section kd-card', 'aria-labelledby': headingId },
+      el('h3', { id: headingId }, deps.t('networkPanelHeading')),
       this.body,
     );
   }
@@ -39,6 +40,11 @@ export class NetworkPanel {
     ]);
     if (signature === this.signature) return;
     this.signature = signature;
+    const active = document.activeElement;
+    const focusedControl =
+      active instanceof HTMLElement && this.body.contains(active)
+        ? (active.dataset['networkControl'] ?? null)
+        : null;
     if (selected === null) {
       this.body.replaceChildren(
         el('p', { class: 'kd-speed-muted' }, this.deps.t('networkPanelHint')),
@@ -50,6 +56,16 @@ export class NetworkPanel {
       this.meteredRow(selected),
       this.mergeRow(selected, others),
     );
+    if (focusedControl) {
+      const target = this.body.querySelector<HTMLElement>(
+        `[data-network-control="${focusedControl}"]`,
+      );
+      if (target && !('disabled' in target && (target as HTMLButtonElement).disabled)) {
+        target.focus();
+      } else if (focusedControl === 'name-reset') {
+        this.body.querySelector<HTMLElement>('[data-network-control="name-input"]')?.focus();
+      }
+    }
   }
 
   private message(text: string): HTMLElement {
@@ -58,7 +74,11 @@ export class NetworkPanel {
 
   private renameRow(network: SpeedNetwork): HTMLElement {
     const { t } = this.deps;
-    const input = el('input', { type: 'text', maxlength: '128' });
+    const input = el('input', {
+      type: 'text',
+      maxlength: '128',
+      'data-network-control': 'name-input',
+    });
     input.value = networkLabel(network, t);
     const status = el('div', { class: 'kd-speed-row-status' });
     const save = button(t('networkSave'), () => {
@@ -69,9 +89,11 @@ export class NetworkPanel {
       }
       void this.saveChange(status, { id: network.id, name }, t('networkRenameFailed'));
     });
+    save.dataset['networkControl'] = 'name-save';
     const reset = button(t('networkReset'), () => {
       void this.saveChange(status, { id: network.id, name: null }, t('networkRenameFailed'));
     });
+    reset.dataset['networkControl'] = 'name-reset';
     reset.disabled = network.name === null;
     input.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') save.click();
@@ -88,7 +110,7 @@ export class NetworkPanel {
 
   private meteredRow(network: SpeedNetwork): HTMLElement {
     const { t } = this.deps;
-    const select = el('select', {});
+    const select = el('select', { 'data-network-control': 'metered-select' });
     const modes: MeteredMode[] = ['auto', 'yes', 'no'];
     setOptions(
       select,
@@ -122,7 +144,7 @@ export class NetworkPanel {
   private mergeRow(network: SpeedNetwork, others: readonly SpeedNetwork[]): HTMLElement {
     const { t, api } = this.deps;
     if (others.length === 0) return el('p', { class: 'kd-speed-muted' }, t('mergeNone'));
-    const select = el('select', {});
+    const select = el('select', { 'data-network-control': 'merge-select' });
     setOptions(
       select,
       [
@@ -157,6 +179,7 @@ export class NetworkPanel {
         }
       })();
     });
+    merge.dataset['networkControl'] = 'merge-button';
     return el('div', { class: 'kd-speed-row' }, field(t('mergeLabel'), select), merge, status);
   }
 

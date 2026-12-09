@@ -1,4 +1,5 @@
 import type { RemoteEntry } from '@boafodesk/contracts';
+import { createIcon } from '@boafodesk/ui/icons';
 import { formatSize } from '../paths';
 import { button, el, errorText, uniqueId, type Translate } from './dom';
 
@@ -61,10 +62,12 @@ export class FilePane {
   private readonly upButton: HTMLButtonElement;
   private readonly errorLine: HTMLElement;
   private readonly notice: HTMLElement;
+  private readonly listStatus: HTMLElement;
   private readonly table: HTMLElement;
   private readonly list: HTMLUListElement;
   private currentPath: string | null = null;
   private entries: RemoteEntry[] = [];
+  private loading = false;
   private selected = new Set<string>();
   private anchor = 0;
   private focusIndex = 0;
@@ -83,7 +86,7 @@ export class FilePane {
     this.pathInput = el('input', {
       id: pathId,
       type: 'text',
-      class: 'kd-sftp-input',
+      class: 'kd-input kd-sftp-input',
       'aria-label': options.pathLabel,
       spellcheck: 'false',
     });
@@ -98,6 +101,11 @@ export class FilePane {
     });
     this.errorLine = el('p', { class: 'kd-sftp-error', role: 'alert' });
     this.notice = el('div', { class: 'kd-sftp-notice', role: 'status', hidden: '' });
+    this.listStatus = el('p', {
+      class: 'kd-sftp-list-status kd-empty-state',
+      'aria-live': 'polite',
+      hidden: '',
+    });
     this.list = el('ul', {
       class: 'kd-sftp-list kd-transfer-list',
       role: 'listbox',
@@ -117,7 +125,7 @@ export class FilePane {
       el('span', { class: 'kd-transfer-col-size' }, t('columnSize')),
       el('span', { class: 'kd-transfer-col-modified' }, t('columnModified')),
     );
-    this.table = el('div', { class: 'kd-transfer-table' }, columns, this.list);
+    this.table = el('div', { class: 'kd-transfer-table' }, columns, this.listStatus, this.list);
     this.element = el(
       'section',
       { class: `kd-transfer-pane kd-transfer-${options.side}`, 'aria-label': options.label },
@@ -128,9 +136,10 @@ export class FilePane {
       this.table,
     );
     this.element.addEventListener('dragover', (event) => this.onDragOver(event));
-    this.element.addEventListener('dragleave', () =>
-      this.element.classList.remove('kd-sftp-dropping'),
-    );
+    this.element.addEventListener('dragleave', (event) => {
+      if (event.relatedTarget instanceof Node && this.element.contains(event.relatedTarget)) return;
+      this.element.classList.remove('kd-sftp-dropping');
+    });
     this.element.addEventListener('drop', (event) => this.onDrop(event));
     this.renderList();
   }
@@ -173,9 +182,12 @@ export class FilePane {
   /** Lists a folder. Resolves false and keeps the old listing if it fails. */
   async navigate(path: string): Promise<boolean> {
     const loadId = (this.loadId += 1);
+    this.loading = true;
+    this.updateListStatus();
     try {
       const listed = await this.options.source.list(path);
       if (loadId !== this.loadId) return false;
+      this.loading = false;
       const sameFolder = listed.path === this.currentPath;
       this.currentPath = listed.path;
       this.entries = listed.entries;
@@ -196,6 +208,8 @@ export class FilePane {
       return true;
     } catch (error) {
       if (loadId === this.loadId) {
+        this.loading = false;
+        this.updateListStatus();
         this.errorLine.textContent = errorText(error);
         this.pathInput.value = this.currentPath ?? '';
       }
@@ -219,7 +233,29 @@ export class FilePane {
   }
 
   focus(): void {
-    if (!this.table.hidden) (this.itemAt(this.focusIndex) ?? this.list).focus();
+    if (!this.table.hidden) {
+      (this.itemAt(this.focusIndex) ?? this.list).focus();
+      return;
+    }
+    const control = this.notice.querySelector<HTMLElement>(
+      'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    );
+    (control ?? this.pathInput).focus();
+  }
+
+  private updateListStatus(): void {
+    if (this.loading) {
+      this.listStatus.textContent = this.options.t('folderLoading');
+      this.listStatus.hidden = false;
+      return;
+    }
+    if (this.currentPath !== null && this.entries.length === 0) {
+      this.listStatus.textContent = this.options.t('folderEmpty');
+      this.listStatus.hidden = false;
+      return;
+    }
+    this.listStatus.hidden = true;
+    this.listStatus.textContent = '';
   }
 
   private hideNotice(): void {
@@ -244,13 +280,17 @@ export class FilePane {
       ...this.entries.map((entry, index) => this.entryElement(entry, index)),
     );
     this.list.tabIndex = this.entries.length === 0 ? 0 : -1;
+    this.updateListStatus();
     const path = this.currentPath;
     this.upButton.disabled = path === null || this.options.source.isRoot(path);
     this.options.selectionChanged?.();
   }
 
   private entryElement(entry: RemoteEntry, index: number): HTMLLIElement {
-    const folder = isFolder(entry);
+    const isDirectory = entry.type === 'directory';
+    const isSymlink = entry.type === 'symlink';
+    const iconName = isDirectory ? 'folder' : isSymlink ? 'symlink' : 'file';
+    const icon = createIcon(iconName, { size: 16, className: 'kd-sftp-icon' });
     const modifiedDate = entry.mtimeMs > 0 ? new Date(entry.mtimeMs) : null;
     const modified = modifiedDate
       ? new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' }).format(
@@ -273,7 +313,8 @@ export class FilePane {
       el(
         'span',
         { class: 'kd-sftp-name kd-transfer-col-name' },
-        folder ? `${entry.name}/` : entry.name,
+        icon,
+        el('span', { class: 'kd-sftp-name-text' }, isDirectory ? `${entry.name}/` : entry.name),
       ),
       el('span', { class: 'kd-sftp-size kd-transfer-col-size' }, size),
       el(
@@ -375,6 +416,7 @@ export class FilePane {
         this.syncListState(false);
         break;
       case 'a':
+      case 'A':
         if (!(event.ctrlKey || event.metaKey)) return;
         this.selected = new Set(this.entries.map((item) => item.name));
         this.syncListState(false);

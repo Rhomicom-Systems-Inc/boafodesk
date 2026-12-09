@@ -1,11 +1,11 @@
 .kd-sftp {
   --kd-sftp-text: var(--kd-text);
   --kd-sftp-muted: var(--kd-text-muted);
-  --kd-sftp-surface: var(--kd-button-bg);
-  --kd-sftp-hover: var(--kd-button-hover-bg);
-  --kd-sftp-border: var(--kd-border);
+  --kd-sftp-surface: var(--kd-chrome-hover-bg);
+  --kd-sftp-hover: var(--kd-chrome-hover-bg);
+  --kd-sftp-border: var(--kd-chrome-border);
   --kd-sftp-accent: var(--kd-focus-ring);
-  --kd-sftp-accent-bg: var(--kd-selection-bg);
+  --kd-sftp-accent-bg: var(--kd-chrome-active-bg);
   --kd-sftp-danger: var(--kd-danger);
   display: flex;
   flex-direction: column;
@@ -29,11 +29,13 @@
 
 .kd-sftp-main[hidden],
 .kd-sftp-empty[hidden],
+.kd-sftp-list-status[hidden],
 .kd-sftp-notice[hidden] {
   display: none;
 }
 
-.kd-sftp-empty {
+.kd-sftp-empty,
+.kd-sftp-list-status {
   margin: 8px;
   color: var(--kd-sftp-muted);
 }
@@ -87,7 +89,7 @@
 
 .kd-sftp-button {
   font: inherit;
-  color: inherit;
+  color: var(--kd-sftp-text);
   background: var(--kd-sftp-surface);
   border: 1px solid var(--kd-sftp-border);
   border-radius: 4px;
@@ -106,10 +108,15 @@
 
 .kd-sftp-button:focus-visible,
 .kd-sftp-input:focus-visible,
-.kd-sftp-item:focus-visible,
 .kd-sftp input[type='checkbox']:focus-visible {
   outline: 2px solid var(--kd-sftp-accent);
   outline-offset: 1px;
+}
+
+.kd-sftp-list:focus-visible,
+.kd-sftp-item:focus-visible {
+  outline: 2px solid var(--kd-sftp-accent);
+  outline-offset: -2px;
 }
 
 .kd-sftp-error {
@@ -152,16 +159,34 @@
 }
 
 .kd-sftp-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.kd-sftp-name-text {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.kd-sftp-icon {
+  flex: none;
+  opacity: 0.85;
 }
 
 .kd-sftp-size {
   color: var(--kd-sftp-muted);
+  font-variant-numeric: tabular-nums;
 }
 
-/* The muted color is too faint on the selection background. */
-.kd-sftp-item[aria-selected='true'] .kd-sftp-size {
+/* Muted and status colors can lose AA contrast against the selection background. */
+.kd-sftp-item[aria-selected='true'] .kd-sftp-size,
+.kd-sftp-item[aria-selected='true'] .kd-sftp-error,
+.kd-sftp-item[aria-selected='true'] .kd-transfer-job-server,
+.kd-sftp-item[aria-selected='true'] .kd-transfer-job-state {
   color: inherit;
 }
 
@@ -190,6 +215,10 @@
 /* ---- Transfer tab ---- */
 
 .kd-transfer {
+  --kd-sftp-surface: var(--kd-button-bg);
+  --kd-sftp-hover: var(--kd-button-hover-bg);
+  --kd-sftp-border: var(--kd-border);
+  --kd-sftp-accent-bg: var(--kd-selection-bg);
   --kd-sftp-warning: var(--kd-warning);
   --kd-sftp-warning-bg: var(--kd-warning-bg);
   container-type: inline-size;
@@ -203,6 +232,40 @@
   display: none;
 }
 
+.kd-transfer .kd-sftp-input,
+.kd-transfer select.kd-sftp-input {
+  background: var(--kd-input-bg);
+  border: 1px solid var(--kd-input-border);
+}
+
+.kd-transfer .kd-sftp-button {
+  background: var(--kd-button-bg);
+  border: 1px solid var(--kd-button-border);
+}
+
+.kd-transfer .kd-sftp-button:hover:not(:disabled) {
+  background: var(--kd-button-hover-bg);
+}
+
+.kd-transfer .kd-sftp-notice {
+  background: var(--kd-surface-alt-bg);
+  border: 1px solid var(--kd-border);
+}
+
+.kd-sftp .kd-btn-primary,
+.kd-transfer .kd-btn-primary {
+  color: var(--kd-on-accent);
+  background: var(--kd-accent);
+  border-color: var(--kd-accent);
+}
+
+.kd-sftp .kd-btn-primary:hover:not(:disabled),
+.kd-transfer .kd-btn-primary:hover:not(:disabled) {
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-hover);
+  border-color: var(--kd-accent-hover);
+}
+
 .kd-transfer-heading {
   margin: 0;
   font-size: 14px;
@@ -213,12 +276,16 @@
   flex: 0 0 auto;
 }
 
-.kd-transfer select:focus-visible,
+.kd-transfer select:focus-visible {
+  outline: 2px solid var(--kd-sftp-accent);
+  outline-offset: 1px;
+}
+
 .kd-transfer-list:focus-visible,
 .kd-transfer-queue-list:focus-visible,
 .kd-transfer-job:focus-visible {
   outline: 2px solid var(--kd-sftp-accent);
-  outline-offset: 1px;
+  outline-offset: -2px;
 }
 
 .kd-transfer-field {
@@ -248,6 +315,11 @@
   gap: 6px;
 }
 
+.kd-transfer-connecting,
+.kd-transfer-placeholder {
+  padding: 12px;
+}
+
 .kd-transfer-start {
   max-width: 60em;
 }
@@ -267,6 +339,13 @@
   border-bottom: 1px solid var(--kd-sftp-border);
 }
 
+.kd-transfer-prompt {
+  padding: 10px;
+  background: var(--kd-surface-alt-bg);
+  border: 1px solid var(--kd-border);
+  border-radius: var(--kd-radius-md, 6px);
+}
+
 .kd-transfer-warning {
   margin: 0;
   padding: 6px;
@@ -276,15 +355,16 @@
   border-radius: 4px;
 }
 
-.kd-transfer-prompt {
-  padding: 8px;
-  background: var(--kd-sftp-surface);
-  border: 1px solid var(--kd-sftp-border);
-  border-radius: 4px;
+.kd-transfer-prompt.kd-transfer-warning {
+  padding: 10px;
+  color: var(--kd-sftp-text);
+  background: var(--kd-sftp-warning-bg);
+  border-color: var(--kd-sftp-warning);
 }
 
-.kd-transfer-prompt.kd-transfer-warning {
-  background: var(--kd-sftp-warning-bg);
+.kd-transfer-prompt.kd-transfer-warning [role='alert'] {
+  margin: 0;
+  color: var(--kd-sftp-warning);
 }
 
 .kd-transfer-problems {
@@ -423,4 +503,35 @@
 .kd-transfer-job-server,
 .kd-transfer-queue-summary {
   color: var(--kd-sftp-muted);
+}
+
+.kd-transfer-queue-header {
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kd-transfer-job-queued .kd-transfer-job-state {
+  color: var(--kd-text-muted);
+}
+
+.kd-transfer-job-running .kd-transfer-job-state {
+  color: var(--kd-link);
+  font-weight: 600;
+}
+
+.kd-transfer-job-paused .kd-transfer-job-state {
+  color: var(--kd-warning);
+}
+
+.kd-transfer-job-done .kd-transfer-job-state {
+  color: var(--kd-success);
+}
+
+.kd-transfer-job-error .kd-transfer-job-state {
+  color: var(--kd-danger);
+  font-weight: 600;
+}
+
+.kd-transfer-job-cancelled .kd-transfer-job-state {
+  color: var(--kd-text-muted);
 }

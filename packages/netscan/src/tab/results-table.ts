@@ -291,7 +291,7 @@ export class ResultsTable {
       cell(bestName(host) ?? ''),
       cell(host.mac ?? '', 'kd-netscan-mac'),
       cell(host.vendor ?? ''),
-      cell(rtt),
+      cell(rtt, 'kd-netscan-rtt'),
       cell(portText(host, (port, service) => t('portWithService', { port, service }))),
     );
     row.style.top = `${index * ROW_HEIGHT}px`;
