@@ -35,4 +35,12 @@ export {
   type OpenModalOptions,
   type ModalHandle,
 } from './components/modal';
-export { createIcon, ICON_NAMES, ICON_SVG, type IconName, type CreateIconOptions } from './icons';
+export {
+  BRAND_LOGO_DATA_URI,
+  BRAND_LOGO_SVG,
+  createIcon,
+  ICON_NAMES,
+  ICON_SVG,
+  type IconName,
+  type CreateIconOptions,
+} from './icons';
