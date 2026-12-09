@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react';
+import type { IconName } from '@boafodesk/ui/icons';
 import {
   SIDEBAR_MAX_WIDTH,
   SIDEBAR_MIN_WIDTH,
@@ -6,8 +7,17 @@ import {
   type WorkbenchState,
 } from './controller';
 import { installContextMenu } from './context-menu';
+import { SvgIcon } from './SvgIcon';
 
 const RESIZE_STEP = 16;
+
+const VIEW_ICONS: Readonly<Record<string, IconName>> = {
+  'files.tree': 'files',
+  'search.findInFiles': 'search',
+  'ssh.sessions': 'sessions',
+  'transfer.sftp': 'sftp',
+  'workspace.outline': 'outline',
+};
 
 /** One button per sidebar view. The pressed button's view is the one shown. */
 export function ActivityBar({
@@ -27,6 +37,7 @@ export function ActivityBar({
             key={view.id}
             type="button"
             className="kd-activity-button"
+            aria-label={title}
             aria-pressed={pressed}
             title={title}
             onClick={() => {
@@ -34,7 +45,7 @@ export function ActivityBar({
               else controller.showSidebarView(view.id);
             }}
           >
-            <span className="kd-activity-label">{title}</span>
+            <SvgIcon name={VIEW_ICONS[view.id] ?? 'outline'} size={18} />
           </button>
         );
       })}

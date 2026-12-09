@@ -29,12 +29,15 @@ import type {
   TabKind,
   WorkbenchServices,
 } from '@boafodesk/contracts';
+import { BRAND_LOGO_DATA_URI, type IconName } from '@boafodesk/ui/icons';
 import { CODE_KIND_ID, MARKDOWN_KIND_ID } from './commands';
 import { installContextMenu } from './context-menu';
 import { WorkbenchController, type PanelParams, type WindowInfo } from './controller';
 import { PopupMenu, type PopupMenuItem } from './PopupMenu';
 import { QuickPick } from './QuickPick';
 import { ActivityBar, SidebarPanel } from './Sidebar';
+import { SvgIcon } from './SvgIcon';
+import { tabBadgeLabel } from './tab-badge';
 import type { CloseRange } from './tab-close';
 import { DEFAULT_TABS_MAX_ROWS, TABS_MAX_ROWS_KEY, TABS_WRAP_KEY } from './tab-settings';
 import type { Translate } from './translate';
@@ -97,7 +100,7 @@ function TabMenu({
     void controller.requestCloseRange(tabId, range).catch(controller.reportError);
   const { left, right } = controller.tabNeighbors(tabId);
   const items: PopupMenuItem[] = [
-    { key: 'close', label: t('close'), run: closeRange('one') },
+    { key: 'close', label: t('close'), shortcut: 'Del', run: closeRange('one') },
     {
       key: 'close-others',
       label: t('closeOthers'),
@@ -179,16 +182,20 @@ function TabHeader({ api, params }: IDockviewPanelHeaderProps<PanelParams>) {
   }, []);
 
   const stop = (event: { stopPropagation(): void }): void => event.stopPropagation();
+  const kindId = params.kindId ?? controller.tabKindId(params.tabId);
+  const badge = tabBadgeLabel(kindId, title);
 
   return (
     <div
       ref={rootRef}
       className="kd-tab"
+      data-menu-open={menuAnchor ? 'true' : undefined}
       onContextMenu={(event) => {
         event.preventDefault();
         setMenuAnchor(actionsRef.current);
       }}
     >
+      <span className="kd-tab-badge" data-badge={badge} aria-hidden="true" />
       <span className="kd-tab-title">{title}</span>
       {params.dirty === true && (
         <span className="kd-tab-dirty" role="img" aria-label={t('unsaved')} title={t('unsaved')}>
@@ -197,7 +204,7 @@ function TabHeader({ api, params }: IDockviewPanelHeaderProps<PanelParams>) {
       )}
       <span
         ref={actionsRef}
-        className="kd-tab-button"
+        className="kd-tab-button kd-tab-actions-btn"
         aria-hidden="true"
         title={t('tabActions', { title })}
         onPointerDown={stop}
@@ -207,17 +214,17 @@ function TabHeader({ api, params }: IDockviewPanelHeaderProps<PanelParams>) {
           setMenuAnchor((open) => (open ? null : icon));
         }}
       >
-        ⋮
+        <SvgIcon name="moreVertical" size={12} />
       </span>
       <span
-        className="kd-tab-button"
+        className="kd-tab-button kd-tab-close-btn"
         aria-hidden="true"
         title={t('closeTabNamed', { title })}
         onPointerDown={stop}
         onMouseDown={stop}
         onClick={close}
       >
-        ×
+        <SvgIcon name="close" size={12} />
       </span>
       {menuAnchor && <TabMenu anchor={menuAnchor} tabId={params.tabId} onDone={closeMenu} />}
     </div>
@@ -257,7 +264,7 @@ function AllTabsButton({ panels, activePanel }: IDockviewHeaderActionsProps) {
           setAnchor((open) => (open ? null : button));
         }}
       >
-        ⌄
+        <SvgIcon name="chevronDown" size={14} />
       </button>
       {anchor && (
         <PopupMenu
@@ -289,9 +296,37 @@ function Watermark(_props: IWatermarkPanelProps) {
   const controller = useController();
   return (
     <div className="kd-watermark">
-      <span>{controller.t('noTabs')}</span>
+      <div className="kd-watermark-card">
+        <img
+          className="kd-watermark-logo"
+          src={BRAND_LOGO_DATA_URI}
+          alt=""
+          aria-hidden="true"
+          width={48}
+          height={48}
+        />
+        <span className="kd-watermark-text">{controller.t('noTabs')}</span>
+      </div>
     </div>
   );
+}
+
+const COMMAND_ICONS: Readonly<Record<string, IconName>> = {
+  'workspace.newMarkdown': 'markdown',
+  'workspace.newCode': 'code',
+  'ssh.quickConnect': 'sessions',
+  'settings.open': 'settings',
+};
+
+const KIND_ICONS: Readonly<Record<string, IconName>> = {
+  terminal: 'terminal',
+  transfer: 'sftp',
+  speed: 'speed',
+  netscan: 'netscan',
+};
+
+function isLeftStatusItem(id: string): boolean {
+  return id.startsWith('editor-') || id.startsWith('terminal.');
 }
 
 const components = { tab: TabPanel };
@@ -409,6 +444,14 @@ export function Workbench({
   const focusMode = state.distractionFree;
   const tabsWrap = useSetting(controller, TABS_WRAP_KEY, true);
   const tabsMaxRows = useSetting(controller, TABS_MAX_ROWS_KEY, DEFAULT_TABS_MAX_ROWS);
+  const windowTitle = state.activeTabTitle ? `${state.activeTabTitle} · ${heading}` : heading;
+  const integratedTitlebar = controller.platform === 'darwin' || controller.platform === 'win32';
+  const leftStatusItems = state.statusItems.filter(([id]) => isLeftStatusItem(id));
+  const rightStatusItems = state.statusItems.filter(([id]) => !isLeftStatusItem(id));
+
+  useEffect(() => {
+    document.title = windowTitle;
+  }, [windowTitle]);
 
   return (
     <ControllerContext.Provider value={controller}>
@@ -419,6 +462,14 @@ export function Workbench({
         onDrop={onDrop}
       >
         <h1 className="kd-visually-hidden">{heading}</h1>
+        {integratedTitlebar && (
+          <header
+            className={`kd-titlebar ${controller.platform === 'darwin' ? 'kd-titlebar-mac' : 'kd-titlebar-win'}`}
+          >
+            <span className="kd-titlebar-title">{windowTitle}</span>
+          </header>
+        )}
+        {!focusMode && <div className="kd-kente-band" aria-hidden="true" />}
         {banner}
         {!focusMode && (
           <div className="kd-toolbar" role="toolbar" aria-label={controller.t('toolbar')}>
@@ -429,7 +480,14 @@ export function Workbench({
                 className="kd-toolbar-button"
                 onClick={() => void controller.runCommand(command.id).catch(controller.reportError)}
               >
-                {controller.translateKey(command.titleKey)}
+                <SvgIcon
+                  name={COMMAND_ICONS[command.id] ?? 'plus'}
+                  size={14}
+                  className="kd-toolbar-icon"
+                />
+                <span className="kd-toolbar-label">
+                  {controller.translateKey(command.titleKey)}
+                </span>
               </button>
             ))}
             {newKinds.map((kind) => (
@@ -439,7 +497,14 @@ export function Workbench({
                 className="kd-toolbar-button"
                 onClick={() => controller.open(kind.id)}
               >
-                {controller.t('newTab', { title: controller.kindTitle(kind) })}
+                <SvgIcon
+                  name={KIND_ICONS[kind.id] ?? 'plus'}
+                  size={14}
+                  className="kd-toolbar-icon"
+                />
+                <span className="kd-toolbar-label">
+                  {controller.t('newTab', { title: controller.kindTitle(kind) })}
+                </span>
               </button>
             ))}
           </div>
@@ -467,15 +532,24 @@ export function Workbench({
           </main>
         </div>
         <footer className="kd-statusbar" hidden={focusMode}>
-          <span role="status" className="kd-status-message">
-            {state.message}
-          </span>
-          {state.statusItems.map(([id, text]) => (
-            <span key={id} className="kd-status-item" data-status-item={id}>
-              {text}
+          <div className="kd-statusbar-left kd-status-group">
+            <span role="status" className="kd-status-message">
+              {state.message}
             </span>
-          ))}
-          {status}
+            {leftStatusItems.map(([id, text]) => (
+              <span key={id} className="kd-status-item" data-status-item={id}>
+                {text}
+              </span>
+            ))}
+          </div>
+          <div className="kd-statusbar-right kd-status-group">
+            {rightStatusItems.map(([id, text]) => (
+              <span key={id} className="kd-status-item" data-status-item={id}>
+                {text}
+              </span>
+            ))}
+            {status}
+          </div>
         </footer>
         {state.quickPick && (
           <QuickPick key={state.quickPick.id} request={state.quickPick} t={controller.t} />

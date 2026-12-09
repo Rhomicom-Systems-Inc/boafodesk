@@ -17,18 +17,33 @@ export class WindowManager {
   private readonly windows = new Map<number, BrowserWindow>();
   private readonly createdListeners = new Set<(win: BrowserWindow) => void>();
   private backgroundColor: () => string | undefined = () => undefined;
+  private titleBarOverlay: () => Electron.TitleBarOverlayOptions | undefined = () => undefined;
 
   constructor(private readonly entry: RendererEntry) {}
 
   create(options: WindowOptions = {}): BrowserWindow {
     const bounds = options.bounds ?? null;
     const backgroundColor = this.backgroundColor();
+    const titleBarStyleOptions =
+      process.platform === 'darwin'
+        ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 12, y: 10 } }
+        : process.platform === 'win32'
+          ? {
+              titleBarStyle: 'hidden' as const,
+              titleBarOverlay: this.titleBarOverlay() ?? {
+                color: '#00000000',
+                symbolColor: '#e6e6e6',
+                height: 32,
+              },
+            }
+          : {};
     const win = new BrowserWindow({
       ...(bounds ?? { width: 1280, height: 800 }),
       minWidth: 640,
       minHeight: 400,
       show: false,
       title: 'Boafodesk',
+      ...titleBarStyleOptions,
       ...(backgroundColor ? { backgroundColor } : {}),
       ...(process.platform === 'linux' ? { icon: linuxIcon } : {}),
       webPreferences: {
@@ -64,6 +79,11 @@ export class WindowManager {
   /** The background of new windows, from the theme, so they open without a white flash. */
   setBackgroundColor(provider: () => string): void {
     this.backgroundColor = provider;
+  }
+
+  /** Title bar overlay colors on Windows, updated from the active theme. */
+  setTitleBarOverlay(provider: () => Electron.TitleBarOverlayOptions | undefined): void {
+    this.titleBarOverlay = provider;
   }
 
   /** Called for every window this manager creates, before its page loads. */

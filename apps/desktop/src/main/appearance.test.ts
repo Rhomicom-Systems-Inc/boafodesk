@@ -71,6 +71,7 @@ class FakeWindow {
   background = '';
   vibrancy: string | null = null;
   materialCalls: string[] = [];
+  overlayCalls: Array<{ color: string; symbolColor: string; height: number }> = [];
   failMaterial = false;
   isDestroyed(): boolean {
     return false;
@@ -85,6 +86,9 @@ class FakeWindow {
   setBackgroundMaterial(material: 'none' | 'mica'): void {
     if (this.failMaterial && material !== 'none') throw new Error('No material here');
     this.materialCalls.push(material);
+  }
+  setTitleBarOverlay(options: { color: string; symbolColor: string; height: number }): void {
+    this.overlayCalls.push(options);
   }
 }
 
@@ -243,5 +247,32 @@ describe('setupAppearance', () => {
     const { registry, settings } = setup();
     settings.values.set('ui.theme', 'no-such-theme');
     expect(registry.get(1).themeId).toBe('classic-dark');
+  });
+
+  it('computes and updates title bar overlay colors across light, dark, and glass themes', () => {
+    const { settings, open, controller } = setup(nativeMaterial('win32', '10.0.22631'));
+    const win = open();
+    expect(controller.titleBarOverlay()).toEqual({
+      color: '#17181b',
+      symbolColor: '#e7e8ea',
+      height: 32,
+    });
+    settings.set('ui.theme', 'classic-light');
+    expect(controller.titleBarOverlay()).toEqual({
+      color: '#eef0f3',
+      symbolColor: '#1d1f23',
+      height: 32,
+    });
+    settings.set('ui.theme', 'frost-glass');
+    expect(controller.titleBarOverlay()).toEqual({
+      color: '#00000000',
+      symbolColor: '#1c1d21',
+      height: 32,
+    });
+    expect(win.overlayCalls.at(-1)).toEqual({
+      color: '#00000000',
+      symbolColor: '#1c1d21',
+      height: 32,
+    });
   });
 });

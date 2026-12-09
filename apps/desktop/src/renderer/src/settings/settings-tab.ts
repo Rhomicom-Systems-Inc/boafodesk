@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   SETTING_KEYS,
   type AppearanceState,
+  type BoafodeskApi,
   type Command,
   type SettingsAccess,
   type TabContext,
@@ -10,6 +11,7 @@ import {
   type ThemeId,
 } from '@boafodesk/contracts';
 import {
+  BRAND_LOGO_DATA_URI,
   THEMES,
   getAppearanceState,
   getTheme,
@@ -67,10 +69,27 @@ function preview(theme: ThemeDefinition): HTMLElement {
   const box = el('span', 'kd-theme-preview');
   box.setAttribute('aria-hidden', 'true');
   box.dataset['themePreview'] = theme.id;
+  if (theme.glass) box.dataset['glassPreview'] = 'true';
   box.style.background = tokens['window-bg'];
   box.style.borderColor = tokens['border'];
+
+  if (theme.id === 'kente-night') {
+    box.append(el('span', 'kd-theme-preview-kente'));
+  }
+
   const bar = el('span', 'kd-theme-preview-bar');
   bar.style.background = tokens['chrome-bg'];
+  bar.style.borderBottomColor = tokens['chrome-border'];
+  const tab = el('span', 'kd-theme-preview-tab');
+  tab.style.background = tokens['tab-active-bg'];
+  tab.style.borderBottomColor = tokens['tab-active-indicator'];
+  bar.append(tab);
+
+  const body = el('span', 'kd-theme-preview-body');
+  const sidebar = el('span', 'kd-theme-preview-sidebar');
+  sidebar.style.background = tokens['chrome-bg'];
+  sidebar.style.borderRightColor = tokens['chrome-border'];
+
   const surface = el('span', 'kd-theme-preview-surface');
   surface.style.background = tokens['surface-bg'];
   const line = el('span', 'kd-theme-preview-line');
@@ -80,7 +99,16 @@ function preview(theme: ThemeDefinition): HTMLElement {
   const accent = el('span', 'kd-theme-preview-accent');
   accent.style.background = tokens['accent'];
   surface.append(line, muted, accent);
-  box.append(bar, surface);
+
+  const terminal = el('span', 'kd-theme-preview-terminal');
+  terminal.style.background = tokens['terminal-bg'];
+  terminal.style.borderLeftColor = tokens['chrome-border'];
+  const prompt = el('span', 'kd-theme-preview-prompt');
+  prompt.style.background = tokens['accent'];
+  terminal.append(prompt);
+
+  body.append(sidebar, surface, terminal);
+  box.append(bar, body);
   return box;
 }
 
@@ -91,8 +119,16 @@ function renderSettings(host: HTMLElement, context: TabContext): TabInstance<Set
   const cleanups: Array<() => void> = [];
 
   const root = el('div', 'kd-settings');
+  const header = el('div', 'kd-settings-header');
+  const logo = el('img', 'kd-settings-logo');
+  logo.src = BRAND_LOGO_DATA_URI;
+  logo.alt = '';
+  logo.setAttribute('aria-hidden', 'true');
+  logo.width = 32;
+  logo.height = 32;
   const heading = el('h2', 'kd-settings-title', t('title'));
   heading.id = `${id}-title`;
+  header.append(logo, heading);
   root.setAttribute('aria-labelledby', heading.id);
   root.setAttribute('role', 'region');
   const error = el('p', 'kd-settings-error');
@@ -206,7 +242,38 @@ function renderSettings(host: HTMLElement, context: TabContext): TabInstance<Set
     );
   }
 
-  root.append(heading, error, appearance, tabs);
+  const about = el('section', 'kd-settings-section');
+  const aboutHeading = el('h3', undefined, t('about'));
+  aboutHeading.id = `${id}-about`;
+  about.setAttribute('aria-labelledby', aboutHeading.id);
+  const aboutInfo = el('p', 'kd-settings-about-info');
+  about.append(aboutHeading, aboutInfo);
+
+  const api = (window as { boafodesk?: BoafodeskApi }).boafodesk;
+  let live = true;
+  cleanups.push(() => {
+    live = false;
+  });
+  if (api) {
+    api
+      .invoke('app:info')
+      .then((info) => {
+        if (!live) return;
+        aboutInfo.textContent = t('versionInfo', {
+          version: info.version,
+          platform: info.platform,
+          arch: info.arch,
+          windowId: api.windowId,
+        });
+      })
+      .catch(() => {
+        if (live) aboutInfo.textContent = t('aboutUnavailable');
+      });
+  } else {
+    aboutInfo.textContent = t('aboutUnavailable');
+  }
+
+  root.append(header, error, appearance, tabs, about);
   host.append(root);
   showTheme();
 

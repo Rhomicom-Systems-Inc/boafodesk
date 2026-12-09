@@ -41,6 +41,7 @@ export type WindowInfo = InvokeResponse<'window:list'>[number];
 
 export interface PanelParams {
   tabId: string;
+  kindId?: string;
   dirty?: boolean;
 }
 
@@ -55,6 +56,7 @@ export interface QuickPickRequest {
 export interface WorkbenchState {
   readonly message: string | null;
   readonly statusItems: readonly (readonly [id: string, text: string])[];
+  readonly activeTabTitle: string | null;
   /** The sidebar view shown, or null when the sidebar is hidden. */
   readonly sidebarView: string | null;
   readonly sidebarWidth: number;
@@ -126,6 +128,7 @@ export class WorkbenchController {
   /** Sidebar views by display order, the outline included. */
   readonly sidebarViews: readonly SidebarView[];
   readonly isMac: boolean;
+  readonly platform: string;
 
   private readonly tabs = new Map<string, OpenTab>();
   private readonly moving = new Set<string>();
@@ -149,6 +152,7 @@ export class WorkbenchController {
   private state: WorkbenchState = {
     message: null,
     statusItems: [],
+    activeTabTitle: null,
     sidebarView: null,
     sidebarWidth: SIDEBAR_DEFAULT_WIDTH,
     distractionFree: false,
@@ -159,6 +163,7 @@ export class WorkbenchController {
     readonly config: WorkbenchConfig,
     private readonly ipc: BoafodeskApi = boafodesk(),
   ) {
+    this.platform = ipc.platform;
     this.isMac = ipc.platform === 'darwin';
     this.settings = new SettingsClient(ipc, config.settings);
     this.projects = new ProjectsClient(ipc);
@@ -207,6 +212,17 @@ export class WorkbenchController {
   private setState(patch: Partial<WorkbenchState>): void {
     this.state = { ...this.state, ...patch };
     for (const listener of [...this.stateListeners]) listener();
+  }
+
+  private syncActiveTabTitle(): void {
+    const title = this.activeTab()?.title ?? null;
+    if (this.state.activeTabTitle !== title) {
+      this.setState({ activeTabTitle: title });
+    }
+  }
+
+  tabKindId(tabId: string): string | undefined {
+    return this.tabs.get(tabId)?.kindId;
   }
 
   showStatus = (message: string | null): void => {
@@ -260,6 +276,7 @@ export class WorkbenchController {
     api.onDidRemovePanel((panel) => this.onPanelRemoved(panel.id));
     api.onDidActivePanelChange(({ panel }) => {
       if (panel) this.tabs.get(panel.id)?.instance?.focus?.();
+      this.syncActiveTabTitle();
       const active = this.activeTab();
       for (const listener of [...this.activeListeners]) listener(active);
       this.scheduleSession();
@@ -327,6 +344,7 @@ export class WorkbenchController {
       if (!api.getPanel(tab.id)) this.addPanel(tab);
     }
     if (session.activeTabId) api.getPanel(session.activeTabId)?.api.setActive();
+    this.syncActiveTabTitle();
   }
 
   private restoreSidebar(session: WindowSession): void {
@@ -883,16 +901,18 @@ export class WorkbenchController {
   ): IDockviewPanel | undefined {
     const reference = split ? this.api?.activePanel : undefined;
     const firstGroup = first && !split ? this.api?.groups[0] : undefined;
-    return this.api?.addPanel<PanelParams>({
+    const added = this.api?.addPanel<PanelParams>({
       id: tab.id,
       component: 'tab',
       title: tab.title,
-      params: { tabId: tab.id },
+      params: { tabId: tab.id, kindId: tab.kindId, dirty: tab.dirty },
       ...(reference ? { position: { referencePanel: reference, direction: split } } : {}),
       ...(firstGroup
         ? { position: { referenceGroup: firstGroup, direction: 'within' as const, index: 0 } }
         : {}),
     });
+    this.syncActiveTabTitle();
+    return added;
   }
 
   private renderTab(tab: OpenTab): void {
@@ -907,11 +927,14 @@ export class WorkbenchController {
       setTitle: (title) => {
         tab.title = title;
         this.api?.getPanel(tab.id)?.api.setTitle(title);
+        if (this.api?.activePanel?.id === tab.id) this.syncActiveTabTitle();
         this.scheduleSession();
       },
       setDirty: (dirty) => {
         tab.dirty = dirty;
-        this.api?.getPanel(tab.id)?.api.updateParameters({ tabId: tab.id, dirty });
+        this.api
+          ?.getPanel(tab.id)
+          ?.api.updateParameters({ tabId: tab.id, kindId: tab.kindId, dirty });
         // Main reads the dirty count when a window closes, so it must not lag.
         const count = this.dirtyTabs().length;
         if (count !== this.lastDirtyCount) {
@@ -955,6 +978,7 @@ export class WorkbenchController {
       const instance = tab.instance;
       tab.instance = null;
       tab.host.remove();
+      this.syncActiveTabTitle();
       this.scheduleSession();
       if (!instance) return;
       try {
