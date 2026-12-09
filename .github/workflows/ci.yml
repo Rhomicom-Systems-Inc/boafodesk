@@ -172,7 +172,7 @@ jobs:
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
       - run: pnpm install --frozen-lockfile
       - name: Build the Flatpak bundle
-        run: pnpm --filter @boafodesk/desktop package --linux flatpak --x64
+        run: pnpm --filter @boafodesk/desktop package --linux flatpak --x64 --publish never
       - name: Install the bundle and show its permissions
         run: |
           bundle="$(ls apps/desktop/release/*.flatpak)"
