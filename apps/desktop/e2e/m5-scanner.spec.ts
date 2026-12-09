@@ -11,6 +11,7 @@ import {
   type Page,
 } from '@playwright/test';
 import { appDir, wcagTags } from './fixtures';
+import { assertLayoutIntegrity } from './layout-checks';
 
 /**
  * M5 scanner on loopback: the tab scans 127.0.0.1 for two listening ports and
@@ -138,6 +139,8 @@ test('scans loopback, shows the open ports, saves the scan and passes axe', asyn
     await expect(tab.getByText(/^Loopback: 1 hosts?/)).toBeVisible();
     const saved = (await invoke(page, 'scanner:saved:list')) as { name: string }[];
     expect(saved.map((entry) => entry.name)).toEqual(['Loopback']);
+
+    await assertLayoutIntegrity(page, { scopeSelector: '[data-tab-kind="scanner"]' });
 
     const axe = await new AxeBuilder({ page })
       .include('[data-tab-kind="scanner"]')
