@@ -236,15 +236,33 @@ html[data-theme='kente-night'] .kd-titlebar {
 }
 
 .kd-outline-item {
-  padding: 2px 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.kd-outline-icon {
+  flex-shrink: 0;
+  color: var(--kd-text-muted);
+}
+
+.kd-outline-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .kd-outline-item:hover {
-  background: var(--kd-button-hover-bg);
+  background: var(--kd-chrome-hover-bg);
+}
+
+.kd-outline-item[aria-selected='true'] {
+  background: var(--kd-chrome-active-bg);
 }
 
 .kd-outline-empty {

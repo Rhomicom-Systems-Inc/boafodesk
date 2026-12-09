@@ -1,6 +1,18 @@
 import { LanguageDescription } from '@codemirror/language';
 import { languages } from '@codemirror/language-data';
-import { classHighlighter, highlightTree } from '@lezer/highlight';
+import { classHighlighter, highlightTree, tagHighlighter, tags as t } from '@lezer/highlight';
+
+/** Extra token classes omitted by Lezer's built-in `classHighlighter`. */
+export const extraHighlighter = tagHighlighter([
+  {
+    tag: [t.function(t.variableName), t.function(t.propertyName)],
+    class: 'tok-function',
+  },
+  { tag: t.tagName, class: 'tok-tagName' },
+  { tag: t.angleBracket, class: 'tok-angleBracket' },
+]);
+
+export const markdownHighlighters = [classHighlighter, extraHighlighter] as const;
 
 /** A highlighted range of a code block's text, with the classes for it. */
 export interface TokenRange {
@@ -44,7 +56,7 @@ export function highlightCode(code: string, language: string): TokenRange[] | nu
     return null;
   }
   const ranges: TokenRange[] = [];
-  highlightTree(support.language.parser.parse(code), classHighlighter, (from, to, classes) => {
+  highlightTree(support.language.parser.parse(code), markdownHighlighters, (from, to, classes) => {
     ranges.push({ from, to, classes });
   });
   return ranges;

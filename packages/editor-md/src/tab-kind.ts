@@ -43,6 +43,8 @@ export { markdownTabStateSchema, type MarkdownTabState } from './state';
 export const WORD_COUNT_ITEM = 'editor-md.words';
 const SYMBOLS_DELAY_MS = 300;
 const COUNT_DELAY_MS = 150;
+/** Command ids the workbench may use for closing the active tab, checked at run time. */
+const CLOSE_COMMAND_IDS: readonly string[] = ['workbench.closeTab', 'workspace.closeTab'];
 
 /** Live editors by buffer id, so tests and measurements can reach them. */
 const liveEditors = new Map<string, MarkdownEditor>();
@@ -160,6 +162,11 @@ function renderMarkdownTab(
   bar.hidden = true;
   const scroller = ownerDocument.createElement('div');
   scroller.className = 'kd-md-scroller';
+  const loading = ownerDocument.createElement('div');
+  loading.className = 'kd-md-loading';
+  loading.setAttribute('role', 'status');
+  loading.textContent = t('loading');
+  scroller.append(loading);
   root.append(bar, scroller);
   host.append(root);
 
@@ -421,6 +428,7 @@ function renderMarkdownTab(
     surfaceGeneration++;
     root.classList.toggle('kd-md-source-mode', mode === 'source');
     if (mode === 'source') {
+      loading.remove();
       scroller.style.overflow = 'hidden';
       source = createSourceEditor(scroller, text, {
         onChange: onUserChange,
@@ -440,6 +448,7 @@ function renderMarkdownTab(
       onSelectionChange,
       features,
     });
+    loading.remove();
     if (disposed || tabState.mode !== 'live') {
       await created.destroy();
       surface.remove();
@@ -524,6 +533,17 @@ function renderMarkdownTab(
     hideBar();
   };
 
+  const closeCommandId = (): string | null => {
+    try {
+      const found = services
+        .listCommands()
+        .find((command) => CLOSE_COMMAND_IDS.includes(command.id));
+      return found?.id ?? null;
+    } catch {
+      return null;
+    }
+  };
+
   function showExternalChange(change: ExternalChange): void {
     if (disposed) return;
     // Show the empty alert first, then fill it, so screen readers announce the new content.
@@ -532,10 +552,18 @@ function renderMarkdownTab(
     text.className = 'kd-md-bar-text';
     if (change.change === 'deleted') {
       text.textContent = t('deletedOnDisk');
-      bar.replaceChildren(
-        text,
-        barButton(t('keep'), () => keepMine(null)),
-      );
+      const buttons = [barButton(t('keep'), () => keepMine(null))];
+      const closeId = closeCommandId();
+      if (closeId !== null) {
+        buttons.push(
+          barButton(t('closeTab'), () => {
+            services.runCommand(closeId).catch((error: unknown) => {
+              services.showStatus(t('closeFailed', { message: messageOf(error) }));
+            });
+          }),
+        );
+      }
+      bar.replaceChildren(text, ...buttons);
     } else {
       text.textContent = t('changedOnDisk');
       bar.replaceChildren(

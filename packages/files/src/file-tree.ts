@@ -5,6 +5,7 @@ import type {
   SidebarViewInstance,
   WorkbenchServices,
 } from '@boafodesk/contracts';
+import { createIcon } from '@boafodesk/ui/icons';
 import './file-tree.css';
 
 export const FILE_TREE_VIEW_ID = 'files.tree';
@@ -19,6 +20,8 @@ interface TreeNode {
   readonly parent: TreeNode | null;
   readonly item: HTMLLIElement;
   readonly label: HTMLSpanElement;
+  twisty: SVGSVGElement | null;
+  icon: SVGSVGElement;
   group: HTMLUListElement | null;
   expanded: boolean;
   /** Bumped on each load, so a slow listing cannot overwrite a newer one. */
@@ -88,6 +91,19 @@ export class FileTree implements SidebarViewInstance {
     this.removeButton = this.button(t('files:removeFolder'), () => void this.removeFolder());
     this.removeButton.title = t('files:removeFolderHint');
     toolbar.append(addButton, this.removeButton);
+    toolbar.addEventListener('keydown', (event) => {
+      const buttons = [addButton, this.removeButton].filter((button) => !button.disabled);
+      const index = buttons.indexOf(this.root.ownerDocument.activeElement as HTMLButtonElement);
+      if (index === -1 || buttons.length === 0) return;
+      let next = -1;
+      if (event.key === 'ArrowRight') next = (index + 1) % buttons.length;
+      else if (event.key === 'ArrowLeft') next = (index - 1 + buttons.length) % buttons.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = buttons.length - 1;
+      if (next === -1) return;
+      event.preventDefault();
+      buttons[next]?.focus();
+    });
 
     this.empty = document.createElement('p');
     this.empty.className = 'kd-files-empty';
@@ -167,12 +183,25 @@ export class FileTree implements SidebarViewInstance {
     if (isDirectory) item.setAttribute('aria-expanded', 'false');
 
     // Named by its own label only, not by the text of its children.
-    const label = document.createElement('span');
+    const doc = this.root.ownerDocument;
+    const label = doc.createElement('span');
     label.id = `kd-files-label-${nextId++}`;
     label.className = isDirectory ? 'kd-files-row kd-files-folder' : 'kd-files-row kd-files-file';
     label.style.setProperty('--kd-files-depth', String(depth - 1));
-    label.textContent = name;
     label.title = path;
+    const twisty = isDirectory
+      ? createIcon('chevronRight', { size: 12, className: 'kd-files-twisty' }, doc)
+      : null;
+    const icon = createIcon(
+      isDirectory ? 'folder' : 'file',
+      { size: 14, className: 'kd-files-icon' },
+      doc,
+    );
+    const nameSpan = doc.createElement('span');
+    nameSpan.className = 'kd-files-name';
+    nameSpan.textContent = name;
+    if (twisty) label.append(twisty);
+    label.append(icon, nameSpan);
     item.setAttribute('aria-labelledby', label.id);
     item.append(label);
 
@@ -183,6 +212,8 @@ export class FileTree implements SidebarViewInstance {
       parent,
       item,
       label,
+      twisty,
+      icon,
       group: null,
       expanded: false,
       loadId: 0,
@@ -212,11 +243,32 @@ export class FileTree implements SidebarViewInstance {
     });
   }
 
+  private updateFolderIcons(node: TreeNode): void {
+    const doc = this.root.ownerDocument;
+    if (node.twisty) {
+      const nextTwisty = createIcon(
+        node.expanded ? 'chevronDown' : 'chevronRight',
+        { size: 12, className: 'kd-files-twisty' },
+        doc,
+      );
+      node.twisty.replaceWith(nextTwisty);
+      node.twisty = nextTwisty;
+    }
+    const nextIcon = createIcon(
+      node.expanded ? 'folderOpen' : 'folder',
+      { size: 14, className: 'kd-files-icon' },
+      doc,
+    );
+    node.icon.replaceWith(nextIcon);
+    node.icon = nextIcon;
+  }
+
   private async expand(node: TreeNode): Promise<void> {
     if (!node.isDirectory) return;
     node.expanded = true;
     this.expandedPaths.add(node.path);
     node.item.setAttribute('aria-expanded', 'true');
+    this.updateFolderIcons(node);
     await this.load(node);
   }
 
@@ -227,6 +279,7 @@ export class FileTree implements SidebarViewInstance {
     this.expandedPaths.delete(node.path);
     node.item.setAttribute('aria-expanded', 'false');
     node.item.removeAttribute('aria-busy');
+    this.updateFolderIcons(node);
     for (const child of this.childrenOf(node)) this.forget(child);
     node.group?.remove();
     node.group = null;
@@ -259,7 +312,19 @@ export class FileTree implements SidebarViewInstance {
     const children = entries.map((entry) =>
       this.createNode(joinPath(node.path, entry.name), entry.name, entry.isDirectory, node),
     );
-    group.append(...children.map((child) => child.item));
+    if (children.length === 0) {
+      const empty = this.root.ownerDocument.createElement('li');
+      empty.className = 'kd-files-empty-folder';
+      empty.setAttribute('role', 'presentation');
+      empty.style.setProperty(
+        '--kd-files-depth',
+        String(Number(node.item.getAttribute('aria-level'))),
+      );
+      empty.textContent = this.t('files:emptyFolder');
+      group.append(empty);
+    } else {
+      group.append(...children.map((child) => child.item));
+    }
     this.updatePositions(children);
     node.group?.remove();
     node.group = group;
@@ -289,6 +354,17 @@ export class FileTree implements SidebarViewInstance {
     }
     this.active = node;
     this.removeButton.disabled = node === null;
+    let root = node;
+    while (root?.parent) root = root.parent;
+    this.removeButton.textContent = this.t('files:removeFolder');
+    if (root) {
+      this.removeButton.setAttribute(
+        'aria-label',
+        this.t('files:removeFolderNamed', { name: root.name }),
+      );
+    } else {
+      this.removeButton.removeAttribute('aria-label');
+    }
     if (!node) return;
     node.item.tabIndex = 0;
     node.item.setAttribute('aria-selected', 'true');
@@ -427,9 +503,11 @@ export const fileTreeStrings = {
   toolbarLabel: 'Project folder actions',
   treeLabel: 'Project folders',
   addFolder: 'Add folder',
-  removeFolder: 'Remove project folder',
+  removeFolder: 'Remove',
+  removeFolderNamed: 'Remove {{name}}',
   removeFolderHint: 'Removes the selected project folder from this list. No files are deleted.',
   empty: 'No project folders. Add a folder to see its files here.',
+  emptyFolder: 'Empty folder',
   listFailed: 'Could not read {{name}}: {{message}}',
   openFailed: 'Could not open {{name}}: {{message}}',
   addFailed: 'Could not add the folder: {{message}}',
