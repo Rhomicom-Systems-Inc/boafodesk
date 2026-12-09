@@ -81,6 +81,10 @@ describe('StartScreen site editor', () => {
       password: 'pw',
     });
     expect(screen.element.querySelector('form[aria-label="addSite"]')).toBeNull();
+    const addBtn = [...screen.element.querySelectorAll('button')].find(
+      (b) => b.textContent === 'addSite',
+    );
+    expect(document.activeElement).toBe(addBtn);
   });
 
   it('connects with quick connect', async () => {

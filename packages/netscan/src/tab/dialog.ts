@@ -27,7 +27,7 @@ export function showDialog(
     const bodyId = uniqueId('kd-netscan-dialog-body');
     const inputId = uniqueId('kd-netscan-dialog-input');
     const text = options.input
-      ? el('input', { type: 'text', id: inputId, class: 'kd-netscan-input' })
+      ? el('input', { type: 'text', id: inputId, class: 'kd-input kd-netscan-input' })
       : null;
     if (text && options.input) text.value = options.input.value;
 
@@ -41,7 +41,11 @@ export function showDialog(
       else resolve(text ? text.value.trim() : true);
     };
 
-    const confirm = button(options.confirmLabel, () => finish(true), 'kd-netscan-primary');
+    const confirm = button(
+      options.confirmLabel,
+      () => finish(true),
+      'kd-btn-primary kd-netscan-primary',
+    );
     const cancel = button(options.cancelLabel, () => finish(false));
     const dialog = el(
       'div',
@@ -52,19 +56,23 @@ export function showDialog(
         'aria-labelledby': titleId,
         'aria-describedby': bodyId,
       },
-      el('h3', { id: titleId }, options.title),
-      el('div', { id: bodyId }, ...options.paragraphs.map((line) => el('p', {}, line))),
+      el('h3', { id: titleId, class: 'kd-dialog-title' }, options.title),
+      el(
+        'div',
+        { id: bodyId, class: 'kd-dialog-body' },
+        ...options.paragraphs.map((line) => el('p', {}, line)),
+      ),
       ...(text && options.input
         ? [
             el(
               'div',
-              { class: 'kd-netscan-field' },
+              { class: 'kd-field kd-netscan-field' },
               el('label', { for: inputId }, options.input.label),
               text,
             ),
           ]
         : []),
-      el('div', { class: 'kd-netscan-controls kd-netscan-dialog-actions' }, cancel, confirm),
+      el('div', { class: 'kd-dialog-actions' }, cancel, confirm),
     );
 
     if (text) {

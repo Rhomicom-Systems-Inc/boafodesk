@@ -8,6 +8,7 @@ import type {
   TransferProgress,
   WorkbenchServices,
 } from '@boafodesk/contracts';
+import { createIcon } from '@boafodesk/ui/icons';
 import { folderTrackingCommand } from './osc7';
 import {
   formatSize,
@@ -17,6 +18,7 @@ import {
   resolveTypedPath,
   sortEntries,
 } from './paths';
+import '@boafodesk/ui/primitives.css';
 import './transfer.css';
 
 export const SFTP_VIEW_ID = 'transfer.sftp';
@@ -56,6 +58,14 @@ interface InlineForm {
   submit(name: string): Promise<void>;
 }
 
+interface TransferRow {
+  readonly item: HTMLLIElement;
+  readonly text: HTMLElement;
+  state: TransferProgress['state'] | null;
+  bar: HTMLProgressElement | null;
+  lastError: string;
+}
+
 /**
  * The files of the active SSH tab's server. It lists the folder the remote
  * shell is in (when the shell reports it), and moves files with the SFTP
@@ -80,16 +90,19 @@ export class SftpView implements SidebarViewInstance {
   private readonly downloadButton: HTMLButtonElement;
   private readonly inlineHost: HTMLElement;
   private readonly errorLine: HTMLElement;
+  private readonly listStatus: HTMLElement;
   private readonly list: HTMLUListElement;
   private readonly transferList: HTMLUListElement;
   private readonly subscriptions: (() => void)[] = [];
   private readonly lastPaths = new Map<string, string>();
   private readonly transfers = new Map<string, TransferProgress>();
+  private readonly transferRows = new Map<string, TransferRow>();
   private readonly transferTimers = new Map<string, number>();
   private remote: RemoteTabInfo | null = null;
   private offCwd: (() => void) | null = null;
   private cwdSeen = false;
   private trackingRequested = false;
+  private loading = false;
   private path = '';
   private entries: RemoteEntry[] = [];
   private selected = new Set<string>();
@@ -123,7 +136,7 @@ export class SftpView implements SidebarViewInstance {
     this.pathInput = el('input', {
       id: `${id}-path`,
       type: 'text',
-      class: 'kd-sftp-input',
+      class: 'kd-input kd-sftp-input',
       'aria-label': t('pathLabel'),
       spellcheck: 'false',
     });
@@ -137,7 +150,7 @@ export class SftpView implements SidebarViewInstance {
     });
     const pathRow = el('div', { class: 'kd-sftp-row' }, this.upButton, refresh, this.pathInput);
 
-    this.followBox = el('input', { id: `${id}-follow`, type: 'checkbox' });
+    this.followBox = el('input', { id: `${id}-follow`, type: 'checkbox', class: 'kd-checkbox' });
     this.followBox.checked = followPreference;
     this.followBox.addEventListener('change', () => {
       followPreference = this.followBox.checked;
@@ -173,13 +186,24 @@ export class SftpView implements SidebarViewInstance {
 
     this.inlineHost = el('div', { class: 'kd-sftp-inline' });
     this.errorLine = el('p', { class: 'kd-sftp-error', role: 'alert' });
+    this.listStatus = el('p', {
+      class: 'kd-sftp-list-status kd-empty-state',
+      'aria-live': 'polite',
+      hidden: '',
+    });
     this.list = el('ul', {
       class: 'kd-sftp-list',
       role: 'listbox',
       'aria-multiselectable': 'true',
       'aria-label': t('listLabel'),
+      tabindex: '0',
     });
     this.list.addEventListener('keydown', (event) => this.onKeyDown(event));
+    this.list.addEventListener('focus', (event) => {
+      if (event.target === this.list) {
+        this.list.querySelectorAll<HTMLElement>('[role=option]')[this.focusIndex]?.focus();
+      }
+    });
     this.transferList = el('ul', { class: 'kd-sftp-transfers', 'aria-label': t('transfersLabel') });
 
     this.main.append(
@@ -189,6 +213,7 @@ export class SftpView implements SidebarViewInstance {
       actions,
       this.inlineHost,
       this.errorLine,
+      this.listStatus,
       this.list,
       this.transferList,
     );
@@ -197,7 +222,10 @@ export class SftpView implements SidebarViewInstance {
     host.append(this.root);
 
     this.root.addEventListener('dragover', (event) => this.onDragOver(event));
-    this.root.addEventListener('dragleave', () => this.root.classList.remove('kd-sftp-dropping'));
+    this.root.addEventListener('dragleave', (event) => {
+      if (event.relatedTarget instanceof Node && this.root.contains(event.relatedTarget)) return;
+      this.root.classList.remove('kd-sftp-dropping');
+    });
     this.root.addEventListener('drop', (event) => this.onDrop(event));
 
     this.subscriptions.push(
@@ -212,6 +240,7 @@ export class SftpView implements SidebarViewInstance {
   focus(): void {
     const target = this.list.querySelector<HTMLElement>('[tabindex="0"]');
     if (target) target.focus();
+    else if (this.entries.length === 0 && !this.main.hidden) this.list.focus();
     else this.pathInput.focus();
   }
 
@@ -224,8 +253,12 @@ export class SftpView implements SidebarViewInstance {
     this.root.remove();
   }
 
-  private button(label: string, run: () => void): HTMLButtonElement {
-    const node = el('button', { type: 'button', class: 'kd-sftp-button' }, label);
+  private button(label: string, run: () => void, extraClass = ''): HTMLButtonElement {
+    const node = el(
+      'button',
+      { type: 'button', class: `kd-btn kd-sftp-button ${extraClass}`.trim() },
+      label,
+    );
     node.addEventListener('click', run);
     return node;
   }
@@ -265,6 +298,7 @@ export class SftpView implements SidebarViewInstance {
     if (this.remote && this.path) this.lastPaths.set(this.remote.connectionId, this.path);
     this.remote = next;
     this.path = '';
+    this.loading = false;
     this.entries = [];
     this.selected = new Set();
     this.errorLine.textContent = '';
@@ -331,12 +365,15 @@ export class SftpView implements SidebarViewInstance {
     const remote = this.remote;
     if (!remote) return;
     const id = ++this.loadId;
+    this.loading = true;
+    this.updateListStatus();
     try {
       const result = await this.api.invoke('sftp:list', {
         connectionId: remote.connectionId,
         path,
       });
       if (this.disposed || id !== this.loadId || this.remote !== remote) return;
+      this.loading = false;
       this.path = result.path;
       this.entries = sortEntries(result.entries);
       this.selected = new Set();
@@ -347,23 +384,59 @@ export class SftpView implements SidebarViewInstance {
       this.renderList();
     } catch (error) {
       if (this.disposed || id !== this.loadId) return;
+      this.loading = false;
+      this.updateListStatus();
       this.pathInput.value = this.path;
       this.showError(error);
     }
+  }
+
+  private updateListStatus(): void {
+    if (!this.remote) {
+      this.listStatus.hidden = true;
+      this.listStatus.textContent = '';
+      return;
+    }
+    if (this.loading) {
+      this.listStatus.textContent = this.t('folderLoading');
+      this.listStatus.hidden = false;
+      return;
+    }
+    if (this.path !== '' && this.entries.length === 0) {
+      this.listStatus.textContent = this.t('folderEmpty');
+      this.listStatus.hidden = false;
+      return;
+    }
+    this.listStatus.hidden = true;
+    this.listStatus.textContent = '';
   }
 
   private renderList(): void {
     this.list.replaceChildren(
       ...this.entries.map((entry, index) => this.entryElement(entry, index)),
     );
+    this.list.tabIndex = this.entries.length === 0 ? 0 : -1;
+    this.updateListStatus();
     this.updateButtons();
     this.upButton.disabled = this.path === '' || this.path === '/';
   }
 
   private entryElement(entry: RemoteEntry, index: number): HTMLLIElement {
-    const isFolder = entry.type === 'directory';
+    const isDirectory = entry.type === 'directory';
+    const isSymlink = entry.type === 'symlink';
+    const iconName = isDirectory ? 'folder' : isSymlink ? 'symlink' : 'file';
+    const icon = createIcon(iconName, { size: 16, className: 'kd-sftp-icon' });
     const kind = this.t(`type.${entry.type}`);
     const modified = entry.mtimeMs > 0 ? new Date(entry.mtimeMs).toLocaleString() : '';
+    const sizeText = entry.type === 'file' ? formatSize(entry.size) : '';
+    const ariaLabel =
+      entry.type === 'file'
+        ? modified !== ''
+          ? this.t('itemLabelFile', { name: entry.name, kind, size: sizeText, modified })
+          : this.t('itemLabelFileNoDate', { name: entry.name, kind, size: sizeText })
+        : modified !== ''
+          ? this.t('itemLabelFolder', { name: entry.name, kind, modified })
+          : this.t('itemLabelFolderNoDate', { name: entry.name, kind });
     const item = el(
       'li',
       {
@@ -371,17 +444,15 @@ export class SftpView implements SidebarViewInstance {
         class: 'kd-sftp-item',
         'aria-selected': String(this.selected.has(entry.name)),
         tabindex: index === this.focusIndex ? '0' : '-1',
-        'aria-label': isFolder
-          ? this.t('itemLabelFolder', { name: entry.name, kind, modified })
-          : this.t('itemLabelFile', {
-              name: entry.name,
-              kind,
-              size: formatSize(entry.size),
-              modified,
-            }),
+        'aria-label': ariaLabel,
       },
-      el('span', { class: 'kd-sftp-name' }, isFolder ? `${entry.name}/` : entry.name),
-      el('span', { class: 'kd-sftp-size' }, isFolder ? '' : formatSize(entry.size)),
+      el(
+        'span',
+        { class: 'kd-sftp-name' },
+        icon,
+        el('span', { class: 'kd-sftp-name-text' }, isDirectory ? `${entry.name}/` : entry.name),
+      ),
+      el('span', { class: 'kd-sftp-size' }, sizeText),
     );
     item.addEventListener('click', (event) => {
       this.focusIndex = index;
@@ -471,6 +542,7 @@ export class SftpView implements SidebarViewInstance {
         this.syncListState(false);
         break;
       case 'a':
+      case 'A':
         if (!(event.ctrlKey || event.metaKey)) return;
         this.selected = new Set(this.entries.map((item) => item.name));
         this.syncListState(false);
@@ -500,8 +572,16 @@ export class SftpView implements SidebarViewInstance {
     const id = `kd-sftp-name-${(nextId += 1)}`;
     const input = el('input', { id, type: 'text', class: 'kd-sftp-input', spellcheck: 'false' });
     input.value = form.initial;
-    const ok = el('button', { type: 'submit', class: 'kd-sftp-button' }, this.t('ok'));
-    const cancel = el('button', { type: 'button', class: 'kd-sftp-button' }, this.t('cancel'));
+    const ok = el(
+      'button',
+      { type: 'submit', class: 'kd-btn kd-sftp-button kd-btn-primary' },
+      this.t('ok'),
+    );
+    const cancel = el(
+      'button',
+      { type: 'button', class: 'kd-btn kd-sftp-button' },
+      this.t('cancel'),
+    );
     const error = el('p', { class: 'kd-sftp-error', role: 'alert' });
     const element = el(
       'form',
@@ -648,12 +728,31 @@ export class SftpView implements SidebarViewInstance {
   }
 
   private renderTransfers(): void {
-    this.transferList.replaceChildren(
-      ...[...this.transfers.values()].map((transfer) => this.transferElement(transfer)),
-    );
+    for (const [transferId, row] of this.transferRows) {
+      if (!this.transfers.has(transferId)) {
+        row.item.remove();
+        this.transferRows.delete(transferId);
+      }
+    }
+    let index = 0;
+    for (const [transferId, transfer] of this.transfers) {
+      let row = this.transferRows.get(transferId);
+      if (!row) {
+        const text = el('div', { class: 'kd-sftp-transfer-text' });
+        const item = el('li', { class: 'kd-sftp-transfer' }, text);
+        row = { item, text, state: null, bar: null, lastError: '' };
+        this.transferRows.set(transferId, row);
+      }
+      this.updateTransferRow(row, transfer);
+      const currentAtIndex = this.transferList.children[index];
+      if (currentAtIndex !== row.item) {
+        this.transferList.insertBefore(row.item, currentAtIndex ?? null);
+      }
+      index += 1;
+    }
   }
 
-  private transferElement(transfer: TransferProgress): HTMLLIElement {
+  private updateTransferRow(row: TransferRow, transfer: TransferProgress): void {
     const verb = this.t(transfer.direction === 'upload' ? 'uploading' : 'downloading');
     const label = this.t('transferLabel', {
       verb,
@@ -661,13 +760,16 @@ export class SftpView implements SidebarViewInstance {
       done: transfer.filesDone,
       total: transfer.filesTotal,
     });
-    const item = el(
-      'li',
-      { class: 'kd-sftp-transfer' },
-      el('div', { class: 'kd-sftp-transfer-text' }, label),
-    );
+    row.text.textContent = label;
     if (transfer.state === 'running') {
+      if (row.state === 'running' && row.bar) {
+        row.bar.max = Math.max(1, transfer.bytesTotal);
+        row.bar.value = transfer.bytesDone;
+        row.bar.setAttribute('aria-label', label);
+        return;
+      }
       const bar = el('progress', {
+        class: 'kd-progress',
         max: String(Math.max(1, transfer.bytesTotal)),
         value: String(transfer.bytesDone),
         'aria-label': label,
@@ -675,22 +777,37 @@ export class SftpView implements SidebarViewInstance {
       const cancel = this.button(this.t('cancelTransfer'), () => {
         this.run(this.api.invoke('sftp:cancel', { transferId: transfer.transferId }));
       });
-      item.append(bar, cancel);
-    } else if (transfer.state === 'error') {
-      item.append(
+      row.state = 'running';
+      row.bar = bar;
+      row.lastError = '';
+      row.item.replaceChildren(row.text, bar, cancel);
+      return;
+    }
+    if (transfer.state === 'error') {
+      const errorMessage = transfer.error ?? '';
+      if (row.state === 'error' && row.lastError === errorMessage) return;
+      row.state = 'error';
+      row.bar = null;
+      row.lastError = errorMessage;
+      row.item.replaceChildren(
+        row.text,
         el(
           'div',
           { class: 'kd-sftp-error', role: 'alert' },
-          this.t('transferFailed', { message: transfer.error ?? '' }),
+          this.t('transferFailed', { message: errorMessage }),
         ),
         this.button(this.t('dismiss'), () => this.dismissTransfer(transfer.transferId)),
       );
-    } else {
-      item.append(
-        el('div', {}, this.t(transfer.state === 'done' ? 'transferDone' : 'transferCancelled')),
-      );
+      return;
     }
-    return item;
+    if (row.state === transfer.state) return;
+    row.state = transfer.state;
+    row.bar = null;
+    row.lastError = '';
+    row.item.replaceChildren(
+      row.text,
+      el('div', {}, this.t(transfer.state === 'done' ? 'transferDone' : 'transferCancelled')),
+    );
   }
 
   // ---- Dropping files ----

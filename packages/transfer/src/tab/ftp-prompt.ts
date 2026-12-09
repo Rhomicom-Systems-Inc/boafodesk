@@ -53,7 +53,7 @@ function passwordForm(
     el(
       'div',
       { class: 'kd-sftp-row' },
-      el('button', { type: 'submit', class: 'kd-sftp-button' }, t('connect')),
+      el('button', { type: 'submit', class: 'kd-btn kd-sftp-button kd-btn-primary' }, t('connect')),
       button(t('cancel'), () => reply({ kind: 'cancel' })),
     ),
   );
@@ -113,7 +113,11 @@ function certificateForm(
       { class: 'kd-sftp-row' },
       // Cancel comes first so Enter on the form does not accept by accident.
       button(t('cancel'), () => reply({ kind: 'cancel' })),
-      el('button', { type: 'submit', class: 'kd-sftp-button' }, t('certAccept')),
+      el(
+        'button',
+        { type: 'submit', class: 'kd-btn kd-sftp-button kd-btn-primary' },
+        t('certAccept'),
+      ),
     ),
   );
   form.addEventListener('submit', (event) => {

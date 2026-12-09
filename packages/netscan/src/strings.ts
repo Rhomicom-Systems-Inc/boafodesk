@@ -35,7 +35,12 @@ export const netscanStrings: TranslationResources = {
   'scope.local': 'on your local network',
   'scope.private': 'private addresses outside your local network, for example over a VPN',
   'scope.public': 'includes public addresses. You will be asked to confirm before it starts.',
+  'scopeBadge.local': 'Local',
+  'scopeBadge.private': 'Private / VPN',
+  'scopeBadge.public': 'Public',
   scopeWarning: 'Check the scope: {{scope}}',
+  openPortsCount: '{{count}} open ports',
+  openPortsCountOne: '1 open port',
 
   // Progress
   progressLabel: 'Scan progress',

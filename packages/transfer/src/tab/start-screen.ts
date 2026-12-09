@@ -66,6 +66,7 @@ export class StartScreen {
       'aria-label': t('profilesLabel'),
     });
     this.editorHost = el('div', {});
+    const addSiteBtn = button(t('addSite'), () => this.editSite(null, addSiteBtn));
     this.element = el(
       'div',
       { class: 'kd-transfer-start' },
@@ -79,7 +80,7 @@ export class StartScreen {
           'div',
           { class: 'kd-sftp-row' },
           el('h2', { class: 'kd-transfer-heading' }, t('sitesLabel')),
-          button(t('addSite'), () => this.editSite(null)),
+          addSiteBtn,
         ),
         this.editorHost,
         this.sitesList,
@@ -139,19 +140,29 @@ export class StartScreen {
     this.sitesList.replaceChildren(
       ...sorted.map((site) => {
         const summary = `${site.username ?? t('anonymous')}@${site.host}${site.port ? `:${site.port}` : ''}`;
+        const connectBtn = button(
+          t('connect'),
+          () =>
+            this.options.connect(
+              { protocol: 'ftp', target: { siteId: site.id } },
+              site.remoteDir !== undefined && site.remoteDir !== '' ? site.remoteDir : undefined,
+            ),
+          'kd-btn-primary',
+        );
+        connectBtn.setAttribute('aria-label', t('connectTo', { name: site.name }));
+        const editBtn = button(t('edit'), () => this.editSite(site, editBtn));
+        editBtn.setAttribute('aria-label', t('editSite', { name: site.name }));
+        editBtn.dataset['siteId'] = site.id;
+        const deleteBtn = button(t('delete'), () => void this.deleteSite(site));
+        deleteBtn.setAttribute('aria-label', t('deleteSite', { name: site.name }));
         return el(
           'li',
           { class: 'kd-transfer-target' },
           el('span', { class: 'kd-sftp-name' }, site.name),
           el('span', { class: 'kd-sftp-size' }, `${summary} ${t(`security.${site.security}`)}`),
-          button(t('connectTo', { name: site.name }), () =>
-            this.options.connect(
-              { protocol: 'ftp', target: { siteId: site.id } },
-              site.remoteDir !== undefined && site.remoteDir !== '' ? site.remoteDir : undefined,
-            ),
-          ),
-          button(t('editSite', { name: site.name }), () => this.editSite(site)),
-          button(t('deleteSite', { name: site.name }), () => void this.deleteSite(site)),
+          connectBtn,
+          editBtn,
+          deleteBtn,
         );
       }),
     );
@@ -167,8 +178,14 @@ export class StartScreen {
       return;
     }
     this.profilesList.replaceChildren(
-      ...sorted.map((profile) =>
-        el(
+      ...sorted.map((profile) => {
+        const connectBtn = button(
+          t('connect'),
+          () => this.options.connect({ protocol: 'sftp', target: { profileId: profile.id } }),
+          'kd-btn-primary',
+        );
+        connectBtn.setAttribute('aria-label', t('connectTo', { name: profile.name }));
+        return el(
           'li',
           { class: 'kd-transfer-target' },
           el('span', { class: 'kd-sftp-name' }, profile.name),
@@ -177,11 +194,9 @@ export class StartScreen {
             { class: 'kd-sftp-size' },
             `${profile.username ? `${profile.username}@` : ''}${profile.host}:${profile.port}`,
           ),
-          button(t('connectTo', { name: profile.name }), () =>
-            this.options.connect({ protocol: 'sftp', target: { profileId: profile.id } }),
-          ),
-        ),
-      ),
+          connectBtn,
+        );
+      }),
     );
   }
 
@@ -219,7 +234,11 @@ export class StartScreen {
         field(t('host'), host),
         field(t('port'), port),
         field(t('username'), username),
-        el('button', { type: 'submit', class: 'kd-sftp-button' }, t('connect')),
+        el(
+          'button',
+          { type: 'submit', class: 'kd-btn kd-sftp-button kd-btn-primary' },
+          t('connect'),
+        ),
       ),
       warning,
       error,
@@ -244,7 +263,9 @@ export class StartScreen {
   }
 
   /** Shows the site editor for a new site (null) or an existing one. */
-  private editSite(site: TransferSite | null): void {
+  private editSite(site: TransferSite | null, trigger?: HTMLElement): void {
+    const returnTo =
+      trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     const { t, api } = this.options;
     const name = el('input', { type: 'text', class: 'kd-sftp-input' });
     const host = el('input', { type: 'text', class: 'kd-sftp-input', spellcheck: 'false' });
@@ -276,7 +297,10 @@ export class StartScreen {
     };
     security.addEventListener('change', updateWarning);
     updateWarning();
-    const close = (): void => this.editorHost.replaceChildren();
+    const close = (): void => {
+      this.editorHost.replaceChildren();
+      if (returnTo?.isConnected) returnTo.focus();
+    };
     const form = el(
       'form',
       {
@@ -297,7 +321,7 @@ export class StartScreen {
       el(
         'div',
         { class: 'kd-sftp-row' },
-        el('button', { type: 'submit', class: 'kd-sftp-button' }, t('save')),
+        el('button', { type: 'submit', class: 'kd-btn kd-sftp-button kd-btn-primary' }, t('save')),
         button(t('cancel'), close),
       ),
     );
@@ -340,9 +364,13 @@ export class StartScreen {
             ? { password: null }
             : {};
       api.invoke('transfer:sites:save', { site: next, ...passwordChange }).then(
-        () => {
-          close();
-          return this.loadSites();
+        async () => {
+          this.editorHost.replaceChildren();
+          await this.loadSites();
+          if (returnTo?.isConnected) returnTo.focus();
+          else {
+            this.sitesList.querySelector<HTMLElement>(`button[data-site-id="${next.id}"]`)?.focus();
+          }
         },
         (failure: unknown) => {
           error.textContent = errorText(failure);

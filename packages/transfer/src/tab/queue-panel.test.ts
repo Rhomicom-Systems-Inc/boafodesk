@@ -99,6 +99,47 @@ describe('QueuePanel', () => {
     ]);
   });
 
+  it('disables actions when empty, supports Shift-click and Ctrl+A, and updates rows in place', async () => {
+    const emptySetup = setup([]);
+    expect(buttonNamed(emptySetup.panel, 'pause').disabled).toBe(true);
+    await emptySetup.panel.load();
+    expect(buttonNamed(emptySetup.panel, 'pause').disabled).toBe(true);
+
+    const { api, panel } = setup([job('one'), job('two'), job('three')]);
+    await panel.load();
+    expect(buttonNamed(panel, 'pause').disabled).toBe(false);
+
+    const initialRow = rows(panel)[0]!;
+    api.emit('transfer:queue', {
+      jobs: [job('one', { state: 'running', bytesDone: 50, rate: 1024 })],
+      removed: [],
+    });
+    expect(rows(panel)[0]).toBe(initialRow);
+    expect(initialRow.querySelector('progress')?.value).toBe(50);
+
+    rows(panel)[0]?.click();
+    rows(panel)[2]?.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+    expect(rows(panel).map((row) => row.getAttribute('aria-selected'))).toEqual([
+      'true',
+      'true',
+      'true',
+    ]);
+
+    const list = panel.element.querySelector('[role=listbox]')!;
+    key(list, 'Escape');
+    expect(rows(panel).map((row) => row.getAttribute('aria-selected'))).toEqual([
+      'false',
+      'false',
+      'false',
+    ]);
+    key(list, 'A', { ctrlKey: true });
+    expect(rows(panel).map((row) => row.getAttribute('aria-selected'))).toEqual([
+      'true',
+      'true',
+      'true',
+    ]);
+  });
+
   it('stops listening when disposed', async () => {
     const { api, panel } = setup();
     await panel.load();
