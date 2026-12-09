@@ -5,6 +5,7 @@ import type {
   TextSearchQuery,
   WorkbenchServices,
 } from '@boafodesk/contracts';
+import { createIcon } from '@boafodesk/ui/icons';
 import { splitGlobList } from './glob';
 import './search.css';
 
@@ -31,6 +32,7 @@ interface FileGroup {
   /** Modified time of the file when it was searched. */
   readonly mtimeMs: number;
   readonly row: HTMLElement;
+  chevron: SVGSVGElement;
   readonly matchRows: HTMLElement[];
   count: number;
   expanded: boolean;
@@ -173,6 +175,9 @@ export class FindInFilesView implements SidebarViewInstance {
     const schedule = () => this.schedule();
     for (const input of [this.queryInput, this.includeInput, this.excludeInput]) {
       input.addEventListener('input', schedule);
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') this.startNow();
+      });
     }
     for (const button of [this.regexButton, this.caseButton, this.wordButton]) {
       button.addEventListener('click', () => {
@@ -180,8 +185,8 @@ export class FindInFilesView implements SidebarViewInstance {
         this.schedule();
       });
     }
-    this.queryInput.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter') this.startNow();
+    this.replaceInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !this.replaceButton.disabled) void this.replaceAll();
     });
     this.replaceButton.addEventListener('click', () => void this.replaceAll());
     addFolder.addEventListener('click', () => {
@@ -236,7 +241,9 @@ export class FindInFilesView implements SidebarViewInstance {
   }
 
   private updateNoFolder(): void {
-    this.noFolder.hidden = this.services.projects.list().length > 0;
+    const empty = this.services.projects.list().length === 0;
+    this.noFolder.hidden = !empty;
+    if (empty) this.setStatus('');
   }
 
   private schedule(): void {
@@ -287,7 +294,7 @@ export class FindInFilesView implements SidebarViewInstance {
     this.renderProblems();
     const query = this.buildQuery();
     if (!query) {
-      this.setStatus(this.queryInput.value !== '' ? this.t('noFolderMessage') : '');
+      this.setStatus('');
       return;
     }
     const run: Run = { id: null, buffered: [] };
@@ -404,6 +411,11 @@ export class FindInFilesView implements SidebarViewInstance {
     matches: EventPayload<'search:result'>['matches'],
   ): void {
     const { name, dir } = this.describePath(path);
+    const chevron = createIcon(
+      'chevronDown',
+      { size: 12, className: 'kd-search-chevron' },
+      document,
+    );
     const countBadge = el('span', { class: 'kd-search-count' }, String(matches.length));
     const row = el(
       'div',
@@ -412,6 +424,7 @@ export class FindInFilesView implements SidebarViewInstance {
         role: 'treeitem',
         'aria-level': '1',
         'aria-expanded': 'true',
+        'aria-selected': 'false',
         'aria-label': this.t('fileLabel', {
           path: dir === '' ? name : `${dir}/${name}`,
           count: matches.length,
@@ -419,6 +432,7 @@ export class FindInFilesView implements SidebarViewInstance {
         tabindex: '-1',
         'data-path': path,
       },
+      chevron,
       el('span', { class: 'kd-search-file' }, name),
       el('span', { class: 'kd-search-dir' }, dir),
       countBadge,
@@ -427,13 +441,15 @@ export class FindInFilesView implements SidebarViewInstance {
       path,
       mtimeMs,
       row,
+      chevron,
       matchRows: [],
       count: matches.length,
       expanded: true,
     };
     this.groups.set(path, group);
+    this.updateGroupPositions();
     this.tree.append(row);
-    for (const match of matches) {
+    for (const [index, match] of matches.entries()) {
       const lead = match.preview.length - match.preview.trimStart().length;
       const cut = Math.min(lead, match.previewOffset);
       const text = match.preview.slice(cut);
@@ -452,6 +468,9 @@ export class FindInFilesView implements SidebarViewInstance {
           class: 'kd-search-row-item',
           role: 'treeitem',
           'aria-level': '2',
+          'aria-selected': 'false',
+          'aria-setsize': String(matches.length),
+          'aria-posinset': String(index + 1),
           'aria-label': this.t('matchLabel', { line: match.line, text: text.trim() }),
           tabindex: '-1',
           'data-level': '2',
@@ -470,10 +489,23 @@ export class FindInFilesView implements SidebarViewInstance {
     this.updateReplaceButton();
   }
 
+  private updateGroupPositions(): void {
+    const size = String(this.groups.size);
+    let pos = 1;
+    for (const group of this.groups.values()) {
+      group.row.setAttribute('aria-setsize', size);
+      group.row.setAttribute('aria-posinset', String(pos++));
+    }
+  }
+
   private setFocusable(row: HTMLElement): void {
-    if (this.focusedRow) this.focusedRow.tabIndex = -1;
+    if (this.focusedRow) {
+      this.focusedRow.tabIndex = -1;
+      this.focusedRow.setAttribute('aria-selected', 'false');
+    }
     this.focusedRow = row;
     row.tabIndex = 0;
+    row.setAttribute('aria-selected', 'true');
   }
 
   private visibleRows(): HTMLElement[] {
@@ -491,6 +523,13 @@ export class FindInFilesView implements SidebarViewInstance {
   private toggleGroup(group: FileGroup, expanded: boolean): void {
     group.expanded = expanded;
     group.row.setAttribute('aria-expanded', String(expanded));
+    const nextChevron = createIcon(
+      expanded ? 'chevronDown' : 'chevronRight',
+      { size: 12, className: 'kd-search-chevron' },
+      document,
+    );
+    group.chevron.replaceWith(nextChevron);
+    group.chevron = nextChevron;
     for (const row of group.matchRows) row.hidden = !expanded;
   }
 

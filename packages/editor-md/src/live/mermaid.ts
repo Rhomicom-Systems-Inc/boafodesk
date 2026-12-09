@@ -64,7 +64,10 @@ const CACHE_LIMIT = 100;
  */
 export function renderMermaid(source: string, doc: Document = document): Promise<MermaidResult> {
   // Diagrams follow the app theme's light or dark scheme.
-  const theme = doc.documentElement.style.colorScheme === 'light' ? 'default' : 'dark';
+  const inlineScheme = doc.documentElement.style.colorScheme;
+  const scheme =
+    inlineScheme || (doc.defaultView?.getComputedStyle(doc.documentElement).colorScheme ?? '');
+  const theme = scheme === 'light' ? 'default' : 'dark';
   const key = `${theme}\n${source}`;
   const cached = cache.get(key);
   if (cached) return Promise.resolve(cached);

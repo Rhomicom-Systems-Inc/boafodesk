@@ -4,6 +4,18 @@ import { button, el, errorText, type Translate } from './dom';
 
 const FINISHED = new Set<TransferJob['state']>(['done', 'error', 'cancelled']);
 
+interface JobRow {
+  readonly item: HTMLLIElement;
+  readonly fileEl: HTMLElement;
+  readonly directionEl: HTMLElement;
+  readonly serverEl: HTMLElement;
+  readonly progress: HTMLProgressElement;
+  readonly doneEl: HTMLElement;
+  readonly rateEl: HTMLElement;
+  readonly stateEl: HTMLElement;
+  readonly errorEl: HTMLElement;
+}
+
 /**
  * The shared transfer queue at the bottom of a transfer tab. It starts from
  * transfer:queue:list and then follows transfer:queue events. Pause, Resume,
@@ -15,9 +27,12 @@ export class QueuePanel {
   private readonly list: HTMLUListElement;
   private readonly errorLine: HTMLElement;
   private readonly summary: HTMLElement;
+  private readonly actionButtons: HTMLButtonElement[];
   private readonly jobs = new Map<string, TransferJob>();
+  private readonly jobRows = new Map<string, JobRow>();
   private readonly selected = new Set<string>();
   private order: string[] = [];
+  private anchor = 0;
   private focusIndex = 0;
   private readonly unsubscribe: () => void;
   private pending: EventPayload<'transfer:queue'>[] | null = [];
@@ -39,21 +54,33 @@ export class QueuePanel {
     this.list.addEventListener('focus', (event) => {
       if (event.target === this.list) this.itemAt(this.focusIndex)?.focus();
     });
-    const actions = el(
-      'div',
-      { class: 'kd-sftp-row', role: 'toolbar', 'aria-label': t('queueActions') },
-      el('h2', { class: 'kd-transfer-heading' }, t('queueLabel')),
-      this.summary,
+    this.actionButtons = [
       button(t('pause'), () => this.control('pause')),
       button(t('resume'), () => this.control('resume')),
       button(t('retry'), () => this.control('retry')),
       button(t('cancelJobs'), () => this.control('cancel')),
       button(t('removeFinished'), () => this.control('remove', false)),
+    ];
+    const actions = el(
+      'div',
+      { class: 'kd-sftp-row', role: 'toolbar', 'aria-label': t('queueActions') },
+      ...this.actionButtons,
+    );
+    const header = el(
+      'div',
+      { class: 'kd-sftp-row kd-transfer-queue-header' },
+      el(
+        'div',
+        { class: 'kd-sftp-row' },
+        el('h2', { class: 'kd-transfer-heading' }, t('queueLabel')),
+        this.summary,
+      ),
+      actions,
     );
     this.element = el(
       'section',
       { class: 'kd-transfer-queue', 'aria-label': t('queueLabel') },
-      actions,
+      header,
       this.errorLine,
       this.list,
     );
@@ -110,64 +137,127 @@ export class QueuePanel {
       this.list.contains(document.activeElement) && document.activeElement !== this.list;
     this.order = [...this.jobs.keys()];
     this.focusIndex = Math.min(this.focusIndex, Math.max(0, this.order.length - 1));
-    this.list.replaceChildren(
-      ...this.order.flatMap((jobId, index) => {
-        const job = this.jobs.get(jobId);
-        return job ? [this.jobElement(job, index)] : [];
-      }),
-    );
+    this.anchor = Math.min(this.anchor, Math.max(0, this.order.length - 1));
+
+    for (const [jobId, row] of this.jobRows) {
+      if (!this.jobs.has(jobId)) {
+        row.item.remove();
+        this.jobRows.delete(jobId);
+      }
+    }
+
+    this.order.forEach((jobId, index) => {
+      const job = this.jobs.get(jobId);
+      if (!job) return;
+      let row = this.jobRows.get(jobId);
+      if (!row) {
+        row = this.createJobRow(job);
+        this.jobRows.set(jobId, row);
+      }
+      this.updateJobRow(row, job, index);
+      const currentAtIndex = this.list.children[index];
+      if (currentAtIndex !== row.item) {
+        this.list.insertBefore(row.item, currentAtIndex ?? null);
+      }
+    });
+
     this.list.tabIndex = this.order.length === 0 ? 0 : -1;
+    const empty = this.jobs.size === 0;
+    for (const btn of this.actionButtons) btn.disabled = empty;
     const active = [...this.jobs.values()].filter((job) => !FINISHED.has(job.state)).length;
-    this.summary.textContent =
-      this.jobs.size === 0
-        ? this.t('queueEmpty')
-        : this.t('queueSummary', { active, total: this.jobs.size });
-    if (hadFocus) this.itemAt(this.focusIndex)?.focus();
+    this.summary.textContent = empty
+      ? this.t('queueEmpty')
+      : this.t('queueSummary', { active, total: this.jobs.size });
+    if (hadFocus && !this.list.contains(document.activeElement)) {
+      this.itemAt(this.focusIndex)?.focus();
+    }
   }
 
-  private jobElement(job: TransferJob, index: number): HTMLLIElement {
-    const file = remoteBaseName(job.remotePath);
-    const direction = this.t(job.direction === 'upload' ? 'upload' : 'download');
-    const state = this.t(`job.${job.state}`);
-    const total = job.bytesTotal;
+  private createJobRow(job: TransferJob): JobRow {
+    const fileEl = el('span', { class: 'kd-sftp-name kd-transfer-job-file' });
+    const directionEl = el('span', { class: 'kd-transfer-job-direction' });
+    const serverEl = el('span', { class: 'kd-transfer-job-server' });
     // The text after the bar says the same, so the bar is hidden from screen readers.
-    const progress = el('progress', { max: String(total ?? 1), 'aria-hidden': 'true' });
-    if (total !== null) progress.value = Math.min(job.bytesDone, total);
-    else progress.removeAttribute('value');
-    const done =
-      total === null
-        ? formatSize(job.bytesDone)
-        : `${formatSize(job.bytesDone)} / ${formatSize(total)}`;
-    const rate =
-      job.state === 'running' && job.rate > 0 ? this.t('rate', { rate: formatSize(job.rate) }) : '';
+    const progress = el('progress', { class: 'kd-progress', max: '1', 'aria-hidden': 'true' });
+    const doneEl = el('span', { class: 'kd-sftp-size' });
+    const rateEl = el('span', { class: 'kd-sftp-size' });
+    const stateEl = el('span', { class: 'kd-transfer-job-state' });
+    const errorEl = el('span', { class: 'kd-sftp-error' });
     const item = el(
       'li',
       {
         role: 'option',
         class: `kd-sftp-item kd-transfer-job kd-transfer-job-${job.state}`,
-        'aria-selected': String(this.selected.has(job.jobId)),
-        tabindex: index === this.focusIndex ? '0' : '-1',
       },
       // The row's text is its accessible name, so what is read matches what is shown.
-      el('span', { class: 'kd-sftp-name kd-transfer-job-file', title: job.remotePath }, file),
-      el('span', { class: 'kd-transfer-job-direction' }, direction),
-      el('span', { class: 'kd-transfer-job-server' }, job.server),
+      fileEl,
+      directionEl,
+      serverEl,
       progress,
-      el('span', { class: 'kd-sftp-size' }, done),
-      ...(rate !== '' ? [el('span', { class: 'kd-sftp-size' }, rate)] : []),
-      el('span', { class: 'kd-transfer-job-state' }, state),
+      doneEl,
+      rateEl,
+      stateEl,
+      errorEl,
     );
-    if (job.error) item.append(el('span', { class: 'kd-sftp-error' }, job.error));
     item.addEventListener('click', (event) => {
-      this.focusIndex = index;
-      if (event.ctrlKey || event.metaKey) this.toggle(job.jobId);
-      else {
+      const idx = this.order.indexOf(job.jobId);
+      if (idx === -1) return;
+      this.focusIndex = idx;
+      if (event.shiftKey) {
+        this.selectRange(idx);
+      } else if (event.ctrlKey || event.metaKey) {
+        this.toggle(job.jobId);
+        this.anchor = idx;
+      } else {
         this.selected.clear();
         this.selected.add(job.jobId);
+        this.anchor = idx;
       }
       this.syncState(true);
     });
-    return item;
+    return { item, fileEl, directionEl, serverEl, progress, doneEl, rateEl, stateEl, errorEl };
+  }
+
+  private updateJobRow(row: JobRow, job: TransferJob, index: number): void {
+    const file = remoteBaseName(job.remotePath);
+    const direction = this.t(job.direction === 'upload' ? 'upload' : 'download');
+    const state = this.t(`job.${job.state}`);
+    const total = job.bytesTotal;
+    row.item.className = `kd-sftp-item kd-transfer-job kd-transfer-job-${job.state}`;
+    row.item.setAttribute('aria-selected', String(this.selected.has(job.jobId)));
+    row.item.tabIndex = index === this.focusIndex ? 0 : -1;
+
+    if (row.fileEl.textContent !== file) row.fileEl.textContent = file;
+    if (row.fileEl.title !== job.remotePath) row.fileEl.title = job.remotePath;
+    if (row.directionEl.textContent !== direction) row.directionEl.textContent = direction;
+    if (row.serverEl.textContent !== job.server) row.serverEl.textContent = job.server;
+
+    row.progress.max = total ?? 1;
+    if (total !== null) row.progress.value = Math.min(job.bytesDone, total);
+    else row.progress.removeAttribute('value');
+
+    const done =
+      total === null
+        ? formatSize(job.bytesDone)
+        : `${formatSize(job.bytesDone)} / ${formatSize(total)}`;
+    if (row.doneEl.textContent !== done) row.doneEl.textContent = done;
+
+    const rate =
+      job.state === 'running' && job.rate > 0 ? this.t('rate', { rate: formatSize(job.rate) }) : '';
+    if (row.rateEl.textContent !== rate) row.rateEl.textContent = rate;
+    row.rateEl.hidden = rate === '';
+
+    if (row.stateEl.textContent !== state) row.stateEl.textContent = state;
+
+    const errText = job.error ?? '';
+    if (row.errorEl.textContent !== errText) row.errorEl.textContent = errText;
+    row.errorEl.hidden = errText === '';
+  }
+
+  private selectRange(index: number): void {
+    const [from, to] = index < this.anchor ? [index, this.anchor] : [this.anchor, index];
+    this.selected.clear();
+    for (const id of this.order.slice(from, to + 1)) this.selected.add(id);
   }
 
   private toggle(jobId: string): void {
@@ -189,9 +279,14 @@ export class QueuePanel {
     if (last < 0) return;
     const move = (target: number): void => {
       this.focusIndex = Math.max(0, Math.min(last, target));
-      if (!event.shiftKey) this.selected.clear();
-      const jobId = this.order[this.focusIndex];
-      if (jobId !== undefined) this.selected.add(jobId);
+      if (event.shiftKey) {
+        this.selectRange(this.focusIndex);
+      } else {
+        this.selected.clear();
+        const jobId = this.order[this.focusIndex];
+        if (jobId !== undefined) this.selected.add(jobId);
+        this.anchor = this.focusIndex;
+      }
       this.syncState(true);
     };
     switch (event.key) {
@@ -210,9 +305,17 @@ export class QueuePanel {
       case ' ': {
         const jobId = this.order[this.focusIndex];
         if (jobId !== undefined) this.toggle(jobId);
+        this.anchor = this.focusIndex;
         this.syncState(false);
         break;
       }
+      case 'a':
+      case 'A':
+        if (!(event.ctrlKey || event.metaKey)) return;
+        this.selected.clear();
+        for (const id of this.order) this.selected.add(id);
+        this.syncState(false);
+        break;
       case 'Escape':
         this.selected.clear();
         this.syncState(false);

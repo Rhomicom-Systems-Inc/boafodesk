@@ -48,7 +48,8 @@
 }
 
 .kd-markdown .ProseMirror:focus-visible {
-  outline: none;
+  outline: 2px solid var(--kd-focus-ring);
+  outline-offset: -2px;
 }
 
 .kd-markdown h1,
@@ -76,6 +77,19 @@
 
 .kd-markdown h3 {
   font-size: 1.25em;
+}
+
+.kd-markdown h4 {
+  font-size: 1.1em;
+}
+
+.kd-markdown h5 {
+  font-size: 1em;
+}
+
+.kd-markdown h6 {
+  font-size: 0.9em;
+  color: var(--kd-md-muted);
 }
 
 .kd-markdown p,
@@ -111,7 +125,7 @@
 .kd-markdown :not(pre) > code {
   padding: 0.1em 0.35em;
   color: var(--kd-md-code);
-  background: var(--kd-md-surface);
+  background: var(--kd-code-bg);
   border-radius: 4px;
 }
 
@@ -119,7 +133,7 @@
   margin: 0;
   padding: 12px 14px;
   overflow-x: auto;
-  background: var(--kd-md-surface);
+  background: var(--kd-code-bg);
   border: 1px solid var(--kd-md-border);
   border-radius: 6px;
   line-height: 1.45;
@@ -171,8 +185,14 @@
 }
 
 .kd-markdown li[data-item-type='task'][data-checked='true']::before {
+  content: '\2713';
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--kd-on-accent);
   background: var(--kd-md-accent);
   border-color: var(--kd-md-accent);
+  line-height: 1;
 }
 
 .kd-markdown .kd-code-block {
@@ -218,8 +238,8 @@
     Consolas,
     monospace;
   color: var(--kd-md-text);
-  background: var(--kd-md-surface);
-  border: 1px solid var(--kd-md-accent);
+  background: var(--kd-input-bg);
+  border: 1px solid var(--kd-input-border);
   border-radius: 3px;
 }
 
@@ -281,9 +301,10 @@
 }
 
 .kd-markdown button:focus-visible,
-.kd-markdown input:focus-visible {
-  outline: 2px solid var(--kd-md-accent);
-  outline-offset: 1px;
+.kd-markdown input:focus-visible,
+.kd-md-bar button:focus-visible {
+  outline: 2px solid var(--kd-focus-ring);
+  outline-offset: -2px;
 }
 
 .kd-markdown .kd-html-source {
@@ -310,7 +331,13 @@
 .kd-markdown.kd-focus .ProseMirror > :not(.kd-focus-current),
 .kd-markdown.kd-focus .cm-line:not(.kd-focus-current) {
   opacity: 0.35;
-  transition: opacity 0.15s;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kd-markdown.kd-focus .ProseMirror > :not(.kd-focus-current),
+  .kd-markdown.kd-focus .cm-line:not(.kd-focus-current) {
+    transition: opacity 0.15s;
+  }
 }
 
 /* Bar for outside changes to the file. */
@@ -320,6 +347,7 @@
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
+  font-size: 13px;
   color: var(--kd-text);
   background: var(--kd-warning-bg);
   border-bottom: 1px solid var(--kd-warning);
@@ -337,6 +365,12 @@
 .kd-md-bar button {
   flex-shrink: 0;
   white-space: nowrap;
+  font-size: 13px;
+}
+
+.kd-md-loading {
+  padding: 16px;
+  color: var(--kd-md-muted);
 }
 
 .kd-md-error {
@@ -352,7 +386,8 @@
 }
 
 .kd-markdown .cm-editor.cm-focused {
-  outline: none;
+  outline: 2px solid var(--kd-focus-ring);
+  outline-offset: -2px;
 }
 
 .kd-markdown .cm-scroller {
@@ -371,13 +406,74 @@
   caret-color: var(--kd-md-accent);
 }
 
-.kd-markdown .cm-cursor {
-  border-left-color: var(--kd-md-accent);
+.kd-markdown .cm-panels {
+  background: var(--kd-surface-alt-bg);
+  color: var(--kd-md-text);
+  font-size: 13px;
 }
 
-.kd-markdown .cm-selectionBackground,
-.kd-markdown .cm-focused .cm-selectionBackground {
+.kd-markdown .cm-panels-top {
+  border-bottom: 1px solid var(--kd-md-border);
+}
+
+.kd-markdown .cm-panels-bottom {
+  border-top: 1px solid var(--kd-md-border);
+}
+
+.kd-markdown .cm-panel input,
+.kd-markdown .cm-panel button,
+.kd-markdown .cm-panel label {
+  font: inherit;
+}
+
+.kd-markdown .cm-panel input[type='text'],
+.kd-markdown .cm-panel input:not([type]) {
+  color: var(--kd-md-text);
+  background: var(--kd-input-bg);
+  border: 1px solid var(--kd-input-border);
+  border-radius: 3px;
+  padding: 2px 6px;
+}
+
+.kd-markdown .cm-panel button {
+  color: var(--kd-md-text);
+  background: var(--kd-button-bg);
+  background-image: none;
+  border: 1px solid var(--kd-button-border);
+  border-radius: 3px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+.kd-markdown .cm-panel button:hover:not(:disabled) {
+  background: var(--kd-button-hover-bg);
+}
+
+.kd-markdown .cm-panel button:disabled,
+.kd-markdown .cm-panel input:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.kd-markdown .cm-panel button[name='close'] {
+  color: var(--kd-md-text);
+  background: transparent;
+  border: none;
+  padding: 2px 6px;
+}
+
+.kd-markdown .cm-selectionMatch {
+  background: var(--kd-mark-bg);
+}
+
+.kd-markdown .cm-searchMatch {
+  background: var(--kd-mark-bg);
+  outline: 1px solid var(--kd-warning);
+}
+
+.kd-markdown .cm-searchMatch-selected {
   background: var(--kd-selection-bg);
+  outline: 2px solid var(--kd-accent);
 }
 
 .kd-markdown.kd-typewriter .cm-content {
@@ -422,9 +518,18 @@
   color: var(--kd-syntax-property);
 }
 
+.kd-markdown .tok-function {
+  color: var(--kd-syntax-function);
+}
+
 .kd-markdown .tok-punctuation,
 .kd-markdown .tok-operator {
   color: var(--kd-text-muted);
+}
+
+.kd-markdown .tok-tagName,
+.kd-markdown .tok-angleBracket {
+  color: var(--kd-syntax-tag);
 }
 
 .kd-markdown .tok-meta,

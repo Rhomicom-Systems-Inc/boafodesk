@@ -9,7 +9,7 @@ import {
   type SettingsStore,
   type ThemeId,
 } from '@boafodesk/contracts';
-import { getTheme, resolveTokens, themeSetting } from '@boafodesk/ui/themes';
+import { getTheme, resolveTokens, themeSetting, type ThemeDefinition } from '@boafodesk/ui/themes';
 
 /**
  * Window appearance: the ui.theme setting, the native material behind glass
@@ -49,6 +49,26 @@ export function nativeMaterial(platform: NodeJS.Platform, osRelease: string): Na
   return null;
 }
 
+/** Title bar control overlay colors for integrated Windows titlebars. */
+export interface TitleBarOverlayOptions {
+  readonly color: string;
+  readonly symbolColor: string;
+  readonly height: number;
+}
+
+/** Computes Windows caption overlay colors so controls keep contrast across themes. */
+export function titleBarOverlay(
+  theme: ThemeDefinition,
+  options: { readonly glass: boolean; readonly highContrast: boolean },
+): TitleBarOverlayOptions {
+  const tokens = resolveTokens(theme, options);
+  return {
+    color: options.glass ? CLEAR : tokens['chrome-bg'],
+    symbolColor: tokens['text'],
+    height: 32,
+  };
+}
+
 /** The parts of BrowserWindow this module uses. */
 export interface AppearanceWindow {
   readonly id: number;
@@ -56,6 +76,7 @@ export interface AppearanceWindow {
   setBackgroundColor(color: string): void;
   setVibrancy(type: 'under-window' | null): void;
   setBackgroundMaterial(material: 'none' | 'mica'): void;
+  setTitleBarOverlay?(options: TitleBarOverlayOptions): void;
 }
 
 /** The OS settings that switch glass off. */
@@ -84,6 +105,8 @@ export interface AppearanceController {
   state(windowId: number): AppearanceState;
   /** Background for a new window, so it does not flash white before the page paints. */
   backgroundColor(): string;
+  /** Title bar overlay colors for a new window from the active theme. */
+  titleBarOverlay(): TitleBarOverlayOptions;
 }
 
 export function setupAppearance(options: AppearanceOptions): AppearanceController {
@@ -123,6 +146,14 @@ export function setupAppearance(options: AppearanceOptions): AppearanceControlle
     return wantsGlass ? CLEAR : solidColor(id, highContrast);
   };
 
+  const currentOverlay = (glass: boolean, id: ThemeId, highContrast: boolean) =>
+    titleBarOverlay(getTheme(id), { glass, highContrast });
+
+  const overlayForWindow = (): TitleBarOverlayOptions => {
+    const { themeId: id, highContrast, wantsGlass } = baseState();
+    return currentOverlay(wantsGlass, id, highContrast);
+  };
+
   const setMaterial = (win: AppearanceWindow, on: boolean): void => {
     if (material?.kind === 'vibrancy') win.setVibrancy(on ? material.type : null);
     else if (material?.kind === 'background-material') {
@@ -145,7 +176,15 @@ export function setupAppearance(options: AppearanceOptions): AppearanceControlle
         console.error('[appearance] Cannot remove the window material:', cleanupError);
       }
     }
-    win.setBackgroundColor(glass && !failed.has(win.id) ? CLEAR : solidColor(id, highContrast));
+    const effectiveGlass = glass && !failed.has(win.id);
+    win.setBackgroundColor(effectiveGlass ? CLEAR : solidColor(id, highContrast));
+    if (typeof win.setTitleBarOverlay === 'function') {
+      try {
+        win.setTitleBarOverlay(currentOverlay(effectiveGlass, id, highContrast));
+      } catch (error) {
+        console.error('[appearance] Cannot update the titlebar overlay:', error);
+      }
+    }
   };
 
   const last = new Map<number, string>();
@@ -174,7 +213,7 @@ export function setupAppearance(options: AppearanceOptions): AppearanceControlle
   registry.handle('appearance:get', (_request, sender) => state(sender.windowId));
   system.setColorScheme(getTheme(themeId()).colorScheme);
 
-  return { state, backgroundColor };
+  return { state, backgroundColor, titleBarOverlay: overlayForWindow };
 }
 
 /** setupAppearance with Electron's nativeTheme and this OS. */

@@ -123,5 +123,27 @@ describe('createPromptForm', () => {
     const second = mount(prompt);
     second.form.element.querySelector<HTMLButtonElement>('button[type=button]')?.click();
     expect(second.answers).toEqual([{ kind: 'host-key', accept: false }]);
+    const third = mount(prompt);
+    third.form.element.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    expect(third.answers).toEqual([{ kind: 'host-key', accept: false }]);
+  });
+
+  it('orders Cancel before primary submit, sets aria-modal, and traps Tab', () => {
+    const { form } = mount({ kind: 'password', hop: 'u@h:22', canSave: false });
+    expect(form.element.getAttribute('aria-modal')).toBe('true');
+    const buttons = [...form.element.querySelectorAll('button')];
+    expect(buttons.map((button) => button.type)).toEqual(['button', 'submit']);
+    const [cancel, submit] = buttons;
+    const input = form.element.querySelector<HTMLInputElement>('input');
+    submit?.focus();
+    form.element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    expect(document.activeElement).toBe(input);
+    form.element.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }),
+    );
+    expect(document.activeElement).toBe(submit);
+    expect(cancel).toBeDefined();
   });
 });

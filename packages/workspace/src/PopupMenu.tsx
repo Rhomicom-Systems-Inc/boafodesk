@@ -5,6 +5,7 @@ export type PopupMenuItem =
   | {
       readonly key: string;
       readonly label: string;
+      readonly shortcut?: string;
       readonly disabled?: boolean;
       /** Marks the item for the current choice, such as the active tab; it takes focus first. */
       readonly current?: boolean;
@@ -108,7 +109,12 @@ export function PopupMenu({
               item.run();
             }}
           >
-            {item.label}
+            <span className="kd-menu-label">{item.label}</span>
+            {item.shortcut !== undefined && (
+              <span className="kd-menu-shortcut" aria-hidden="true">
+                {item.shortcut}
+              </span>
+            )}
           </button>
         ),
       )}

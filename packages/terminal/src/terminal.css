@@ -1,3 +1,10 @@
+.kd-terminal-host,
+.kd-tab-host[data-tab-kind='terminal'].kd-terminal-host {
+  padding: 8px;
+  box-sizing: border-box;
+  background: var(--kd-terminal-bg);
+}
+
 .kd-terminal-paste-dialog {
   width: min(560px, 100%);
 }

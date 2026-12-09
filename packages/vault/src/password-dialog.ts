@@ -8,16 +8,21 @@ export interface PasswordField {
   readonly autocomplete: 'new-password' | 'current-password';
 }
 
+export type PasswordValidationError =
+  string | { readonly message: string; readonly fields?: readonly string[] };
+
 export interface PasswordDialogOptions {
   readonly title: string;
   readonly description?: string;
   readonly fields: readonly PasswordField[];
   readonly submitLabel: string;
   readonly cancelLabel: string;
+  readonly showPasswordLabel?: string;
+  readonly hidePasswordLabel?: string;
   /** Checked before submit(). Returns the error to show, or null. */
-  validate?(values: Readonly<Record<string, string>>): string | null;
+  validate?(values: Readonly<Record<string, string>>): PasswordValidationError | null;
   /** Does the work. Returns an error to show and keep the dialog open, or null to close it. */
-  submit(values: Readonly<Record<string, string>>): Promise<string | null>;
+  submit(values: Readonly<Record<string, string>>): Promise<PasswordValidationError | null>;
   /** Shown if submit() throws. */
   readonly failedMessage: string;
 }
@@ -34,6 +39,8 @@ export function showPasswordDialog(
   doc: Document = document,
 ): Promise<boolean> {
   const id = `kd-vault-dialog-${nextDialogId++}`;
+  const showLabel = options.showPasswordLabel ?? 'Show';
+  const hideLabel = options.hidePasswordLabel ?? 'Hide';
 
   const form = doc.createElement('form');
   form.className = 'kd-vault-dialog';
@@ -63,11 +70,18 @@ export function showPasswordDialog(
   error.setAttribute('role', 'alert');
 
   const inputs = new Map<string, HTMLInputElement>();
+  const toggles: { toggle: HTMLButtonElement; input: HTMLInputElement; label: string }[] = [];
   for (const field of options.fields) {
+    const fieldWrap = doc.createElement('div');
+    fieldWrap.className = 'kd-vault-field kd-field';
     const label = doc.createElement('label');
     label.className = 'kd-vault-label';
     label.htmlFor = `${id}-${field.id}`;
     label.textContent = field.label;
+
+    const row = doc.createElement('div');
+    row.className = 'kd-vault-input-row';
+
     const input = doc.createElement('input');
     input.id = `${id}-${field.id}`;
     input.className = 'kd-vault-input';
@@ -75,13 +89,35 @@ export function showPasswordDialog(
     input.autocomplete = field.autocomplete;
     input.spellcheck = false;
     input.setAttribute('aria-describedby', error.id);
+
+    const toggle = doc.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'kd-vault-button kd-vault-toggle';
+    toggle.setAttribute('aria-pressed', 'false');
+    toggle.textContent = showLabel;
+    toggle.setAttribute('aria-label', `${showLabel} ${field.label}`);
+    toggle.addEventListener('click', () => {
+      const revealed = input.type === 'password';
+      input.type = revealed ? 'text' : 'password';
+      toggle.setAttribute('aria-pressed', String(revealed));
+      toggle.textContent = revealed ? hideLabel : showLabel;
+      toggle.setAttribute('aria-label', `${revealed ? hideLabel : showLabel} ${field.label}`);
+    });
+
     inputs.set(field.id, input);
-    form.append(label, input);
+    toggles.push({ toggle, input, label: field.label });
+    row.append(input, toggle);
+    fieldWrap.append(label, row);
+    form.append(fieldWrap);
   }
   form.append(error);
 
   const buttons = doc.createElement('div');
   buttons.className = 'kd-vault-buttons';
+  const spinner = doc.createElement('span');
+  spinner.className = 'kd-vault-spinner';
+  spinner.setAttribute('aria-hidden', 'true');
+  spinner.hidden = true;
   const cancel = doc.createElement('button');
   cancel.type = 'button';
   cancel.className = 'kd-vault-button';
@@ -90,22 +126,44 @@ export function showPasswordDialog(
   submit.type = 'submit';
   submit.className = 'kd-vault-button kd-vault-primary';
   submit.textContent = options.submitLabel;
-  buttons.append(cancel, submit);
+  buttons.append(spinner, cancel, submit);
   form.append(buttons);
 
   const values = (): Record<string, string> =>
     Object.fromEntries([...inputs].map(([fieldId, input]) => [fieldId, input.value]));
 
-  const showError = (message: string | null): void => {
-    error.textContent = message ?? '';
-    for (const input of inputs.values()) {
-      input.setAttribute('aria-invalid', message === null ? 'false' : 'true');
+  const showError = (failure: PasswordValidationError | null): HTMLInputElement | null => {
+    if (failure === null) {
+      error.textContent = '';
+      for (const input of inputs.values()) input.setAttribute('aria-invalid', 'false');
+      return null;
     }
+    const message = typeof failure === 'string' ? failure : failure.message;
+    const invalidIds =
+      typeof failure === 'string' || !failure.fields
+        ? new Set(inputs.keys())
+        : new Set(failure.fields);
+    error.textContent = message;
+    let firstInvalid: HTMLInputElement | null = null;
+    for (const [fieldId, input] of inputs) {
+      const invalid = invalidIds.has(fieldId);
+      input.setAttribute('aria-invalid', invalid ? 'true' : 'false');
+      if (invalid && !firstInvalid) firstInvalid = input;
+    }
+    return firstInvalid;
   };
 
   const setBusy = (busy: boolean): void => {
     form.setAttribute('aria-busy', busy ? 'true' : 'false');
-    for (const element of [...inputs.values(), cancel, submit]) element.disabled = busy;
+    spinner.hidden = !busy;
+    for (const element of [
+      ...inputs.values(),
+      ...toggles.map((entry) => entry.toggle),
+      cancel,
+      submit,
+    ]) {
+      element.disabled = busy;
+    }
   };
 
   return new Promise<boolean>((resolve) => {
@@ -116,7 +174,13 @@ export function showPasswordDialog(
     const close = (result: boolean): void => {
       if (settled) return;
       settled = true;
-      for (const input of inputs.values()) input.value = '';
+      for (const { toggle, input, label } of toggles) {
+        input.value = '';
+        input.type = 'password';
+        toggle.setAttribute('aria-pressed', 'false');
+        toggle.textContent = showLabel;
+        toggle.setAttribute('aria-label', `${showLabel} ${label}`);
+      }
       handle?.close();
       resolve(result);
     };
@@ -131,7 +195,8 @@ export function showPasswordDialog(
       const current = values();
       const invalid = options.validate?.(current) ?? null;
       if (invalid !== null) {
-        showError(invalid);
+        const target = showError(invalid);
+        (target ?? inputs.values().next().value)?.focus();
         return;
       }
       busy = true;
@@ -144,8 +209,8 @@ export function showPasswordDialog(
           if (failure === null) {
             close(true);
           } else {
-            showError(failure);
-            inputs.values().next().value?.focus();
+            const target = showError(failure);
+            (target ?? inputs.values().next().value)?.focus();
           }
         },
         () => {

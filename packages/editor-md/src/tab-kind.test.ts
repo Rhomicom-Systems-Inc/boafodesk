@@ -11,7 +11,7 @@ import {
   type WorkbenchServices,
 } from '@boafodesk/contracts';
 import { LARGE_FILE_BYTES } from '@boafodesk/contracts';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryApi } from './memory-api';
 import { rendererModule } from './renderer';
 import {
@@ -265,6 +265,43 @@ describe('markdown tab', () => {
     expect(keep.map((b) => b.textContent)).toEqual(['keep']);
     keep[0]!.click();
     expect(instance.isDirty?.()).toBe(true);
+  });
+
+  it('offers Close tab on the deleted-file banner when a workbench close command exists', async () => {
+    const runCommand = vi.fn(() => Promise.resolve());
+    const h = harness({
+      listCommands: () => [{ id: 'workbench.closeTab', titleKey: 'x', run: () => undefined }],
+      runCommand,
+    });
+    await renderLive(h, 'old\n', '/docs/deleted.md');
+    h.api.emit('file:changed', { path: '/docs/deleted.md', change: 'deleted', mtimeMs: 0 });
+    const bar = document.querySelector<HTMLElement>('.kd-md-bar')!;
+    const buttons = [...bar.querySelectorAll('button')];
+    expect(buttons.map((b) => b.textContent)).toEqual(['keep', 'closeTab']);
+    buttons[1]!.click();
+    expect(runCommand).toHaveBeenCalledWith('workbench.closeTab');
+  });
+
+  it('shows .kd-md-loading while loading and removes it when mounted or errored', async () => {
+    const h = harness();
+    const read = deferred<ReturnType<typeof fileResult>>();
+    h.api.handle('file:read', () => read.promise);
+    const instance = render(h, h.kind.create({ path: '/docs/loading.md' }));
+    const loading = document.querySelector('.kd-md-loading');
+    expect(loading?.getAttribute('role')).toBe('status');
+    expect(loading?.textContent).toBe('loading');
+    read.resolve(fileResult('# Ready\n'));
+    await waitFor(() => controllerOf(instance)!.loaded);
+    expect(document.querySelector('.kd-md-loading')).toBeNull();
+
+    const h2 = harness();
+    const readFail = deferred<ReturnType<typeof fileResult>>();
+    h2.api.handle('file:read', () => readFail.promise);
+    render(h2, h2.kind.create({ path: '/docs/fail.md' }));
+    expect(document.querySelectorAll('.kd-md-loading')).toHaveLength(1);
+    readFail.reject(new Error('boom'));
+    await waitFor(() => document.querySelector('.kd-md-error') !== null);
+    expect(document.querySelector('.kd-md-loading')).toBeNull();
   });
 
   it('asks before overwriting a file that changed on disk', async () => {

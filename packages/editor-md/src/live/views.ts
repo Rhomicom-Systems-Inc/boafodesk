@@ -21,6 +21,7 @@ export function renderMath(target: HTMLElement, source: string, displayMode: boo
     katex.render(source, target, {
       displayMode,
       throwOnError: false,
+      errorColor: 'var(--kd-md-error)',
       strict: 'ignore',
       trust: false,
       output: 'htmlAndMathml',
@@ -215,27 +216,30 @@ export function codeBlockView(
   dom.append(pre, diagram);
   enterOnClick(diagram, view, getPos);
   let drawn: string | null = null;
+  let renderToken = 0;
   let destroyed = false;
 
   const language = () =>
     String(node.attrs['language'] ?? '')
       .trim()
       .toLowerCase();
-  const draw = () => {
+  const draw = (force = false) => {
     dom.dataset['language'] = language();
     if (language() !== 'mermaid') {
       dom.classList.remove('kd-diagram', 'kd-diagram-ok');
       diagram.replaceChildren();
       drawn = null;
+      renderToken++;
       return;
     }
     dom.classList.add('kd-diagram');
     const source = node.textContent;
-    if (source === drawn) return;
+    if (!force && source === drawn) return;
     drawn = source;
+    const token = ++renderToken;
     renderMermaid(source, doc).then(
       (result) => {
-        if (destroyed || drawn !== source) return;
+        if (destroyed || token !== renderToken) return;
         if ('svg' in result) {
           diagram.replaceChildren(sanitizeSvg(result.svg, doc.defaultView ?? window));
           diagram.setAttribute('role', 'img');
@@ -255,6 +259,17 @@ export function codeBlockView(
   };
   draw();
 
+  const observer =
+    typeof MutationObserver === 'function'
+      ? new MutationObserver(() => {
+          if (!destroyed && language() === 'mermaid') draw(true);
+        })
+      : null;
+  observer?.observe(doc.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme', 'style'],
+  });
+
   return {
     dom,
     contentDOM: code,
@@ -267,6 +282,7 @@ export function codeBlockView(
     ignoreMutation: ignoreOutside(code),
     destroy: () => {
       destroyed = true;
+      observer?.disconnect();
     },
   };
 }

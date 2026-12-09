@@ -125,6 +125,8 @@ export const speedStrings: TranslationResources = {
   // Settings section
   settingsHeading: 'Settings',
   settingsFailed: 'Could not save the setting.',
+  libreSpeedUrlPlaceholder: 'https://librespeed.example/backend',
+  libreSpeedUrlSave: 'Save',
   libreSpeedUrlInvalid: 'Enter a URL that starts with http:// or https://, or leave it empty.',
   scheduleLabelSetting: 'Scheduled tests',
   'schedule.off': 'Off',

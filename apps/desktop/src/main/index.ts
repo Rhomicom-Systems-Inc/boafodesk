@@ -95,6 +95,7 @@ if (process.argv.includes(SMOKE_FLAG)) {
     await registry.ready();
     const appearance = setupNativeAppearance(registry, workspace.settings, windows);
     windows.setBackgroundColor(() => appearance.backgroundColor());
+    windows.setTitleBarOverlay(() => appearance.titleBarOverlay());
     const updater = setupUpdater(registry, windows, {
       isEnabled: () => workspace.settings.get<boolean>(UPDATES_ENABLED_KEY),
     });

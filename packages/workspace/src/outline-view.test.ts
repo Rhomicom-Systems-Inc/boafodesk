@@ -127,6 +127,78 @@ describe('OutlineView', () => {
     expect(listenerCount()).toBe(0);
     expect(host.childElementCount).toBe(0);
   });
+
+  it('renders symbol kind icons, tracks aria-selected, and resets focus on tab switch', () => {
+    const allKinds: DocumentSymbol[] = [
+      { name: 'Heading', level: 1, kind: 'heading', location: { line: 1 } },
+      { name: 'fn', level: 1, kind: 'function', location: { line: 2 } },
+      { name: 'Cls', level: 1, kind: 'class', location: { line: 3 } },
+      { name: 'val', level: 1, kind: 'variable', location: { line: 4 } },
+      { name: 'other', level: 1, kind: 'other', location: { line: 5 } },
+    ];
+    const { host, setActive } = setup({ getSymbols: () => allKinds });
+    const items = [...host.querySelectorAll<HTMLElement>('[role="treeitem"]')];
+    expect(items.map((item) => item.textContent)).toEqual(['Heading', 'fn', 'Cls', 'val', 'other']);
+    for (const item of items) {
+      const icon = item.querySelector('svg.kd-outline-icon');
+      expect(icon).not.toBeNull();
+      expect(icon?.getAttribute('aria-hidden')).toBe('true');
+    }
+    expect(items.map((item) => item.getAttribute('aria-selected'))).toEqual([
+      'true',
+      'false',
+      'false',
+      'false',
+      'false',
+    ]);
+
+    const tree = host.querySelector<HTMLElement>('[role="tree"]')!;
+    tree.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(items[1]?.getAttribute('aria-selected')).toBe('true');
+    expect(items[0]?.getAttribute('aria-selected')).toBe('false');
+
+    setActive({
+      tabId: 'tab-2',
+      kindId: 'markdown',
+      title: 'Other',
+      instance: { serialize: () => ({}), dispose: () => {}, getSymbols: () => allKinds },
+    });
+    const nextItems = [...host.querySelectorAll<HTMLElement>('[role="treeitem"]')];
+    expect(nextItems[0]?.getAttribute('aria-selected')).toBe('true');
+    expect(nextItems[0]?.tabIndex).toBe(0);
+  });
+
+  it('moves to first direct child on ArrowRight and supports 600ms type-ahead', () => {
+    const typedSymbols: DocumentSymbol[] = [
+      { name: 'Intro', level: 1, kind: 'heading', location: { line: 1 } },
+      { name: 'Details', level: 2, kind: 'heading', location: { line: 2 } },
+      { name: 'my symbol', level: 1, kind: 'function', location: { line: 3 } },
+      { name: 'my other', level: 1, kind: 'variable', location: { line: 4 } },
+    ];
+    const reveal = vi.fn();
+    const { host } = setup({ getSymbols: () => typedSymbols, reveal });
+    const tree = host.querySelector<HTMLElement>('[role="tree"]')!;
+
+    tree.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(document.activeElement?.textContent).toBe('Details');
+    // ArrowRight on a leaf stays put.
+    tree.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(document.activeElement?.textContent).toBe('Details');
+
+    const now = vi.spyOn(Date, 'now').mockReturnValue(10_000);
+    tree.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true }));
+    expect(document.activeElement?.textContent).toBe('my symbol');
+    tree.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', bubbles: true }));
+    tree.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    expect(reveal).not.toHaveBeenCalled();
+    tree.dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true }));
+    expect(document.activeElement?.textContent).toBe('my other');
+
+    now.mockReturnValue(11_000);
+    tree.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    expect(reveal).toHaveBeenCalledWith({ line: 4 });
+    now.mockRestore();
+  });
 });
 
 describe('outlineTree', () => {

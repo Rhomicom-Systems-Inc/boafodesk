@@ -46,9 +46,9 @@ describe('sanitizeThemeCss', () => {
 });
 
 describe('scopeThemeCss', () => {
-  it('wraps the rules in a scope for the Markdown tab', () => {
+  it('wraps the rules in a scope for the Markdown tab excluding bars and errors', () => {
     expect(scopeThemeCss('p { color: red }')).toBe(
-      '@scope (.kd-markdown) {\np { color: red }\n}\n',
+      '@scope (.kd-markdown) to (.kd-md-bar, .kd-md-error) {\np { color: red }\n}\n',
     );
   });
 });

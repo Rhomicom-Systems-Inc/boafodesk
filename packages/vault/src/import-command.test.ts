@@ -29,17 +29,28 @@ function setup(options: {
     }),
   } as unknown as BoafodeskApi;
   let labels: string[] = [];
+  let details: (string | undefined)[] = [];
+  let filterFn: QuickPickOptions<unknown>['items'] | null = null;
   const services = unavailableWorkbenchServices({
     translate: (key, values) => (values ? `${key} ${JSON.stringify(values)}` : key),
     showQuickPick: (async (pick: QuickPickOptions<unknown>) => {
+      filterFn = pick.items;
       const items = await pick.items('');
       labels = items.map((item) => item.label);
+      details = items.map((item) => item.detail);
       const index = options.choose ? options.choose(labels) : 0;
       return index === null ? null : items[index]?.value;
     }) as never,
   });
   const command = importSessionsCommand(() => api);
-  return { calls, services, command, labels: () => labels };
+  return {
+    calls,
+    services,
+    command,
+    labels: () => labels,
+    details: () => details,
+    filter: (query: string) => filterFn?.(query),
+  };
 }
 
 describe('Import sessions command', () => {
@@ -47,16 +58,20 @@ describe('Import sessions command', () => {
     expect(setup({}).command.titleKey).toBe('vault:importSessions');
   });
 
-  it('offers detected sources and a file choice for every format', async () => {
-    const { command, services, labels } = setup({ run: null });
+  it('offers detected sources with location in detail and a file choice for every format', async () => {
+    const { command, services, labels, details, filter } = setup({ run: null });
     await command.run(services);
     expect(labels()).toEqual([
-      'vault:importDetected {"name":"FileZilla","location":"/home/me/.config/filezilla/sitemanager.xml","count":3}',
+      'vault:importDetected {"name":"FileZilla","count":3}',
       'vault:importChooseFileZilla',
       'vault:importChoosePutty',
       'vault:importChooseMobaXterm',
       'vault:importChooseTabby',
     ]);
+    expect(details()[0]).toBe('/home/me/.config/filezilla/sitemanager.xml');
+    const byLocation = await filter('sitemanager.xml');
+    expect(byLocation).toHaveLength(1);
+    expect(byLocation?.[0]?.detail).toBe('/home/me/.config/filezilla/sitemanager.xml');
   });
 
   it('runs the detected file and shows the counts and skipped list', async () => {

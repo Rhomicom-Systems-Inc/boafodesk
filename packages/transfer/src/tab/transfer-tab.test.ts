@@ -122,7 +122,11 @@ describe('transfer tab', () => {
     api.handle('ftp:connect', () => ({ connectionId: 'f1', title: 'Work' }));
     const tab = fixture.render({ target: null });
     await flush();
-    buttonNamed(host, 'connectTo {"name":"Work"}').click();
+    const connectSite = host.querySelector<HTMLButtonElement>(
+      'button[aria-label=\'connectTo {"name":"Work"}\']',
+    )!;
+    expect(connectSite.textContent).toBe('connect');
+    connectSite.click();
     await flush();
     expect(api.requests('ftp:connect')).toEqual([{ target: { siteId: 's1' } }]);
     expect(tab.serialize()).toMatchObject({ connectionId: 'f1', remoteDir: '/www' });

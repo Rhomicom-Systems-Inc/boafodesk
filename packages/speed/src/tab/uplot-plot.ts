@@ -6,11 +6,24 @@ import 'uplot/dist/uPlot.min.css';
 const LINE_WIDTH = 2;
 
 function buildOptions(host: HTMLElement, spec: PlotSpec): uPlot.Options {
-  const axisBase = { stroke: spec.colors.text, grid: { stroke: spec.colors.grid, width: 1 } };
+  const axisBase = {
+    stroke: spec.colors.text,
+    grid: { stroke: spec.colors.grid, width: 1 },
+    ticks: { stroke: spec.colors.grid, width: 1 },
+  };
   const hasMs = spec.series.some((series) => series.scale === 'ms');
   return {
     width: Math.max(host.clientWidth, 240),
     height: spec.height,
+    ...(spec.legendHost
+      ? {
+          legend: {
+            mount: (_u, el) => {
+              spec.legendHost?.append(el);
+            },
+          },
+        }
+      : {}),
     scales: {
       mbps: { range: (_u, min, max) => [0, Math.max(max, min + 1) * 1.1] },
       ms: { range: (_u, min, max) => [0, Math.max(max, min + 1) * 1.1] },

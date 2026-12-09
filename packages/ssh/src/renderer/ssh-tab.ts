@@ -14,7 +14,7 @@ import {
   type TabInstance,
   type TabKind,
 } from '@boafodesk/contracts';
-import { el, errorText, boafodesk } from './dom';
+import { el, errorText, boafodesk, trapTabKey } from './dom';
 import { createForwardForm, describeForward } from './forwards';
 import { createPromptForm } from './prompt-form';
 import { formatHostTarget } from './quick-connect';
@@ -115,12 +115,13 @@ export function mountSshTab(
     context.setTitle(
       label ? t('titleWithState', { title: baseTitle(), state: label }) : baseTitle(),
     );
+    statusText.dataset['state'] = status;
     statusText.textContent =
       status === 'idle'
         ? ''
         : hop && (status === 'connecting' || status === 'authenticating')
-          ? t('statusLineHop', { state: t(`state.${status}`), hop })
-          : t(`state.${status}`);
+          ? t('statusLineHop', { state: t(`statusBadge.${status}`), hop })
+          : t(`statusBadge.${status}`);
   };
 
   const view = createView(screen, {
@@ -215,15 +216,18 @@ export function mountSshTab(
 
   function mismatchPanel(mismatch: HostKeyMismatch) {
     const titleId = `kd-ssh-mm-${context.tabId}`;
+    const bodyId = `kd-ssh-mm-body-${context.tabId}`;
     const element = el('div', {
       class: 'kd-ssh-panel kd-ssh-danger',
       role: 'alertdialog',
+      'aria-modal': 'true',
       'aria-labelledby': titleId,
+      'aria-describedby': bodyId,
     });
     const revoked = mismatch.reason === 'revoked';
     const body = el(
       'div',
-      { class: 'kd-ssh-panel-body' },
+      { id: bodyId, class: 'kd-ssh-panel-body' },
       el(
         'p',
         {},
@@ -261,6 +265,7 @@ export function mountSshTab(
       body,
       el('div', { class: 'kd-ssh-panel-buttons' }, forget, retry),
     );
+    element.addEventListener('keydown', (event) => trapTabKey(element, event));
     return { element, focus: () => forget.focus() };
   }
 

@@ -296,13 +296,78 @@ describe('FindInFilesView', () => {
     expect(t.calls.filter((c) => c.channel === 'search:start')).toHaveLength(2);
   });
 
-  it('shows the add folder message when no folder is open', async () => {
+  it('shows the add folder message once when no folder is open', async () => {
     const t = setup([]);
     const message = t.host.querySelector<HTMLElement>('.kd-search-nofolder');
     expect(message?.hidden).toBe(false);
     t.type(QUERY, 'x');
     await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS);
     expect(t.calls.some((c) => c.channel === 'search:start')).toBe(false);
+    expect(t.host.querySelector<HTMLElement>('[role="status"]')?.textContent).toBe('');
+  });
+
+  it('submits on Enter in Include, Exclude, and Replace inputs', async () => {
+    const t = setup();
+    t.type(QUERY, 'foo');
+    t.type('[aria-label="search:includeLabel"]', 'src/**');
+    t.host
+      .querySelector('[aria-label="search:includeLabel"]')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(t.calls.filter((c) => c.channel === 'search:start')).toHaveLength(1);
+
+    t.type('[aria-label="search:excludeLabel"]', 'dist');
+    t.host
+      .querySelector('[aria-label="search:excludeLabel"]')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(t.calls.filter((c) => c.channel === 'search:start')).toHaveLength(2);
+
+    t.emit('search:result', {
+      searchId: 's2',
+      path: '/work/app/a.ts',
+      mtimeMs: 1,
+      matches: [{ line: 1, column: 1, length: 3, preview: 'foo', previewOffset: 0 }],
+    });
+    t.emit('search:done', {
+      searchId: 's2',
+      filesSearched: 1,
+      truncated: false,
+      skipped: [],
+      skippedCount: 0,
+    });
+    await flush();
+
+    t.type('[aria-label="search:replaceLabel"]', 'bar');
+    t.host
+      .querySelector('[aria-label="search:replaceLabel"]')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await flush();
+    expect(t.calls.some((c) => c.channel === 'search:replace')).toBe(true);
+  });
+
+  it('sets aria-selected, aria-setsize, aria-posinset, and disclosure chevrons on tree rows', async () => {
+    const t = setup();
+    await searchTwoFiles(t);
+    const rows = Array.from(t.host.querySelectorAll<HTMLElement>('[role="treeitem"]'));
+    expect(rows).toHaveLength(4);
+    expect(rows[0]?.getAttribute('aria-selected')).toBe('true');
+    expect(rows[0]?.getAttribute('aria-setsize')).toBe('2');
+    expect(rows[0]?.getAttribute('aria-posinset')).toBe('1');
+    expect(rows[1]?.getAttribute('aria-setsize')).toBe('1');
+    expect(rows[1]?.getAttribute('aria-posinset')).toBe('1');
+    expect(rows[1]?.getAttribute('aria-selected')).toBe('false');
+    expect(rows[2]?.getAttribute('aria-setsize')).toBe('2');
+    expect(rows[2]?.getAttribute('aria-posinset')).toBe('2');
+
+    const chevronBefore = rows[0]?.querySelector('svg.kd-search-chevron');
+    expect(chevronBefore?.getAttribute('aria-hidden')).toBe('true');
+    rows[0]?.click();
+    expect(rows[0]?.getAttribute('aria-expanded')).toBe('false');
+    const chevronAfter = rows[0]?.querySelector('svg.kd-search-chevron');
+    expect(chevronAfter).not.toBe(chevronBefore);
+
+    rows[3]?.click();
+    expect(rows[3]?.getAttribute('aria-selected')).toBe('true');
+    expect(rows[0]?.getAttribute('aria-selected')).toBe('false');
   });
 
   it('sets aria-pressed on the toggles', () => {

@@ -17,7 +17,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(
 export function button(label: string, run: () => void, extraClass = ''): HTMLButtonElement {
   const node = el(
     'button',
-    { type: 'button', class: `kd-sftp-button ${extraClass}`.trim() },
+    { type: 'button', class: `kd-btn kd-sftp-button ${extraClass}`.trim() },
     label,
   );
   node.addEventListener('click', run);
@@ -47,7 +47,18 @@ export function field(label: string, control: HTMLElement): HTMLElement {
   const id = control.id || uniqueId('kd-transfer-field');
   control.id = id;
   if (control instanceof HTMLInputElement && control.type === 'checkbox') {
+    control.classList.add('kd-checkbox');
     return el('label', { class: 'kd-sftp-check', for: id }, control, label);
   }
-  return el('div', { class: 'kd-transfer-field' }, el('label', { for: id }, label), control);
+  if (control instanceof HTMLSelectElement) {
+    control.classList.add('kd-select');
+  } else if (control instanceof HTMLInputElement) {
+    control.classList.add('kd-input');
+  }
+  return el(
+    'div',
+    { class: 'kd-field kd-transfer-field' },
+    el('label', { for: id }, label),
+    control,
+  );
 }

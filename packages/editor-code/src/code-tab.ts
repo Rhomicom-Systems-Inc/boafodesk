@@ -5,7 +5,14 @@ import {
   completeAnyWord,
   completionKeymap,
 } from '@codemirror/autocomplete';
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import {
+  defaultKeymap,
+  history,
+  historyKeymap,
+  indentLess,
+  indentMore,
+  toggleTabFocusMode,
+} from '@codemirror/commands';
 import {
   bracketMatching,
   codeFolding,
@@ -21,6 +28,7 @@ import {
   Compartment,
   EditorSelection,
   EditorState,
+  Prec,
   Text,
   type Extension,
 } from '@codemirror/state';
@@ -59,6 +67,7 @@ import {
 import { baseName, type CodeState } from './state';
 import { extractSymbols } from './symbols';
 import { editorTheme, highlightStyle } from './theme';
+import './code.css';
 
 /** Delay before the outline is asked to refresh after typing stops. */
 export const SYMBOLS_DELAY_MS = 400;
@@ -72,6 +81,69 @@ const CLOSE_COMMAND_IDS: readonly string[] = ['workbench.closeTab', 'workspace.c
 const fromDisk = Annotation.define<boolean>();
 
 const isMac = (): boolean => /Mac/i.test(globalThis.navigator?.platform ?? '');
+
+const TAB_ESCAPE_MS = 2000;
+const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock']);
+
+/** Lets keyboard users escape the editor via `Esc` then `Tab`, or `Ctrl+M` toggle. */
+function tabEscapeExtension(): Extension {
+  let locked = false;
+  let escapeUntil = 0;
+
+  const isEscaping = (): boolean => locked || Date.now() <= escapeUntil;
+  const disarmEscape = (): void => {
+    escapeUntil = 0;
+  };
+  const toggleLock = (view: EditorView): boolean => {
+    locked = !locked;
+    disarmEscape();
+    view.setTabFocusMode(locked);
+    return true;
+  };
+
+  return [
+    EditorView.domEventHandlers({
+      keydown: (event) => {
+        if (
+          escapeUntil > 0 &&
+          event.key !== 'Escape' &&
+          event.key !== 'Tab' &&
+          !MODIFIER_KEYS.has(event.key)
+        ) {
+          disarmEscape();
+        }
+        return false;
+      },
+      blur: () => {
+        disarmEscape();
+        return false;
+      },
+    }),
+    keymap.of([
+      { key: 'Ctrl-m', run: toggleLock },
+      { key: 'Shift-Alt-m', run: toggleLock },
+      {
+        key: 'Tab',
+        run: (view) => (isEscaping() ? false : indentMore(view)),
+        shift: (view) => (isEscaping() ? false : indentLess(view)),
+      },
+    ]),
+    Prec.lowest(
+      keymap.of([
+        {
+          key: 'Escape',
+          run: (view) => {
+            if (!locked) {
+              escapeUntil = Date.now() + TAB_ESCAPE_MS;
+              view.setTabFocusMode(TAB_ESCAPE_MS);
+            }
+            return false;
+          },
+        },
+      ]),
+    ),
+  ];
+}
 
 let untitledCounter = 0;
 
@@ -254,13 +326,13 @@ export function mountCode(
       EditorView.contentAttributes.of({ 'aria-label': t('editorLabel') }),
       keymap.of([
         ...closeBracketsKeymap,
-        ...defaultKeymap,
+        ...defaultKeymap.filter((binding) => binding.run !== toggleTabFocusMode),
         ...searchKeys,
         ...historyKeymap,
         ...foldKeymap,
         ...completionKeymap,
-        indentWithTab,
       ]),
+      tabEscapeExtension(),
       EditorView.updateListener.of((update) => {
         const edited = update.docChanged;
         const fromFile = update.transactions.some((tr) => tr.annotation(fromDisk) === true);
@@ -502,8 +574,8 @@ export function mountCode(
     });
 
   const loading = document.createElement('div');
+  loading.className = 'kd-code-loading';
   loading.setAttribute('role', 'status');
-  loading.style.padding = '12px';
   loading.textContent = t('loading');
   root.append(loading);
   updateTitle();

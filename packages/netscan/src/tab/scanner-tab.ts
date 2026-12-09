@@ -29,6 +29,7 @@ import {
   scannerTabStateSchema,
   type ScannerTabState,
 } from './tab-state';
+import '@boafodesk/ui/primitives.css';
 import '../netscan.css';
 
 export interface ScannerTabDeps {
@@ -106,41 +107,49 @@ class ScannerTab implements TabInstance<ScannerTabState> {
   private ouiError: string | null = null;
 
   private readonly table: ResultsTable;
-  private readonly subnetSelect = el('select', {});
+  private readonly subnetSelect = el('select', { class: 'kd-select' });
   private readonly targetInput = el('input', {
     type: 'text',
-    class: 'kd-netscan-input',
+    class: 'kd-input kd-netscan-input',
     spellcheck: 'false',
     autocomplete: 'off',
   });
+  private readonly scopeBadge = el('span', { class: 'kd-badge', hidden: '' });
   private readonly checkLine = el('p', { class: 'kd-netscan-muted', 'aria-live': 'polite' });
-  private readonly profileSelect = el('select', {});
+  private readonly profileSelect = el('select', { class: 'kd-select' });
   private readonly customPortsInput = el('input', {
     type: 'text',
-    class: 'kd-netscan-input',
+    class: 'kd-input kd-netscan-input',
     spellcheck: 'false',
   });
   private readonly customPortsField: HTMLElement;
-  private readonly resolveNames = el('input', { type: 'checkbox' });
+  private readonly resolveNames = el('input', { type: 'checkbox', class: 'kd-checkbox' });
   private readonly startButton: HTMLButtonElement;
   private readonly cancelButton: HTMLButtonElement;
   private readonly startError = el('p', { class: 'kd-netscan-error', role: 'alert' });
-  private readonly progress = el('progress', { max: '1', value: '0' });
-  private readonly phaseLine = el('p', { 'aria-live': 'polite' });
+  private readonly progress = el('progress', { class: 'kd-progress', max: '1', value: '0' });
+  private readonly phaseLine = el('span', { class: 'kd-netscan-muted', 'aria-live': 'polite' });
+  private readonly hostsBadge = el('span', { class: 'kd-badge', hidden: '' });
+  private readonly portsBadge = el('span', { class: 'kd-badge', hidden: '' });
   private readonly countLine = el('p', { class: 'kd-netscan-muted' });
-  private readonly permission = el('section', { class: 'kd-netscan-section kd-netscan-warning' });
-  private readonly ouiNotice = el('section', { class: 'kd-netscan-section' });
-  private readonly savedBanner = el('p', { class: 'kd-netscan-banner' });
-  private readonly filterInput = el('input', { type: 'search', class: 'kd-netscan-input' });
+  private readonly permission = el('section', {
+    class: 'kd-netscan-section kd-card kd-netscan-warning',
+  });
+  private readonly ouiNotice = el('section', { class: 'kd-netscan-section kd-card' });
+  private readonly savedBanner = el('p', { class: 'kd-banner kd-netscan-banner', hidden: '' });
+  private readonly filterInput = el('input', {
+    type: 'search',
+    class: 'kd-input kd-netscan-input',
+  });
   private readonly resultsCount = el('p', { class: 'kd-netscan-muted', 'aria-live': 'polite' });
   private readonly exportButton: HTMLButtonElement;
   private readonly saveButton: HTMLButtonElement;
   private readonly statusLine = el('p', { class: 'kd-netscan-muted', 'aria-live': 'polite' });
-  private readonly details = el('section', { class: 'kd-netscan-section' });
+  private readonly details = el('section', { class: 'kd-netscan-section kd-card' });
   private readonly savedList = el('ul', { class: 'kd-netscan-saved' });
   private readonly savedEmpty = el('p', { class: 'kd-netscan-muted' });
-  private readonly beforeSelect = el('select', {});
-  private readonly afterSelect = el('select', {});
+  private readonly beforeSelect = el('select', { class: 'kd-select' });
+  private readonly afterSelect = el('select', { class: 'kd-select' });
   private readonly compareButton: HTMLButtonElement;
   private readonly compareResult = el('div', { 'aria-live': 'polite' });
 
@@ -163,7 +172,7 @@ class ScannerTab implements TabInstance<ScannerTabState> {
       onSelectionChange: () => this.scheduleUi(),
     });
     // A submit button, so Enter in a field starts the scan through the form's submit handler.
-    this.startButton = button(t('start'), () => undefined, 'kd-netscan-primary');
+    this.startButton = button(t('start'), () => undefined, 'kd-btn-primary kd-netscan-primary');
     this.startButton.type = 'submit';
     this.cancelButton = button(t('cancel'), () => void this.cancelScan());
     this.exportButton = button(t('exportCsv'), () => void this.exportCsv());
@@ -295,7 +304,13 @@ class ScannerTab implements TabInstance<ScannerTabState> {
     this.targetInput.setAttribute('aria-describedby', this.hint(t('targetHint')));
     const form = el(
       'form',
-      { class: 'kd-netscan-section', 'aria-label': t('targetBarLabel') },
+      { class: 'kd-netscan-section kd-card', 'aria-label': t('targetBarLabel') },
+      el(
+        'div',
+        { class: 'kd-netscan-section-header' },
+        el('h3', {}, t('targetBarLabel')),
+        this.scopeBadge,
+      ),
       el(
         'div',
         { class: 'kd-netscan-controls' },
@@ -323,8 +338,13 @@ class ScannerTab implements TabInstance<ScannerTabState> {
     this.progress.setAttribute('aria-label', t('progressLabel'));
     return el(
       'section',
-      { class: 'kd-netscan-section', 'aria-label': t('progressSection') },
-      this.phaseLine,
+      { class: 'kd-netscan-section kd-card', 'aria-label': t('progressSection') },
+      el(
+        'div',
+        { class: 'kd-netscan-section-header' },
+        el('h3', {}, t('progressSection')),
+        el('div', { class: 'kd-netscan-badges' }, this.phaseLine, this.hostsBadge, this.portsBadge),
+      ),
       this.progress,
       this.countLine,
     );
@@ -339,7 +359,7 @@ class ScannerTab implements TabInstance<ScannerTabState> {
     });
     return el(
       'section',
-      { class: 'kd-netscan-section', 'aria-label': t('resultsLabel') },
+      { class: 'kd-netscan-section kd-card', 'aria-label': t('resultsLabel') },
       el('h3', {}, t('resultsHeading')),
       this.savedBanner,
       el(
@@ -360,7 +380,7 @@ class ScannerTab implements TabInstance<ScannerTabState> {
     this.savedEmpty.textContent = t('savedEmpty');
     return el(
       'section',
-      { class: 'kd-netscan-section', 'aria-label': t('savedLabel') },
+      { class: 'kd-netscan-section kd-card', 'aria-label': t('savedLabel') },
       el('h3', {}, t('savedHeading')),
       this.savedEmpty,
       this.savedList,
@@ -651,12 +671,19 @@ class ScannerTab implements TabInstance<ScannerTabState> {
     this.checkLine.classList.remove('kd-netscan-error', 'kd-netscan-warn');
     if (this.state.target === '') {
       this.checkLine.textContent = '';
+      this.scopeBadge.hidden = true;
+      this.targetInput.removeAttribute('aria-invalid');
     } else if (this.checking || check === null) {
       this.checkLine.textContent = t('checking');
+      this.scopeBadge.hidden = true;
+      this.targetInput.removeAttribute('aria-invalid');
     } else if (check.error !== null) {
       this.checkLine.textContent = check.error;
       this.checkLine.classList.add('kd-netscan-error');
+      this.scopeBadge.hidden = true;
+      this.targetInput.setAttribute('aria-invalid', 'true');
     } else {
+      this.targetInput.removeAttribute('aria-invalid');
       const count =
         check.addressCount === 1
           ? t('addressCountOne')
@@ -667,6 +694,8 @@ class ScannerTab implements TabInstance<ScannerTabState> {
           ? `${count}, ${scope}`
           : `${count}. ${t('scopeWarning', { scope })}`;
       if (check.scope !== 'local') this.checkLine.classList.add('kd-netscan-warn');
+      this.scopeBadge.textContent = t(`scopeBadge.${check.scope}`);
+      this.scopeBadge.hidden = false;
     }
   }
 
@@ -674,7 +703,10 @@ class ScannerTab implements TabInstance<ScannerTabState> {
     const { t } = this;
     const status = this.status;
     if (status === null) {
+      this.phaseLine.className = 'kd-netscan-muted';
       this.phaseLine.textContent = t('phaseIdle');
+      this.hostsBadge.hidden = true;
+      this.portsBadge.hidden = true;
       this.progress.hidden = true;
       this.countLine.textContent = '';
       return;
@@ -682,11 +714,23 @@ class ScannerTab implements TabInstance<ScannerTabState> {
     this.progress.hidden = false;
     this.progress.max = Math.max(1, status.total);
     this.progress.value = Math.min(status.done, Math.max(1, status.total));
+    this.phaseLine.className = 'kd-badge';
     this.phaseLine.textContent =
       status.phase === 'error' && status.message
         ? t('scanError', { message: status.message })
         : t(`phase.${status.phase}`);
-    this.countLine.textContent = `${t('progressCount', { done: status.done, total: status.total })}. ${t('hostsAlive', { count: status.hostsAlive })}`;
+    this.hostsBadge.textContent = t('hostsAlive', { count: status.hostsAlive });
+    this.hostsBadge.hidden = false;
+    let openPorts = 0;
+    for (const host of this.liveHosts.values()) {
+      if (host.alive && host.openPorts) openPorts += host.openPorts.length;
+    }
+    this.portsBadge.hidden = openPorts === 0;
+    if (openPorts > 0) {
+      this.portsBadge.textContent =
+        openPorts === 1 ? t('openPortsCountOne') : t('openPortsCount', { count: openPorts });
+    }
+    this.countLine.textContent = t('progressCount', { done: status.done, total: status.total });
   }
 
   private renderPermission(): void {
@@ -733,7 +777,7 @@ class ScannerTab implements TabInstance<ScannerTabState> {
         button(
           failed === null ? t('ouiDownload') : t('ouiRetry'),
           () => void this.downloadOui(),
-          'kd-netscan-primary',
+          'kd-btn-primary kd-netscan-primary',
         ),
         button(t('ouiNotNow'), () => {
           this.state = { ...this.state, vendorNoticeDismissed: true };
@@ -782,6 +826,7 @@ class ScannerTab implements TabInstance<ScannerTabState> {
     this.saveButton.disabled =
       this.savedView !== null || this.status === null || !FINISHED.has(this.status.phase);
     this.exportButton.disabled = this.exportSource() === null;
+    this.renderProgress();
     this.renderDetails();
     this.renderCompareOptions();
   }
@@ -790,7 +835,7 @@ class ScannerTab implements TabInstance<ScannerTabState> {
     const { t } = this;
     const selected = this.table.selectedHosts();
     this.details.setAttribute('aria-label', t('detailsLabel'));
-    this.details.replaceChildren();
+    this.details.replaceChildren(el('h3', {}, t('detailsLabel')));
     const first = selected[0];
     if (!first) {
       this.details.append(el('p', { class: 'kd-netscan-muted' }, t('detailsNone')));

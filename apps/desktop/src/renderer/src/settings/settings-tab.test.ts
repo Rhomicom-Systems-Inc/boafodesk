@@ -76,10 +76,42 @@ async function paint(state: Partial<AppearanceState>): Promise<void> {
 }
 
 afterEach(() => {
+  delete (window as { boafodesk?: unknown }).boafodesk;
   document.body.replaceChildren();
 });
 
 describe('settings tab', () => {
+  it('renders the brand mark, upgraded theme previews, and About fallback when IPC is absent', () => {
+    const { host } = render();
+    const logo = host.querySelector<HTMLImageElement>('img.kd-settings-logo');
+    expect(logo).not.toBeNull();
+    expect(logo?.getAttribute('src')?.startsWith('data:image/svg+xml;')).toBe(true);
+    expect(
+      host.querySelector('[data-theme-preview="kente-night"] .kd-theme-preview-kente'),
+    ).not.toBeNull();
+    expect(host.querySelectorAll('.kd-theme-preview-tab')).toHaveLength(6);
+    expect(host.querySelectorAll('.kd-theme-preview-terminal')).toHaveLength(6);
+    expect(host.querySelector('.kd-settings-about-info')?.textContent).toBe('aboutUnavailable');
+  });
+
+  it('shows build details in the About section when app:info resolves', async () => {
+    (window as { boafodesk?: unknown }).boafodesk = {
+      windowId: 2,
+      invoke: vi.fn(async (channel: string) => {
+        if (channel === 'app:info') {
+          return { version: '0.7.1', platform: 'darwin', arch: 'arm64' };
+        }
+        return undefined;
+      }),
+    };
+    const { host } = render();
+    await vi.waitFor(() => {
+      expect(host.querySelector('.kd-settings-about-info')?.textContent).toContain(
+        '"version":"0.7.1"',
+      );
+    });
+  });
+
   it('shows one radio button per theme, named and checked from the setting', () => {
     const { radios, host } = render({ 'ui.theme': 'kente-night' });
     expect(radios.map((radio) => radio.value)).toEqual([

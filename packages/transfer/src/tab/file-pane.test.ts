@@ -189,12 +189,31 @@ describe('FilePane', () => {
     expect(log.files).toHaveLength(1);
   });
 
-  it('shows a notice instead of the list', () => {
+  it('shows a notice instead of the list and focuses its control', () => {
     const { pane } = makePane('local');
     const choose = document.createElement('button');
     pane.showNotice('Choose a folder', choose);
     expect(pane.element.querySelector('[role=status]')?.textContent).toBe('Choose a folder');
     expect(pane.element.querySelector<HTMLElement>('.kd-transfer-table')?.hidden).toBe(true);
+    pane.focus();
+    expect(document.activeElement).toBe(choose);
+  });
+
+  it('shows empty-folder sibling status outside the listbox and renders icons consistently for symlinks', async () => {
+    folders.set('/empty', []);
+    folders.set('/links', [entry('sym', 'symlink'), entry('dir', 'directory')]);
+    const { pane } = makePane('remote');
+    await pane.navigate('/empty');
+    const statusEl = pane.element.querySelector<HTMLElement>('.kd-sftp-list-status');
+    expect(statusEl?.hidden).toBe(false);
+    expect(statusEl?.textContent).toBe('folderEmpty');
+    expect(list(pane).children).toHaveLength(0);
+
+    await pane.navigate('/links');
+    expect(statusEl?.hidden).toBe(true);
+    expect(names(pane)).toEqual(['dir/', 'sym']);
+    expect(items(pane)[0]?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(items(pane)[1]?.querySelector('.kd-transfer-col-size')?.textContent).toBe('');
   });
 
   describe('selectForMenu', () => {

@@ -15,6 +15,7 @@
   "dependencies": {
     "@boafodesk/contracts": "workspace:*",
     "@boafodesk/ssh": "workspace:*",
+    "@boafodesk/ui": "workspace:*",
     "basic-ftp": "catalog:",
     "zod": "catalog:"
   },

@@ -27,7 +27,11 @@ export function showDialog(container: HTMLElement, options: DialogOptions): Prom
       handle?.close();
       resolve(result);
     };
-    const confirm = button(options.confirmLabel, () => finish(true), 'kd-speed-primary');
+    const confirm = button(
+      options.confirmLabel,
+      () => finish(true),
+      'kd-btn-primary kd-speed-primary',
+    );
     const cancel = button(options.cancelLabel, () => finish(false));
     const dialog = el(
       'div',
@@ -38,9 +42,13 @@ export function showDialog(container: HTMLElement, options: DialogOptions): Prom
         'aria-labelledby': titleId,
         'aria-describedby': bodyId,
       },
-      el('h3', { id: titleId }, options.title),
-      el('div', { id: bodyId }, ...options.paragraphs.map((text) => el('p', {}, text))),
-      el('div', { class: 'kd-speed-row kd-speed-dialog-actions' }, cancel, confirm),
+      el('h3', { id: titleId, class: 'kd-dialog-title' }, options.title),
+      el(
+        'div',
+        { id: bodyId, class: 'kd-dialog-body' },
+        ...options.paragraphs.map((text) => el('p', {}, text)),
+      ),
+      el('div', { class: 'kd-dialog-actions' }, cancel, confirm),
     );
     handle = openModal({
       dialog,

@@ -32,9 +32,12 @@ describe('code tab loading', () => {
   it('shows a loading state, then the text, and titles the tab with the file name', async () => {
     const api = withFile('hello\nworld');
     const { tab, ctx } = mount(api, { path: '/work/notes.txt' });
-    expect(host!.textContent).toContain('loading');
+    const loading = host!.querySelector('.kd-code-loading');
+    expect(loading?.getAttribute('role')).toBe('status');
+    expect(loading?.textContent).toContain('loading');
     expect(ctx.titles.at(-1)).toBe('notes.txt');
     await tab.ready;
+    expect(host!.querySelector('.kd-code-loading')).toBeNull();
     expect(tab.getText()).toBe('hello\nworld');
     expect(tab.getPath()).toBe('/work/notes.txt');
     expect(tab.isDirty?.()).toBe(false);
@@ -381,4 +384,39 @@ describe('large files', () => {
     expect(host!.querySelector('.cm-line')).not.toBeNull();
     expect(elapsed).toBeLessThan(3000);
   }, 30000);
+});
+
+describe('Tab escape toggle', () => {
+  function keyDown(target: HTMLElement, init: KeyboardEventInit): KeyboardEvent {
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+    target.dispatchEvent(event);
+    return event;
+  }
+
+  it('indents on Tab normally and lets focus escape after Ctrl+M or Esc', async () => {
+    const api = withFile('hello\n');
+    const { tab } = mount(api, { path: '/a.txt' });
+    await tab.ready;
+    const content = tab.view!.contentDOM;
+
+    const normalTab = keyDown(content, { key: 'Tab', keyCode: 9 });
+    expect(normalTab.defaultPrevented).toBe(true);
+    expect(tab.getText()).toBe('  hello\n');
+
+    const ctrlM = keyDown(content, { key: 'm', ctrlKey: true });
+    expect(ctrlM.defaultPrevented).toBe(true);
+    const escapedTab = keyDown(content, { key: 'Tab', keyCode: 9 });
+    expect(escapedTab.defaultPrevented).toBe(false);
+    expect(tab.getText()).toBe('  hello\n');
+
+    keyDown(content, { key: 'm', ctrlKey: true });
+    const indentedAgain = keyDown(content, { key: 'Tab', keyCode: 9 });
+    expect(indentedAgain.defaultPrevented).toBe(true);
+    expect(tab.getText()).toBe('    hello\n');
+
+    keyDown(content, { key: 'Escape', keyCode: 27 });
+    const escTab = keyDown(content, { key: 'Tab', keyCode: 9 });
+    expect(escTab.defaultPrevented).toBe(false);
+    expect(tab.getText()).toBe('    hello\n');
+  });
 });

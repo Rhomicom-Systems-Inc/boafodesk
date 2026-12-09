@@ -24,6 +24,7 @@ import {
   type TransferTabState,
   type TransferTarget,
 } from './tab-state';
+import '@boafodesk/ui/primitives.css';
 import '../transfer.css';
 
 export const TRANSFER_KIND_ID = 'transfer';
@@ -190,9 +191,13 @@ class TransferTab implements TabInstance<TransferTabState> {
     this.clearScreen();
     this.phase = 'lost';
     const target = this.state.target;
-    const reconnect = button(this.t('reconnect'), () => {
-      if (target) this.connect(target, this.state.remoteDir);
-    });
+    const reconnect = button(
+      this.t('reconnect'),
+      () => {
+        if (target) this.connect(target, this.state.remoteDir);
+      },
+      'kd-btn-primary',
+    );
     const other = button(this.t('otherConnection'), () => this.showStart());
     this.root.append(
       el(
@@ -769,7 +774,7 @@ class TransferTab implements TabInstance<TransferTabState> {
       { class: 'kd-sftp-row', novalidate: '' },
       el('label', { for: id }, label),
       input,
-      el('button', { type: 'submit', class: 'kd-sftp-button' }, this.t('ok')),
+      el('button', { type: 'submit', class: 'kd-btn kd-sftp-button kd-btn-primary' }, this.t('ok')),
       button(this.t('cancel'), close),
     );
     form.addEventListener('submit', (event) => {

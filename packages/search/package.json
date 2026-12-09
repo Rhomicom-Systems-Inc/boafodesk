@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@boafodesk/contracts": "workspace:*",
+    "@boafodesk/ui": "workspace:*",
     "ignore": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
