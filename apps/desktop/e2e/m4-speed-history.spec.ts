@@ -51,7 +51,7 @@ async function launch(): Promise<{ app: ElectronApplication; page: Page }> {
   });
   const page = await app.firstWindow();
   await page.waitForLoadState('domcontentloaded');
-  await expect(page.getByRole('contentinfo')).toContainText('window');
+  await expect(page.getByRole('toolbar', { name: 'Workbench' })).toBeVisible();
   return { app, page };
 }
 

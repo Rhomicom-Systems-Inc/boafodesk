@@ -27,5 +27,8 @@ export const enTranslations: TranslationResources = {
   tabsWrap: 'Wrap tabs onto more rows when they do not fit',
   tabsMaxRows: 'Most tab rows',
   tabsUnavailable: 'Tab layout settings are not available in this version.',
+  about: 'About',
+  versionInfo: 'Version {{version}} · {{platform}}/{{arch}} · window {{windowId}}',
+  aboutUnavailable: 'Build details are unavailable.',
   saveFailed: 'Could not save the setting: {{message}}',
 };

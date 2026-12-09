@@ -14,12 +14,13 @@ import { WorkbenchController } from './controller';
 interface FakePanel {
   id: string;
   closed: boolean;
+  params: Record<string, unknown>;
   group: { id: string; panels: FakePanel[] };
   api: {
     setActive(): void;
     close(): void;
     setTitle(): void;
-    updateParameters(): void;
+    updateParameters(params: Record<string, unknown>): void;
   };
 }
 
@@ -27,6 +28,8 @@ interface FakePanel {
 function fakeApi() {
   const panels: FakePanel[] = [];
   let active: FakePanel | null = null;
+  const activeListeners = new Set<(event: { panel: FakePanel | undefined }) => void>();
+  const removeListeners = new Set<(panel: FakePanel) => void>();
   const group = { id: 'group-1', panels };
   const api = {
     panels,
@@ -36,21 +39,31 @@ function fakeApi() {
     activeGroup: null,
     groups: [group],
     addCalls: [] as unknown[],
-    addPanel(options: { id: string }) {
+    addPanel(options: { id: string; params?: Record<string, unknown> }) {
       api.addCalls.push(options);
       const { id } = options;
       const panel: FakePanel = {
         id,
         closed: false,
+        params: { ...(options.params ?? {}) },
         group,
         api: {
-          setActive: () => (active = panel),
+          setActive: () => {
+            active = panel;
+            for (const listener of activeListeners) listener({ panel });
+          },
           close: () => {
             panel.closed = true;
-            panels.splice(panels.indexOf(panel), 1);
+            const index = panels.indexOf(panel);
+            if (index >= 0) panels.splice(index, 1);
+            if (active === panel) active = panels.at(-1) ?? null;
+            for (const listener of removeListeners) listener(panel);
+            for (const listener of activeListeners) listener({ panel: active ?? undefined });
           },
           setTitle: () => undefined,
-          updateParameters: () => undefined,
+          updateParameters: (params) => {
+            panel.params = { ...panel.params, ...params };
+          },
         },
       };
       panels.push(panel);
@@ -58,9 +71,19 @@ function fakeApi() {
       return panel;
     },
     getPanel: (id: string) => panels.find((p) => p.id === id),
-    removePanel: (panel: FakePanel) => panels.splice(panels.indexOf(panel), 1),
-    onDidRemovePanel: () => ({ dispose: () => undefined }),
-    onDidActivePanelChange: () => ({ dispose: () => undefined }),
+    removePanel: (panel: FakePanel) => {
+      const index = panels.indexOf(panel);
+      if (index >= 0) panels.splice(index, 1);
+      if (active === panel) active = panels.at(-1) ?? null;
+    },
+    onDidRemovePanel: (listener: (panel: FakePanel) => void) => {
+      removeListeners.add(listener);
+      return { dispose: () => removeListeners.delete(listener) };
+    },
+    onDidActivePanelChange: (listener: (event: { panel: FakePanel | undefined }) => void) => {
+      activeListeners.add(listener);
+      return { dispose: () => activeListeners.delete(listener) };
+    },
     onDidLayoutChange: () => ({ dispose: () => undefined }),
     toJSON: () => ({}),
     fromJSON: () => undefined,
@@ -386,5 +409,44 @@ describe('WorkbenchController merging windows', () => {
     const { controller, emit } = await setup({ session: null });
     emit('window:mergeDone', { windows: 0, failed: 1 });
     expect(controller.getSnapshot().message).toBe('mergeFailed {"count":1}');
+  });
+});
+
+describe('WorkbenchController active tab chrome', () => {
+  it('tracks activeTabTitle across open, title update, switch, and close', async () => {
+    const { controller, api } = await setup({ session: session('first', 'second') });
+    expect(controller.getSnapshot().activeTabTitle).toBe('second');
+
+    api.getPanel('tab-first')?.api.setActive();
+    expect(controller.getSnapshot().activeTabTitle).toBe('first');
+
+    let setTitle: ((title: string) => void) | undefined;
+    let setDirty: ((dirty: boolean) => void) | undefined;
+    const capturingKind: TabKind<{ bufferId: string }> = {
+      ...textKind(),
+      render: (_host, state, ctx) => {
+        setTitle = ctx.setTitle;
+        setDirty = ctx.setDirty;
+        return { serialize: () => state, dispose: () => undefined };
+      },
+    };
+    const captured = await setup({ session: null, kind: capturingKind });
+    const openedId = captured.controller.openTab('text', undefined, 'draft.txt');
+    expect(captured.controller.getSnapshot().activeTabTitle).toBe('draft.txt');
+    expect(captured.controller.tabKindId(openedId)).toBe('text');
+
+    captured.controller.attach(openedId, document.createElement('div'));
+    setTitle?.('renamed.txt');
+    expect(captured.controller.getSnapshot().activeTabTitle).toBe('renamed.txt');
+
+    setDirty?.(true);
+    expect(captured.api.getPanel(openedId)?.params).toEqual({
+      tabId: openedId,
+      kindId: 'text',
+      dirty: true,
+    });
+
+    captured.controller.close(openedId);
+    expect(captured.controller.getSnapshot().activeTabTitle).toBeNull();
   });
 });

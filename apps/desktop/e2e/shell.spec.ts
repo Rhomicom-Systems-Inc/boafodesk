@@ -11,12 +11,20 @@ test.describe('app shell', () => {
     }));
 
     await expect(page.getByRole('heading', { level: 1, name: 'Boafodesk' })).toBeVisible();
-    await expect(page.getByRole('contentinfo')).toContainText(
-      `${info.version} · ${info.platform}/${info.arch} · window `,
-    );
+    await expect(page.getByRole('toolbar', { name: 'Workbench' })).toBeVisible();
+    await expect(page.getByRole('contentinfo')).toBeVisible();
+    await expect(page.getByRole('contentinfo')).not.toContainText(`${info.platform}/${info.arch}`);
+    await expect(page).toHaveTitle(/Boafodesk$/);
     // The dock keeps an empty live region for its own announcements.
     await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(0);
-    await expect(page).toHaveTitle('Boafodesk');
+
+    // Wait for initial restore/startup tab before switching to Settings so it stays active.
+    await expect(page.getByRole('tab').first()).toBeVisible();
+    await page.getByRole('button', { name: 'Open settings' }).click();
+    await expect(page).toHaveTitle('Settings · Boafodesk');
+    await expect(page.locator('.kd-settings-about-info')).toContainText(
+      `${info.version} · ${info.platform}/${info.arch} · window `,
+    );
   });
 
   test('uses the user-data folder of the test', async ({ electronApp, userDataDir }) => {
@@ -139,7 +147,8 @@ test.describe('app shell', () => {
   });
 
   test('has no WCAG 2.1 AA violations', async ({ page }) => {
-    await expect(page.getByRole('contentinfo')).toContainText('window');
+    await expect(page.getByRole('toolbar', { name: 'Workbench' })).toBeVisible();
+    await expect(page.getByRole('contentinfo')).toBeVisible();
 
     const results = await new AxeBuilder({ page })
       .withTags(wcagTags)
