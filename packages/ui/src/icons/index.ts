@@ -17,6 +17,13 @@ export const ICON_SVG = {
   settings:
     '<circle cx="8" cy="8" r="2.25"/><path d="M8 2.25v1.5M8 12.25v1.5M2.25 8h1.5M12.25 8h1.5M3.9 3.9l1.1 1.1M11 11l1.1 1.1M12.1 3.9 11 5M5 11l-1.1 1.1"/>',
   terminal: '<path d="M2.5 3.5h11v9h-11z"/><path d="M4.5 6.5 6.5 8 4.5 9.5M8 9.5h3"/>',
+  markdown:
+    '<path d="M2.5 3.5h11v9h-11z"/><path d="M4.5 10V6l2 2.25L8.5 6v4M11 6v4m-1.25-1.25L11 10l1.25-1.25"/>',
+  code: '<path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5M8.75 3.5l-1.5 9"/>',
+  speed:
+    '<path d="M2.75 11.5a6 6 0 1 1 10.5 0"/><path d="M8 9.5 11 6.5"/><circle cx="8" cy="10" r="1"/>',
+  netscan:
+    '<circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2.75"/><path d="M8 8 11.75 4.25"/>',
   file: '<path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3"/>',
   folder: '<path d="M2.5 3.5h4l1.5 1.5h5.5v7.5h-11z"/>',
   folderOpen: '<path d="M2.5 3.5h4l1.5 1.5h5l-.8 2H3.5l-1 5.5z"/><path d="M3.5 7h10l-1 5.5h-10z"/>',
@@ -76,3 +83,32 @@ export function createIcon(
   while (template.firstChild) svg.append(template.firstChild);
   return svg;
 }
+
+/** Decorative Weave Tile brand mark matching docs/brand/boafodesk-logo.svg. */
+export const BRAND_LOGO_SVG = [
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">',
+  '<defs>',
+  '<pattern id="bd-weave" width="20" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(45 50 50)">',
+  '<rect width="10" height="40" fill="#E8A317"/>',
+  '<rect x="10" width="10" height="40" fill="#1E7B4A"/>',
+  '<rect x="4.5" width="1" height="40" fill="#1A1A1A"/>',
+  '<rect x="14.5" width="1" height="40" fill="#F6F1E7" fill-opacity="0.5"/>',
+  '<rect y="6" width="10" height="8" fill="#B3261E"/>',
+  '<rect y="9.5" width="10" height="1" fill="#1A1A1A"/>',
+  '<rect x="10" y="26" width="10" height="8" fill="#B3261E"/>',
+  '<rect x="10" y="29.5" width="10" height="1" fill="#1A1A1A"/>',
+  '</pattern>',
+  '</defs>',
+  '<rect width="100" height="100" rx="22.5" fill="url(#bd-weave)"/>',
+  '<rect x="0.5" y="0.5" width="99" height="99" rx="22" fill="none" stroke="#000000" stroke-opacity="0.25"/>',
+  '<rect x="23.5" y="26" width="56" height="40" rx="6" fill="#000000" fill-opacity="0.3"/>',
+  '<rect x="44" y="62" width="12" height="9.5" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="2.5"/>',
+  '<rect x="33" y="70.5" width="34" height="6" rx="3" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="2.5"/>',
+  '<rect x="22" y="24" width="56" height="40" rx="6" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="2.5"/>',
+  '<rect x="27.5" y="29.5" width="45" height="29" rx="2.5" fill="#1A1A1A"/>',
+  '<polyline points="34,38 40,44 34,50" fill="none" stroke="#E8A317" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>',
+  '<rect x="43" y="47.5" width="11" height="3.2" rx="1.2" fill="#F6F1E7"/>',
+  '</svg>',
+].join('');
+
+export const BRAND_LOGO_DATA_URI = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(BRAND_LOGO_SVG)}`;

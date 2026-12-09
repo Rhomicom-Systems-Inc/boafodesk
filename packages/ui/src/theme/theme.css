@@ -68,9 +68,13 @@ html[data-glass='on'] .cm-tooltip {
   color: var(--kd-text);
 }
 
-/* Kente Night: a woven band along the top of the window... */
-html[data-theme='kente-night'] .kd-workbench::before {
-  content: '';
+/* Kente Night: a woven band below the titlebar... */
+.kd-kente-band {
+  display: none;
+}
+
+html[data-theme='kente-night'] .kd-kente-band {
+  display: block;
   flex: none;
   height: 4px;
   background: repeating-linear-gradient(
