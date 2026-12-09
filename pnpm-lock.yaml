@@ -436,6 +436,9 @@ importers:
       '@codemirror/language-data':
         specifier: 'catalog:'
         version: 6.5.2
+      '@codemirror/search':
+        specifier: 'catalog:'
+        version: 6.7.3
       '@codemirror/state':
         specifier: 'catalog:'
         version: 6.7.6
@@ -494,6 +497,9 @@ importers:
       '@boafodesk/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@boafodesk/ui':
+        specifier: workspace:*
+        version: link:../ui
       chardet:
         specifier: 'catalog:'
         version: 2.2.0
@@ -547,6 +553,9 @@ importers:
       '@boafodesk/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@boafodesk/ui':
+        specifier: workspace:*
+        version: link:../ui
       ignore:
         specifier: 'catalog:'
         version: 7.0.17
@@ -609,6 +618,9 @@ importers:
       '@boafodesk/terminal':
         specifier: workspace:*
         version: link:../terminal
+      '@boafodesk/ui':
+        specifier: workspace:*
+        version: link:../ui
       ssh2:
         specifier: 'catalog:'
         version: 1.17.0
@@ -672,6 +684,9 @@ importers:
       '@boafodesk/ssh':
         specifier: workspace:*
         version: link:../ssh
+      '@boafodesk/ui':
+        specifier: workspace:*
+        version: link:../ui
       basic-ftp:
         specifier: 'catalog:'
         version: 6.2.6
