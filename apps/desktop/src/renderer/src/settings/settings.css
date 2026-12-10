@@ -250,6 +250,11 @@
   outline-offset: 1px;
 }
 
+/* Wraps in a narrow tab so the slider and its value never overflow the section. */
+.kd-settings-transparency {
+  flex-wrap: wrap;
+}
+
 .kd-settings-range {
   flex: 0 1 240px;
   min-width: 120px;
