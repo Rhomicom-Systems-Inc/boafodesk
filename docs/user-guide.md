@@ -20,7 +20,7 @@ The Flatpak build is a test build. It has no local terminals, because a Flatpak 
 - Right-click a tab for Close others, Close to the left, Close to the right and Close all. If any of those tabs has unsaved changes, a running program, a connected SSH session or an active transfer, one confirmation lists all of them before anything closes.
 - Merge all windows (Window menu or command palette) moves every tab from the other windows into the current one and closes the empty windows. Terminals, SSH sessions and unsaved edits move with their tabs. Split layouts in the other windows are not kept.
 - Every pane has a right-click menu. Shift+F10 or the menu key opens it from the keyboard.
-- Close tab is Ctrl+W. Toggle sidebar is Ctrl+B. Toggle distraction-free mode is Ctrl+Alt+F.
+- Close tab is Ctrl+W. Toggle sidebar is Ctrl+B. Toggle distraction-free mode is Ctrl+Alt+F. In a Markdown tab Ctrl+B makes text bold, so toggle the sidebar from the command palette there.
 
 ### Session restore
 
@@ -158,7 +158,7 @@ Settings (Ctrl+,) has a theme picker with previews. Six themes ship: Classic Dar
 
 - Glass themes use the system's translucent window material on macOS and on Windows 11. Editors and terminals stay opaque so text is easy to read.
 - On Linux, on older Windows versions, or when the system's reduce transparency or high contrast setting is on, glass themes show a solid background. Settings tells you why.
-- Themes switch without a restart. When a window must be closed and reopened to change its transparency, Settings says so.
+- Themes and transparency switch without a restart or reopening a window.
 
 ## Passwords and the vault
 
@@ -169,7 +169,9 @@ Settings (Ctrl+,) has a theme picker with previews. Six themes ship: Classic Dar
 
 ## Updates
 
-The app checks GitHub Releases for new versions a short time after it starts and every 6 hours. Turn this off under Settings.
+The app checks GitHub Releases for new versions a short time after it starts and every 6 hours. To stop these background checks, clear "Check for updates automatically" under Settings, Updates.
+
+To check now, choose Check for Updates in the app menu (macOS) or the Help menu (Windows and Linux), or run "Check for updates" from the command palette. This works whether or not background checks are on, and the notice shows "Boafodesk is up to date." or the error when there is nothing to install.
 
 - Windows and AppImage: the update downloads in the background and installs when you quit or click restart. Each download is checked against the hash published with the release.
 - macOS: a notice links to the release page. Download the new version and replace the app. Once releases are signed, macOS updates install in the background as on Windows.

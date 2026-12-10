@@ -153,7 +153,6 @@ export function setupAppearance(options: AppearanceOptions): AppearanceControlle
       themeId: id,
       highContrast,
       reducedTransparency,
-      reopenNeeded: false,
       materialAvailable: material !== null,
       wantsGlass,
       wantsTransparency,

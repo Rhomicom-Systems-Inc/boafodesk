@@ -22,7 +22,6 @@ export const enTranslations: TranslationResources = {
     unsupported:
       'This system has no translucent window material, so glass themes show a solid background.',
   },
-  reopen: 'Close and reopen this window to finish switching the theme.',
   transparency: 'Background transparency',
   transparencyValue: '{{value}}%',
   transparencyThemeDefault: 'Theme default',
@@ -38,6 +37,11 @@ export const enTranslations: TranslationResources = {
   tabsWrap: 'Wrap tabs onto more rows when they do not fit',
   tabsMaxRows: 'Most tab rows',
   tabsUnavailable: 'Tab layout settings are not available in this version.',
+  updates: 'Updates',
+  updatesAuto: 'Check for updates automatically',
+  updatesHint:
+    'Checks GitHub Releases shortly after start and every 6 hours. Check for updates in the command palette or the app menu works either way.',
+  checkForUpdates: 'Check for updates',
   about: 'About',
   versionInfo: 'Version {{version}} · {{platform}}/{{arch}} · window {{windowId}}',
   aboutUnavailable: 'Build details are unavailable.',

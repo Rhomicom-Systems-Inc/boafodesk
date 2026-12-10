@@ -8,6 +8,9 @@
     "download": "Download",
     "ready": "Version {{version}} is ready to install.",
     "restart": "Restart to update",
-    "error": "Could not check for updates: {{message}}"
+    "error": "Could not check for updates: {{message}}",
+    "checking": "Checking for updates…",
+    "upToDate": "Boafodesk is up to date.",
+    "dismiss": "Dismiss"
   }
 }

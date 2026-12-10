@@ -46,6 +46,8 @@ export class WindowManager {
       ...titleBarStyleOptions,
       ...(backgroundColor ? { backgroundColor } : {}),
       ...(process.platform === 'linux' ? { icon: linuxIcon } : {}),
+      // Keep the window material in background windows too, so the chosen transparency stays.
+      ...(process.platform === 'darwin' ? { visualEffectState: 'active' as const } : {}),
       webPreferences: {
         preload: join(__dirname, '../preload/index.js'),
         contextIsolation: true,

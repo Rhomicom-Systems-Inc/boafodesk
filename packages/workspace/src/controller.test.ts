@@ -5,6 +5,7 @@ import type { DockviewApi } from 'dockview-react';
 import type {
   BoafodeskApi,
   CloseRisk,
+  Command,
   TabInstance,
   TabKind,
   WindowSession,
@@ -150,6 +151,7 @@ async function setup(options: {
   crashed?: boolean;
   kind?: TabKind<{ bufferId: string }>;
   transfer?: Handler;
+  commands?: readonly Command[];
 }) {
   const dirty = new Set(options.dirtyBuffers ?? []);
   const { ipc, calls, emit } = fakeIpc({
@@ -170,7 +172,7 @@ async function setup(options: {
   const controller = new WorkbenchController(
     {
       kinds: new Map([[kind.id, kind as TabKind<unknown>]]),
-      commands: new Map(),
+      commands: new Map((options.commands ?? []).map((command) => [command.id, command])),
       fileHandlers: [],
       sidebarViews: new Map(),
       settings: new Map(),
@@ -448,5 +450,17 @@ describe('WorkbenchController active tab chrome', () => {
 
     captured.controller.close(openedId);
     expect(captured.controller.getSnapshot().activeTabTitle).toBeNull();
+  });
+});
+
+describe('WorkbenchController menu commands', () => {
+  it('runs the command an application menu item names', async () => {
+    const run = vi.fn();
+    const { emit } = await setup({
+      session: null,
+      commands: [{ id: 'settings.open', titleKey: 'settings:open', run }],
+    });
+    emit('app:command', { commandId: 'settings.open' });
+    await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1));
   });
 });

@@ -1,5 +1,7 @@
 import type {
   BoafodeskApi,
+  Command,
+  FolderEntry,
   SidebarTranslate,
   SidebarView,
   SidebarViewInstance,
@@ -12,6 +14,12 @@ export const FILE_TREE_VIEW_ID = 'files.tree';
 
 /** Typed letters within this pause search together, e.g. "re" for "readme". */
 const TYPE_AHEAD_RESET_MS = 600;
+
+/** Wait after the window gets focus before relisting, so quick switches list once. */
+export const FOCUS_REFRESH_DELAY_MS = 300;
+
+/** The trees open in this window, for the Refresh command. */
+const liveTrees = new Set<FileTree>();
 
 interface TreeNode {
   readonly path: string;
@@ -52,7 +60,8 @@ let nextId = 0;
 
 /**
  * The project folders and their files as a tree. Folders load one level at
- * a time when opened, and reload every time they are opened, so the tree
+ * a time when opened, and reload every time they are opened. Open folders
+ * are listed again when the window gets focus and on Refresh, so the tree
  * catches up with changes on disk without watching whole folders.
  *
  * Keyboard: up and down move, right opens a folder or goes to its first
@@ -72,6 +81,14 @@ export class FileTree implements SidebarViewInstance {
   private typed = '';
   private typedAt = 0;
   private readonly offProjects: () => void;
+  private refreshTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly onWindowFocus = (): void => {
+    if (this.refreshTimer !== null) clearTimeout(this.refreshTimer);
+    this.refreshTimer = setTimeout(() => {
+      this.refreshTimer = null;
+      void this.refresh();
+    }, FOCUS_REFRESH_DELAY_MS);
+  };
   private disposed = false;
 
   constructor(
@@ -88,11 +105,15 @@ export class FileTree implements SidebarViewInstance {
     toolbar.setAttribute('role', 'toolbar');
     toolbar.setAttribute('aria-label', t('files:toolbarLabel'));
     const addButton = this.button(t('files:addFolder'), () => void this.addFolder());
+    const refreshButton = this.button(t('files:refresh'), () => void this.refresh());
+    refreshButton.title = t('files:refreshHint');
     this.removeButton = this.button(t('files:removeFolder'), () => void this.removeFolder());
     this.removeButton.title = t('files:removeFolderHint');
-    toolbar.append(addButton, this.removeButton);
+    toolbar.append(addButton, refreshButton, this.removeButton);
     toolbar.addEventListener('keydown', (event) => {
-      const buttons = [addButton, this.removeButton].filter((button) => !button.disabled);
+      const buttons = [addButton, refreshButton, this.removeButton].filter(
+        (button) => !button.disabled,
+      );
       const index = buttons.indexOf(this.root.ownerDocument.activeElement as HTMLButtonElement);
       if (index === -1 || buttons.length === 0) return;
       let next = -1;
@@ -121,6 +142,8 @@ export class FileTree implements SidebarViewInstance {
 
     this.offProjects = services.projects.onChange((folders) => this.setRoots(folders));
     this.setRoots(services.projects.list());
+    host.ownerDocument.defaultView?.addEventListener('focus', this.onWindowFocus);
+    liveTrees.add(this);
   }
 
   focus(): void {
@@ -132,8 +155,68 @@ export class FileTree implements SidebarViewInstance {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    liveTrees.delete(this);
+    this.host.ownerDocument.defaultView?.removeEventListener('focus', this.onWindowFocus);
+    if (this.refreshTimer !== null) clearTimeout(this.refreshTimer);
     this.offProjects();
     this.root.remove();
+  }
+
+  /** Refreshes every file tree open in this window. */
+  static refreshAll(): Promise<void> {
+    return Promise.all([...liveTrees].map((tree) => tree.refresh())).then(() => undefined);
+  }
+
+  /**
+   * Lists every open folder again and rebuilds the tree in one step, so it
+   * does not flicker or lose its scroll position. The selected item stays
+   * selected, or its closest remaining folder is. Focus moves only when the
+   * tree had it. A project folder that cannot be read is reported and
+   * closed, so it is not reported again on the next refresh.
+   */
+  async refresh(): Promise<void> {
+    if (this.disposed) return;
+    const open = [...this.nodes.values()].filter((node) => node.isDirectory && node.expanded);
+    const loadIds = new Map(open.map((node) => [node, ++node.loadId]));
+    const results = await Promise.all(
+      open.map(async (node) => {
+        try {
+          const entries = await this.api.invoke('folder:list', { path: node.path });
+          return { node, entries, error: null };
+        } catch (error) {
+          return { node, entries: null, error };
+        }
+      }),
+    );
+    if (this.disposed) return;
+    const current = (node: TreeNode): boolean =>
+      node.expanded && loadIds.get(node) === node.loadId && this.nodes.has(node.item);
+    const listings = new Map<string, readonly FolderEntry[]>();
+    for (const { node, entries } of results) {
+      if (entries && current(node)) listings.set(node.path, entries);
+    }
+
+    const previous = this.active;
+    const hadFocus = this.tree.contains(this.root.ownerDocument.activeElement);
+    for (const { node, error } of results) {
+      // A deleted subfolder drops out of its parent's new listing on its own.
+      if (error === null || node.parent !== null || !current(node)) continue;
+      node.item.removeAttribute('aria-busy');
+      this.services.showStatus(
+        this.t('files:listFailed', { name: node.name, message: errorText(error) }),
+      );
+      this.collapse(node);
+    }
+    for (const root of this.roots) {
+      const entries = listings.get(root.path);
+      if (entries && current(root)) this.fill(root, entries, listings, false);
+    }
+
+    if (!previous || this.tree.contains(previous.item)) return;
+    const byPath = new Map([...this.nodes.values()].map((node) => [node.path, node]));
+    let fallback: TreeNode | null = previous;
+    while (fallback && !byPath.has(fallback.path)) fallback = fallback.parent;
+    this.setActive((fallback && byPath.get(fallback.path)) ?? this.roots[0] ?? null, hadFocus);
   }
 
   /** Shows these project folders, keeping the open state of ones already shown. */
@@ -265,11 +348,15 @@ export class FileTree implements SidebarViewInstance {
 
   private async expand(node: TreeNode): Promise<void> {
     if (!node.isDirectory) return;
+    this.markExpanded(node);
+    await this.load(node);
+  }
+
+  private markExpanded(node: TreeNode): void {
     node.expanded = true;
     this.expandedPaths.add(node.path);
     node.item.setAttribute('aria-expanded', 'true');
     this.updateFolderIcons(node);
-    await this.load(node);
   }
 
   private collapse(node: TreeNode): void {
@@ -302,8 +389,21 @@ export class FileTree implements SidebarViewInstance {
       return;
     }
     if (this.disposed || loadId !== node.loadId || !node.expanded) return;
-    node.item.removeAttribute('aria-busy');
+    this.fill(node, entries, new Map(), true);
+  }
 
+  /**
+   * Shows `entries` as the children of `node`. Open subfolders with a listing
+   * in `listings` are filled at once, others load. With `restore`, the
+   * selection moves to the same path among the new children, or to `node`.
+   */
+  private fill(
+    node: TreeNode,
+    entries: readonly FolderEntry[],
+    listings: ReadonlyMap<string, readonly FolderEntry[]>,
+    restore: boolean,
+  ): void {
+    node.item.removeAttribute('aria-busy');
     const hadFocus = node.group?.contains(document.activeElement) ?? false;
     const activePath = this.active?.path;
     for (const child of this.childrenOf(node)) this.forget(child);
@@ -331,12 +431,19 @@ export class FileTree implements SidebarViewInstance {
     node.item.append(group);
 
     // Keep the place of the keyboard user when a reload replaced the items.
-    if (this.active && !this.tree.contains(this.active.item)) {
+    if (restore && this.active && !this.tree.contains(this.active.item)) {
       const same = children.find((child) => child.path === activePath);
       this.setActive(same ?? node, hadFocus);
     }
     for (const child of children) {
-      if (child.isDirectory && this.expandedPaths.has(child.path)) void this.expand(child);
+      if (!child.isDirectory || !this.expandedPaths.has(child.path)) continue;
+      const listing = listings.get(child.path);
+      if (listing) {
+        this.markExpanded(child);
+        this.fill(child, listing, listings, restore);
+      } else {
+        void this.expand(child);
+      }
     }
   }
 
@@ -493,6 +600,13 @@ export class FileTree implements SidebarViewInstance {
   }
 }
 
+/** Lists the open folders of the Files view again. */
+export const refreshFilesCommand: Command = {
+  id: 'files.refresh',
+  titleKey: 'files:refreshCommand',
+  run: () => FileTree.refreshAll(),
+};
+
 export const fileTreeView: SidebarView = {
   id: FILE_TREE_VIEW_ID,
   titleKey: 'files:title',
@@ -508,6 +622,9 @@ export const fileTreeStrings = {
   toolbarLabel: 'Project folder actions',
   treeLabel: 'Project folders',
   addFolder: 'Add folder',
+  refresh: 'Refresh',
+  refreshHint: 'Lists the open folders again to show changes made outside the app.',
+  refreshCommand: 'Files: Refresh',
   removeFolder: 'Remove',
   removeFolderNamed: 'Remove {{name}}',
   removeFolderHint: 'Removes the selected project folder from this list. No files are deleted.',

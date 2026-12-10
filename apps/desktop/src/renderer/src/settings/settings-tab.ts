@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   MAX_TRANSPARENCY,
   SETTING_KEYS,
+  UPDATES_ENABLED_KEY,
   type AppearanceState,
   type BoafodeskApi,
   type Command,
@@ -185,7 +186,6 @@ function renderSettings(host: HTMLElement, context: TabContext): TabInstance<Set
   }
   const note = el('p', 'kd-settings-note');
   note.setAttribute('role', 'status');
-  const reopen = el('p', 'kd-settings-note', t('reopen'));
 
   // Transparency: a slider, with null meaning the theme's own look.
   const transparencyRow = el('div', 'kd-settings-row kd-settings-transparency');
@@ -256,7 +256,6 @@ function renderSettings(host: HTMLElement, context: TabContext): TabInstance<Set
     appearanceHeading,
     group,
     note,
-    reopen,
     transparencyRow,
     transparencyHint,
     transparencyNote,
@@ -271,7 +270,6 @@ function renderSettings(host: HTMLElement, context: TabContext): TabInstance<Set
     const reason = glassOffReason(theme, state);
     note.textContent = reason ? t(`glassOff.${reason}`) : '';
     note.hidden = reason === null;
-    reopen.hidden = !(state?.reopenNeeded ?? false);
   };
   cleanups.push(settings.onChange(SETTING_KEYS.theme, showTheme));
   cleanups.push(onAppearanceStateChange(showTheme));
@@ -331,6 +329,32 @@ function renderSettings(host: HTMLElement, context: TabContext): TabInstance<Set
     );
   }
 
+  // Updates: background checks. The section is left out where the setting
+  // is not registered.
+  const updates = el('section', 'kd-settings-section');
+  const updatesEnabled = readOptional<boolean>(settings, UPDATES_ENABLED_KEY);
+  if (updatesEnabled !== undefined) {
+    const heading = el('h3', undefined, t('updates'));
+    heading.id = `${id}-updates`;
+    updates.setAttribute('aria-labelledby', heading.id);
+    const row = el('label', 'kd-settings-row');
+    const box = el('input');
+    box.type = 'checkbox';
+    box.className = 'kd-settings-check';
+    box.checked = updatesEnabled !== false;
+    box.setAttribute('aria-describedby', `${id}-updates-hint`);
+    box.addEventListener('change', () => save(UPDATES_ENABLED_KEY, box.checked));
+    row.append(box, el('span', undefined, t('updatesAuto')));
+    const hint = el('p', 'kd-settings-note', t('updatesHint'));
+    hint.id = `${id}-updates-hint`;
+    updates.append(heading, row, hint);
+    cleanups.push(
+      settings.onChange(UPDATES_ENABLED_KEY, (value) => {
+        box.checked = value !== false;
+      }),
+    );
+  }
+
   const about = el('section', 'kd-settings-section');
   const aboutHeading = el('h3', undefined, t('about'));
   aboutHeading.id = `${id}-about`;
@@ -362,7 +386,9 @@ function renderSettings(host: HTMLElement, context: TabContext): TabInstance<Set
     aboutInfo.textContent = t('aboutUnavailable');
   }
 
-  root.append(header, error, appearance, tabs, about);
+  root.append(header, error, appearance, tabs);
+  if (updatesEnabled !== undefined) root.append(updates);
+  root.append(about);
   host.append(root);
   showTheme();
   showTransparency();

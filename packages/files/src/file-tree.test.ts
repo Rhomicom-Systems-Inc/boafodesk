@@ -6,7 +6,14 @@ import {
   type BoafodeskApi,
   type WorkbenchServices,
 } from '@boafodesk/contracts';
-import { baseName, FileTree, fileTreeStrings, joinPath } from './file-tree';
+import {
+  baseName,
+  FileTree,
+  FOCUS_REFRESH_DELAY_MS,
+  fileTreeStrings,
+  joinPath,
+  refreshFilesCommand,
+} from './file-tree';
 
 const listings: Record<string, FolderEntry[]> = {
   '/p': [
@@ -141,7 +148,7 @@ describe('FileTree', () => {
     projectListeners.forEach((listener) => listener([]));
     expect(host.querySelector<HTMLElement>('.kd-files-empty')?.hidden).toBe(false);
     expect(host.querySelector<HTMLElement>('[role="tree"]')?.hidden).toBe(true);
-    expect(host.querySelector<HTMLButtonElement>('button:nth-of-type(2)')?.disabled).toBe(true);
+    expect(host.querySelector<HTMLButtonElement>('button:nth-of-type(3)')?.disabled).toBe(true);
   });
 
   it('loads children when a folder opens and moves with arrow keys', async () => {
@@ -276,17 +283,24 @@ describe('FileTree', () => {
 
   it('supports arrow, Home, and End navigation in the toolbar', () => {
     const buttons = [...host.querySelectorAll<HTMLButtonElement>('[role="toolbar"] button')];
+    expect(buttons.map((b) => b.textContent)).toEqual([
+      'files:addFolder',
+      'files:refresh',
+      'files:removeFolder',
+    ]);
     buttons[0]!.focus();
     press('ArrowRight');
     expect(document.activeElement).toBe(buttons[1]);
     press('ArrowRight');
+    expect(document.activeElement).toBe(buttons[2]);
+    press('ArrowRight');
     expect(document.activeElement).toBe(buttons[0]);
     press('End');
-    expect(document.activeElement).toBe(buttons[1]);
+    expect(document.activeElement).toBe(buttons[2]);
     press('Home');
     expect(document.activeElement).toBe(buttons[0]);
     press('ArrowLeft');
-    expect(document.activeElement).toBe(buttons[1]);
+    expect(document.activeElement).toBe(buttons[2]);
   });
 
   it('renders an empty-folder row and SVG icons with aria-hidden', async () => {
@@ -303,6 +317,103 @@ describe('FileTree', () => {
     expect(emptyRow?.textContent).toBe('files:emptyFolder');
     emptyRow?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(item('/empty').getAttribute('aria-expanded')).toBe('true');
+  });
+
+  describe('refresh', () => {
+    const original = structuredClone(listings);
+    afterEach(() => {
+      for (const key of Object.keys(listings)) delete listings[key];
+      Object.assign(listings, structuredClone(original));
+    });
+
+    async function openSrc(): Promise<void> {
+      tree.focus();
+      press('ArrowRight');
+      await settle();
+      item('/p/src').querySelector<HTMLElement>('.kd-files-row')?.click();
+      await settle();
+    }
+
+    it('shows files added and removed on disk and keeps the selection', async () => {
+      await openSrc();
+      item('/p/src/main.ts').querySelector<HTMLElement>('.kd-files-row')?.click();
+      listings['/p/src'] = [
+        { name: 'added.ts', isDirectory: false },
+        { name: 'main.ts', isDirectory: false },
+      ];
+      listings['/p'] = listings['/p']!.filter((entry) => entry.name !== 'README.md');
+      api.listCalls.length = 0;
+      await tree.refresh();
+      expect(api.listCalls.sort()).toEqual(['/p', '/p/src']);
+      expect(names()).toEqual(['p', 'docs', 'src', 'added.ts', 'main.ts', 'q']);
+      expect(item('/p/src/main.ts').getAttribute('aria-selected')).toBe('true');
+      expect(document.activeElement).toBe(item('/p/src/main.ts'));
+    });
+
+    it('selects the closest folder left when the selected item is gone', async () => {
+      await openSrc();
+      item('/p/src/renderer.ts').querySelector<HTMLElement>('.kd-files-row')?.click();
+      listings['/p'] = listings['/p']!.filter((entry) => entry.name !== 'src');
+      await tree.refresh();
+      expect(names()).toEqual(['p', 'docs', 'README.md', 'q']);
+      expect(document.activeElement).toBe(item('/p'));
+    });
+
+    it('does not take focus when the tree did not have it', async () => {
+      await openSrc();
+      const outside = document.createElement('button');
+      document.body.append(outside);
+      outside.focus();
+      listings['/p/src'] = [{ name: 'other.ts', isDirectory: false }];
+      await tree.refresh();
+      expect(document.activeElement).toBe(outside);
+      outside.remove();
+    });
+
+    it('reports a project folder that went away once and closes it', async () => {
+      await openSrc();
+      delete listings['/p'];
+      await tree.refresh();
+      expect(showStatus).toHaveBeenCalledTimes(1);
+      expect(item('/p').getAttribute('aria-expanded')).toBe('false');
+      await tree.refresh();
+      expect(showStatus).toHaveBeenCalledTimes(1);
+    });
+
+    it('refreshes after the window gets focus, once for quick switches', async () => {
+      await openSrc();
+      vi.useFakeTimers();
+      try {
+        api.listCalls.length = 0;
+        window.dispatchEvent(new Event('focus'));
+        window.dispatchEvent(new Event('focus'));
+        await vi.advanceTimersByTimeAsync(FOCUS_REFRESH_DELAY_MS);
+        expect(api.listCalls.sort()).toEqual(['/p', '/p/src']);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('runs from the Refresh button and the palette command', async () => {
+      await openSrc();
+      api.listCalls.length = 0;
+      [...host.querySelectorAll('button')].find((b) => b.textContent === 'files:refresh')?.click();
+      await settle();
+      expect(api.listCalls.sort()).toEqual(['/p', '/p/src']);
+      api.listCalls.length = 0;
+      await refreshFilesCommand.run(services);
+      expect(api.listCalls.sort()).toEqual(['/p', '/p/src']);
+    });
+
+    it('stops listening when disposed', async () => {
+      await openSrc();
+      tree.dispose();
+      api.listCalls.length = 0;
+      await refreshFilesCommand.run(services);
+      window.dispatchEvent(new Event('focus'));
+      await new Promise((resolve) => setTimeout(resolve, FOCUS_REFRESH_DELAY_MS + 20));
+      expect(api.listCalls).toEqual([]);
+    });
   });
 
   it('has an English string for every key it uses', () => {

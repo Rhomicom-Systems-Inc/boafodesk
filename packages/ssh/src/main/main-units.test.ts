@@ -105,14 +105,45 @@ describe('ProfileStore', () => {
     expect((await reread.list()).map((p) => p.id)).toEqual(['c']);
   });
 
-  it('refuses to load a corrupt file instead of overwriting it', async () => {
+  it('moves a corrupt file aside, reports it once and starts empty', async () => {
     const file = join(root, 'ssh-profiles.json');
     writeFileSync(file, '{ not json');
+    const store = new ProfileStore(file, () => 42);
+    await expect(store.list()).rejects.toThrow(/damaged and was moved to .*corrupt-42/);
+    expect(readFileSync(`${file}.corrupt-42`, 'utf8')).toBe('{ not json');
+    expect(await store.list()).toEqual([]);
+    await store.save(profile('a', 'alpha'), { hasPassword: false, hasPassphrase: false });
+    expect((await new ProfileStore(file).list()).map((p) => p.id)).toEqual(['a']);
+  });
+
+  it('moves aside a JSON file that is not a profiles file', async () => {
+    const file = join(root, 'ssh-profiles.json');
+    writeFileSync(file, '[1, 2]');
+    const store = new ProfileStore(file, () => 7);
+    await expect(store.list()).rejects.toThrow(/moved to/);
+    expect(existsSync(`${file}.corrupt-7`)).toBe(true);
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it('leaves a file from a newer version alone', async () => {
+    const file = join(root, 'ssh-profiles.json');
+    writeFileSync(file, '{"version": 2, "profiles": []}');
     const store = new ProfileStore(file);
+    await expect(store.list()).rejects.toThrow(/newer version/);
     await expect(
       store.save(profile('a', 'alpha'), { hasPassword: false, hasPassphrase: false }),
-    ).rejects.toThrow();
-    expect(readFileSync(file, 'utf8')).toBe('{ not json');
+    ).rejects.toThrow(/newer version/);
+    expect(readFileSync(file, 'utf8')).toBe('{"version": 2, "profiles": []}');
+  });
+
+  it('keeps a copy of the file before dropping invalid profiles', async () => {
+    const file = join(root, 'ssh-profiles.json');
+    const original = JSON.stringify({ version: 1, profiles: [{ id: 'x' }, profile('b', 'beta')] });
+    writeFileSync(file, original);
+    const store = new ProfileStore(file);
+    expect((await store.list()).map((p) => p.id)).toEqual(['b']);
+    await store.delete('b');
+    expect(readFileSync(`${file}.bak`, 'utf8')).toBe(original);
   });
 });
 

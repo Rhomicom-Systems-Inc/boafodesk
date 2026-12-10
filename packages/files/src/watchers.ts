@@ -1,10 +1,15 @@
 import { stat } from 'node:fs/promises';
 import { watch as chokidarWatch } from 'chokidar';
 import type { EventPayload } from '@boafodesk/contracts';
+import { canonicalPath, isCaseInsensitive } from './paths';
 
 export const WATCH_DEBOUNCE_MS = 100;
 
 export type FileChange = EventPayload<'file:changed'>;
+
+function comparable(path: string): string {
+  return isCaseInsensitive() ? path.toLowerCase() : path;
+}
 
 /** A running watcher on one path. */
 export interface PathWatcher {
@@ -76,9 +81,18 @@ export class FileWatchers {
   /**
    * Marks the version of `path` with this modified time as written by the app.
    * The next change reported for it carries ownWrite when the time matches.
+   * A tab may watch the file through a symlinked folder while the writer
+   * names its real path, so watched paths are matched by where they lead.
    */
   noteWrite(path: string, mtimeMs: number): void {
-    if (this.entries.has(path)) this.ownWrites.set(path, mtimeMs);
+    if (this.entries.has(path)) {
+      this.ownWrites.set(path, mtimeMs);
+      return;
+    }
+    const real = comparable(canonicalPath(path));
+    for (const watched of this.entries.keys()) {
+      if (comparable(canonicalPath(watched)) === real) this.ownWrites.set(watched, mtimeMs);
+    }
   }
 
   /** Stops everything a window watched, e.g. when it closes. */

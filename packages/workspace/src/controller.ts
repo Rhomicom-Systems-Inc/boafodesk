@@ -258,6 +258,9 @@ export class WorkbenchController {
       this.ipc.on('window:distractionFree', ({ enabled }) => {
         this.setState({ distractionFree: enabled });
       }),
+      this.ipc.on('app:command', ({ commandId }) => {
+        this.runCommand(commandId).catch(this.reportError);
+      }),
       this.settings.connect((error) => console.error('[workspace] Settings:', error)),
       this.projects.connect((error) => console.error('[workspace] Projects:', error)),
     ];

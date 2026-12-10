@@ -73,7 +73,6 @@ async function paint(state: Partial<AppearanceState>): Promise<void> {
     material: false,
     materialAvailable: true,
     transparency: null,
-    reopenNeeded: false,
     ...state,
   };
   const api = {
@@ -171,17 +170,6 @@ describe('settings tab', () => {
     expect(note?.hidden).toBe(true);
   });
 
-  it('shows the reopen prompt only when main asks for it', async () => {
-    const { host } = render();
-    const reopen = [...host.querySelectorAll<HTMLElement>('.kd-settings-note')].find(
-      (node) => node.textContent === 'reopen',
-    );
-    await paint({ reopenNeeded: false });
-    expect(reopen?.hidden).toBe(true);
-    await paint({ reopenNeeded: true });
-    expect(reopen?.hidden).toBe(false);
-  });
-
   it('edits the tab layout settings when they exist', async () => {
     const { host, settings } = render({
       'ui.theme': 'classic-dark',
@@ -205,6 +193,24 @@ describe('settings tab', () => {
     rows.dispatchEvent(new Event('change'));
     expect(settings.values.get('workspace.tabs.maxRows')).toBe(5);
     expect(rows.value).toBe('5');
+  });
+
+  it('edits the automatic update setting and follows changes made elsewhere', async () => {
+    const { host, settings } = render({ 'ui.theme': 'classic-dark', 'updates.enabled': true });
+    const box = host.querySelector<HTMLInputElement>('input[type=checkbox]');
+    expect(box?.parentElement?.textContent).toBe('updatesAuto');
+    expect(box?.checked).toBe(true);
+    box?.click();
+    await Promise.resolve();
+    expect(settings.values.get('updates.enabled')).toBe(false);
+
+    await settings.set('updates.enabled', true);
+    expect(box?.checked).toBe(true);
+  });
+
+  it('leaves out the updates section when the setting is not registered', () => {
+    const { host } = render();
+    expect(host.textContent).not.toContain('updatesAuto');
   });
 
   it('says so when the tab layout settings are not registered', () => {
@@ -273,7 +279,6 @@ describe('glassOffReason', () => {
     material: false,
     materialAvailable: true,
     transparency: null,
-    reopenNeeded: false,
   };
   it('names the reason only for a glass theme shown solid', () => {
     expect(glassOffReason(getTheme('classic-dark'), { ...base, themeId: 'classic-dark' })).toBe(
@@ -316,7 +321,6 @@ describe('transparencyOffReason', () => {
     material: false,
     materialAvailable: true,
     transparency: null,
-    reopenNeeded: false,
   };
   it('names why the slider cannot work, or null', () => {
     expect(transparencyOffReason(base)).toBeNull();
