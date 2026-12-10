@@ -1,6 +1,8 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import {
   isEventChannel,
+  ipcErrorText,
+  ipcFailureMessage,
   isInvokeChannel,
   preloadOnlyChannels,
   type EventChannel,
@@ -16,7 +18,11 @@ const api: BoafodeskApi = {
     if (!isInvokeChannel(channel) || preloadOnlyChannels.has(channel)) {
       return Promise.reject(new Error('Unknown IPC channel'));
     }
-    return ipcRenderer.invoke(channel, args[0]);
+    // Electron prefixes the message with "Error invoking remote method ...",
+    // which means nothing to a user.
+    return ipcRenderer.invoke(channel, args[0]).catch((error: unknown) => {
+      throw new Error(ipcErrorText(error) || ipcFailureMessage(channel));
+    });
   },
   on<C extends EventChannel>(channel: C, listener: (payload: EventPayload<C>) => void) {
     if (!isEventChannel(channel)) throw new Error('Unknown IPC event');

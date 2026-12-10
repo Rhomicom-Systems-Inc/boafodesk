@@ -1,10 +1,12 @@
+import { UserFacingError } from '@boafodesk/contracts';
+
 /** The largest file any importer reads. */
 export const MAX_INPUT_BYTES = 10 * 1024 * 1024;
 /** The most entries one import reads. */
 export const MAX_ENTRIES = 10_000;
 
 /** Shown to the user. Never put file contents in the message, a file may hold passwords. */
-export class ImportFormatError extends Error {
+export class ImportFormatError extends UserFacingError {
   override readonly name = 'ImportFormatError';
 }
 

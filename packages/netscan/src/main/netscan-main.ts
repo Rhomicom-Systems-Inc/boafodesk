@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   FULL_SCAN_MAX_ADDRESSES,
   SCAN_MAX_PORT_PROBES,
+  UserFacingError,
   type EventChannel,
   type EventPayload,
   type MainRegistry,
@@ -230,21 +231,21 @@ export function registerNetscanMain(registry: MainRegistry, deps: NetscanMainDep
     request: ScanRequest,
     windowId: number,
   ): Promise<{ scanId: string } | null> => {
-    if (stopped) throw new Error('The app is closing');
-    if (starting || current?.running) throw new Error('A scan is already running');
+    if (stopped) throw new UserFacingError('The app is closing');
+    if (starting || current?.running) throw new UserFacingError('A scan is already running');
     const parsed = parseTarget(request.target);
-    if (!parsed.ok) throw new Error(parsed.error);
+    if (!parsed.ok) throw new UserFacingError(parsed.error);
     const ports = profilePorts(request.ports);
-    if (!ports.ok) throw new Error(ports.error);
+    if (!ports.ok) throw new UserFacingError(ports.error);
     if (request.ports.kind === 'full' && parsed.count > FULL_SCAN_MAX_ADDRESSES) {
-      throw new Error(`A full port scan covers at most ${FULL_SCAN_MAX_ADDRESSES} addresses.`);
+      throw new UserFacingError(`A full port scan covers at most ${FULL_SCAN_MAX_ADDRESSES} addresses.`);
     }
     starting = true;
     try {
       const table = deps.interfaces();
       const scope = classifyScope(parsed.ranges, scopeSubnets(table));
       if (!(await confirmScan(windowId, request, scope, parsed.count))) return null;
-      if (stopped) throw new Error('The app is closing');
+      if (stopped) throw new UserFacingError('The app is closing');
       const route = await deps.defaultRoute(table);
       const addresses = expandRanges(parsed.ranges);
       const job: ScanJob = {
@@ -348,9 +349,9 @@ export function registerNetscanMain(registry: MainRegistry, deps: NetscanMainDep
 
   registry.handle('scanner:saved:save', ({ scanId, name }) => {
     if (!current || current.status.scanId !== scanId) throw new Error('Unknown scan');
-    if (current.running) throw new Error('The scan is still running');
+    if (current.running) throw new UserFacingError('The scan is still running');
     const trimmed = name.trim();
-    if (trimmed === '') throw new Error('Enter a name');
+    if (trimmed === '') throw new UserFacingError('Enter a name');
     const summary = store().save({
       name: trimmed,
       target: current.status.request.target,
@@ -363,7 +364,7 @@ export function registerNetscanMain(registry: MainRegistry, deps: NetscanMainDep
 
   registry.handle('scanner:saved:rename', ({ id, name }) => {
     const trimmed = name.trim();
-    if (trimmed === '') throw new Error('Enter a name');
+    if (trimmed === '') throw new UserFacingError('Enter a name');
     const summary = store().rename(id, trimmed);
     if (!summary) throw new Error('Unknown saved scan');
     broadcast('scanner:savedChanged', {});
@@ -389,7 +390,7 @@ export function registerNetscanMain(registry: MainRegistry, deps: NetscanMainDep
 
   registry.handle('scanner:wake', async ({ mac, broadcast: target }) => {
     const address = target === undefined ? null : parseIpv4(target);
-    if (target !== undefined && address === null) throw new Error('Not an IPv4 address');
+    if (target !== undefined && address === null) throw new UserFacingError('Not an IPv4 address');
     await wake(mac, address, broadcastAddresses(deps.interfaces()), deps.sendBroadcast);
   });
 

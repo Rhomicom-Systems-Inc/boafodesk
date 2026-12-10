@@ -1277,3 +1277,53 @@ export interface BoafodeskApi {
    */
   grantDroppedFiles(files: readonly File[]): Promise<string[]>;
 }
+
+const USER_FACING = Symbol.for('boafodesk.userFacingError');
+
+/**
+ * An error whose message is written for the user. The IPC router passes its
+ * message to the renderer; every other error becomes a fixed text. Never put
+ * paths, host keys, secrets or file contents in the message.
+ */
+export class UserFacingError extends Error {
+  readonly [USER_FACING] = true;
+
+  constructor(message: string) {
+    super(message);
+    this.name = 'UserFacingError';
+  }
+}
+
+/** True for a UserFacingError, or one of its subclasses, from any copy of this module. */
+export function isUserFacingError(error: unknown): error is UserFacingError {
+  return error instanceof Error && (error as Partial<Record<symbol, unknown>>)[USER_FACING] === true;
+}
+
+/** The fixed message a renderer gets when a handler fails for another reason. */
+export function ipcFailureMessage(channel: string): string {
+  return `Request failed for ${channel}`;
+}
+
+/** The fixed message a renderer gets when a request does not match its schema. */
+export function ipcInvalidMessage(channel: string): string {
+  return `Invalid request for ${channel}`;
+}
+
+const FIXED_MESSAGE = /^(?:Request failed|Invalid request) for \S+$/;
+const ELECTRON_PREFIX = /^Error invoking remote method '[^']*': (?:[A-Za-z]*Error: )?/;
+
+/** The message of an `invoke` error without the prefix Electron adds to it. */
+export function ipcErrorText(error: unknown): string {
+  const raw = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  return raw.replace(ELECTRON_PREFIX, '').trim();
+}
+
+/**
+ * The text to show for an error from `invoke`, or null when main only sent
+ * one of its fixed messages and the caller should show its own wording.
+ */
+export function userMessageOf(error: unknown): string | null {
+  const message = ipcErrorText(error);
+  if (message === '' || FIXED_MESSAGE.test(message)) return null;
+  return message;
+}

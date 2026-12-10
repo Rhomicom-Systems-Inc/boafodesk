@@ -2,7 +2,10 @@ import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent, type WebFrameMain 
 import {
   eventChannels,
   invokeChannels,
+  ipcFailureMessage,
+  ipcInvalidMessage,
   isInvokeChannel,
+  isUserFacingError,
   type EventChannel,
   type EventPayload,
   type InvokeChannel,
@@ -26,7 +29,8 @@ export type RouterWindows = Pick<WindowManager, 'get' | 'fromWebContents'>;
 /**
  * Routes typed IPC between renderers and main.
  *
- * A renderer only ever sees one of three fixed error messages. The cause
+ * A renderer sees one of three fixed error messages, or the message of a
+ * UserFacingError, which is written for the user. Any other cause
  * (validation issues, handler errors, stack traces) is logged in main and
  * never crosses the process boundary, because it can hold paths, host names
  * or other internal details.
@@ -57,20 +61,24 @@ export class IpcRouter {
       const sender = this.checkSender(event);
       const parsed = schema.request.safeParse(raw);
       if (!parsed.success) {
-        throw new Error(`Invalid request for ${channel}`);
+        throw new Error(ipcInvalidMessage(channel));
       }
       let response: unknown;
-      let failed = false;
+      let failure: string | null = null;
       try {
         const result = await handler(parsed.data as Parameters<InvokeHandler<C>>[0], sender);
         response = schema.response.parse(result);
       } catch (error) {
-        console.error(`IPC handler failed: ${channel}`, error);
-        failed = true;
+        if (isUserFacingError(error)) {
+          failure = error.message;
+        } else {
+          console.error(`IPC handler failed: ${channel}`, error);
+          failure = ipcFailureMessage(channel);
+        }
       }
       // Thrown outside the catch block on purpose: the error that crosses to
       // the renderer must not carry the cause.
-      if (failed) throw new Error(`Request failed for ${channel}`);
+      if (failure !== null) throw new Error(failure);
       return response;
     });
   }

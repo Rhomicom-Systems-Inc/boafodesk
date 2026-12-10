@@ -6,6 +6,7 @@ import {
   sshProfileSchema,
   sshPromptAnswerSchema,
   sshTargetSchema,
+  UserFacingError,
   type MainRegistry,
   type RemoteHostAccess,
   type SecretStore,
@@ -199,7 +200,7 @@ export function registerSshMain(registry: MainRegistry, deps: SshMainDeps): Conn
     if (changes.length > 0) {
       const secrets = usableSecrets();
       if (!secrets)
-        throw new Error('Passwords cannot be saved now: the vault is locked or missing');
+        throw new UserFacingError('Passwords cannot be saved now: the vault is locked or missing');
       for (const [kind, value] of changes) {
         if (value === null) await secrets.delete(secretKey(profile.id, kind));
         else await secrets.set(secretKey(profile.id, kind), value);
@@ -218,7 +219,7 @@ export function registerSshMain(registry: MainRegistry, deps: SshMainDeps): Conn
     const store = secretStore();
     if (store) {
       if (!store.available() && (existing.hasPassword || existing.hasPassphrase)) {
-        throw new Error('Unlock the vault first, so the saved password can be deleted too');
+        throw new UserFacingError('Unlock the vault first, so the saved password can be deleted too');
       }
       if (store.available()) await store.deletePrefix(`ssh:${request.id}:`);
     }
