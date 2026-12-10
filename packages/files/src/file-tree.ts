@@ -377,6 +377,11 @@ export class FileTree implements SidebarViewInstance {
   }
 
   private onClick(event: MouseEvent): void {
+    // A click on a folder's children area, such as its "Empty folder" note,
+    // is not a click on the folder.
+    if ((event.target as Element | null)?.closest('[role="group"], .kd-files-empty-folder')) {
+      if (!(event.target as Element).closest('.kd-files-row')) return;
+    }
     const node = this.nodeFromEvent(event);
     if (!node) return;
     this.setActive(node, true);

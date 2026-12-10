@@ -169,11 +169,26 @@ describe('editing and state', () => {
 describe('external changes', () => {
   const changed = (api: FakeApi, mtimeMs = 5000): void =>
     api.emit('file:changed', { path: '/a.txt', change: 'changed', mtimeMs });
+  const edit = (tab: { view: { dispatch(spec: object): void } | null }): void => {
+    tab.view!.dispatch({ changes: { from: 0, insert: 'x' } });
+  };
+
+  it('reloads a tab with no unsaved changes without asking', async () => {
+    const api = withFile('one');
+    const { tab } = mount(api, { path: '/a.txt' });
+    await tab.ready;
+    api.handlers.set('file:read', () => fileResponse('one, edited elsewhere', 6000));
+    changed(api, 6000);
+    await vi.waitFor(() => expect(tab.getText()).toBe('one, edited elsewhere'));
+    expect(host!.querySelector('.kd-code-bar')).toBeNull();
+    expect(tab.isDirty?.()).toBe(false);
+  });
 
   it('shows an alert bar with Reload and Keep my version', async () => {
     const api = withFile('one\ntwo\nthree');
     const { tab } = mount(api, { path: '/a.txt' });
     await tab.ready;
+    edit(tab);
     changed(api);
     const bar = host!.querySelector('[role="alert"]');
     expect(bar?.textContent).toContain('This file changed on disk.');
@@ -185,6 +200,7 @@ describe('external changes', () => {
     const api = withFile('one\ntwo\nthree');
     const { tab } = mount(api, { path: '/a.txt' });
     await tab.ready;
+    edit(tab);
     tab.view!.dispatch({ selection: { anchor: 6 } });
     api.handlers.set('file:read', () => fileResponse('1\n2 changed\nthree\nfour', 7000));
     changed(api, 7000);
@@ -203,6 +219,7 @@ describe('external changes', () => {
     const api = withFile('abc');
     const { tab } = mount(api, { path: '/a.txt' });
     await tab.ready;
+    edit(tab);
     changed(api, 9000);
     const keep = host!.querySelectorAll<HTMLButtonElement>('.kd-code-bar button')[1]!;
     keep.click();
@@ -215,6 +232,7 @@ describe('external changes', () => {
     const { tab } = mount(api, { path: '/a.txt' });
     await tab.ready;
     api.emit('file:changed', { path: '/a.txt', change: 'deleted', mtimeMs: null });
+    expect(tab.isDirty?.()).toBe(true);
     const bar = host!.querySelector('.kd-code-bar')!;
     expect(bar.textContent).toContain('This file was deleted from disk.');
     const buttons = [...bar.querySelectorAll('button')];

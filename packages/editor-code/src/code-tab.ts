@@ -469,10 +469,15 @@ export function mountCode(
   }
 
   function showExternalChange(kind: 'changed' | 'deleted', mtimeMs: number | null): void {
+    if (kind === 'changed' && !textDoc.isDirty()) {
+      // Nothing unsaved to lose, so take the new text without asking.
+      void reloadFromDisk();
+      return;
+    }
+    // A deleted file only comes back if the user saves, so the text counts as unsaved.
+    if (kind === 'deleted') textDoc.changed(getText);
     const keep = (): void => {
       textDoc.keepMine(kind === 'deleted' ? null : mtimeMs);
-      // A deleted file only comes back if the user saves, so the text counts as unsaved.
-      if (kind === 'deleted') textDoc.changed(getText);
       setBar(null);
       view?.focus();
     };

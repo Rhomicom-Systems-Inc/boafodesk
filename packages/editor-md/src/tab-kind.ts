@@ -572,6 +572,20 @@ function renderMarkdownTab(
 
   function showExternalChange(change: ExternalChange): void {
     if (disposed) return;
+    if (change.change === 'changed' && !doc.isDirty()) {
+      // Nothing unsaved to lose, so take the new text without asking.
+      doc
+        .reload()
+        .then((next) => {
+          if (!disposed) setText(next);
+        })
+        .catch((error: unknown) =>
+          services.showStatus(t('reloadFailed', { message: messageOf(error) })),
+        );
+      return;
+    }
+    // The tab now holds the only copy of the text, so closing it must ask first.
+    if (change.change === 'deleted') doc.changed(getText);
     // Show the empty alert first, then fill it, so screen readers announce the new content.
     bar.hidden = false;
     const text = ownerDocument.createElement('span');

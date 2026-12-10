@@ -14,6 +14,8 @@ export function headingName(raw: string): string {
     .replace(/!?\[([^\]]*)\]\[[^\]]*\]/g, '$1')
     .replace(/`+/g, '')
     .replace(/(\*\*|__)(.+?)\1/g, '$2')
+    .replace(/(?<!\\)\*(.+?)(?<!\\)\*/g, '$1')
+    .replace(/(^|\W)_(.+?)_(?!\w)/g, '$1$2')
     .replace(/\\([!-/:-@[-`{-~])/g, '$1')
     .replace(/[ \t]+/g, ' ')
     .trim();
