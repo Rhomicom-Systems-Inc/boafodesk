@@ -117,8 +117,7 @@ describe('showPasswordDialog', () => {
   it('shows a message main wrote for the user', async () => {
     void showPasswordDialog(
       options({
-        submit: () =>
-          Promise.reject(new Error('The file is not a Boafodesk secrets export')),
+        submit: () => Promise.reject(new Error('The file is not a Boafodesk secrets export')),
       }),
     );
     dialog().requestSubmit();

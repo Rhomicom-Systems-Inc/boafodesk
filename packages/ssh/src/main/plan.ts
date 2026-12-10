@@ -135,7 +135,8 @@ export class PlanBuilder {
   private async fromJump(jump: JumpHost): Promise<HopSource> {
     if (jump.profileId) {
       const profile = await this.deps.getProfile(jump.profileId);
-      if (!profile) throw new UserFacingError('A jump host profile of this connection no longer exists');
+      if (!profile)
+        throw new UserFacingError('A jump host profile of this connection no longer exists');
       return this.fromProfile(profile);
     }
     const resolved = this.resolve(jump.host);

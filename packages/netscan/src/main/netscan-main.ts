@@ -238,7 +238,9 @@ export function registerNetscanMain(registry: MainRegistry, deps: NetscanMainDep
     const ports = profilePorts(request.ports);
     if (!ports.ok) throw new UserFacingError(ports.error);
     if (request.ports.kind === 'full' && parsed.count > FULL_SCAN_MAX_ADDRESSES) {
-      throw new UserFacingError(`A full port scan covers at most ${FULL_SCAN_MAX_ADDRESSES} addresses.`);
+      throw new UserFacingError(
+        `A full port scan covers at most ${FULL_SCAN_MAX_ADDRESSES} addresses.`,
+      );
     }
     starting = true;
     try {

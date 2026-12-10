@@ -219,7 +219,9 @@ export function registerSshMain(registry: MainRegistry, deps: SshMainDeps): Conn
     const store = secretStore();
     if (store) {
       if (!store.available() && (existing.hasPassword || existing.hasPassphrase)) {
-        throw new UserFacingError('Unlock the vault first, so the saved password can be deleted too');
+        throw new UserFacingError(
+          'Unlock the vault first, so the saved password can be deleted too',
+        );
       }
       if (store.available()) await store.deletePrefix(`ssh:${request.id}:`);
     }
