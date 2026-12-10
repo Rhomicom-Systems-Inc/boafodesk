@@ -1,4 +1,13 @@
-import { mkdtempSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -92,6 +101,26 @@ describe('FileWatchers', () => {
     await waitFor(() => sent.length === 2);
     expect(sent[1]?.ownWrite).toBeUndefined();
   });
+
+  it.skipIf(process.platform === 'win32')(
+    'marks a write named by its real path when the file is watched through a symlink',
+    async () => {
+      const { factory, fire } = fakeFactory();
+      const sent: FileChange[] = [];
+      const watchers = new FileWatchers((_id, change) => sent.push(change), factory, 10);
+      const realFolder = join(dir, 'real');
+      mkdirSync(realFolder);
+      symlinkSync(realFolder, join(dir, 'link'));
+      const realPath = join(realFolder, 'own.txt');
+      const linkedPath = join(dir, 'link', 'own.txt');
+      writeFileSync(realPath, 'x');
+      watchers.watch(1, linkedPath);
+      watchers.noteWrite(realPath, statSync(realPath).mtimeMs);
+      fire.get(linkedPath)?.();
+      await waitFor(() => sent.length === 1);
+      expect(sent[0]).toMatchObject({ path: linkedPath, change: 'changed', ownWrite: true });
+    },
+  );
 
   it('does not mark a later outside write', async () => {
     const { factory, fire } = fakeFactory();
