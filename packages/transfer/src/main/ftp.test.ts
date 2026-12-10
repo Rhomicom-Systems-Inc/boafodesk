@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { TransferSite } from '@boafodesk/contracts';
+import { isUserFacingError, type TransferSite } from '@boafodesk/contracts';
 import type { EngineRequest, PeerCertificate } from '../engine/protocol';
 import { Harness, tick, type FakeEngine } from './test-support';
 import { CERTIFICATES_FILE } from './transfer-main';
@@ -100,6 +100,14 @@ describe('ftp:connect', () => {
     expect(harness.eventsOn('ftp:prompt')).toHaveLength(0);
   });
 
+  it('tells the user when the saved site is gone', async () => {
+    harness = new Harness();
+    const failure: unknown = await harness
+      .invoke('ftp:connect', { target: { siteId: 'missing' } })
+      .catch((error: unknown) => error);
+    expect(isUserFacingError(failure) && failure.message).toBe('This FTP site no longer exists.');
+  });
+
   it('logs in anonymously without a prompt', async () => {
     harness = new Harness();
     harness.engine.script = loginScript();
@@ -130,9 +138,11 @@ describe('ftp:connect', () => {
     });
     const second = await harness.waitFor('ftp:prompt', (p) => p.promptId !== first.promptId);
     expect(harness.secrets.values.size).toBe(0);
-    expect(harness.eventsOn('ftp:status').some((s) => s.message === '530 Login incorrect')).toBe(
-      true,
-    );
+    // The last status before the second prompt still says why the password is asked again.
+    expect(harness.eventsOn('ftp:status').at(-1)).toMatchObject({
+      state: 'authenticating',
+      message: '530 Login incorrect',
+    });
     await harness.invoke('ftp:answer', {
       connectionId,
       promptId: second.promptId,

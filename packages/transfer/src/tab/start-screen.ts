@@ -206,14 +206,24 @@ export class StartScreen {
     for (const value of ['sftp', 'ftp', 'ftps-explicit', 'ftps-implicit'] as const) {
       protocol.append(el('option', { value }, t(`protocol.${value}`)));
     }
-    const host = el('input', { type: 'text', class: 'kd-sftp-input', spellcheck: 'false' });
+    const host = el('input', {
+      type: 'text',
+      class: 'kd-sftp-input',
+      spellcheck: 'false',
+      maxlength: '255',
+    });
     const port = el('input', {
       type: 'text',
       inputmode: 'numeric',
       class: 'kd-sftp-input kd-transfer-port',
       spellcheck: 'false',
     });
-    const username = el('input', { type: 'text', class: 'kd-sftp-input', spellcheck: 'false' });
+    const username = el('input', {
+      type: 'text',
+      class: 'kd-sftp-input',
+      spellcheck: 'false',
+      maxlength: '255',
+    });
     const warning = el(
       'p',
       { class: 'kd-transfer-warning', role: 'note', hidden: '' },
@@ -267,8 +277,13 @@ export class StartScreen {
     const returnTo =
       trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     const { t, api } = this.options;
-    const name = el('input', { type: 'text', class: 'kd-sftp-input' });
-    const host = el('input', { type: 'text', class: 'kd-sftp-input', spellcheck: 'false' });
+    const name = el('input', { type: 'text', class: 'kd-sftp-input', maxlength: '255' });
+    const host = el('input', {
+      type: 'text',
+      class: 'kd-sftp-input',
+      spellcheck: 'false',
+      maxlength: '255',
+    });
     const port = el('input', {
       type: 'text',
       inputmode: 'numeric',
@@ -278,9 +293,24 @@ export class StartScreen {
     for (const value of ['explicit', 'implicit', 'none'] as const) {
       security.append(el('option', { value }, t(`security.${value}`)));
     }
-    const username = el('input', { type: 'text', class: 'kd-sftp-input', spellcheck: 'false' });
-    const remoteDir = el('input', { type: 'text', class: 'kd-sftp-input', spellcheck: 'false' });
-    const password = el('input', { type: 'password', class: 'kd-sftp-input', autocomplete: 'off' });
+    const username = el('input', {
+      type: 'text',
+      class: 'kd-sftp-input',
+      spellcheck: 'false',
+      maxlength: '255',
+    });
+    const remoteDir = el('input', {
+      type: 'text',
+      class: 'kd-sftp-input',
+      spellcheck: 'false',
+      maxlength: '4096',
+    });
+    const password = el('input', {
+      type: 'password',
+      class: 'kd-sftp-input',
+      autocomplete: 'off',
+      maxlength: '4096',
+    });
     const forget = el('input', { type: 'checkbox' });
     const warning = el('p', { class: 'kd-transfer-warning', role: 'note' }, t('plainFtpWarning'));
     const error = el('p', { class: 'kd-sftp-error', role: 'alert' });

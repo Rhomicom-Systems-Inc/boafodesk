@@ -1,13 +1,14 @@
-import type {
-  EventChannel,
-  EventPayload,
-  FtpPrompt,
-  FtpPromptAnswer,
-  FtpSecurity,
-  FtpTarget,
-  SecretStore,
-  SshConnectionState,
-  TransferSite,
+import {
+  UserFacingError,
+  type EventChannel,
+  type EventPayload,
+  type FtpPrompt,
+  type FtpPromptAnswer,
+  type FtpSecurity,
+  type FtpTarget,
+  type SecretStore,
+  type SshConnectionState,
+  type TransferSite,
 } from '@boafodesk/contracts';
 import type { EngineNotice } from './engine-link';
 import { decideCertificate, serverKey, type CertificateStore } from './certificates';
@@ -126,7 +127,7 @@ export class FtpConnections {
     let port: number | undefined;
     if ('siteId' in target) {
       site = await this.deps.getSite(target.siteId);
-      if (!site) throw new Error('This FTP site no longer exists');
+      if (!site) throw new UserFacingError('This FTP site no longer exists.');
       ({ host, security, username, port } = site);
     } else {
       ({ host, security, username, port } = target);
@@ -182,8 +183,9 @@ export class FtpConnections {
     return connection.siteId !== null && this.deps.secrets() !== null;
   }
 
-  private async askPassword(connection: FtpConnection): Promise<void> {
-    this.setState(connection, 'authenticating');
+  /** `reason` says why the password is asked again, such as the server refusing the last one. */
+  private async askPassword(connection: FtpConnection, reason?: string): Promise<void> {
+    this.setState(connection, 'authenticating', reason);
     const answer = await this.ask(connection, {
       kind: 'password',
       server: connection.server.replace(/ \(FTPS?\)$/, ''),
@@ -378,13 +380,8 @@ export class FtpConnections {
     if (!connection) return;
     connection.toSave = null;
     if (reason === 'auth' && !connection.anonymous && connection.attempts < MAX_PASSWORD_ATTEMPTS) {
-      this.setState(
-        connection,
-        'authenticating',
-        error ?? 'The server refused the user name or password',
-      );
-      this.askPassword(connection).catch((failure: unknown) =>
-        this.finish(connection, 'error', describe(failure)),
+      this.askPassword(connection, error ?? 'The server refused the user name or password').catch(
+        (failure: unknown) => this.finish(connection, 'error', describe(failure)),
       );
       return;
     }
