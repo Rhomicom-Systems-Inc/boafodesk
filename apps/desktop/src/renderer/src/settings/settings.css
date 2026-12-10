@@ -196,7 +196,8 @@
   z-index: 1;
   padding: 0 6px;
   border-radius: 8px;
-  background: var(--kd-surface-bg);
+  /* Elevated, so it stays opaque when tab content is translucent. */
+  background: var(--kd-surface-elevated-bg);
   color: var(--kd-text);
   font-size: 11px;
 }
@@ -253,6 +254,11 @@
 /* Wraps in a narrow tab so the slider and its value never overflow the section. */
 .kd-settings-transparency {
   flex-wrap: wrap;
+}
+
+/* The same label width for both sliders, so they line up. */
+.kd-settings-transparency > label {
+  min-width: 12em;
 }
 
 .kd-settings-range {

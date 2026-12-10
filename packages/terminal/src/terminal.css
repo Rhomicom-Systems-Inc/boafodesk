@@ -2,7 +2,19 @@
 .kd-tab-host[data-tab-kind='terminal'].kd-terminal-host {
   padding: 8px;
   box-sizing: border-box;
-  background: var(--kd-terminal-bg);
+  background: color-mix(
+    in srgb,
+    var(--kd-terminal-bg) var(--kd-surface-opacity, 100%),
+    transparent
+  );
+}
+
+/*
+ * xterm.css paints the viewport black under the canvas. A terminal created
+ * with a clear background (content transparency on) would show it.
+ */
+html[data-surface-transparency]:not([data-surface-transparency='off']) .xterm .xterm-viewport {
+  background-color: transparent;
 }
 
 .kd-terminal-paste-dialog {

@@ -156,7 +156,9 @@ macOS may ask again after an update, while releases are not yet signed.
 
 Settings (Ctrl+,) has a theme picker with previews. Six themes ship: Classic Dark (the default), Classic Light, Kente Night, Dusk Glass, Frost Glass and Emerald Glass.
 
-- Glass themes use the system's translucent window material on macOS and on Windows 11. Editors and terminals stay opaque so text is easy to read.
+- Glass themes use the system's translucent window material on macOS and on Windows 11.
+- Settings has two transparency sliders. Background transparency lets the desktop show through the toolbar, sidebars and tab strip. Content transparency does the same for editors, terminals and pages inside tabs. Text stays solid with both. By default, content transparency is half of the background setting. Choose Use default to go back to that.
+- A terminal opened while content transparency is off stays solid until you open it again.
 - On Linux, on older Windows versions, or when the system's reduce transparency or high contrast setting is on, glass themes show a solid background. Settings tells you why.
 - Themes and transparency switch without a restart or reopening a window.
 

@@ -13,14 +13,15 @@ import {
 import {
   getTheme,
   resolveTokens,
+  surfaceTransparencySetting,
   themeSetting,
   transparencySetting,
   type ThemeDefinition,
 } from '@boafodesk/ui/themes';
 
 /**
- * Window appearance: the ui.theme and ui.transparency settings, the native
- * material behind glass themes and user transparency, and the state each
+ * Window appearance: the ui.theme, ui.transparency and ui.surfaceTransparency
+ * settings, the native material behind glass themes and user transparency, and the state each
  * renderer needs to paint the theme.
  *
  * Materials are set at runtime on existing windows, so a theme change never
@@ -121,6 +122,7 @@ export function setupAppearance(options: AppearanceOptions): AppearanceControlle
   const { registry, settings, windows, system, material } = options;
   registry.registerSetting(themeSetting);
   registry.registerSetting(transparencySetting);
+  registry.registerSetting(surfaceTransparencySetting);
   /** Windows where setting the material threw. They stay solid. */
   const failed = new Set<number>();
 
@@ -129,15 +131,20 @@ export function setupAppearance(options: AppearanceOptions): AppearanceControlle
     return parsed.success ? parsed.data : DEFAULT_THEME_ID;
   };
 
-  const userTransparency = (): number | null => {
-    const parsed = transparencySchema.safeParse(settings.get(SETTING_KEYS.transparency));
+  const userPercent = (key: string): number | null => {
+    const parsed = transparencySchema.safeParse(settings.get(key));
     return parsed.success ? parsed.data : null;
   };
 
-  type BaseState = Omit<AppearanceState, 'glass' | 'material' | 'transparency'> & {
+  type BaseState = Omit<
+    AppearanceState,
+    'glass' | 'material' | 'transparency' | 'surfaceTransparency'
+  > & {
     wantsGlass: boolean;
     /** The transparency to paint when the material shows, or null. */
     wantsTransparency: number | null;
+    /** The content transparency to paint when the material shows, or null. */
+    wantsSurfaceTransparency: number | null;
     /** The window should show the material: a glass theme or a user transparency. */
     wantsMaterial: boolean;
   };
@@ -148,7 +155,8 @@ export function setupAppearance(options: AppearanceOptions): AppearanceControlle
     const reducedTransparency = system.reducedTransparency();
     const canShow = material !== null && !highContrast && !reducedTransparency;
     const wantsGlass = getTheme(id).glass && canShow;
-    const wantsTransparency = canShow ? userTransparency() : null;
+    const wantsTransparency = canShow ? userPercent(SETTING_KEYS.transparency) : null;
+    const wantsSurfaceTransparency = canShow ? userPercent(SETTING_KEYS.surfaceTransparency) : null;
     return {
       themeId: id,
       highContrast,
@@ -156,18 +164,24 @@ export function setupAppearance(options: AppearanceOptions): AppearanceControlle
       materialAvailable: material !== null,
       wantsGlass,
       wantsTransparency,
-      wantsMaterial: wantsGlass || (wantsTransparency !== null && wantsTransparency > 0),
+      wantsSurfaceTransparency,
+      wantsMaterial:
+        wantsGlass ||
+        (wantsTransparency !== null && wantsTransparency > 0) ||
+        (wantsSurfaceTransparency !== null && wantsSurfaceTransparency > 0),
     };
   };
 
   const state = (windowId: number): AppearanceState => {
-    const { wantsGlass, wantsTransparency, wantsMaterial, ...rest } = baseState();
+    const { wantsGlass, wantsTransparency, wantsSurfaceTransparency, wantsMaterial, ...rest } =
+      baseState();
     const on = wantsMaterial && !failed.has(windowId);
     return {
       ...rest,
       glass: wantsGlass && on,
       material: on,
       transparency: on ? wantsTransparency : null,
+      surfaceTransparency: on ? wantsSurfaceTransparency : null,
     };
   };
 
@@ -243,6 +257,7 @@ export function setupAppearance(options: AppearanceOptions): AppearanceControlle
   });
   settings.onChange(SETTING_KEYS.theme, refresh);
   settings.onChange(SETTING_KEYS.transparency, refresh);
+  settings.onChange(SETTING_KEYS.surfaceTransparency, refresh);
   system.onUpdated(refresh);
   registry.handle('appearance:get', (_request, sender) => state(sender.windowId));
   system.setColorScheme(getTheme(themeId()).colorScheme);

@@ -22,7 +22,7 @@ import {
   fontFamilySchema,
   fontSizeSchema,
 } from './settings';
-import { onThemeChange, readTerminalTheme } from './xterm-theme';
+import { isSurfaceTranslucent, onThemeChange, readTerminalTheme } from './xterm-theme';
 
 export { parseOsc7 } from './osc7';
 
@@ -243,12 +243,16 @@ function askToPaste(
 export const createTerminalView: CreateTerminalView = (host, options) => {
   const access = settings;
   const doc = host.ownerDocument;
+  // Only when content is translucent now: it cannot change after open, and it
+  // costs speed and subpixel text smoothing.
+  const allowTransparency = isSurfaceTranslucent(doc);
   const term = new Terminal({
+    allowTransparency,
     cursorBlink: true,
     fontFamily: readFontFamily(access),
     fontSize: readFontSize(access),
     scrollback: 5000,
-    theme: readTerminalTheme(doc),
+    theme: readTerminalTheme(doc, allowTransparency),
   });
   const fit = new FitAddon();
   term.loadAddon(fit);
@@ -311,7 +315,7 @@ export const createTerminalView: CreateTerminalView = (host, options) => {
     term.parser.registerOscHandler(52, () => true),
     {
       dispose: onThemeChange(doc, () => {
-        term.options.theme = readTerminalTheme(doc);
+        term.options.theme = readTerminalTheme(doc, allowTransparency);
       }),
     },
   ];

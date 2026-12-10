@@ -400,9 +400,20 @@ html[data-theme='kente-night'] .kd-titlebar {
   overflow: hidden;
 }
 
-/* Tab content is always opaque, also in glass themes. */
+/*
+ * Tab content is opaque unless the content transparency is on. Then only the
+ * tab's own root paints, so the translucent layers do not stack.
+ */
 .kd-panel {
   background: var(--kd-surface-bg);
+}
+
+html[data-surface-transparency]:not([data-surface-transparency='off']) .kd-panel,
+html[data-surface-transparency]:not([data-surface-transparency='off'])
+  .kd-dockview-theme
+  .dv-groupview
+  > .dv-content-container {
+  background: transparent;
 }
 
 .kd-placeholder {
@@ -417,7 +428,11 @@ html[data-theme='kente-night'] .kd-titlebar {
 .kd-tab-host[data-tab-kind='terminal'] {
   padding: 4px;
   box-sizing: border-box;
-  background: var(--kd-terminal-bg);
+  background: color-mix(
+    in srgb,
+    var(--kd-terminal-bg) var(--kd-surface-opacity, 100%),
+    transparent
+  );
 }
 
 .kd-text-tab {

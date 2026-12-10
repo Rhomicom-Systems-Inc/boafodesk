@@ -5,7 +5,18 @@ import type { ITheme } from '@xterm/xterm';
  * <html> and then the attributes below, so a change to any of them means
  * new colors. This module reads the CSS tokens directly instead of importing packages/ui.
  */
-const THEME_ATTRIBUTES = ['data-theme', 'data-glass', 'data-contrast'];
+const THEME_ATTRIBUTES = ['data-theme', 'data-glass', 'data-contrast', 'data-surface-transparency'];
+
+/** True when tab content is painted translucent, so the terminal host shows through. */
+export function isSurfaceTranslucent(doc: Document): boolean {
+  const value = doc.documentElement.dataset['surfaceTransparency'];
+  return value !== undefined && value !== 'off';
+}
+
+/** A #rrggbb color with zero alpha, so xterm.js keeps the color for blending but paints nothing. */
+function clearOf(color: string): string {
+  return /^#[0-9a-f]{6}$/i.test(color) ? `${color}00` : color;
+}
 
 type Ansi = Pick<
   ITheme,
@@ -70,8 +81,12 @@ const LIGHT_ANSI: Ansi = {
 /** Accessible ANSI black for dark backgrounds when OS high-contrast mode is active. */
 const HIGH_CONTRAST_DARK_BLACK = '#949aa6';
 
-/** The xterm theme for the page's current app theme. Empty when no theme is applied. */
-export function readTerminalTheme(doc: Document): ITheme {
+/**
+ * The xterm theme for the page's current app theme. Empty when no theme is
+ * applied. With `clearBackground`, the background has zero alpha so the
+ * host element paints it; the terminal must be created with allowTransparency.
+ */
+export function readTerminalTheme(doc: Document, clearBackground = false): ITheme {
   const root = doc.documentElement;
   const style = doc.defaultView?.getComputedStyle(root);
   const read = (name: string): string =>
@@ -89,7 +104,7 @@ export function readTerminalTheme(doc: Document): ITheme {
     ...ansiBase,
     ...(!isLight && highContrast ? { black: HIGH_CONTRAST_DARK_BLACK } : {}),
     ...(accent ? { green: accent } : {}),
-    background,
+    background: clearBackground && isSurfaceTranslucent(doc) ? clearOf(background) : background,
     foreground,
     cursor: read('--kd-terminal-cursor'),
     cursorAccent: background,

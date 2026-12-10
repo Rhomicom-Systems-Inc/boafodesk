@@ -23,7 +23,8 @@ afterEach(() => {
   resetAppliedTheme();
   resetAppearanceState();
   root().removeAttribute('style');
-  for (const name of ['theme', 'glass', 'contrast', 'transparency']) delete root().dataset[name];
+  for (const name of ['theme', 'glass', 'contrast', 'transparency', 'surfaceTransparency'])
+    delete root().dataset[name];
 });
 
 describe('applyTheme', () => {
@@ -39,13 +40,16 @@ describe('applyTheme', () => {
       glass: 'off',
       contrast: 'normal',
       transparency: 'theme',
+      surfaceTransparency: 'off',
     });
+    expect(root().style.getPropertyValue('--kd-surface-opacity')).toBe('100%');
     expect(applied).toEqual({
       themeId: 'classic-light',
       colorScheme: 'light',
       glass: false,
       highContrast: false,
       transparency: null,
+      surfaceTransparency: null,
     });
   });
 
@@ -58,6 +62,22 @@ describe('applyTheme', () => {
     expect(root().dataset['transparency']).toBe('40');
     expect(readToken('chrome-bg')).toBe('rgb(23 24 27 / 60%)');
     expect(readToken('window-bg')).toBe('transparent');
+    expect(root().dataset['surfaceTransparency']).toBe('20');
+    expect(root().style.getPropertyValue('--kd-surface-opacity')).toBe('80%');
+  });
+
+  it('paints a content transparency and tells listeners when only it changes', () => {
+    const listener = vi.fn();
+    onAppliedThemeChange(listener);
+    const base = { themeId: 'classic-dark', glass: false, highContrast: false } as const;
+    applyTheme({ ...base, transparency: 40, surfaceTransparency: null });
+    applyTheme({ ...base, transparency: 40, surfaceTransparency: 70 });
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(listener).toHaveBeenLastCalledWith(expect.objectContaining({ surfaceTransparency: 70 }));
+    expect(root().dataset['surfaceTransparency']).toBe('70');
+    expect(root().style.getPropertyValue('--kd-surface-opacity')).toBe('30%');
+    expect(readToken('surface-bg')).toBe('rgb(30 31 34 / 30%)');
+    expect(readToken('chrome-bg')).toBe('rgb(23 24 27 / 60%)');
   });
 
   it('ignores a user transparency in high contrast', () => {
@@ -66,9 +86,12 @@ describe('applyTheme', () => {
       glass: false,
       highContrast: true,
       transparency: 40,
+      surfaceTransparency: 60,
     });
     expect(applied.transparency).toBeNull();
+    expect(applied.surfaceTransparency).toBeNull();
     expect(root().dataset['transparency']).toBe('theme');
+    expect(root().dataset['surfaceTransparency']).toBe('off');
     expect(readToken('chrome-bg')).toBe('#17181b');
   });
 
@@ -134,6 +157,7 @@ function state(overrides: Partial<AppearanceState> = {}): AppearanceState {
     material: false,
     materialAvailable: true,
     transparency: null,
+    surfaceTransparency: null,
     ...overrides,
   };
 }

@@ -25,6 +25,8 @@ export {
   getTheme,
   isThemeId,
   resolveTokens,
+  surfaceTransparency,
+  surfaceTransparencySetting,
   themeSetting,
   transparencySetting,
   type ThemeDefinition,

@@ -28,6 +28,11 @@ export const SETTING_KEYS = {
   tabsMaxRows: 'workspace.tabs.maxRows',
   /** Integer percent, or null for the theme's own look. See transparencySchema. */
   transparency: 'ui.transparency',
+  /**
+   * Integer percent, or null for half the background transparency. Applies to
+   * tab content: editors, terminals and pages. See transparencySchema.
+   */
+  surfaceTransparency: 'ui.surfaceTransparency',
 } as const;
 
 /** Highest transparency a user can pick, in percent. Text always stays opaque. */
@@ -63,5 +68,10 @@ export const appearanceStateSchema = z.object({
   materialAvailable: z.boolean(),
   /** The transparency to paint, or null for the theme's own look. Null whenever `material` is false. */
   transparency: transparencySchema,
+  /**
+   * The content transparency to paint, or null for half of `transparency`.
+   * Null whenever `material` is false.
+   */
+  surfaceTransparency: transparencySchema,
 });
 export type AppearanceState = z.infer<typeof appearanceStateSchema>;

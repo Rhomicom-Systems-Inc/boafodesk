@@ -8,6 +8,7 @@ afterEach(() => {
   root.removeAttribute('style');
   root.removeAttribute('data-theme');
   root.removeAttribute('data-contrast');
+  root.removeAttribute('data-surface-transparency');
 });
 
 function setTokens(scheme: 'light' | 'dark', accent?: string): void {
@@ -34,6 +35,18 @@ describe('readTerminalTheme', () => {
     expect(theme.selectionBackground).toBe('#334455');
     expect(theme.selectionForeground).toBe('#eeeeee');
     expect(theme.selectionInactiveBackground).toBe('#334455');
+  });
+
+  it('clears the background only when asked and content is translucent', () => {
+    setTokens('dark');
+    expect(readTerminalTheme(document, true).background).toBe('#101010');
+    root.dataset['surfaceTransparency'] = 'off';
+    expect(readTerminalTheme(document, true).background).toBe('#101010');
+    root.dataset['surfaceTransparency'] = '60';
+    expect(readTerminalTheme(document).background).toBe('#101010');
+    const clear = readTerminalTheme(document, true);
+    expect(clear.background).toBe('#10101000');
+    expect(clear.cursorAccent).toBe('#101010');
   });
 
   it('wires --kd-terminal-accent into the palette', () => {
