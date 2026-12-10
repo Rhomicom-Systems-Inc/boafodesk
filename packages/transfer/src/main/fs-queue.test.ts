@@ -125,7 +125,7 @@ describe('transfer:local:*', () => {
   it('refuses folders that were not granted', async () => {
     harness = new Harness({ allowed: () => false });
     await expect(harness.invoke('transfer:local:list', { path: harness.root })).rejects.toThrow(
-      /not granted/,
+      /not open in the app/,
     );
   });
 
@@ -175,7 +175,7 @@ describe('transfer:queue:*', () => {
         sources: ['/home/alice/a.txt', '/etc/passwd'],
         targetDir: '/srv',
       }),
-    ).rejects.toThrow(/not granted/);
+    ).rejects.toThrow(/not open in the app/);
     await expect(
       harness.invoke('transfer:queue:add', {
         connectionId: 'ssh1',
@@ -183,7 +183,7 @@ describe('transfer:queue:*', () => {
         sources: ['/srv/a.txt'],
         targetDir: '/tmp',
       }),
-    ).rejects.toThrow(/not granted/);
+    ).rejects.toThrow(/not open in the app/);
     await expect(
       harness.invoke('transfer:queue:add', {
         connectionId: 'gone',

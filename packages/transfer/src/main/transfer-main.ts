@@ -5,6 +5,7 @@ import {
   ftpPromptAnswerSchema,
   ftpTargetSchema,
   transferSiteSchema,
+  UserFacingError,
   type EventChannel,
   type EventPayload,
   type MainRegistry,
@@ -15,6 +16,7 @@ import {
 import { listValueSchema } from '../engine/protocol';
 import { maxConnectionsSetting, retriesSetting, transferSettings } from '../settings';
 import { CertificateStore, serverKey } from './certificates';
+import { asFileError } from './file-errors';
 import { EngineLink, type EngineLimits } from './engine-link';
 import { FtpConnections, sitePasswordKey } from './ftp-connections';
 import { listLocalFolder } from './local';
@@ -176,7 +178,9 @@ export function registerTransferMain(registry: MainRegistry, deps: TransferMainD
 
   const requireAllowed = (path: string): void => {
     if (!registry.service('paths').isAllowed(path)) {
-      throw new Error(`Access to ${path} was not granted`);
+      throw new UserFacingError(
+        'This folder is not open in the app. Use Choose folder to open it.',
+      );
     }
   };
 
@@ -191,7 +195,7 @@ export function registerTransferMain(registry: MainRegistry, deps: TransferMainD
     if (request.password !== undefined) {
       const secrets = usableSecrets();
       if (!secrets)
-        throw new Error('Passwords cannot be saved now: the vault is locked or missing');
+        throw new UserFacingError('Passwords cannot be saved now: the vault is locked or missing');
       if (request.password === null) await secrets.delete(sitePasswordKey(site.id));
       else await secrets.set(sitePasswordKey(site.id), request.password);
       hasPassword = request.password !== null;
@@ -207,7 +211,9 @@ export function registerTransferMain(registry: MainRegistry, deps: TransferMainD
     const store = secretStore();
     if (store) {
       if (!store.available() && existing.hasPassword) {
-        throw new Error('Unlock the vault first, so the saved password can be deleted too');
+        throw new UserFacingError(
+          'Unlock the vault first, so the saved password can be deleted too',
+        );
       }
       if (store.available()) await store.deletePrefix(`transfer:${request.id}:`);
     }
@@ -267,7 +273,7 @@ export function registerTransferMain(registry: MainRegistry, deps: TransferMainD
     fsCall: Parameters<EngineLink['call']>[1],
   ): Promise<unknown> => {
     requireConnection(connectionId);
-    return link.call(connectionId, fsCall);
+    return asFileError(() => link.call(connectionId, fsCall));
   };
 
   registry.handle('transfer:fs:realpath', async (request) => {
@@ -297,7 +303,7 @@ export function registerTransferMain(registry: MainRegistry, deps: TransferMainD
 
   registry.handle('transfer:local:list', (request) => {
     requireAllowed(request.path);
-    return listLocalFolder(request.path);
+    return asFileError(() => listLocalFolder(request.path));
   });
 
   registry.handle('transfer:local:pickFolder', async (request, sender) => {
@@ -370,7 +376,9 @@ export function registerTransferMain(registry: MainRegistry, deps: TransferMainD
 
   registry.handle('transfer:edit:open', (request, sender) => {
     requireConnection(request.connectionId);
-    return remoteEdits.open(request.connectionId, request.remotePath, sender.windowId);
+    return asFileError(() =>
+      remoteEdits.open(request.connectionId, request.remotePath, sender.windowId),
+    );
   });
 
   registry.handle('transfer:edit:resolve', (request, sender) =>

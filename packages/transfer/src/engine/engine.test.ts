@@ -49,6 +49,11 @@ describe('engine calls (SSH)', () => {
     expect(await h.call(SSH, { op: 'mkdir', path: '/home/new' })).toBeNull();
     expect(await h.call(SSH, { op: 'rename', from: '/home/a.txt', to: '/home/b.txt' })).toBeNull();
     expect(server.readFile('/home/b.txt')?.toString()).toBe('alpha');
+    server.writeFile('/home/c.txt', 'gamma');
+    await expect(
+      h.call(SSH, { op: 'rename', from: '/home/b.txt', to: '/home/c.txt' }),
+    ).rejects.toThrow(/already exists/);
+    expect(server.readFile('/home/c.txt')?.toString()).toBe('gamma');
     await expect(h.call(SSH, { op: 'mkdir', path: '/home/new' })).rejects.toThrow(/Exists/);
   });
 
