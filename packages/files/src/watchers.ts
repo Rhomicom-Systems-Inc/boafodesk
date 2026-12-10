@@ -41,6 +41,8 @@ interface Entry {
  */
 export class FileWatchers {
   private readonly entries = new Map<string, Entry>();
+  /** Modified time of the app's own last write, per watched path. */
+  private readonly ownWrites = new Map<string, number>();
 
   constructor(
     private readonly send: (windowId: number, change: FileChange) => void,
@@ -69,6 +71,14 @@ export class FileWatchers {
     if (count > 1) entry.windows.set(windowId, count - 1);
     else entry.windows.delete(windowId);
     if (entry.windows.size === 0) this.stop(path, entry);
+  }
+
+  /**
+   * Marks the version of `path` with this modified time as written by the app.
+   * The next change reported for it carries ownWrite when the time matches.
+   */
+  noteWrite(path: string, mtimeMs: number): void {
+    if (this.entries.has(path)) this.ownWrites.set(path, mtimeMs);
   }
 
   /** Stops everything a window watched, e.g. when it closes. */
@@ -104,6 +114,7 @@ export class FileWatchers {
     try {
       const info = await stat(path);
       change = { path, change: 'changed', mtimeMs: info.mtimeMs };
+      if (this.ownWrites.get(path) === info.mtimeMs) change.ownWrite = true;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
         console.error('Could not check a watched file:', error);
@@ -111,6 +122,7 @@ export class FileWatchers {
       }
       change = { path, change: 'deleted', mtimeMs: null };
     }
+    this.ownWrites.delete(path);
     // The last window may have stopped watching while stat ran.
     if (this.entries.get(path) !== entry) return;
     for (const windowId of entry.windows.keys()) this.send(windowId, change);
@@ -120,6 +132,7 @@ export class FileWatchers {
     if (entry.timer !== null) clearTimeout(entry.timer);
     entry.timer = null;
     this.entries.delete(path);
+    this.ownWrites.delete(path);
     try {
       await entry.watcher.close();
     } catch (error) {

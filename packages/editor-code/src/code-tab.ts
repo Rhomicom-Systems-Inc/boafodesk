@@ -223,7 +223,8 @@ export function mountCode(
     documentStateSchema.parse(state),
     {
       onDirtyChange: (dirty) => context.setDirty(dirty),
-      onExternalChange: (change) => showExternalChange(change.change, change.mtimeMs),
+      onExternalChange: (change) =>
+        showExternalChange(change.change, change.mtimeMs, change.ownWrite === true),
       onStateChange: () => {
         updateTitle();
         void applyLanguage();
@@ -468,9 +469,13 @@ export function mountCode(
     }
   }
 
-  function showExternalChange(kind: 'changed' | 'deleted', mtimeMs: number | null): void {
-    if (kind === 'changed' && !textDoc.isDirty()) {
-      // Nothing unsaved to lose, so take the new text without asking.
+  function showExternalChange(
+    kind: 'changed' | 'deleted',
+    mtimeMs: number | null,
+    ownWrite: boolean,
+  ): void {
+    if (kind === 'changed' && ownWrite && !textDoc.isDirty()) {
+      // The app wrote this version (Replace all) and nothing unsaved is lost, so take it.
       void reloadFromDisk();
       return;
     }

@@ -238,7 +238,15 @@ describe('markdown tab', () => {
     expect(document.querySelector('.kd-markdown')?.classList.contains('kd-focus')).toBe(true);
   });
 
-  it('reloads a clean tab without asking when the file changes on disk', async () => {
+  it('asks before reloading a clean tab after an outside change', async () => {
+    const h = harness();
+    const { instance } = await renderLive(h, 'old\n', '/docs/outside.md');
+    h.api.emit('file:changed', { path: '/docs/outside.md', change: 'changed', mtimeMs: 200 });
+    expect(document.querySelector<HTMLElement>('.kd-md-bar')!.hidden).toBe(false);
+    expect(instance.getText?.()).toBe('old\n');
+  });
+
+  it("reloads a clean tab without asking after the app's own write", async () => {
     const h = harness();
     const { instance } = await renderLive(h, 'old\n', '/docs/clean.md');
     h.api.handle('file:read', () => ({
@@ -249,7 +257,12 @@ describe('markdown tab', () => {
       mtimeMs: 200,
       size: 4,
     }));
-    h.api.emit('file:changed', { path: '/docs/clean.md', change: 'changed', mtimeMs: 200 });
+    h.api.emit('file:changed', {
+      path: '/docs/clean.md',
+      change: 'changed',
+      mtimeMs: 200,
+      ownWrite: true,
+    });
     await waitFor(() => instance.getText?.() === 'new\n');
     expect(document.querySelector<HTMLElement>('.kd-md-bar')!.hidden).toBe(true);
     expect(instance.isDirty?.()).toBe(false);

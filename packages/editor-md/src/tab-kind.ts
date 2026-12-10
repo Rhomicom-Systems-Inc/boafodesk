@@ -572,8 +572,8 @@ function renderMarkdownTab(
 
   function showExternalChange(change: ExternalChange): void {
     if (disposed) return;
-    if (change.change === 'changed' && !doc.isDirty()) {
-      // Nothing unsaved to lose, so take the new text without asking.
+    if (change.change === 'changed' && change.ownWrite === true && !doc.isDirty()) {
+      // The app wrote this version (Replace all) and nothing unsaved is lost, so take it.
       doc
         .reload()
         .then((next) => {

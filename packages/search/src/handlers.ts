@@ -39,6 +39,8 @@ export interface SearchOptions {
   createWorker(): WorkerLike;
   /** Time one file may take to match. Defaults to 2 seconds. */
   budgetMs?: number;
+  /** Called after Replace all wrote a file, with its modified time after the write. */
+  onWritten?(path: string, mtimeMs: number): void;
 }
 
 export interface SearchHandlers {
@@ -333,6 +335,11 @@ export function registerSearchHandlers(
             continue;
           }
           await writeAtomically(safe, result.response.text);
+          if (options.onWritten) {
+            const { mtimeMs } = await stat(safe);
+            options.onWritten(file.path, mtimeMs);
+            if (safe !== file.path) options.onWritten(safe, mtimeMs);
+          }
           filesChanged++;
           replacements += result.response.count;
         } catch (error) {

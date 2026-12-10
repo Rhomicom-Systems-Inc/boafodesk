@@ -1124,6 +1124,8 @@ export const eventChannels = {
     path: absPath,
     change: z.enum(['changed', 'deleted']),
     mtimeMs: z.number().nullable(),
+    /** True when the app itself wrote this version, such as Replace all in project search. */
+    ownWrite: z.boolean().optional(),
   }),
   'project:changed': z.object({ folders: z.array(absPath) }),
   'search:result': z.object({

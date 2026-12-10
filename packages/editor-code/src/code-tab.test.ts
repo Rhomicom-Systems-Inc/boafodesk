@@ -167,18 +167,34 @@ describe('editing and state', () => {
 });
 
 describe('external changes', () => {
-  const changed = (api: FakeApi, mtimeMs = 5000): void =>
-    api.emit('file:changed', { path: '/a.txt', change: 'changed', mtimeMs });
+  const changed = (api: FakeApi, mtimeMs = 5000, ownWrite?: boolean): void =>
+    api.emit('file:changed', {
+      path: '/a.txt',
+      change: 'changed',
+      mtimeMs,
+      ...(ownWrite ? { ownWrite } : {}),
+    });
   const edit = (tab: { view: { dispatch(spec: object): void } | null }): void => {
     tab.view!.dispatch({ changes: { from: 0, insert: 'x' } });
   };
 
-  it('reloads a tab with no unsaved changes without asking', async () => {
+  it('asks before reloading a clean tab after an outside change', async () => {
+    const api = withFile('one');
+    const { tab } = mount(api, { path: '/a.txt' });
+    await tab.ready;
+    changed(api, 6000);
+    expect(host!.querySelector('[role="alert"]')?.textContent).toContain(
+      'This file changed on disk.',
+    );
+    expect(tab.getText()).toBe('one');
+  });
+
+  it("reloads a clean tab without asking after the app's own write", async () => {
     const api = withFile('one');
     const { tab } = mount(api, { path: '/a.txt' });
     await tab.ready;
     api.handlers.set('file:read', () => fileResponse('one, edited elsewhere', 6000));
-    changed(api, 6000);
+    changed(api, 6000, true);
     await vi.waitFor(() => expect(tab.getText()).toBe('one, edited elsewhere'));
     expect(host!.querySelector('.kd-code-bar')).toBeNull();
     expect(tab.isDirty?.()).toBe(false);

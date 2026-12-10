@@ -37,7 +37,7 @@ interface SentEvent {
 class FakeRegistry {
   readonly handlers = new Map<string, InvokeHandler<InvokeChannel>>();
   readonly sent: SentEvent[] = [];
-  constructor(private readonly paths: PathAccess) {}
+  constructor(readonly paths: PathAccess) {}
 
   asRegistry(): MainRegistry {
     return {
@@ -299,6 +299,23 @@ describe('search:replace', () => {
     const result = await replace([path], 'baz');
     expect(result).toEqual({ filesChanged: 1, replacements: 2, failed: [], skipped: [] });
     expect(await readFile(path, 'utf8')).toBe('\uFEFFbaz\r\nbar baz\r\n');
+  });
+
+  it('reports each written file with its new modified time', async () => {
+    const written: [string, number][] = [];
+    const own = new FakeRegistry(fake.paths);
+    registerSearchHandlers(own.asRegistry(), {
+      createWorker: createInProcessWorker,
+      onWritten: (path, mtimeMs) => void written.push([path, mtimeMs]),
+    });
+    const path = await put(project, 'w.txt', 'foo');
+    const untouched = await put(project, 'n.txt', 'nothing');
+    await own.invoke('search:replace', {
+      query,
+      replacement: 'bar',
+      files: await filesOf(path, untouched),
+    });
+    expect(written).toEqual([[path, (await stat(path)).mtimeMs]]);
   });
 
   it('uses regex replacement semantics only for regex queries', async () => {
