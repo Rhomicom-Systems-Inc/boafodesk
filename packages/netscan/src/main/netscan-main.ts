@@ -85,6 +85,9 @@ export interface NetscanMain {
   shutdown(): Promise<void>;
 }
 
+const messageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
 const sortedHosts = (hosts: Map<number, ScanHost>): ScanHost[] =>
   [...hosts.entries()].sort((a, b) => a[0] - b[0]).map(([, host]) => host);
 
@@ -386,14 +389,22 @@ export function registerNetscanMain(registry: MainRegistry, deps: NetscanMainDep
     const { hosts, startedAt } = hostsOf(source);
     const path = await deps.saveCsvPath(sender.windowId, defaultCsvName(new Date(startedAt)));
     if (path === null) return { path: null };
-    await writeFile(path, hostsToCsv(hosts));
+    try {
+      await writeFile(path, hostsToCsv(hosts));
+    } catch (error) {
+      throw new UserFacingError(messageOf(error));
+    }
     return { path };
   });
 
   registry.handle('scanner:wake', async ({ mac, broadcast: target }) => {
     const address = target === undefined ? null : parseIpv4(target);
     if (target !== undefined && address === null) throw new UserFacingError('Not an IPv4 address');
-    await wake(mac, address, broadcastAddresses(deps.interfaces()), deps.sendBroadcast);
+    try {
+      await wake(mac, address, broadcastAddresses(deps.interfaces()), deps.sendBroadcast);
+    } catch (error) {
+      throw new UserFacingError(messageOf(error));
+    }
   });
 
   registry.handle('scanner:oui:status', () => oui.status());

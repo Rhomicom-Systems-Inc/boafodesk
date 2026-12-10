@@ -175,6 +175,21 @@ describe('target bar', () => {
     type(inputByLabel(element, 'customPortsLabel'), '22, 80');
     expect(buttonByText(element, 'start').disabled).toBe(false);
   });
+
+  it('explains a custom port list it cannot use and keeps Start off', async () => {
+    const { element } = await setup();
+    choose(selectByLabel(element, 'portsLabel'), 'custom');
+    const input = inputByLabel(element, 'customPortsLabel');
+    expect(input.maxLength).toBe(1024);
+    type(input, '22, 70000');
+    expect(buttonByText(element, 'start').disabled).toBe(true);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(element.textContent).toContain('"70000" is not a port or port range.');
+    type(input, '22, 8000-8100');
+    expect(buttonByText(element, 'start').disabled).toBe(false);
+    expect(input.hasAttribute('aria-invalid')).toBe(false);
+    expect(element.textContent).not.toContain('is not a port');
+  });
 });
 
 describe('scan flow', () => {
@@ -228,9 +243,9 @@ describe('scan flow', () => {
     });
     click(element, 'start');
     await flush();
-    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
-      'Another scan is running',
-    );
+    expect(
+      element.querySelector('.kd-netscan-error[role="alert"]:not([hidden])')?.textContent,
+    ).toContain('Another scan is running');
   });
 
   it('remembers the scan it started and cancels it on close', async () => {
@@ -644,6 +659,17 @@ describe('compare', () => {
       'diffChange {"before":"Old","after":"New"}',
       'diffChange {"before":"diffEmptyValue","after":"portWithService {\\"port\\":80,\\"service\\":\\"http\\"}"}',
     ]);
+  });
+
+  it('compares the saved scan with a scan that starts later', async () => {
+    const { element, api } = await setup({
+      saved: [summary(7, 'Office')],
+      prepare: (fake) => fake.handle('scanner:diff', () => diff),
+    });
+    api.emit('scanner:progress', status());
+    await flush();
+    expect(selectByLabel(element, 'compareBefore').value).toBe('saved:7');
+    expect(selectByLabel(element, 'compareAfter').value).not.toBe('saved:7');
   });
 
   it('refuses to compare a scan with itself', async () => {

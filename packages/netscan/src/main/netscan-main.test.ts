@@ -2,6 +2,7 @@ import type { NetworkInterfaceInfo } from 'node:os';
 import {
   eventChannels,
   invokeChannels,
+  isUserFacingError,
   type EventChannel,
   type EventPayload,
   type InvokeChannel,
@@ -422,6 +423,18 @@ describe('netscan main', () => {
     expect(await h.invoke('scanner:export', { scanId })).toEqual({ path: null });
   });
 
+  it('tells the user why an export could not be written', async () => {
+    const h = setup({
+      writeFile: async () => {
+        throw new Error("EACCES: permission denied, open '/tmp/scan.csv'");
+      },
+    });
+    const failure: unknown = await h
+      .invoke('scanner:export', { scanId: await finishedScan(h) })
+      .catch((error: unknown) => error);
+    expect(isUserFacingError(failure) && failure.message).toContain('permission denied');
+  });
+
   it('wakes only through local broadcast addresses', async () => {
     const h = setup();
     await h.invoke('scanner:wake', { mac: 'aa:bb:cc:dd:ee:ff' });
@@ -432,7 +445,9 @@ describe('netscan main', () => {
     ]);
     await expect(
       h.invoke('scanner:wake', { mac: 'aa:bb:cc:dd:ee:ff', broadcast: '10.0.0.255' }),
-    ).rejects.toThrow();
+    ).rejects.toSatisfy(
+      (error) => isUserFacingError(error) && /not the broadcast address/.test(error.message),
+    );
   });
 
   it('reports the vendor list status without downloading it', async () => {
