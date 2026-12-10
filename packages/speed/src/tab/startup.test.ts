@@ -41,11 +41,14 @@ describe('openDashboardAtStartup', () => {
     expect(focused).toEqual(['new-tab']);
   });
 
-  it('focuses an existing dashboard tab instead of opening another', async () => {
-    const { api, services, opened, focused } = setup([tab('d1', 'dashboard')], true);
+  it('leaves a restored dashboard tab and the active tab alone', async () => {
+    const { api, services, opened, focused } = setup(
+      [tab('d1', 'dashboard'), tab('a', 'terminal')],
+      true,
+    );
     await openDashboardAtStartup(services, api);
     expect(opened).toEqual([]);
-    expect(focused).toEqual(['d1']);
+    expect(focused).toEqual([]);
   });
 
   it('does nothing when main says no', async () => {
