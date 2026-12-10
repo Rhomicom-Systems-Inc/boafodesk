@@ -10,6 +10,8 @@ export interface ThemeRequest {
   /** The window shows a native material, so glass themes stay translucent. */
   readonly glass: boolean;
   readonly highContrast: boolean;
+  /** The user's transparency in percent, or null (the default) for the theme's own look. */
+  readonly transparency?: number | null;
 }
 
 export interface AppliedTheme {
@@ -18,6 +20,7 @@ export interface AppliedTheme {
   /** True when the page paints translucent chrome over a material. */
   readonly glass: boolean;
   readonly highContrast: boolean;
+  readonly transparency: number | null;
 }
 
 type Listener = (theme: AppliedTheme) => void;
@@ -27,33 +30,37 @@ const listeners = new Set<Listener>();
 
 /**
  * Paints a theme on a document: sets every token as a CSS custom property on
- * the root element, then the data-theme, data-glass and data-contrast
- * attributes. Packages that cannot import this module can watch those
+ * the root element, then the data-theme, data-glass, data-contrast and
+ * data-transparency attributes. Packages that cannot import this module can watch those
  * attributes; they change after the properties, so a reader sees the new
  * values. Listeners run only when something changed.
  */
 export function applyTheme(request: ThemeRequest, doc: Document = document): AppliedTheme {
   const theme = getTheme(request.themeId);
   const glass = theme.glass && request.glass && !request.highContrast;
-  const tokens = resolveTokens(theme, { glass, highContrast: request.highContrast });
+  const transparency = request.highContrast ? null : (request.transparency ?? null);
+  const tokens = resolveTokens(theme, { glass, highContrast: request.highContrast, transparency });
   const root = doc.documentElement;
   for (const name of TOKEN_NAMES) root.style.setProperty(tokenVar(name), tokens[name]);
   root.style.colorScheme = theme.colorScheme;
   root.dataset['theme'] = theme.id;
   root.dataset['glass'] = glass ? 'on' : 'off';
   root.dataset['contrast'] = request.highContrast ? 'high' : 'normal';
+  root.dataset['transparency'] = transparency === null ? 'theme' : String(transparency);
 
   const next: AppliedTheme = {
     themeId: theme.id,
     colorScheme: theme.colorScheme,
     glass,
     highContrast: request.highContrast,
+    transparency,
   };
   const changed =
     applied === null ||
     applied.themeId !== next.themeId ||
     applied.glass !== next.glass ||
-    applied.highContrast !== next.highContrast;
+    applied.highContrast !== next.highContrast ||
+    applied.transparency !== next.transparency;
   applied = next;
   if (changed) {
     for (const listener of [...listeners]) {

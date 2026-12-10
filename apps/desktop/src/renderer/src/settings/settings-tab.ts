@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  MAX_TRANSPARENCY,
   SETTING_KEYS,
   type AppearanceState,
   type BoafodeskApi,
@@ -26,6 +27,9 @@ export const OPEN_SETTINGS_COMMAND = 'settings.open';
 
 const MAX_ROWS_MIN = 1;
 const MAX_ROWS_MAX = 10;
+const TRANSPARENCY_STEP = 5;
+/** Wait this long after the slider stops before saving, so a drag is one write. */
+const TRANSPARENCY_SAVE_DELAY_MS = 150;
 
 const settingsStateSchema = z.object({});
 type SettingsState = z.infer<typeof settingsStateSchema>;
@@ -61,6 +65,17 @@ export function glassOffReason(
   if (state.highContrast) return 'highContrast';
   if (state.reducedTransparency) return 'reducedTransparency';
   return 'unsupported';
+}
+
+/** Why the transparency slider cannot work in this window, or null. */
+export function transparencyOffReason(
+  state: AppearanceState | null,
+): 'highContrast' | 'reducedTransparency' | 'unsupported' | null {
+  if (!state) return null;
+  if (!state.materialAvailable) return 'unsupported';
+  if (state.highContrast) return 'highContrast';
+  if (state.reducedTransparency) return 'reducedTransparency';
+  return null;
 }
 
 /** A small picture of the theme, drawn with its solid colors. Decorative. */
@@ -171,7 +186,81 @@ function renderSettings(host: HTMLElement, context: TabContext): TabInstance<Set
   const note = el('p', 'kd-settings-note');
   note.setAttribute('role', 'status');
   const reopen = el('p', 'kd-settings-note', t('reopen'));
-  appearance.append(appearanceHeading, group, note, reopen);
+
+  // Transparency: a slider, with null meaning the theme's own look.
+  const transparencyRow = el('div', 'kd-settings-row kd-settings-transparency');
+  const transparencyLabel = el('label', undefined, t('transparency'));
+  const slider = el('input');
+  slider.type = 'range';
+  slider.id = `${id}-transparency`;
+  slider.className = 'kd-settings-range';
+  slider.min = '0';
+  slider.max = String(MAX_TRANSPARENCY);
+  slider.step = String(TRANSPARENCY_STEP);
+  transparencyLabel.htmlFor = slider.id;
+  const transparencyValue = el('output', 'kd-settings-value');
+  transparencyValue.htmlFor.add(slider.id);
+  const resetTransparency = el('button', 'kd-btn', t('transparencyReset'));
+  resetTransparency.type = 'button';
+  const transparencyHint = el('p', 'kd-settings-note', t('transparencyHint'));
+  transparencyHint.id = `${id}-transparency-hint`;
+  const transparencyNote = el('p', 'kd-settings-note');
+  transparencyNote.setAttribute('role', 'status');
+  slider.setAttribute('aria-describedby', transparencyHint.id);
+  transparencyRow.append(transparencyLabel, slider, transparencyValue, resetTransparency);
+
+  const storedTransparency = (): number | null => {
+    const value = readOptional<number | null>(settings, SETTING_KEYS.transparency);
+    return typeof value === 'number' ? value : null;
+  };
+  const showTransparencyValue = (value: number | null): void => {
+    transparencyValue.textContent =
+      value === null ? t('transparencyThemeDefault') : t('transparencyValue', { value });
+    slider.setAttribute('aria-valuetext', transparencyValue.textContent);
+  };
+  let saveTimer: ReturnType<typeof setTimeout> | null = null;
+  const cancelSave = (): void => {
+    if (saveTimer !== null) clearTimeout(saveTimer);
+    saveTimer = null;
+  };
+  cleanups.push(cancelSave);
+  slider.addEventListener('input', () => {
+    const value = Number(slider.value);
+    showTransparencyValue(value);
+    resetTransparency.disabled = false;
+    cancelSave();
+    saveTimer = setTimeout(() => {
+      saveTimer = null;
+      save(SETTING_KEYS.transparency, value);
+    }, TRANSPARENCY_SAVE_DELAY_MS);
+  });
+  resetTransparency.addEventListener('click', () => {
+    cancelSave();
+    save(SETTING_KEYS.transparency, null);
+  });
+  const showTransparency = (): void => {
+    if (saveTimer !== null) return;
+    const value = storedTransparency();
+    slider.value = String(value ?? 0);
+    showTransparencyValue(value);
+    const reason = transparencyOffReason(getAppearanceState());
+    slider.disabled = reason !== null;
+    resetTransparency.disabled = reason !== null || value === null;
+    transparencyNote.textContent = reason ? t(`transparencyOff.${reason}`) : '';
+    transparencyNote.hidden = reason === null;
+  };
+  cleanups.push(settings.onChange(SETTING_KEYS.transparency, showTransparency));
+  cleanups.push(onAppearanceStateChange(showTransparency));
+
+  appearance.append(
+    appearanceHeading,
+    group,
+    note,
+    reopen,
+    transparencyRow,
+    transparencyHint,
+    transparencyNote,
+  );
 
   const selectedTheme = (): ThemeDefinition =>
     getTheme(readOptional<string>(settings, SETTING_KEYS.theme) ?? '');
@@ -276,6 +365,7 @@ function renderSettings(host: HTMLElement, context: TabContext): TabInstance<Set
   root.append(header, error, appearance, tabs, about);
   host.append(root);
   showTheme();
+  showTransparency();
 
   return {
     serialize: () => ({}),

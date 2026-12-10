@@ -8,7 +8,12 @@ import type {
   WorkbenchServices,
 } from '@boafodesk/contracts';
 import { connectAppearance, getTheme } from '@boafodesk/ui';
-import { glassOffReason, openSettingsCommand, settingsKind } from './settings-tab';
+import {
+  glassOffReason,
+  openSettingsCommand,
+  settingsKind,
+  transparencyOffReason,
+} from './settings-tab';
 
 class FakeSettings implements SettingsAccess {
   readonly values = new Map<string, unknown>();
@@ -65,6 +70,9 @@ async function paint(state: Partial<AppearanceState>): Promise<void> {
     glass: false,
     highContrast: false,
     reducedTransparency: false,
+    material: false,
+    materialAvailable: true,
+    transparency: null,
     reopenNeeded: false,
     ...state,
   };
@@ -205,6 +213,48 @@ describe('settings tab', () => {
     expect(host.textContent).toContain('tabsUnavailable');
   });
 
+  it('saves the transparency after the slider settles and resets to the theme default', async () => {
+    vi.useFakeTimers();
+    try {
+      const { host, settings } = render({ 'ui.theme': 'classic-dark', 'ui.transparency': null });
+      await paint({});
+      const slider = host.querySelector<HTMLInputElement>('input[type=range]');
+      const value = host.querySelector('output');
+      const reset = [...host.querySelectorAll('button')].find(
+        (b) => b.textContent === 'transparencyReset',
+      );
+      if (!slider || !reset) throw new Error('no transparency controls');
+      expect(value?.textContent).toBe('transparencyThemeDefault');
+      expect(reset.disabled).toBe(true);
+      slider.value = '20';
+      slider.dispatchEvent(new Event('input'));
+      slider.value = '35';
+      slider.dispatchEvent(new Event('input'));
+      expect(settings.values.get('ui.transparency')).toBeNull();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(settings.values.get('ui.transparency')).toBe(35);
+      expect(value?.textContent).toBe('transparencyValue {"value":35}');
+      expect(reset.disabled).toBe(false);
+
+      reset.click();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(settings.values.get('ui.transparency')).toBeNull();
+      expect(slider.value).toBe('0');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('disables the transparency slider where the window cannot show it', async () => {
+    const { host } = render({ 'ui.theme': 'classic-dark', 'ui.transparency': null });
+    const slider = host.querySelector<HTMLInputElement>('input[type=range]');
+    await paint({ materialAvailable: false });
+    expect(slider?.disabled).toBe(true);
+    expect(host.textContent).toContain('transparencyOff.unsupported');
+    await paint({});
+    expect(slider?.disabled).toBe(false);
+  });
+
   it('focuses the checked theme and cleans up on dispose', () => {
     const { instance, radios, host } = render({ 'ui.theme': 'classic-light' });
     instance.focus?.();
@@ -220,6 +270,9 @@ describe('glassOffReason', () => {
     glass: false,
     highContrast: false,
     reducedTransparency: false,
+    material: false,
+    materialAvailable: true,
+    transparency: null,
     reopenNeeded: false,
   };
   it('names the reason only for a glass theme shown solid', () => {
@@ -251,5 +304,27 @@ describe('open settings command', () => {
     expect(services.openTab).toHaveBeenCalledOnce();
     expect(services.focusTab).toHaveBeenCalledWith('new');
     expect(openSettingsCommand.keybinding).toBe('CmdOrCtrl+,');
+  });
+});
+
+describe('transparencyOffReason', () => {
+  const base: AppearanceState = {
+    themeId: 'classic-dark',
+    glass: false,
+    highContrast: false,
+    reducedTransparency: false,
+    material: false,
+    materialAvailable: true,
+    transparency: null,
+    reopenNeeded: false,
+  };
+  it('names why the slider cannot work, or null', () => {
+    expect(transparencyOffReason(base)).toBeNull();
+    expect(transparencyOffReason(null)).toBeNull();
+    expect(transparencyOffReason({ ...base, materialAvailable: false })).toBe('unsupported');
+    expect(transparencyOffReason({ ...base, highContrast: true })).toBe('highContrast');
+    expect(transparencyOffReason({ ...base, reducedTransparency: true })).toBe(
+      'reducedTransparency',
+    );
   });
 });

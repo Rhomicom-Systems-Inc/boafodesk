@@ -4,16 +4,24 @@ import {
   DEFAULT_THEME_ID,
   SETTING_KEYS,
   themeIdSchema,
+  transparencySchema,
   type AppearanceState,
   type MainRegistry,
   type SettingsStore,
   type ThemeId,
 } from '@boafodesk/contracts';
-import { getTheme, resolveTokens, themeSetting, type ThemeDefinition } from '@boafodesk/ui/themes';
+import {
+  getTheme,
+  resolveTokens,
+  themeSetting,
+  transparencySetting,
+  type ThemeDefinition,
+} from '@boafodesk/ui/themes';
 
 /**
- * Window appearance: the ui.theme setting, the native material behind glass
- * themes, and the state each renderer needs to paint the theme.
+ * Window appearance: the ui.theme and ui.transparency settings, the native
+ * material behind glass themes and user transparency, and the state each
+ * renderer needs to paint the theme.
  *
  * Materials are set at runtime on existing windows, so a theme change never
  * needs a new window. `transparent: true` is not used: it can only be set at
@@ -112,6 +120,7 @@ export interface AppearanceController {
 export function setupAppearance(options: AppearanceOptions): AppearanceController {
   const { registry, settings, windows, system, material } = options;
   registry.registerSetting(themeSetting);
+  registry.registerSetting(transparencySetting);
   /** Windows where setting the material threw. They stay solid. */
   const failed = new Set<number>();
 
@@ -120,38 +129,63 @@ export function setupAppearance(options: AppearanceOptions): AppearanceControlle
     return parsed.success ? parsed.data : DEFAULT_THEME_ID;
   };
 
-  const baseState = (): Omit<AppearanceState, 'glass'> & { wantsGlass: boolean } => {
+  const userTransparency = (): number | null => {
+    const parsed = transparencySchema.safeParse(settings.get(SETTING_KEYS.transparency));
+    return parsed.success ? parsed.data : null;
+  };
+
+  type BaseState = Omit<AppearanceState, 'glass' | 'material' | 'transparency'> & {
+    wantsGlass: boolean;
+    /** The transparency to paint when the material shows, or null. */
+    wantsTransparency: number | null;
+    /** The window should show the material: a glass theme or a user transparency. */
+    wantsMaterial: boolean;
+  };
+
+  const baseState = (): BaseState => {
     const id = themeId();
     const highContrast = system.highContrast();
     const reducedTransparency = system.reducedTransparency();
+    const canShow = material !== null && !highContrast && !reducedTransparency;
+    const wantsGlass = getTheme(id).glass && canShow;
+    const wantsTransparency = canShow ? userTransparency() : null;
     return {
       themeId: id,
       highContrast,
       reducedTransparency,
       reopenNeeded: false,
-      wantsGlass: getTheme(id).glass && material !== null && !highContrast && !reducedTransparency,
+      materialAvailable: material !== null,
+      wantsGlass,
+      wantsTransparency,
+      wantsMaterial: wantsGlass || (wantsTransparency !== null && wantsTransparency > 0),
     };
   };
 
   const state = (windowId: number): AppearanceState => {
-    const { wantsGlass, ...rest } = baseState();
-    return { ...rest, glass: wantsGlass && !failed.has(windowId) };
+    const { wantsGlass, wantsTransparency, wantsMaterial, ...rest } = baseState();
+    const on = wantsMaterial && !failed.has(windowId);
+    return {
+      ...rest,
+      glass: wantsGlass && on,
+      material: on,
+      transparency: on ? wantsTransparency : null,
+    };
   };
 
   const solidColor = (id: ThemeId, highContrast: boolean): string =>
     resolveTokens(getTheme(id), { glass: false, highContrast })['window-bg'];
 
   const backgroundColor = (): string => {
-    const { themeId: id, highContrast, wantsGlass } = baseState();
-    return wantsGlass ? CLEAR : solidColor(id, highContrast);
+    const { themeId: id, highContrast, wantsMaterial } = baseState();
+    return wantsMaterial ? CLEAR : solidColor(id, highContrast);
   };
 
-  const currentOverlay = (glass: boolean, id: ThemeId, highContrast: boolean) =>
-    titleBarOverlay(getTheme(id), { glass, highContrast });
+  const currentOverlay = (materialOn: boolean, id: ThemeId, highContrast: boolean) =>
+    titleBarOverlay(getTheme(id), { glass: materialOn, highContrast });
 
   const overlayForWindow = (): TitleBarOverlayOptions => {
-    const { themeId: id, highContrast, wantsGlass } = baseState();
-    return currentOverlay(wantsGlass, id, highContrast);
+    const { themeId: id, highContrast, wantsMaterial } = baseState();
+    return currentOverlay(wantsMaterial, id, highContrast);
   };
 
   const setMaterial = (win: AppearanceWindow, on: boolean): void => {
@@ -163,10 +197,10 @@ export function setupAppearance(options: AppearanceOptions): AppearanceControlle
 
   const applyTo = (win: AppearanceWindow): void => {
     if (win.isDestroyed()) return;
-    const { wantsGlass, themeId: id, highContrast } = baseState();
-    const glass = wantsGlass && !failed.has(win.id);
+    const { wantsMaterial, themeId: id, highContrast } = baseState();
+    const on = wantsMaterial && !failed.has(win.id);
     try {
-      setMaterial(win, glass);
+      setMaterial(win, on);
     } catch (error) {
       console.error('[appearance] Cannot set the window material:', error);
       failed.add(win.id);
@@ -176,11 +210,11 @@ export function setupAppearance(options: AppearanceOptions): AppearanceControlle
         console.error('[appearance] Cannot remove the window material:', cleanupError);
       }
     }
-    const effectiveGlass = glass && !failed.has(win.id);
-    win.setBackgroundColor(effectiveGlass ? CLEAR : solidColor(id, highContrast));
+    const effective = on && !failed.has(win.id);
+    win.setBackgroundColor(effective ? CLEAR : solidColor(id, highContrast));
     if (typeof win.setTitleBarOverlay === 'function') {
       try {
-        win.setTitleBarOverlay(currentOverlay(effectiveGlass, id, highContrast));
+        win.setTitleBarOverlay(currentOverlay(effective, id, highContrast));
       } catch (error) {
         console.error('[appearance] Cannot update the titlebar overlay:', error);
       }
@@ -209,6 +243,7 @@ export function setupAppearance(options: AppearanceOptions): AppearanceControlle
     last.set(win.id, JSON.stringify(state(win.id)));
   });
   settings.onChange(SETTING_KEYS.theme, refresh);
+  settings.onChange(SETTING_KEYS.transparency, refresh);
   system.onUpdated(refresh);
   registry.handle('appearance:get', (_request, sender) => state(sender.windowId));
   system.setColorScheme(getTheme(themeId()).colorScheme);
