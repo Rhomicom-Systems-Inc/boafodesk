@@ -95,8 +95,13 @@ export type SshConnectionState = z.infer<typeof sshConnectionStateSchema>;
 
 /** Something the user must answer while a connection is set up. */
 export const sshPromptSchema = z.discriminatedUnion('kind', [
-  /** Password for `hop` (user@host:port). */
-  z.object({ kind: z.literal('password'), hop: z.string(), canSave: z.boolean() }),
+  /** Password for `hop` (user@host:port). retry: an earlier password was refused. */
+  z.object({
+    kind: z.literal('password'),
+    hop: z.string(),
+    canSave: z.boolean(),
+    retry: z.boolean().optional(),
+  }),
   z.object({
     kind: z.literal('passphrase'),
     hop: z.string(),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_ENTRIES } from './common';
+import { ImportFormatError, MAX_ENTRIES } from './common';
 import { fixture } from './fixture';
 import { parseMobaXterm } from './mobaxterm';
 
@@ -73,9 +73,10 @@ describe('parseMobaXterm', () => {
     expect(result.entries).toHaveLength(6);
   });
 
-  it('survives garbage', () => {
-    expect(parseMobaXterm('\u0000\u0001 not an ini [[[ =').entries).toEqual([]);
-    expect(parseMobaXterm('')).toEqual({ entries: [], skipped: [] });
+  it('refuses a file with no bookmarks section', () => {
+    expect(() => parseMobaXterm('\u0000\u0001 not an ini [[[ =')).toThrow(ImportFormatError);
+    expect(() => parseMobaXterm('')).toThrow(ImportFormatError);
+    expect(parseMobaXterm('[Bookmarks]\n')).toEqual({ entries: [], skipped: [] });
   });
 
   it('caps entries and input size', () => {

@@ -14,7 +14,7 @@ import {
   WINDOWS_AGENT_PIPE,
 } from './environment';
 import { KnownHostsStore } from './known-hosts';
-import { PlanBuilder } from './plan';
+import { PlanBuilder, tabTitle } from './plan';
 import { ProfileStore } from './profile-store';
 import type { SshParser } from './parser';
 import { MemorySecretStore } from './test-support/harness';
@@ -183,6 +183,7 @@ describe('ConnectionManager', () => {
       kind: 'password',
       hop: 'u@h:22',
       canSave: false,
+      retry: false,
     });
     expect(sent.filter(([, channel]) => channel === 'ssh:prompt')).toHaveLength(1);
 
@@ -321,6 +322,14 @@ describe('ConnectionManager', () => {
       { connectionId: id, state: 'error', message: 'The SSH process stopped unexpectedly' },
     ]);
     expect(manager.has(id)).toBe(false);
+  });
+});
+
+describe('tabTitle', () => {
+  it('adds the port only when it is not 22', () => {
+    expect(tabTitle('me', 'box', 22)).toBe('me@box');
+    expect(tabTitle('me', 'box', 2222)).toBe('me@box:2222');
+    expect(tabTitle('me', '::1', 2222)).toBe('me@[::1]:2222');
   });
 });
 

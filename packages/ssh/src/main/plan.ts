@@ -1,10 +1,11 @@
 import { join } from 'node:path';
-import type {
-  ForwardSpec,
-  JumpHost,
-  SecretStore,
-  SshProfile,
-  SshTarget,
+import {
+  UserFacingError,
+  type ForwardSpec,
+  type JumpHost,
+  type SecretStore,
+  type SshProfile,
+  type SshTarget,
 } from '@boafodesk/contracts';
 import type { ConfigContext, ResolvedHost } from '../config';
 import type { ConnectPlan, HopPlan } from '../host/protocol';
@@ -55,6 +56,12 @@ interface HopSource {
   identityAgent: string | undefined;
   profileId: string | undefined;
   knownHostsFiles: readonly string[];
+}
+
+/** "user@host", with ":port" when the port is not 22, so tabs to two ports differ. */
+export function tabTitle(user: string, host: string, port: number): string {
+  if (port === 22) return `${user}@${host}`;
+  return `${user}@${host.includes(':') ? `[${host}]` : host}:${port}`;
 }
 
 export function expandHome(path: string, homedir: string): string {
@@ -128,7 +135,7 @@ export class PlanBuilder {
   private async fromJump(jump: JumpHost): Promise<HopSource> {
     if (jump.profileId) {
       const profile = await this.deps.getProfile(jump.profileId);
-      if (!profile) throw new Error(`The jump host profile ${jump.profileId} no longer exists`);
+      if (!profile) throw new UserFacingError('A jump host profile of this connection no longer exists');
       return this.fromProfile(profile);
     }
     const resolved = this.resolve(jump.host);
@@ -182,20 +189,20 @@ export class PlanBuilder {
 
     if ('profileId' in target) {
       const profile = await this.deps.getProfile(target.profileId);
-      if (!profile) throw new Error('This SSH profile no longer exists');
+      if (!profile) throw new UserFacingError('This SSH profile no longer exists');
       source = this.fromProfile(profile);
       jumps = profile.jumpHosts;
       proxyCommand = profile.proxyCommand;
       keepAlive = profile.keepAliveInterval;
       forwards = profile.forwards;
-      title = `${source.username ?? this.deps.defaultUser}@${profile.host}`;
+      title = tabTitle(source.username ?? this.deps.defaultUser, profile.host, source.port);
     } else {
       const resolved = this.resolve(target.host);
       source = this.fromAlias(target.host, target.port, target.username, resolved);
       jumps = resolved?.proxyJump ?? [];
       proxyCommand = resolved?.proxyCommand;
       keepAlive = resolved?.serverAliveInterval ?? DEFAULT_KEEPALIVE_SECONDS;
-      title = `${source.username ?? this.deps.defaultUser}@${target.host}`;
+      title = tabTitle(source.username ?? this.deps.defaultUser, target.host, source.port);
     }
 
     const sources = [...(await Promise.all(jumps.map((jump) => this.fromJump(jump)))), source];

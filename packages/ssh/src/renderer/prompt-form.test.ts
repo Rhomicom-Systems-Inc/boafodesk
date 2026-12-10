@@ -87,6 +87,15 @@ describe('createPromptForm', () => {
     }
   });
 
+  it('says when an earlier password was refused', () => {
+    const first = mount({ kind: 'password', hop: 'h', canSave: false });
+    expect(first.form.element.querySelector('[role=alert]')).toBeNull();
+    const again = mount({ kind: 'password', hop: 'h', canSave: false, retry: true });
+    expect(again.form.element.querySelector('[role=alert]')?.textContent).toBe(
+      'promptPasswordRetry',
+    );
+  });
+
   it('sends cancel on Escape', () => {
     const { form, answers } = mount({ kind: 'password', hop: 'h', canSave: false });
     form.element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

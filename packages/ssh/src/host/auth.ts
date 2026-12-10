@@ -53,6 +53,7 @@ export class HopAuthenticator {
   private passwordAttempts = 0;
   /** The request id of a typed password or passphrase not yet confirmed to work. */
   private pendingSecret: { requestId: string; kind: 'password' | 'passphrase' } | null = null;
+  private triedSavedPassword = false;
   cancelled = false;
   /** Set when the last method failed for a reason the user should see. */
   failure: Error | null = null;
@@ -129,6 +130,7 @@ export class HopAuthenticator {
           this.steps.shift();
           if (!this.allowed(methodsLeft, 'password') || this.hop.password === undefined) continue;
           this.pendingSecret = null;
+          this.triedSavedPassword = true;
           return { type: 'password', username, password: this.hop.password };
         case 'keyboard':
           if (
@@ -150,8 +152,9 @@ export class HopAuthenticator {
             this.steps.shift();
             continue;
           }
+          const retry = this.passwordAttempts > 0 || this.triedSavedPassword;
           this.passwordAttempts += 1;
-          const { requestId, reply } = await this.deps.ask({ kind: 'password' });
+          const { requestId, reply } = await this.deps.ask({ kind: 'password', retry });
           if (reply.kind !== 'secret') throw new AuthCancelled();
           this.pendingSecret = { requestId, kind: 'password' };
           return { type: 'password', username, password: reply.value };

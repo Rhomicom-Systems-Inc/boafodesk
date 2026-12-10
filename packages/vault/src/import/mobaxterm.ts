@@ -1,4 +1,11 @@
-import { assertInputSize, EntryCollector, joinFolder, parsePort, type ParseResult } from './common';
+import {
+  assertInputSize,
+  EntryCollector,
+  ImportFormatError,
+  joinFolder,
+  parsePort,
+  type ParseResult,
+} from './common';
 
 /** Session type numbers in a MobaXterm bookmark line. */
 const TYPE_NAMES: Readonly<Record<string, string>> = {
@@ -35,6 +42,7 @@ export function parseMobaXterm(text: string): ParseResult {
   // MobaXterm writes SubRep before the sessions of its section.
   let folder = '';
   let inBookmarks = false;
+  let sawBookmarks = false;
 
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
@@ -43,6 +51,7 @@ export function parseMobaXterm(text: string): ParseResult {
     if (header) {
       section = header[1]!;
       inBookmarks = /^Bookmarks(_\d+)?$/i.test(section);
+      sawBookmarks ||= inBookmarks;
       folder = '';
       continue;
     }
@@ -57,6 +66,8 @@ export function parseMobaXterm(text: string): ParseResult {
       else if (SESSION_VALUE.test(value)) sessions.push({ name: key, value, folder });
     }
   }
+
+  if (!sawBookmarks) throw new ImportFormatError('The file is not a MobaXterm.ini file.');
 
   for (const session of sessions) {
     if (collector.stop()) break;
