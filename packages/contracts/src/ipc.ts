@@ -1299,7 +1299,8 @@ export class UserFacingError extends Error {
 /** True for a UserFacingError, or one of its subclasses, from any copy of this module. */
 export function isUserFacingError(error: unknown): error is UserFacingError {
   return (
-    error instanceof Error && (error as Partial<Record<symbol, unknown>>)[USER_FACING] === true
+    error instanceof Error &&
+    (error as unknown as Partial<Record<symbol, unknown>>)[USER_FACING] === true
   );
 }
 
