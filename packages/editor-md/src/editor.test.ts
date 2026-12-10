@@ -237,9 +237,7 @@ describe('paste', () => {
     const event = {
       clipboardData: { getData: (type: string) => (type === 'text/plain' ? text : '') },
     } as unknown as ClipboardEvent;
-    const handled = view.someProp('handlePaste', (handle) =>
-      handle(view, event, Slice.empty),
-    );
+    const handled = view.someProp('handlePaste', (handle) => handle(view, event, Slice.empty));
     expect(handled).toBe(true);
     const names = nodeNames(editor);
     expect(names).toContain('heading');
