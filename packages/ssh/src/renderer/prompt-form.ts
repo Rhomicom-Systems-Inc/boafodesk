@@ -80,6 +80,9 @@ export function createPromptForm(
   switch (prompt.kind) {
     case 'password': {
       title.textContent = t('promptPasswordTitle', { hop: prompt.hop });
+      if (prompt.retry) {
+        body.append(el('p', { class: 'kd-ssh-error', role: 'alert' }, t('promptPasswordRetry')));
+      }
       const password = field(t('promptPassword'), 'password', 'current-password');
       inputs.push(password.input);
       body.append(password.row);

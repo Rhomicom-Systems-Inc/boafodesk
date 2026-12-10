@@ -9,7 +9,7 @@ import {
   type InvokeChannel,
   type BoafodeskApi,
 } from '@boafodesk/contracts';
-import { SessionsView } from './sessions-view';
+import { copyName, SessionsView } from './sessions-view';
 
 const profiles = [
   sshProfileSchema.parse({ id: 'a', name: 'Alpha', folder: 'work', host: 'a.example.com' }),
@@ -229,5 +229,16 @@ describe('SessionsView', () => {
     expect(document.activeElement).toBe(buttons[0]);
     toolbar?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     expect(document.activeElement).toBe(buttons[4]);
+  });
+});
+
+describe('copyName', () => {
+  const t = (key: string, values?: Record<string, string | number>): string =>
+    key === 'copyName' ? `${values?.name} (copy)` : `${values?.name} (copy ${values?.count})`;
+
+  it('numbers copies so every name stays unique', () => {
+    expect(copyName('web', ['web'], t)).toBe('web (copy)');
+    expect(copyName('web', ['web', 'web (copy)'], t)).toBe('web (copy 2)');
+    expect(copyName('web', ['web', 'web (copy)', 'web (copy 2)'], t)).toBe('web (copy 3)');
   });
 });

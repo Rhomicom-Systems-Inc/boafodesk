@@ -182,6 +182,17 @@ export interface MainServices {
   transferSites: TransferSiteWriter;
   /** Provided by the desktop app after the database opens (M4). Use it from onReady on. */
   database: SqlDatabase;
+  /** Provided by packages/files. */
+  fileWrites: OwnFileWrites;
+}
+
+/**
+ * Tells the file watchers about a write the app made outside an editor tab,
+ * so an open tab without unsaved changes takes the new text without asking.
+ */
+export interface OwnFileWrites {
+  /** `mtimeMs` is the file's modified time right after the write. */
+  noteWrite(path: string, mtimeMs: number): void;
 }
 
 export interface MainModule {

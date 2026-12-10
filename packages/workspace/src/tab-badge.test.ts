@@ -8,8 +8,8 @@ describe('tabBadgeLabel', () => {
     expect(tabBadgeLabel('ssh', 'prod-web')).toBe('SSH');
     expect(tabBadgeLabel('ssh-profile', 'SSH Profile')).toBe('SSH');
     expect(tabBadgeLabel('transfer', 'File Transfer')).toBe('SFTP');
-    expect(tabBadgeLabel('speed', 'Speed Test')).toBe('NET');
-    expect(tabBadgeLabel('netscan', 'IP Scanner')).toBe('IP');
+    expect(tabBadgeLabel('dashboard', 'Speed Test')).toBe('NET');
+    expect(tabBadgeLabel('scanner', 'IP Scanner')).toBe('IP');
     expect(tabBadgeLabel('settings', 'Settings')).toBe('SET');
     expect(tabBadgeLabel('text', 'Scratch')).toBe('TXT');
     expect(tabBadgeLabel(undefined, 'Anything')).toBe('TAB');

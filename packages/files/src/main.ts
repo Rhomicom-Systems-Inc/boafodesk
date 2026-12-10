@@ -196,6 +196,9 @@ function registerWatching(registry: MainRegistry, requireAllowed: (path: string)
   const watchers = new FileWatchers((windowId, change) =>
     registry.send(windowId, 'file:changed', change),
   );
+  registry.provide('fileWrites', {
+    noteWrite: (path, mtimeMs) => watchers.noteWrite(path, mtimeMs),
+  });
   const tracked = new Set<number>();
 
   const trackWindow = (windowId: number): void => {

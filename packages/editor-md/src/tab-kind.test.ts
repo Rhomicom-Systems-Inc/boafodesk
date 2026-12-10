@@ -238,9 +238,40 @@ describe('markdown tab', () => {
     expect(document.querySelector('.kd-markdown')?.classList.contains('kd-focus')).toBe(true);
   });
 
+  it('asks before reloading a clean tab after an outside change', async () => {
+    const h = harness();
+    const { instance } = await renderLive(h, 'old\n', '/docs/outside.md');
+    h.api.emit('file:changed', { path: '/docs/outside.md', change: 'changed', mtimeMs: 200 });
+    expect(document.querySelector<HTMLElement>('.kd-md-bar')!.hidden).toBe(false);
+    expect(instance.getText?.()).toBe('old\n');
+  });
+
+  it("reloads a clean tab without asking after the app's own write", async () => {
+    const h = harness();
+    const { instance } = await renderLive(h, 'old\n', '/docs/clean.md');
+    h.api.handle('file:read', () => ({
+      text: 'new\n',
+      encoding: 'utf-8',
+      bom: false,
+      eol: 'lf',
+      mtimeMs: 200,
+      size: 4,
+    }));
+    h.api.emit('file:changed', {
+      path: '/docs/clean.md',
+      change: 'changed',
+      mtimeMs: 200,
+      ownWrite: true,
+    });
+    await waitFor(() => instance.getText?.() === 'new\n');
+    expect(document.querySelector<HTMLElement>('.kd-md-bar')!.hidden).toBe(true);
+    expect(instance.isDirty?.()).toBe(false);
+  });
+
   it('offers reload or keep when the file changes on disk', async () => {
     const h = harness();
-    const { instance } = await renderLive(h, 'old\n', '/docs/c.md');
+    const { instance, editor } = await renderLive(h, 'old\n', '/docs/c.md');
+    editor.view.dispatch(editor.view.state.tr.insertText('!', 4));
     h.api.handle('file:read', () => ({
       text: 'new\n',
       encoding: 'utf-8',
@@ -261,6 +292,8 @@ describe('markdown tab', () => {
     expect(instance.isDirty?.()).toBe(false);
 
     h.api.emit('file:changed', { path: '/docs/c.md', change: 'deleted', mtimeMs: 0 });
+    // The tab holds the only copy now, so closing it must ask.
+    expect(instance.isDirty?.()).toBe(true);
     const keep = [...bar.querySelectorAll('button')];
     expect(keep.map((b) => b.textContent)).toEqual(['keep']);
     keep[0]!.click();
@@ -543,7 +576,8 @@ describe('markdown tab', () => {
 
   it('shows the outside-change alert before filling it', async () => {
     const h = harness();
-    await renderLive(h, 'old\n', '/docs/i.md');
+    const { editor } = await renderLive(h, 'old\n', '/docs/i.md');
+    editor.view.dispatch(editor.view.state.tr.insertText('!', 4));
     const bar = document.querySelector<HTMLElement>('.kd-md-bar')!;
     const hiddenWhenFilled: boolean[] = [];
     const fill = bar.replaceChildren.bind(bar);

@@ -223,7 +223,8 @@ export function mountCode(
     documentStateSchema.parse(state),
     {
       onDirtyChange: (dirty) => context.setDirty(dirty),
-      onExternalChange: (change) => showExternalChange(change.change, change.mtimeMs),
+      onExternalChange: (change) =>
+        showExternalChange(change.change, change.mtimeMs, change.ownWrite === true),
       onStateChange: () => {
         updateTitle();
         void applyLanguage();
@@ -468,11 +469,20 @@ export function mountCode(
     }
   }
 
-  function showExternalChange(kind: 'changed' | 'deleted', mtimeMs: number | null): void {
+  function showExternalChange(
+    kind: 'changed' | 'deleted',
+    mtimeMs: number | null,
+    ownWrite: boolean,
+  ): void {
+    if (kind === 'changed' && ownWrite && !textDoc.isDirty()) {
+      // The app wrote this version (Replace all) and nothing unsaved is lost, so take it.
+      void reloadFromDisk();
+      return;
+    }
+    // A deleted file only comes back if the user saves, so the text counts as unsaved.
+    if (kind === 'deleted') textDoc.changed(getText);
     const keep = (): void => {
       textDoc.keepMine(kind === 'deleted' ? null : mtimeMs);
-      // A deleted file only comes back if the user saves, so the text counts as unsaved.
-      if (kind === 'deleted') textDoc.changed(getText);
       setBar(null);
       view?.focus();
     };

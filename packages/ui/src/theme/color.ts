@@ -72,3 +72,15 @@ export function isLight(color: string): boolean {
   const parsed = parseColor(color);
   return parsed !== null && luminance(parsed) > 0.18;
 }
+
+/**
+ * `color` with its alpha set to `alpha` (0 to 1), as rgb(). `transparent`
+ * and anything that does not parse come back unchanged.
+ */
+export function withAlpha(color: string, alpha: number): string {
+  const parsed = parseColor(color);
+  if (!parsed || color.trim() === 'transparent') return color;
+  const percent = Math.round(Math.min(1, Math.max(0, alpha)) * 1000) / 10;
+  const channel = (value: number): number => Math.round(value);
+  return `rgb(${channel(parsed.r)} ${channel(parsed.g)} ${channel(parsed.b)} / ${percent}%)`;
+}

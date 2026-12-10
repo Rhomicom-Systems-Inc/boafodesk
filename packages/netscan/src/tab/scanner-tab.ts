@@ -1,4 +1,5 @@
 import {
+  FULL_SCAN_MAX_ADDRESSES,
   SCANNER_TAB_KIND,
   type BoafodeskApi,
   type ContextMenuItem,
@@ -17,6 +18,7 @@ import {
   type TabKind,
   type TargetCheck,
 } from '@boafodesk/contracts';
+import { parsePortList } from '../shared/port-list';
 import { renderDiff } from './diff-view';
 import { showDialog } from './dialog';
 import { boafodesk, button, el, errorMessage, field, setOptions, uniqueId } from './dom';
@@ -61,6 +63,9 @@ function labelled(node: HTMLButtonElement, label: string): HTMLButtonElement {
   return node;
 }
 
+/** Longest scan name main accepts. */
+const SCAN_NAME_MAX = 128;
+
 const RUNNING = new Set<ScanStatus['phase']>(['discovery', 'names', 'ports']);
 const FINISHED = new Set<ScanStatus['phase']>(['done', 'cancelled']);
 /** Most tabs one action opens, so a large selection cannot flood the window. */
@@ -91,6 +96,7 @@ class ScannerTab implements TabInstance<ScannerTabState> {
   private uiScheduled = false;
   private readonly unsubscribe: (() => void)[] = [];
   private readonly hints: HTMLElement[] = [];
+  private customPortsHint: HTMLElement | null = null;
   /** The scan this tab follows before its first status arrives. */
   private pendingId: string | null = null;
 
@@ -121,7 +127,9 @@ class ScannerTab implements TabInstance<ScannerTabState> {
     type: 'text',
     class: 'kd-input kd-netscan-input',
     spellcheck: 'false',
+    maxlength: '1024',
   });
+  private readonly portsError = el('p', { class: 'kd-netscan-error', role: 'alert' });
   private readonly customPortsField: HTMLElement;
   private readonly resolveNames = el('input', { type: 'checkbox', class: 'kd-checkbox' });
   private readonly startButton: HTMLButtonElement;
@@ -180,6 +188,7 @@ class ScannerTab implements TabInstance<ScannerTabState> {
     this.compareButton = button(t('compareRun'), () => void this.compare());
     this.customPortsField = field(t('customPortsLabel'), this.customPortsInput);
     this.customPortsInput.setAttribute('aria-describedby', this.hint(t('customPortsHint')));
+    this.customPortsHint = this.hints[this.hints.length - 1] ?? null;
 
     this.targetInput.value = state.target;
     this.customPortsInput.value = state.customPorts;
@@ -324,6 +333,7 @@ class ScannerTab implements TabInstance<ScannerTabState> {
       ),
       ...this.hints,
       this.checkLine,
+      this.portsError,
       this.startError,
     );
     form.addEventListener('submit', (event) => {
@@ -476,7 +486,7 @@ class ScannerTab implements TabInstance<ScannerTabState> {
     switch (this.state.profile) {
       case 'custom': {
         const ports = this.state.customPorts.trim();
-        return ports === '' ? null : { kind: 'custom', ports };
+        return ports === '' || !parsePortList(ports).ok ? null : { kind: 'custom', ports };
       }
       case 'none':
       case 'common':
@@ -496,7 +506,18 @@ class ScannerTab implements TabInstance<ScannerTabState> {
       this.state.target !== '' &&
       !this.checking &&
       (this.check === null || this.check.error === null) &&
+      !this.fullScanTooLarge() &&
       this.profile() !== null
+    );
+  }
+
+  /** Main refuses a full port scan of more than FULL_SCAN_MAX_ADDRESSES addresses. */
+  private fullScanTooLarge(): boolean {
+    return (
+      this.state.profile === 'full' &&
+      this.check !== null &&
+      this.check.error === null &&
+      this.check.addressCount > FULL_SCAN_MAX_ADDRESSES
     );
   }
 
@@ -654,6 +675,7 @@ class ScannerTab implements TabInstance<ScannerTabState> {
     const { t } = this;
     this.syncSubnetSelect();
     this.customPortsField.hidden = this.state.profile !== 'custom';
+    if (this.customPortsHint) this.customPortsHint.hidden = this.state.profile !== 'custom';
     const running = this.isRunning();
     for (const control of [
       this.subnetSelect,
@@ -665,6 +687,7 @@ class ScannerTab implements TabInstance<ScannerTabState> {
       control.disabled = running || this.starting;
     }
     this.startButton.disabled = !this.canStart();
+    this.renderPortsError();
     this.cancelButton.hidden = !running;
     this.startButton.hidden = running;
     const check = this.check;
@@ -694,9 +717,25 @@ class ScannerTab implements TabInstance<ScannerTabState> {
           ? `${count}, ${scope}`
           : `${count}. ${t('scopeWarning', { scope })}`;
       if (check.scope !== 'local') this.checkLine.classList.add('kd-netscan-warn');
+      if (this.fullScanTooLarge()) {
+        this.checkLine.textContent += ` ${t('fullScanTooLarge', { max: FULL_SCAN_MAX_ADDRESSES })}`;
+        this.checkLine.classList.remove('kd-netscan-warn');
+        this.checkLine.classList.add('kd-netscan-error');
+      }
       this.scopeBadge.textContent = t(`scopeBadge.${check.scope}`);
       this.scopeBadge.hidden = false;
     }
+  }
+
+  /** Says what is wrong with a custom port list once the user has typed one. */
+  private renderPortsError(): void {
+    const ports = this.state.customPorts.trim();
+    const parsed = this.state.profile === 'custom' && ports !== '' ? parsePortList(ports) : null;
+    const error = parsed !== null && !parsed.ok ? parsed.error : '';
+    this.portsError.textContent = error;
+    this.portsError.hidden = error === '';
+    if (error === '') this.customPortsInput.removeAttribute('aria-invalid');
+    else this.customPortsInput.setAttribute('aria-invalid', 'true');
   }
 
   private renderProgress(): void {
@@ -1061,6 +1100,7 @@ class ScannerTab implements TabInstance<ScannerTabState> {
       focus: 'confirm',
       input: {
         label: t('saveName'),
+        maxLength: SCAN_NAME_MAX,
         value: t('saveDefaultName', {
           target: status.request.target,
           time: new Date(status.startedAt).toLocaleString(),
@@ -1085,7 +1125,7 @@ class ScannerTab implements TabInstance<ScannerTabState> {
       confirmLabel: t('renameConfirm'),
       cancelLabel: t('dialogCancel'),
       focus: 'confirm',
-      input: { label: t('saveName'), value: item.name },
+      input: { label: t('saveName'), value: item.name, maxLength: SCAN_NAME_MAX },
     });
     if (typeof name !== 'string' || name === '' || name === item.name) return;
     try {
@@ -1148,8 +1188,15 @@ class ScannerTab implements TabInstance<ScannerTabState> {
         : (fallback ?? '');
       setOptions(select, options, wanted);
     };
-    keep(this.beforeSelect, this.saved[0] ? `saved:${this.saved[0].id}` : options[0]?.value);
-    keep(this.afterSelect, this.status ? CURRENT : options[1]?.value);
+    const defaultBefore = this.saved[0] ? `saved:${this.saved[0].id}` : options[0]?.value;
+    const defaultAfter = this.status ? CURRENT : options[1]?.value;
+    keep(this.beforeSelect, defaultBefore);
+    keep(this.afterSelect, defaultAfter);
+    // A kept choice can match the other side once the list changes: start again from the defaults.
+    if (this.beforeSelect.value === this.afterSelect.value) {
+      setOptions(this.beforeSelect, options, defaultBefore ?? '');
+      setOptions(this.afterSelect, options, defaultAfter ?? '');
+    }
     this.compareButton.disabled = options.length < 2;
   }
 

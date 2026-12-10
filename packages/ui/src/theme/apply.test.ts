@@ -23,7 +23,7 @@ afterEach(() => {
   resetAppliedTheme();
   resetAppearanceState();
   root().removeAttribute('style');
-  for (const name of ['theme', 'glass', 'contrast']) delete root().dataset[name];
+  for (const name of ['theme', 'glass', 'contrast', 'transparency']) delete root().dataset[name];
 });
 
 describe('applyTheme', () => {
@@ -38,13 +38,38 @@ describe('applyTheme', () => {
       theme: 'classic-light',
       glass: 'off',
       contrast: 'normal',
+      transparency: 'theme',
     });
     expect(applied).toEqual({
       themeId: 'classic-light',
       colorScheme: 'light',
       glass: false,
       highContrast: false,
+      transparency: null,
     });
+  });
+
+  it('paints a user transparency and tells listeners when it changes', () => {
+    const listener = vi.fn();
+    onAppliedThemeChange(listener);
+    applyTheme({ themeId: 'classic-dark', glass: false, highContrast: false, transparency: null });
+    applyTheme({ themeId: 'classic-dark', glass: false, highContrast: false, transparency: 40 });
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(root().dataset['transparency']).toBe('40');
+    expect(readToken('chrome-bg')).toBe('rgb(23 24 27 / 60%)');
+    expect(readToken('window-bg')).toBe('transparent');
+  });
+
+  it('ignores a user transparency in high contrast', () => {
+    const applied = applyTheme({
+      themeId: 'classic-dark',
+      glass: false,
+      highContrast: true,
+      transparency: 40,
+    });
+    expect(applied.transparency).toBeNull();
+    expect(root().dataset['transparency']).toBe('theme');
+    expect(readToken('chrome-bg')).toBe('#17181b');
   });
 
   it('paints a glass theme translucent only when the window has a material', () => {
@@ -106,6 +131,9 @@ function state(overrides: Partial<AppearanceState> = {}): AppearanceState {
     glass: false,
     highContrast: false,
     reducedTransparency: false,
+    material: false,
+    materialAvailable: true,
+    transparency: null,
     reopenNeeded: false,
     ...overrides,
   };

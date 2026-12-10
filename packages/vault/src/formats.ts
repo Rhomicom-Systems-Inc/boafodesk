@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
+import { UserFacingError } from '@boafodesk/contracts';
 import {
   decrypt,
   deriveKey,
@@ -140,7 +141,7 @@ const exportFileSchema = z.object({
   secrets: sealedSchema,
 });
 
-export class ExportFormatError extends Error {
+export class ExportFormatError extends UserFacingError {
   constructor() {
     super('The file is not a Boafodesk secrets export, or it is from a newer version');
     this.name = 'ExportFormatError';

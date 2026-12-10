@@ -21,6 +21,7 @@ import {
 } from './image-path';
 import type { ImageLink, LiveFeatures } from './live/features';
 import { insertImages } from './live/paste';
+import { focusEnd } from './live/exit-block';
 import { liveCursorLine, revealLiveLine } from './live/position';
 import { remoteImagesSetting } from './settings';
 import { createSourceEditor, type SourceEditor } from './source/source-editor';
@@ -169,6 +170,24 @@ function renderMarkdownTab(
   scroller.append(loading);
   root.append(bar, scroller);
   host.append(root);
+  // A press beside the page column or below the last block puts the cursor at the end.
+  scroller.addEventListener('mousedown', (event) => {
+    if (event.button !== 0 || !live) return;
+    const target = event.target as Element | null;
+    if (!target) return;
+    const dom = live.view.dom;
+    if (target === dom) {
+      // Only the empty space under the last block, which ProseMirror would map into it.
+      const last = dom.lastElementChild;
+      if (!last || event.clientY <= last.getBoundingClientRect().bottom) return;
+    } else if (dom.contains(target)) {
+      return;
+    } else if (target !== scroller && !target.classList.contains('kd-md-surface')) {
+      return;
+    }
+    event.preventDefault();
+    focusEnd(live.view);
+  });
 
   let disposed = false;
   let loaded = false;
@@ -179,6 +198,8 @@ function renderMarkdownTab(
   let lastText = '';
   let pendingCursor: { line: number; column: number } | null = tabState.selection ?? null;
   let pendingScroll: number | null = tabState.scrollTop ?? null;
+  /** focus() came before the editor mounted, so finishMount gives it focus. */
+  let pendingFocus = false;
   let switching: Promise<void> | null = null;
   let sessionRemoteAllowed = false;
   const imageListeners = new Set<() => void>();
@@ -421,6 +442,11 @@ function renderMarkdownTab(
       pendingScroll = null;
     }
     scheduleCount();
+    if (pendingFocus) {
+      pendingFocus = false;
+      if (live) live.view.focus();
+      else source?.focus();
+    }
   };
 
   const mount = async (mode: EditorMode, text: string): Promise<void> => {
@@ -546,6 +572,20 @@ function renderMarkdownTab(
 
   function showExternalChange(change: ExternalChange): void {
     if (disposed) return;
+    if (change.change === 'changed' && change.ownWrite === true && !doc.isDirty()) {
+      // The app wrote this version (Replace all) and nothing unsaved is lost, so take it.
+      doc
+        .reload()
+        .then((next) => {
+          if (!disposed) setText(next);
+        })
+        .catch((error: unknown) =>
+          services.showStatus(t('reloadFailed', { message: messageOf(error) })),
+        );
+      return;
+    }
+    // The tab now holds the only copy of the text, so closing it must ask first.
+    if (change.change === 'deleted') doc.changed(getText);
     // Show the empty alert first, then fill it, so screen readers announce the new content.
     bar.hidden = false;
     const text = ownerDocument.createElement('span');
@@ -712,7 +752,8 @@ function renderMarkdownTab(
     close: () => doc.close(),
     focus: () => {
       if (live) live.view.focus();
-      else source?.focus();
+      else if (source) source.focus();
+      else pendingFocus = true;
     },
     layout: () => {
       source?.view.requestMeasure();

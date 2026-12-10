@@ -58,7 +58,8 @@ export type ConnectPlan = z.infer<typeof connectPlanSchema>;
 
 /** What the host asks main (and through it the user) during authentication. */
 export const questionSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('password') }),
+  /** retry is true when an earlier password for this hop was refused. */
+  z.object({ kind: z.literal('password'), retry: z.boolean().optional() }),
   z.object({ kind: z.literal('passphrase'), keyPath: z.string() }),
   z.object({
     kind: z.literal('keyboard-interactive'),

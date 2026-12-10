@@ -45,4 +45,10 @@ describe('headingName', () => {
       'Use code and bold link *star',
     );
   });
+
+  it('drops single emphasis but keeps underscores inside words', () => {
+    expect(headingName('Middle *em* and _also_ in snake_case_name')).toBe(
+      'Middle em and also in snake_case_name',
+    );
+  });
 });

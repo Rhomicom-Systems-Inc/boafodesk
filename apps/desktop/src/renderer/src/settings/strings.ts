@@ -23,6 +23,17 @@ export const enTranslations: TranslationResources = {
       'This system has no translucent window material, so glass themes show a solid background.',
   },
   reopen: 'Close and reopen this window to finish switching the theme.',
+  transparency: 'Background transparency',
+  transparencyValue: '{{value}}%',
+  transparencyThemeDefault: 'Theme default',
+  transparencyReset: 'Use theme default',
+  transparencyHint:
+    'Lets the desktop show through the toolbar, sidebars, tab strip and editors. Text stays solid.',
+  transparencyOff: {
+    highContrast: 'High contrast is on, so the window background stays solid.',
+    reducedTransparency: 'Reduce transparency is on, so the window background stays solid.',
+    unsupported: 'This system has no translucent window material, so the background stays solid.',
+  },
   tabs: 'Tabs',
   tabsWrap: 'Wrap tabs onto more rows when they do not fit',
   tabsMaxRows: 'Most tab rows',

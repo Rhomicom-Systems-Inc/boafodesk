@@ -71,6 +71,41 @@ describe('FileWatchers', () => {
     ]);
   });
 
+  it("marks the app's own write, once, and ignores writes to unwatched paths", async () => {
+    const { factory, fire } = fakeFactory();
+    const sent: FileChange[] = [];
+    const watchers = new FileWatchers((_id, change) => sent.push(change), factory, 10);
+    const path = join(dir, 'own.txt');
+    writeFileSync(path, 'x');
+    watchers.noteWrite(path, statSync(path).mtimeMs);
+    watchers.watch(1, path);
+    watchers.noteWrite(path, statSync(path).mtimeMs);
+    fire.get(path)?.();
+    await waitFor(() => sent.length === 1);
+    expect(sent[0]).toEqual({
+      path,
+      change: 'changed',
+      mtimeMs: statSync(path).mtimeMs,
+      ownWrite: true,
+    });
+    fire.get(path)?.();
+    await waitFor(() => sent.length === 2);
+    expect(sent[1]?.ownWrite).toBeUndefined();
+  });
+
+  it('does not mark a later outside write', async () => {
+    const { factory, fire } = fakeFactory();
+    const sent: FileChange[] = [];
+    const watchers = new FileWatchers((_id, change) => sent.push(change), factory, 10);
+    const path = join(dir, 'later.txt');
+    writeFileSync(path, 'x');
+    watchers.watch(1, path);
+    watchers.noteWrite(path, statSync(path).mtimeMs - 1000);
+    fire.get(path)?.();
+    await waitFor(() => sent.length === 1);
+    expect(sent[0]?.ownWrite).toBeUndefined();
+  });
+
   it('reports a deleted file', async () => {
     const { factory, fire } = fakeFactory();
     const sent: FileChange[] = [];

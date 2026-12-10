@@ -26,6 +26,7 @@ export {
   isThemeId,
   resolveTokens,
   themeSetting,
+  transparencySetting,
   type ThemeDefinition,
   type ThemeTokens,
 } from './theme/themes';

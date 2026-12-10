@@ -9,7 +9,7 @@ import type {
 } from '@boafodesk/contracts';
 import { createIcon } from '@boafodesk/ui/icons';
 import { confirmDelete, connectProfile, editProfile, importOpenSshConfig } from './actions';
-import { el, errorText, boafodesk } from './dom';
+import { el, errorText, boafodesk, type Translate } from './dom';
 import {
   allFolderPaths,
   buildSessionTree,
@@ -34,6 +34,16 @@ function rowKey(node: SessionNode): string {
  * or goes to its parent, Home and End jump, Enter connects or toggles a
  * folder, F2 edits and Delete deletes.
  */
+/** The name for a copy of `name` that no profile in `taken` has yet. */
+export function copyName(name: string, taken: readonly string[], t: Translate): string {
+  const used = new Set(taken);
+  let candidate = t('copyName', { name });
+  for (let count = 2; used.has(candidate); count += 1) {
+    candidate = t('copyNameNumbered', { name, count });
+  }
+  return candidate;
+}
+
 export class SessionsView implements SidebarViewInstance {
   private readonly root: HTMLElement;
   private readonly toolbar: HTMLElement;
@@ -315,7 +325,11 @@ export class SessionsView implements SidebarViewInstance {
       profile: {
         ...profile,
         id: crypto.randomUUID(),
-        name: this.t('copyName', { name: profile.name }),
+        name: copyName(
+          profile.name,
+          this.profiles.map((p) => p.name),
+          this.t,
+        ),
         hasPassword: false,
         hasPassphrase: false,
       },

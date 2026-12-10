@@ -26,7 +26,19 @@ export const SETTING_KEYS = {
   tabsWrap: 'workspace.tabs.wrap',
   /** Integer 1 to 10. Most rows a wrapped tab strip may use before it scrolls. */
   tabsMaxRows: 'workspace.tabs.maxRows',
+  /** Integer percent, or null for the theme's own look. See transparencySchema. */
+  transparency: 'ui.transparency',
 } as const;
+
+/** Highest transparency a user can pick, in percent. Text always stays opaque. */
+export const MAX_TRANSPARENCY = 80;
+
+/**
+ * How see-through the window background is, in percent: 0 is solid, higher
+ * shows more of the desktop through the native material. Null keeps each
+ * theme's own look (solid, or the designed glass).
+ */
+export const transparencySchema = z.number().int().min(0).max(MAX_TRANSPARENCY).nullable();
 
 /** How main has set up the sender's window for the current theme. */
 export const appearanceStateSchema = z.object({
@@ -42,6 +54,15 @@ export const appearanceStateSchema = z.object({
   highContrast: z.boolean(),
   /** The OS asks for less transparency. */
   reducedTransparency: z.boolean(),
+  /**
+   * The window shows the native material, for a glass theme or for a user
+   * transparency. Wider than `glass`, which is about the theme's own form.
+   */
+  material: z.boolean(),
+  /** This system can show a native material at all (macOS, Windows 11). */
+  materialAvailable: z.boolean(),
+  /** The transparency to paint, or null for the theme's own look. Null whenever `material` is false. */
+  transparency: transparencySchema,
   /**
    * True when the window has to be reopened before the theme looks right,
    * because a window option can only be set when the window is created.

@@ -164,7 +164,7 @@ describe('SSH acceptance', () => {
       cols: 80,
       rows: 24,
     });
-    expect(title).toBe('alice@127.0.0.1');
+    expect(title).toBe(`alice@127.0.0.1:${target.port}`);
     const prompt = await h.waitFor('ssh:prompt', (p) => p.connectionId === connectionId);
     expect(prompt.prompt).toMatchObject({
       kind: 'keyboard-interactive',

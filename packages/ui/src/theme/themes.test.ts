@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { THEME_IDS } from '@boafodesk/contracts';
-import { contrastRatio, parseColor } from './color';
+import { contrastRatio, parseColor, withAlpha } from './color';
 import { getTheme, resolveTokens, THEMES, type ThemeTokens } from './themes';
 import { TOKEN_NAMES, type TokenName } from './tokens';
 
@@ -179,6 +179,56 @@ describe('themes', () => {
     );
     expect(resolveTokens(dusk, { glass: true, highContrast: true })['chrome-bg']).toBe(
       dusk.solid['chrome-bg'],
+    );
+  });
+});
+
+describe('transparency', () => {
+  it('sets the alpha of hex, rgb() and leaves transparent alone', () => {
+    expect(withAlpha('#17181b', 0.6)).toBe('rgb(23 24 27 / 60%)');
+    expect(withAlpha('rgb(30 26 56 / 45%)', 0.2)).toBe('rgb(30 26 56 / 20%)');
+    expect(withAlpha('transparent', 0.5)).toBe('transparent');
+    expect(withAlpha('not-a-color', 0.5)).toBe('not-a-color');
+  });
+
+  it('keeps every theme unchanged without a transparency', () => {
+    for (const theme of THEMES) {
+      const options = { glass: theme.glass, highContrast: false };
+      expect(resolveTokens(theme, { ...options, transparency: null })).toEqual(
+        resolveTokens(theme, options),
+      );
+    }
+  });
+
+  it('makes chrome and surfaces translucent, never text, in every theme', () => {
+    for (const theme of THEMES) {
+      const tokens = resolveTokens(theme, {
+        glass: theme.glass,
+        highContrast: false,
+        transparency: 60,
+      });
+      expect(parseColor(tokens['chrome-bg'])?.a).toBeCloseTo(0.4);
+      expect(parseColor(tokens['statusbar-bg'])?.a).toBeCloseTo(0.4);
+      expect(parseColor(tokens['surface-bg'])?.a).toBeCloseTo(0.7);
+      expect(tokens['window-bg']).toBe('transparent');
+      expect(tokens['tab-bg']).toBe('transparent');
+      expect(tokens.text).toBe(
+        resolveTokens(theme, { glass: theme.glass, highContrast: false }).text,
+      );
+      expect(parseColor(tokens.text)?.a).toBe(1);
+    }
+  });
+
+  it('can make a glass theme more solid than designed', () => {
+    const glass = getTheme('dusk-glass');
+    const tokens = resolveTokens(glass, { glass: true, highContrast: false, transparency: 0 });
+    expect(parseColor(tokens['chrome-bg'])?.a).toBe(1);
+  });
+
+  it('ignores the transparency in high contrast', () => {
+    const theme = getTheme('classic-dark');
+    expect(resolveTokens(theme, { glass: false, highContrast: true, transparency: 60 })).toEqual(
+      resolveTokens(theme, { glass: false, highContrast: true }),
     );
   });
 });

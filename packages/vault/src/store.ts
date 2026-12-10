@@ -1,7 +1,7 @@
 import { readFile, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { SecretStore, VaultStatus } from '@boafodesk/contracts';
+import { UserFacingError, type SecretStore, type VaultStatus } from '@boafodesk/contracts';
 import { writePrivateFile } from './atomic-write';
 import { decrypt, DEFAULT_KDF, encrypt, packSealed, unpackSealed, type KdfParams } from './crypto';
 import {
@@ -38,7 +38,7 @@ export interface SecretStoreOptions {
 }
 
 /** Thrown for every expected failure. Messages never contain a secret or a key name. */
-export class SecretStoreError extends Error {
+export class SecretStoreError extends UserFacingError {
   constructor(message: string) {
     super(message);
     this.name = 'SecretStoreError';

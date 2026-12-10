@@ -547,7 +547,11 @@ export class WorkbenchController {
     const tab = this.tabs.get(tabId);
     if (!tab) return () => undefined;
     container.append(tab.host);
-    if (!tab.instance && tab.error === null) this.renderTab(tab);
+    if (!tab.instance && tab.error === null) {
+      this.renderTab(tab);
+      // The panel became active before it had an instance to focus.
+      if (this.api?.activePanel?.id === tabId) this.tabs.get(tabId)?.instance?.focus?.();
+    }
     return () => {
       if (tab.host.parentElement === container) container.removeChild(tab.host);
     };

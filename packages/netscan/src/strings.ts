@@ -30,6 +30,8 @@ export const netscanStrings: TranslationResources = {
   checking: 'Checking the target...',
   checkFailed: 'Could not check the target.',
   startFailed: 'The scan could not start: {{message}}',
+  fullScanTooLarge:
+    'Checking all ports works on at most {{max}} addresses. Choose a smaller target or fewer ports.',
   addressCount: '{{count}} addresses',
   addressCountOne: '1 address',
   'scope.local': 'on your local network',

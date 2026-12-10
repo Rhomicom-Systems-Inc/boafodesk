@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { InvokeHandler } from '@boafodesk/contracts';
+import { UserFacingError, type InvokeHandler } from '@boafodesk/contracts';
 
 type Listener = (event: unknown, ...args: unknown[]) => unknown;
 
@@ -183,6 +183,19 @@ describe('IpcRouter', () => {
     expect((error as Error).message).not.toContain('ENOENT');
     expect((error as Error).cause).toBeUndefined();
     expect(errorLog).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes the message of a UserFacingError through', async () => {
+    createRouter().handle('buffer:get', () => {
+      throw new UserFacingError('Unlock the vault first');
+    });
+
+    const error: unknown = await invoke('buffer:get', trustedEvent, { bufferId: 'b1' }).catch(
+      (e: unknown) => e,
+    );
+
+    expect((error as Error).message).toBe('Unlock the vault first');
+    expect(errorLog).not.toHaveBeenCalled();
   });
 
   it('throws when a channel gets a second handler', () => {

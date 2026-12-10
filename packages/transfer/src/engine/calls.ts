@@ -89,7 +89,16 @@ export function runCall(connection: Connection, call: FsCall): Promise<unknown> 
     case 'mkdir':
       return connection.withBrowse((fs) => fs.mkdir(call.path)).then(() => null);
     case 'rename':
-      return connection.withBrowse((fs) => fs.rename(call.from, call.to)).then(() => null);
+      return connection
+        .withBrowse(async (fs) => {
+          // Many FTP servers replace the target on RNTO, so check first.
+          if (call.to !== call.from) {
+            const existing = await lstatByListing(fs, call.to).catch(() => null);
+            if (existing) throw new Error('A file or folder with that name already exists.');
+          }
+          await fs.rename(call.from, call.to);
+        })
+        .then(() => null);
     case 'delete':
       return connection
         .withBrowse(async (fs) => {

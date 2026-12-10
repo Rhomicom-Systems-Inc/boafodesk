@@ -3,6 +3,7 @@ import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   remoteEntrySchema,
+  UserFacingError,
   type EventPayload,
   type RemoteEditState,
   type RemoteEntry,
@@ -125,7 +126,7 @@ export class RemoteEdits {
   ): Promise<{ editId: string; localPath: string }> {
     const name = remoteBaseName(remotePath);
     if (!isSafeCacheName(name, this.deps.platform)) {
-      throw new Error(`"${name}" cannot be used as a file name on this computer`);
+      throw new UserFacingError(`"${name}" cannot be used as a file name on this computer`);
     }
     const editId = this.deps.newId();
     const folder = join(this.deps.root, editId);
@@ -138,7 +139,7 @@ export class RemoteEdits {
         await this.deps.call(connectionId, { op: 'fetch', remotePath, localPath }, this.timeout()),
       );
       local = await localSignature(localPath);
-      if (!local) throw new Error('The downloaded file is missing');
+      if (!local) throw new UserFacingError('The downloaded file is missing');
     } catch (error) {
       await rm(folder, { recursive: true, force: true });
       throw error;
@@ -254,14 +255,15 @@ export class RemoteEdits {
   /** Answers a conflict: overwrite uploads the local copy, skip keeps the remote file. */
   async resolve(editId: string, action: 'overwrite' | 'skip', windowId: number): Promise<void> {
     const edit = this.edits.get(editId);
-    if (!edit) throw new Error('This file is no longer being edited');
-    if (edit.windowId !== windowId) throw new Error('This file is edited from another window');
+    if (!edit) throw new UserFacingError('This file is no longer being edited');
+    if (edit.windowId !== windowId)
+      throw new UserFacingError('This file is edited from another window');
     if (!edit.conflict) return;
     edit.conflict = false;
     edit.busy = true;
     try {
       const local = await localSignature(edit.localPath);
-      if (!local) throw new Error('The local copy is missing');
+      if (!local) throw new UserFacingError('The local copy is missing');
       if (action === 'overwrite') {
         await this.upload(edit, local);
       } else {

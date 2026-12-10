@@ -9,7 +9,7 @@ export interface DialogOptions {
   /** Which button gets focus first. Destructive questions focus cancel. */
   readonly focus: 'confirm' | 'cancel';
   /** Adds a text field. The result is its value, or null on cancel. */
-  readonly input?: { readonly label: string; readonly value: string };
+  readonly input?: { readonly label: string; readonly value: string; readonly maxLength?: number };
 }
 
 /**
@@ -29,7 +29,10 @@ export function showDialog(
     const text = options.input
       ? el('input', { type: 'text', id: inputId, class: 'kd-input kd-netscan-input' })
       : null;
-    if (text && options.input) text.value = options.input.value;
+    if (text && options.input) {
+      text.value = options.input.value;
+      if (options.input.maxLength !== undefined) text.maxLength = options.input.maxLength;
+    }
 
     let handle: ModalHandle | null = null;
     let settled = false;

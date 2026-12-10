@@ -38,7 +38,11 @@ export function QuickPick({ request, t }: QuickPickProps) {
     return () => {
       live.dispose();
       modelRef.current = null;
-      if (previous?.isConnected) previous.focus();
+      // A picked command may already have moved focus, for example into a new
+      // table cell. Focusing the old element again would undo that.
+      const active = document.activeElement;
+      const focusLost = active === null || active === document.body;
+      if (previous?.isConnected && focusLost) previous.focus();
     };
   }, [request]);
 

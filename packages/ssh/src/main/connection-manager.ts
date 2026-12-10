@@ -542,7 +542,12 @@ export class ConnectionManager {
     const question = event.question;
     let prompt: SshPrompt;
     if (question.kind === 'password') {
-      prompt = { kind: 'password', hop, canSave: this.canSave(record, event.hopIndex) };
+      prompt = {
+        kind: 'password',
+        hop,
+        canSave: this.canSave(record, event.hopIndex),
+        retry: question.retry === true,
+      };
     } else if (question.kind === 'passphrase') {
       prompt = {
         kind: 'passphrase',

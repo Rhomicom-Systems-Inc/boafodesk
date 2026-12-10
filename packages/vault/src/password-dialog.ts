@@ -1,3 +1,4 @@
+import { userMessageOf } from '@boafodesk/contracts';
 import { openModal, type ModalHandle } from '@boafodesk/ui/modal';
 import './password-dialog.css';
 
@@ -213,10 +214,10 @@ export function showPasswordDialog(
             (target ?? inputs.values().next().value)?.focus();
           }
         },
-        () => {
+        (error: unknown) => {
           busy = false;
           setBusy(false);
-          showError(options.failedMessage);
+          showError(userMessageOf(error) ?? options.failedMessage);
           inputs.values().next().value?.focus();
         },
       );

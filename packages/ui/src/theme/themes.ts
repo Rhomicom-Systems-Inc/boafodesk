@@ -3,9 +3,11 @@ import {
   SETTING_KEYS,
   THEME_IDS,
   themeIdSchema,
+  transparencySchema,
   type SettingDefinition,
   type ThemeId,
 } from '@boafodesk/contracts';
+import { withAlpha } from './color';
 import type { TokenName } from './tokens';
 
 export type ThemeTokens = Readonly<Record<TokenName, string>>;
@@ -549,16 +551,43 @@ export interface ResolveOptions {
   /** The window shows a native material, so a glass theme stays translucent. */
   readonly glass: boolean;
   readonly highContrast: boolean;
+  /**
+   * The user's transparency in percent, or null (the default) for the
+   * theme's own look. Only pass a number when the window shows a material.
+   */
+  readonly transparency?: number | null;
 }
+
+/** Chrome backgrounds: the toolbar, sidebars, tab strip and status bar. */
+const CHROME_BACKGROUNDS = ['chrome-bg', 'statusbar-bg'] as const satisfies readonly TokenName[];
+
+/**
+ * Editor and page backgrounds. They take half the transparency, so text on
+ * them stays readable over a busy desktop.
+ */
+const SURFACE_BACKGROUNDS = [
+  'surface-bg',
+  'surface-alt-bg',
+  'code-bg',
+] as const satisfies readonly TokenName[];
 
 /** The final token values for a theme in a window's situation. */
 export function resolveTokens(theme: ThemeDefinition, options: ResolveOptions): ThemeTokens {
   const glassOn = theme.glass && options.glass && !options.highContrast;
-  return {
+  const tokens: Record<TokenName, string> = {
     ...theme.tokens,
     ...(glassOn ? {} : theme.solid),
     ...(options.highContrast ? theme.highContrast : {}),
   };
+  const transparency = options.transparency ?? null;
+  if (transparency === null || options.highContrast) return tokens;
+  const amount = Math.min(Math.max(transparency, 0), 100) / 100;
+  for (const name of CHROME_BACKGROUNDS) tokens[name] = withAlpha(tokens[name], 1 - amount);
+  for (const name of SURFACE_BACKGROUNDS) tokens[name] = withAlpha(tokens[name], 1 - amount / 2);
+  // These sit under the chrome; painting them too would stack the layers.
+  tokens['window-bg'] = 'transparent';
+  tokens['tab-bg'] = 'transparent';
+  return tokens;
 }
 
 /**
@@ -570,4 +599,15 @@ export const themeSetting: SettingDefinition<ThemeId> = {
   titleKey: 'settings:theme',
   schema: themeIdSchema,
   defaultValue: DEFAULT_THEME_ID,
+};
+
+/**
+ * The ui.transparency setting. Main and the renderer register the same
+ * definition. Null keeps each theme's own look.
+ */
+export const transparencySetting: SettingDefinition<number | null> = {
+  key: SETTING_KEYS.transparency,
+  titleKey: 'settings:transparency',
+  schema: transparencySchema,
+  defaultValue: null,
 };

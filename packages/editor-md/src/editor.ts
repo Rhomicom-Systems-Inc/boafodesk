@@ -8,6 +8,7 @@ import {
   rootCtx,
 } from '@milkdown/kit/core';
 import type { Ctx, MilkdownPlugin } from '@milkdown/kit/ctx';
+import { clipboard } from '@milkdown/kit/plugin/clipboard';
 import { history } from '@milkdown/kit/plugin/history';
 import {
   codeBlockSchema,
@@ -20,6 +21,7 @@ import type { EditorView } from '@milkdown/kit/prose/view';
 import { $prose, $view, getMarkdown, replaceAll } from '@milkdown/kit/utils';
 import { type BlockSpan, restoreBlankLines } from './blank-lines';
 import { keepCodeBlockMeta } from './code-block-meta';
+import { exitBlockPlugin } from './live/exit-block';
 import type { LiveFeatures } from './live/features';
 import { imageFilesPlugin } from './live/paste';
 import { activeBlockPlugin, changePlugin, codeHighlightPlugin } from './live/plugins';
@@ -98,6 +100,7 @@ function livePlugins(features: LiveFeatures): MilkdownPlugin[] {
     $prose(() => activeBlockPlugin()),
     $prose(() => codeHighlightPlugin()),
     $prose(() => imageFilesPlugin(features)),
+    $prose(() => exitBlockPlugin()),
   ];
 }
 
@@ -132,6 +135,9 @@ export async function createMarkdownEditor(
       ),
     );
   if (features) editor.use(livePlugins(features));
+  // After the live plugins, so pasted image files reach imageFilesPlugin first.
+  // Pasted plain text is read as Markdown.
+  editor.use(clipboard);
 
   await editor.create();
 

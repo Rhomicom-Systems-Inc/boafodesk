@@ -301,6 +301,8 @@ describe('FileTree', () => {
     const emptyRow = item('/empty').querySelector<HTMLLIElement>('.kd-files-empty-folder');
     expect(emptyRow?.getAttribute('role')).toBe('presentation');
     expect(emptyRow?.textContent).toBe('files:emptyFolder');
+    emptyRow?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(item('/empty').getAttribute('aria-expanded')).toBe('true');
   });
 
   it('has an English string for every key it uses', () => {

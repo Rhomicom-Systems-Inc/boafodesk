@@ -156,14 +156,59 @@ describe('setupAppearance', () => {
   it('registers ui.theme with the default theme and answers appearance:get', () => {
     const { registry, controller } = setup();
     expect(registry.definitions.get('ui.theme')?.defaultValue).toBe('classic-dark');
+    expect(registry.definitions.get('ui.transparency')?.defaultValue).toBeNull();
     expect(registry.get(1)).toEqual({
       themeId: 'classic-dark',
       glass: false,
       highContrast: false,
       reducedTransparency: false,
+      material: false,
+      materialAvailable: true,
+      transparency: null,
       reopenNeeded: false,
     });
     expect(controller.backgroundColor()).toBe('#1e1f22');
+  });
+
+  it('turns the material on for a user transparency on a solid theme', () => {
+    const { registry, settings, open, controller } = setup();
+    const win = open();
+    settings.set('ui.transparency', 30);
+    expect(win.vibrancy).toBe('under-window');
+    expect(win.background).toBe('#00000000');
+    expect(controller.backgroundColor()).toBe('#00000000');
+    expect(registry.sent.at(-1)?.payload).toMatchObject({
+      glass: false,
+      material: true,
+      transparency: 30,
+    });
+
+    settings.set('ui.transparency', 0);
+    expect(win.vibrancy).toBeNull();
+    expect(win.background).toBe('#1e1f22');
+    expect(registry.sent.at(-1)?.payload).toMatchObject({ material: false, transparency: null });
+  });
+
+  it('keeps the window solid for a transparency when the OS reduces transparency', () => {
+    const { registry, settings, system, open, osChanged } = setup();
+    const win = open();
+    settings.set('ui.transparency', 50);
+    system.reducedTransparency = true;
+    osChanged();
+    expect(win.vibrancy).toBeNull();
+    expect(registry.sent.at(-1)?.payload).toMatchObject({ material: false, transparency: null });
+  });
+
+  it('reports no material and ignores a transparency where the OS has none', () => {
+    const { registry, settings, open } = setup(null);
+    const win = open();
+    settings.set('ui.transparency', 50);
+    expect(win.background).toBe('#1e1f22');
+    expect(registry.get(win.id)).toMatchObject({
+      materialAvailable: false,
+      material: false,
+      transparency: null,
+    });
   });
 
   it('turns vibrancy on for a glass theme and tells every window', () => {

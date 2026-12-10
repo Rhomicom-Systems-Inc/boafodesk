@@ -321,8 +321,8 @@ const COMMAND_ICONS: Readonly<Record<string, IconName>> = {
 const KIND_ICONS: Readonly<Record<string, IconName>> = {
   terminal: 'terminal',
   transfer: 'sftp',
-  speed: 'speed',
-  netscan: 'netscan',
+  dashboard: 'speed',
+  scanner: 'netscan',
 };
 
 function isLeftStatusItem(id: string): boolean {

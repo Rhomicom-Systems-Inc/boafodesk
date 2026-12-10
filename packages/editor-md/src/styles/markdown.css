@@ -24,9 +24,20 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+  display: flex;
+  flex-direction: column;
 }
 
+/*
+ * The surface, the editor wrapper and the editable element stretch to the
+ * bottom of the pane, so a click anywhere below the text lands in the editor.
+ */
 .kd-md-surface {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
   max-width: 820px;
   margin: 0 auto;
   padding: 24px clamp(12px, 4vw, 32px);
@@ -40,7 +51,14 @@
   padding-bottom: 50vh;
 }
 
+.kd-md-surface > .milkdown {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
 .kd-markdown .ProseMirror {
+  flex: 1 0 auto;
   outline: none;
   white-space: pre-wrap;
   overflow-wrap: break-word;
