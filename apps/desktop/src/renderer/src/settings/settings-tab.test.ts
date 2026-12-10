@@ -73,6 +73,7 @@ async function paint(state: Partial<AppearanceState>): Promise<void> {
     material: false,
     materialAvailable: true,
     transparency: null,
+    surfaceTransparency: null,
     ...state,
   };
   const api = {
@@ -251,14 +252,51 @@ describe('settings tab', () => {
     }
   });
 
-  it('disables the transparency slider where the window cannot show it', async () => {
-    const { host } = render({ 'ui.theme': 'classic-dark', 'ui.transparency': null });
-    const slider = host.querySelector<HTMLInputElement>('input[type=range]');
+  it('saves the content transparency and resets it to half of the background', async () => {
+    vi.useFakeTimers();
+    try {
+      const { host, settings } = render({
+        'ui.theme': 'classic-dark',
+        'ui.transparency': 40,
+        'ui.surfaceTransparency': null,
+      });
+      await paint({});
+      const slider = host.querySelectorAll<HTMLInputElement>('input[type=range]')[1];
+      const value = host.querySelectorAll('output')[1];
+      const reset = [...host.querySelectorAll('button')].find(
+        (b) => b.textContent === 'surfaceTransparencyReset',
+      );
+      if (!slider || !reset) throw new Error('no content transparency controls');
+      expect(value?.textContent).toBe('surfaceTransparencyDefault');
+      expect(reset.disabled).toBe(true);
+      slider.value = '70';
+      slider.dispatchEvent(new Event('input'));
+      await vi.advanceTimersByTimeAsync(200);
+      expect(settings.values.get('ui.surfaceTransparency')).toBe(70);
+      expect(settings.values.get('ui.transparency')).toBe(40);
+      expect(value?.textContent).toBe('transparencyValue {"value":70}');
+
+      reset.click();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(settings.values.get('ui.surfaceTransparency')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('disables both transparency sliders where the window cannot show them', async () => {
+    const { host } = render({
+      'ui.theme': 'classic-dark',
+      'ui.transparency': null,
+      'ui.surfaceTransparency': null,
+    });
+    const sliders = [...host.querySelectorAll<HTMLInputElement>('input[type=range]')];
+    expect(sliders).toHaveLength(2);
     await paint({ materialAvailable: false });
-    expect(slider?.disabled).toBe(true);
-    expect(host.textContent).toContain('transparencyOff.unsupported');
+    expect(sliders.every((slider) => slider.disabled)).toBe(true);
+    expect(host.textContent?.split('transparencyOff.unsupported')).toHaveLength(2);
     await paint({});
-    expect(slider?.disabled).toBe(false);
+    expect(sliders.some((slider) => slider.disabled)).toBe(false);
   });
 
   it('focuses the checked theme and cleans up on dispose', () => {
@@ -279,6 +317,7 @@ describe('glassOffReason', () => {
     material: false,
     materialAvailable: true,
     transparency: null,
+    surfaceTransparency: null,
   };
   it('names the reason only for a glass theme shown solid', () => {
     expect(glassOffReason(getTheme('classic-dark'), { ...base, themeId: 'classic-dark' })).toBe(
@@ -321,6 +360,7 @@ describe('transparencyOffReason', () => {
     material: false,
     materialAvailable: true,
     transparency: null,
+    surfaceTransparency: null,
   };
   it('names why the slider cannot work, or null', () => {
     expect(transparencyOffReason(base)).toBeNull();

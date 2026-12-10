@@ -27,7 +27,12 @@ export const enTranslations: TranslationResources = {
   transparencyThemeDefault: 'Theme default',
   transparencyReset: 'Use theme default',
   transparencyHint:
-    'Lets the desktop show through the toolbar, sidebars, tab strip and editors. Text stays solid.',
+    'Lets the desktop show through the toolbar, sidebars and tab strip. Text stays solid.',
+  surfaceTransparency: 'Content transparency',
+  surfaceTransparencyDefault: 'Half of background',
+  surfaceTransparencyReset: 'Use default',
+  surfaceTransparencyHint:
+    'Lets the desktop show through editors, terminals and pages inside tabs. Text stays solid. Terminals opened while this is off stay solid until you open them again.',
   transparencyOff: {
     highContrast: 'High contrast is on, so the window background stays solid.',
     reducedTransparency: 'Reduce transparency is on, so the window background stays solid.',

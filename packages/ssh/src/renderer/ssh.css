@@ -64,7 +64,11 @@
   min-height: 0;
   padding: 8px;
   box-sizing: border-box;
-  background: var(--kd-terminal-bg);
+  background: color-mix(
+    in srgb,
+    var(--kd-terminal-bg) var(--kd-surface-opacity, 100%),
+    transparent
+  );
 }
 
 .kd-ssh-forwards {

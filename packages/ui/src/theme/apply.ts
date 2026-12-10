@@ -1,5 +1,5 @@
 import type { ThemeId } from '@boafodesk/contracts';
-import { getTheme, resolveTokens } from './themes';
+import { getTheme, resolveTokens, surfaceTransparency } from './themes';
 import { TOKEN_NAMES, tokenVar, type TokenName } from './tokens';
 import './theme.css';
 import '../components/primitives.css';
@@ -12,6 +12,8 @@ export interface ThemeRequest {
   readonly highContrast: boolean;
   /** The user's transparency in percent, or null (the default) for the theme's own look. */
   readonly transparency?: number | null;
+  /** The user's content transparency in percent, or null (the default) for half of `transparency`. */
+  readonly surfaceTransparency?: number | null;
 }
 
 export interface AppliedTheme {
@@ -21,6 +23,8 @@ export interface AppliedTheme {
   readonly glass: boolean;
   readonly highContrast: boolean;
   readonly transparency: number | null;
+  /** How see-through tab content is painted, in percent, or null when it is solid. */
+  readonly surfaceTransparency: number | null;
 }
 
 type Listener = (theme: AppliedTheme) => void;
@@ -30,8 +34,9 @@ const listeners = new Set<Listener>();
 
 /**
  * Paints a theme on a document: sets every token as a CSS custom property on
- * the root element, then the data-theme, data-glass, data-contrast and
- * data-transparency attributes. Packages that cannot import this module can watch those
+ * the root element, plus --kd-surface-opacity for backgrounds painted outside
+ * the tokens (the terminal), then the data-theme, data-glass, data-contrast,
+ * data-transparency and data-surface-transparency attributes. Packages that cannot import this module can watch those
  * attributes; they change after the properties, so a reader sees the new
  * values. Listeners run only when something changed.
  */
@@ -39,14 +44,23 @@ export function applyTheme(request: ThemeRequest, doc: Document = document): App
   const theme = getTheme(request.themeId);
   const glass = theme.glass && request.glass && !request.highContrast;
   const transparency = request.highContrast ? null : (request.transparency ?? null);
-  const tokens = resolveTokens(theme, { glass, highContrast: request.highContrast, transparency });
+  const options = {
+    glass,
+    highContrast: request.highContrast,
+    transparency,
+    surfaceTransparency: request.surfaceTransparency ?? null,
+  };
+  const tokens = resolveTokens(theme, options);
+  const surface = surfaceTransparency(options);
   const root = doc.documentElement;
   for (const name of TOKEN_NAMES) root.style.setProperty(tokenVar(name), tokens[name]);
+  root.style.setProperty('--kd-surface-opacity', `${100 - (surface ?? 0)}%`);
   root.style.colorScheme = theme.colorScheme;
   root.dataset['theme'] = theme.id;
   root.dataset['glass'] = glass ? 'on' : 'off';
   root.dataset['contrast'] = request.highContrast ? 'high' : 'normal';
   root.dataset['transparency'] = transparency === null ? 'theme' : String(transparency);
+  root.dataset['surfaceTransparency'] = surface === null ? 'off' : String(surface);
 
   const next: AppliedTheme = {
     themeId: theme.id,
@@ -54,13 +68,15 @@ export function applyTheme(request: ThemeRequest, doc: Document = document): App
     glass,
     highContrast: request.highContrast,
     transparency,
+    surfaceTransparency: surface,
   };
   const changed =
     applied === null ||
     applied.themeId !== next.themeId ||
     applied.glass !== next.glass ||
     applied.highContrast !== next.highContrast ||
-    applied.transparency !== next.transparency;
+    applied.transparency !== next.transparency ||
+    applied.surfaceTransparency !== next.surfaceTransparency;
   applied = next;
   if (changed) {
     for (const listener of [...listeners]) {

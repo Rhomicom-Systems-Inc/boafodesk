@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { THEME_IDS } from '@boafodesk/contracts';
 import { contrastRatio, parseColor, withAlpha } from './color';
-import { getTheme, resolveTokens, THEMES, type ThemeTokens } from './themes';
+import { getTheme, resolveTokens, surfaceTransparency, THEMES, type ThemeTokens } from './themes';
 import { TOKEN_NAMES, type TokenName } from './tokens';
 
 type Pair = readonly [foreground: TokenName, background: TokenName];
@@ -217,6 +217,42 @@ describe('transparency', () => {
       );
       expect(parseColor(tokens.text)?.a).toBe(1);
     }
+  });
+
+  it('lets the content transparency override half the background transparency', () => {
+    for (const theme of THEMES) {
+      const base = { glass: theme.glass, highContrast: false, transparency: 60 };
+      const tokens = resolveTokens(theme, { ...base, surfaceTransparency: 80 });
+      expect(parseColor(tokens['surface-bg'])?.a).toBeCloseTo(0.2);
+      expect(parseColor(tokens['surface-alt-bg'])?.a).toBeCloseTo(0.2);
+      expect(parseColor(tokens['code-bg'])?.a).toBeCloseTo(0.2);
+      expect(parseColor(tokens['chrome-bg'])?.a).toBeCloseTo(0.4);
+      // xterm.js needs solid colors; the hosts paint it with --kd-surface-opacity.
+      const without = resolveTokens(theme, base);
+      expect(tokens['terminal-bg']).toBe(without['terminal-bg']);
+      expect(tokens['surface-elevated-bg']).toBe(without['surface-elevated-bg']);
+      expect(surfaceTransparency({ ...base, surfaceTransparency: 80 })).toBe(80);
+      expect(surfaceTransparency(base)).toBe(30);
+    }
+  });
+
+  it('paints a content transparency without a background transparency', () => {
+    const theme = getTheme('emerald-glass');
+    const tokens = resolveTokens(theme, {
+      glass: true,
+      highContrast: false,
+      transparency: null,
+      surfaceTransparency: 50,
+    });
+    expect(parseColor(tokens['surface-bg'])?.a).toBeCloseTo(0.5);
+    expect(tokens['window-bg']).toBe('transparent');
+    expect(tokens['chrome-bg']).toBe(
+      resolveTokens(theme, { glass: true, highContrast: false })['chrome-bg'],
+    );
+    expect(surfaceTransparency({ glass: true, highContrast: false })).toBeNull();
+    expect(
+      surfaceTransparency({ glass: false, highContrast: true, surfaceTransparency: 50 }),
+    ).toBeNull();
   });
 
   it('can make a glass theme more solid than designed', () => {

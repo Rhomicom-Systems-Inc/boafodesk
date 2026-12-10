@@ -187,78 +187,103 @@ function renderSettings(host: HTMLElement, context: TabContext): TabInstance<Set
   const note = el('p', 'kd-settings-note');
   note.setAttribute('role', 'status');
 
-  // Transparency: a slider, with null meaning the theme's own look.
-  const transparencyRow = el('div', 'kd-settings-row kd-settings-transparency');
-  const transparencyLabel = el('label', undefined, t('transparency'));
-  const slider = el('input');
-  slider.type = 'range';
-  slider.id = `${id}-transparency`;
-  slider.className = 'kd-settings-range';
-  slider.min = '0';
-  slider.max = String(MAX_TRANSPARENCY);
-  slider.step = String(TRANSPARENCY_STEP);
-  transparencyLabel.htmlFor = slider.id;
-  const transparencyValue = el('output', 'kd-settings-value');
-  transparencyValue.htmlFor.add(slider.id);
-  const resetTransparency = el('button', 'kd-btn', t('transparencyReset'));
-  resetTransparency.type = 'button';
-  const transparencyHint = el('p', 'kd-settings-note', t('transparencyHint'));
-  transparencyHint.id = `${id}-transparency-hint`;
-  const transparencyNote = el('p', 'kd-settings-note');
-  transparencyNote.setAttribute('role', 'status');
-  slider.setAttribute('aria-describedby', transparencyHint.id);
-  transparencyRow.append(transparencyLabel, slider, transparencyValue, resetTransparency);
+  // Transparency: two sliders, each with null meaning its default.
+  const percentSlider = (options: {
+    readonly key: string;
+    readonly name: string;
+    readonly defaultLabel: string;
+    readonly resetLabel: string;
+    readonly hint: string;
+  }): { row: HTMLElement; hint: HTMLElement; offNote: HTMLElement; show: () => void } => {
+    const row = el('div', 'kd-settings-row kd-settings-transparency');
+    const label = el('label', undefined, options.name);
+    const slider = el('input');
+    slider.type = 'range';
+    slider.id = `${id}-${options.key}`;
+    slider.className = 'kd-settings-range';
+    slider.min = '0';
+    slider.max = String(MAX_TRANSPARENCY);
+    slider.step = String(TRANSPARENCY_STEP);
+    label.htmlFor = slider.id;
+    const output = el('output', 'kd-settings-value');
+    output.htmlFor.add(slider.id);
+    const reset = el('button', 'kd-btn', options.resetLabel);
+    reset.type = 'button';
+    const hint = el('p', 'kd-settings-note', options.hint);
+    hint.id = `${slider.id}-hint`;
+    const offNote = el('p', 'kd-settings-note');
+    offNote.setAttribute('role', 'status');
+    slider.setAttribute('aria-describedby', hint.id);
+    row.append(label, slider, output, reset);
 
-  const storedTransparency = (): number | null => {
-    const value = readOptional<number | null>(settings, SETTING_KEYS.transparency);
-    return typeof value === 'number' ? value : null;
-  };
-  const showTransparencyValue = (value: number | null): void => {
-    transparencyValue.textContent =
-      value === null ? t('transparencyThemeDefault') : t('transparencyValue', { value });
-    slider.setAttribute('aria-valuetext', transparencyValue.textContent);
-  };
-  let saveTimer: ReturnType<typeof setTimeout> | null = null;
-  const cancelSave = (): void => {
-    if (saveTimer !== null) clearTimeout(saveTimer);
-    saveTimer = null;
-  };
-  cleanups.push(cancelSave);
-  slider.addEventListener('input', () => {
-    const value = Number(slider.value);
-    showTransparencyValue(value);
-    resetTransparency.disabled = false;
-    cancelSave();
-    saveTimer = setTimeout(() => {
+    const stored = (): number | null => {
+      const value = readOptional<number | null>(settings, options.key);
+      return typeof value === 'number' ? value : null;
+    };
+    const showValue = (value: number | null): void => {
+      output.textContent =
+        value === null ? options.defaultLabel : t('transparencyValue', { value });
+      slider.setAttribute('aria-valuetext', output.textContent);
+    };
+    let saveTimer: ReturnType<typeof setTimeout> | null = null;
+    const cancelSave = (): void => {
+      if (saveTimer !== null) clearTimeout(saveTimer);
       saveTimer = null;
-      save(SETTING_KEYS.transparency, value);
-    }, TRANSPARENCY_SAVE_DELAY_MS);
-  });
-  resetTransparency.addEventListener('click', () => {
-    cancelSave();
-    save(SETTING_KEYS.transparency, null);
-  });
-  const showTransparency = (): void => {
-    if (saveTimer !== null) return;
-    const value = storedTransparency();
-    slider.value = String(value ?? 0);
-    showTransparencyValue(value);
-    const reason = transparencyOffReason(getAppearanceState());
-    slider.disabled = reason !== null;
-    resetTransparency.disabled = reason !== null || value === null;
-    transparencyNote.textContent = reason ? t(`transparencyOff.${reason}`) : '';
-    transparencyNote.hidden = reason === null;
+    };
+    cleanups.push(cancelSave);
+    slider.addEventListener('input', () => {
+      const value = Number(slider.value);
+      showValue(value);
+      reset.disabled = false;
+      cancelSave();
+      saveTimer = setTimeout(() => {
+        saveTimer = null;
+        save(options.key, value);
+      }, TRANSPARENCY_SAVE_DELAY_MS);
+    });
+    reset.addEventListener('click', () => {
+      cancelSave();
+      save(options.key, null);
+    });
+    const show = (): void => {
+      if (saveTimer !== null) return;
+      const value = stored();
+      slider.value = String(value ?? 0);
+      showValue(value);
+      const reason = transparencyOffReason(getAppearanceState());
+      slider.disabled = reason !== null;
+      reset.disabled = reason !== null || value === null;
+      offNote.textContent = reason ? t(`transparencyOff.${reason}`) : '';
+      offNote.hidden = reason === null;
+    };
+    cleanups.push(settings.onChange(options.key, show));
+    cleanups.push(onAppearanceStateChange(show));
+    return { row, hint, offNote, show };
   };
-  cleanups.push(settings.onChange(SETTING_KEYS.transparency, showTransparency));
-  cleanups.push(onAppearanceStateChange(showTransparency));
-
+  const transparencySlider = percentSlider({
+    key: SETTING_KEYS.transparency,
+    name: t('transparency'),
+    defaultLabel: t('transparencyThemeDefault'),
+    resetLabel: t('transparencyReset'),
+    hint: t('transparencyHint'),
+  });
+  const surfaceSlider = percentSlider({
+    key: SETTING_KEYS.surfaceTransparency,
+    name: t('surfaceTransparency'),
+    defaultLabel: t('surfaceTransparencyDefault'),
+    resetLabel: t('surfaceTransparencyReset'),
+    hint: t('surfaceTransparencyHint'),
+  });
   appearance.append(
     appearanceHeading,
     group,
     note,
-    transparencyRow,
-    transparencyHint,
-    transparencyNote,
+    transparencySlider.row,
+    transparencySlider.hint,
+    surfaceSlider.row,
+    surfaceSlider.hint,
+    // Both sliders stop working for the same reason, so it is shown once.
+    transparencySlider.offNote,
   );
 
   const selectedTheme = (): ThemeDefinition =>
@@ -391,7 +416,8 @@ function renderSettings(host: HTMLElement, context: TabContext): TabInstance<Set
   root.append(about);
   host.append(root);
   showTheme();
-  showTransparency();
+  transparencySlider.show();
+  surfaceSlider.show();
 
   return {
     serialize: () => ({}),

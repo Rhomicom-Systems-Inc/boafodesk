@@ -1,5 +1,5 @@
 import { updatesEnabledSetting, type Command, type RendererModule } from '@boafodesk/contracts';
-import { themeSetting, transparencySetting } from '@boafodesk/ui';
+import { surfaceTransparencySetting, themeSetting, transparencySetting } from '@boafodesk/ui';
 import { requestUpdateCheck } from '../UpdateNotice';
 import { openSettingsCommand, settingsKind } from './settings-tab';
 import { NAMESPACE, enTranslations } from './strings';
@@ -18,6 +18,7 @@ export const settingsModule: RendererModule = {
     registry.registerTranslations(NAMESPACE, 'en', enTranslations);
     registry.registerSetting(themeSetting);
     registry.registerSetting(transparencySetting);
+    registry.registerSetting(surfaceTransparencySetting);
     registry.registerSetting(updatesEnabledSetting);
     registry.registerTabKind(settingsKind);
     registry.registerCommand(openSettingsCommand);

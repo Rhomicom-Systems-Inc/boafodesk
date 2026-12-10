@@ -556,14 +556,21 @@ export interface ResolveOptions {
    * theme's own look. Only pass a number when the window shows a material.
    */
   readonly transparency?: number | null;
+  /**
+   * How see-through tab content is, in percent, or null (the default) for
+   * half of `transparency`. Only pass a number when the window shows a material.
+   */
+  readonly surfaceTransparency?: number | null;
 }
 
 /** Chrome backgrounds: the toolbar, sidebars, tab strip and status bar. */
 const CHROME_BACKGROUNDS = ['chrome-bg', 'statusbar-bg'] as const satisfies readonly TokenName[];
 
 /**
- * Editor and page backgrounds. They take half the transparency, so text on
- * them stays readable over a busy desktop.
+ * Editor and page backgrounds. By default they take half the transparency, so
+ * text on them stays readable over a busy desktop. The content transparency
+ * setting overrides that. The terminal background stays opaque here, because
+ * xterm.js needs a solid color: its hosts paint it with --kd-surface-opacity.
  */
 const SURFACE_BACKGROUNDS = [
   'surface-bg',
@@ -579,15 +586,40 @@ export function resolveTokens(theme: ThemeDefinition, options: ResolveOptions): 
     ...(glassOn ? {} : theme.solid),
     ...(options.highContrast ? theme.highContrast : {}),
   };
+  if (options.highContrast) return tokens;
   const transparency = options.transparency ?? null;
-  if (transparency === null || options.highContrast) return tokens;
-  const amount = Math.min(Math.max(transparency, 0), 100) / 100;
-  for (const name of CHROME_BACKGROUNDS) tokens[name] = withAlpha(tokens[name], 1 - amount);
-  for (const name of SURFACE_BACKGROUNDS) tokens[name] = withAlpha(tokens[name], 1 - amount / 2);
-  // These sit under the chrome; painting them too would stack the layers.
-  tokens['window-bg'] = 'transparent';
-  tokens['tab-bg'] = 'transparent';
+  if (transparency !== null) {
+    const amount = clampPercent(transparency) / 100;
+    for (const name of CHROME_BACKGROUNDS) tokens[name] = withAlpha(tokens[name], 1 - amount);
+    // These sit under the chrome; painting them too would stack the layers.
+    tokens['window-bg'] = 'transparent';
+    tokens['tab-bg'] = 'transparent';
+  }
+  const surface = surfaceTransparency(options);
+  if (surface !== null) {
+    for (const name of SURFACE_BACKGROUNDS)
+      tokens[name] = withAlpha(tokens[name], 1 - surface / 100);
+    // Tab content sits on the window background, so it must let the material through.
+    tokens['window-bg'] = 'transparent';
+  }
   return tokens;
+}
+
+/**
+ * How see-through tab content is, in percent, or null when it keeps the
+ * theme's own background: the content transparency if set, otherwise half
+ * the background transparency. Null in high contrast.
+ */
+export function surfaceTransparency(options: ResolveOptions): number | null {
+  if (options.highContrast) return null;
+  const surface = options.surfaceTransparency ?? null;
+  if (surface !== null) return clampPercent(surface);
+  const transparency = options.transparency ?? null;
+  return transparency === null ? null : clampPercent(transparency) / 2;
+}
+
+function clampPercent(value: number): number {
+  return Math.min(Math.max(value, 0), 100);
 }
 
 /**
@@ -608,6 +640,17 @@ export const themeSetting: SettingDefinition<ThemeId> = {
 export const transparencySetting: SettingDefinition<number | null> = {
   key: SETTING_KEYS.transparency,
   titleKey: 'settings:transparency',
+  schema: transparencySchema,
+  defaultValue: null,
+};
+
+/**
+ * The ui.surfaceTransparency setting. Main and the renderer register the same
+ * definition. Null means half the background transparency.
+ */
+export const surfaceTransparencySetting: SettingDefinition<number | null> = {
+  key: SETTING_KEYS.surfaceTransparency,
+  titleKey: 'settings:surfaceTransparency',
   schema: transparencySchema,
   defaultValue: null,
 };

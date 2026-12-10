@@ -157,6 +157,7 @@ describe('setupAppearance', () => {
     const { registry, controller } = setup();
     expect(registry.definitions.get('ui.theme')?.defaultValue).toBe('classic-dark');
     expect(registry.definitions.get('ui.transparency')?.defaultValue).toBeNull();
+    expect(registry.definitions.get('ui.surfaceTransparency')?.defaultValue).toBeNull();
     expect(registry.get(1)).toEqual({
       themeId: 'classic-dark',
       glass: false,
@@ -165,6 +166,7 @@ describe('setupAppearance', () => {
       material: false,
       materialAvailable: true,
       transparency: null,
+      surfaceTransparency: null,
     });
     expect(controller.backgroundColor()).toBe('#1e1f22');
   });
@@ -186,6 +188,33 @@ describe('setupAppearance', () => {
     expect(win.vibrancy).toBeNull();
     expect(win.background).toBe('#1e1f22');
     expect(registry.sent.at(-1)?.payload).toMatchObject({ material: false, transparency: null });
+  });
+
+  it('sends the content transparency and turns the material on for it alone', () => {
+    const { registry, settings, system, open } = setup();
+    const win = open();
+    settings.set('ui.surfaceTransparency', 60);
+    expect(win.vibrancy).toBe('under-window');
+    expect(registry.sent.at(-1)?.payload).toMatchObject({
+      material: true,
+      transparency: null,
+      surfaceTransparency: 60,
+    });
+
+    settings.set('ui.transparency', 40);
+    expect(registry.sent.at(-1)?.payload).toMatchObject({
+      transparency: 40,
+      surfaceTransparency: 60,
+    });
+
+    system.highContrast = true;
+    settings.set('ui.surfaceTransparency', 70);
+    expect(win.vibrancy).toBeNull();
+    expect(registry.sent.at(-1)?.payload).toMatchObject({
+      material: false,
+      transparency: null,
+      surfaceTransparency: null,
+    });
   });
 
   it('keeps the window solid for a transparency when the OS reduces transparency', () => {
