@@ -21,7 +21,7 @@ import {
 } from './image-path';
 import type { ImageLink, LiveFeatures } from './live/features';
 import { insertImages } from './live/paste';
-import { liveCursorLine, revealLiveLine } from './live/position';
+import { focusLiveEnd, liveCursorLine, revealLiveLine } from './live/position';
 import { remoteImagesSetting } from './settings';
 import { createSourceEditor, type SourceEditor } from './source/source-editor';
 import {
@@ -169,6 +169,15 @@ function renderMarkdownTab(
   scroller.append(loading);
   root.append(bar, scroller);
   host.append(root);
+  // A press beside or below the page column puts the cursor at the end of the text.
+  scroller.addEventListener('mousedown', (event) => {
+    if (event.button !== 0 || !live) return;
+    const target = event.target as Element | null;
+    if (!target || live.view.dom.contains(target)) return;
+    if (target !== scroller && !target.classList.contains('kd-md-surface')) return;
+    event.preventDefault();
+    focusLiveEnd(live.view);
+  });
 
   let disposed = false;
   let loaded = false;
@@ -179,6 +188,8 @@ function renderMarkdownTab(
   let lastText = '';
   let pendingCursor: { line: number; column: number } | null = tabState.selection ?? null;
   let pendingScroll: number | null = tabState.scrollTop ?? null;
+  /** focus() came before the editor mounted, so finishMount gives it focus. */
+  let pendingFocus = false;
   let switching: Promise<void> | null = null;
   let sessionRemoteAllowed = false;
   const imageListeners = new Set<() => void>();
@@ -421,6 +432,11 @@ function renderMarkdownTab(
       pendingScroll = null;
     }
     scheduleCount();
+    if (pendingFocus) {
+      pendingFocus = false;
+      if (live) live.view.focus();
+      else source?.focus();
+    }
   };
 
   const mount = async (mode: EditorMode, text: string): Promise<void> => {
@@ -712,7 +728,8 @@ function renderMarkdownTab(
     close: () => doc.close(),
     focus: () => {
       if (live) live.view.focus();
-      else source?.focus();
+      else if (source) source.focus();
+      else pendingFocus = true;
     },
     layout: () => {
       source?.view.requestMeasure();
