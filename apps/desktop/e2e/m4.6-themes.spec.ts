@@ -136,7 +136,6 @@ for (const theme of THEMES) {
               glass: false,
               highContrast: true,
               reducedTransparency: false,
-              reopenNeeded: false,
             });
           }, theme.id);
           await expect(page.locator('html')).toHaveAttribute('data-theme', theme.id);

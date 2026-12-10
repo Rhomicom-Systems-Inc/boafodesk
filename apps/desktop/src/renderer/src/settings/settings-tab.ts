@@ -185,7 +185,6 @@ function renderSettings(host: HTMLElement, context: TabContext): TabInstance<Set
   }
   const note = el('p', 'kd-settings-note');
   note.setAttribute('role', 'status');
-  const reopen = el('p', 'kd-settings-note', t('reopen'));
 
   // Transparency: a slider, with null meaning the theme's own look.
   const transparencyRow = el('div', 'kd-settings-row kd-settings-transparency');
@@ -256,7 +255,6 @@ function renderSettings(host: HTMLElement, context: TabContext): TabInstance<Set
     appearanceHeading,
     group,
     note,
-    reopen,
     transparencyRow,
     transparencyHint,
     transparencyNote,
@@ -271,7 +269,6 @@ function renderSettings(host: HTMLElement, context: TabContext): TabInstance<Set
     const reason = glassOffReason(theme, state);
     note.textContent = reason ? t(`glassOff.${reason}`) : '';
     note.hidden = reason === null;
-    reopen.hidden = !(state?.reopenNeeded ?? false);
   };
   cleanups.push(settings.onChange(SETTING_KEYS.theme, showTheme));
   cleanups.push(onAppearanceStateChange(showTheme));

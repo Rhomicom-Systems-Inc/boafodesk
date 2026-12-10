@@ -134,7 +134,6 @@ function state(overrides: Partial<AppearanceState> = {}): AppearanceState {
     material: false,
     materialAvailable: true,
     transparency: null,
-    reopenNeeded: false,
     ...overrides,
   };
 }

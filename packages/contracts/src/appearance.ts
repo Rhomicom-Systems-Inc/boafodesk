@@ -63,10 +63,5 @@ export const appearanceStateSchema = z.object({
   materialAvailable: z.boolean(),
   /** The transparency to paint, or null for the theme's own look. Null whenever `material` is false. */
   transparency: transparencySchema,
-  /**
-   * True when the window has to be reopened before the theme looks right,
-   * because a window option can only be set when the window is created.
-   */
-  reopenNeeded: z.boolean(),
 });
 export type AppearanceState = z.infer<typeof appearanceStateSchema>;

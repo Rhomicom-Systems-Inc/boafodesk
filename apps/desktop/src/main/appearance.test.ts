@@ -165,7 +165,6 @@ describe('setupAppearance', () => {
       material: false,
       materialAvailable: true,
       transparency: null,
-      reopenNeeded: false,
     });
     expect(controller.backgroundColor()).toBe('#1e1f22');
   });
@@ -284,7 +283,7 @@ describe('setupAppearance', () => {
     win.failMaterial = true;
     open(win);
     settings.set('ui.theme', 'dusk-glass');
-    expect(registry.get(win.id)).toMatchObject({ glass: false, reopenNeeded: false });
+    expect(registry.get(win.id)).toMatchObject({ glass: false });
     expect(win.background).toBe('#1b1530');
   });
 

@@ -22,7 +22,6 @@ export const enTranslations: TranslationResources = {
     unsupported:
       'This system has no translucent window material, so glass themes show a solid background.',
   },
-  reopen: 'Close and reopen this window to finish switching the theme.',
   transparency: 'Background transparency',
   transparencyValue: '{{value}}%',
   transparencyThemeDefault: 'Theme default',

@@ -158,7 +158,7 @@ Settings (Ctrl+,) has a theme picker with previews. Six themes ship: Classic Dar
 
 - Glass themes use the system's translucent window material on macOS and on Windows 11. Editors and terminals stay opaque so text is easy to read.
 - On Linux, on older Windows versions, or when the system's reduce transparency or high contrast setting is on, glass themes show a solid background. Settings tells you why.
-- Themes switch without a restart. When a window must be closed and reopened to change its transparency, Settings says so.
+- Themes and transparency switch without a restart or reopening a window.
 
 ## Passwords and the vault
 
