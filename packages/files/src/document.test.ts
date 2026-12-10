@@ -281,6 +281,23 @@ describe('TextDocument save', () => {
     expect(doc.isDirty()).toBe(true);
   });
 
+  it('saves as UTF-8 when Save As meets text the old encoding cannot hold', async () => {
+    api.answer('file:read', () => ({ ...fileRead(), encoding: 'iso-8859-1', bom: false }));
+    api.answer('dialog:saveAs', () => ({ path: '/work/copy.txt' }));
+    api.answer('file:write', (request) =>
+      request.encoding === 'utf-8'
+        ? { ok: true, mtimeMs: 500, size: 3 }
+        : { ok: false, reason: 'unencodable' },
+    );
+    const { doc } = open();
+    await doc.load();
+    doc.changed(() => '€');
+    expect(await doc.saveAs('€')).toEqual({ ok: true });
+    expect(api.requests('file:write').map((r) => r.encoding)).toEqual(['iso-8859-1', 'utf-8']);
+    expect(doc.state.encoding).toBe('utf-8');
+    expect(doc.isDirty()).toBe(false);
+  });
+
   it('moves the watch to the new path after Save As', async () => {
     api.answer('dialog:saveAs', () => ({ path: '/work/copy.md' }));
     api.answer('file:write', () => ({ ok: true, mtimeMs: 500, size: 1 }));

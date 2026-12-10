@@ -265,7 +265,10 @@ export function createSourceEditor(
         search({ top: true }),
         highlightSelectionMatches(),
         keymap.of([
-          ...defaultKeymap.filter((binding) => binding.run !== toggleTabFocusMode),
+          // Mod-/ toggles between live and source mode, so it must not comment out a line.
+          ...defaultKeymap.filter(
+            (binding) => binding.run !== toggleTabFocusMode && binding.key !== 'Mod-/',
+          ),
           ...searchKeys,
           ...historyKeymap,
         ]),

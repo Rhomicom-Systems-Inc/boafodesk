@@ -21,7 +21,8 @@ import {
 } from './image-path';
 import type { ImageLink, LiveFeatures } from './live/features';
 import { insertImages } from './live/paste';
-import { focusLiveEnd, liveCursorLine, revealLiveLine } from './live/position';
+import { focusEnd } from './live/exit-block';
+import { liveCursorLine, revealLiveLine } from './live/position';
 import { remoteImagesSetting } from './settings';
 import { createSourceEditor, type SourceEditor } from './source/source-editor';
 import {
@@ -169,14 +170,23 @@ function renderMarkdownTab(
   scroller.append(loading);
   root.append(bar, scroller);
   host.append(root);
-  // A press beside or below the page column puts the cursor at the end of the text.
+  // A press beside the page column or below the last block puts the cursor at the end.
   scroller.addEventListener('mousedown', (event) => {
     if (event.button !== 0 || !live) return;
     const target = event.target as Element | null;
-    if (!target || live.view.dom.contains(target)) return;
-    if (target !== scroller && !target.classList.contains('kd-md-surface')) return;
+    if (!target) return;
+    const dom = live.view.dom;
+    if (target === dom) {
+      // Only the empty space under the last block, which ProseMirror would map into it.
+      const last = dom.lastElementChild;
+      if (!last || event.clientY <= last.getBoundingClientRect().bottom) return;
+    } else if (dom.contains(target)) {
+      return;
+    } else if (target !== scroller && !target.classList.contains('kd-md-surface')) {
+      return;
+    }
     event.preventDefault();
-    focusLiveEnd(live.view);
+    focusEnd(live.view);
   });
 
   let disposed = false;

@@ -64,9 +64,3 @@ export function revealLiveLine(
   const selection = Selection.near(doc.resolve(target));
   view.dispatch(view.state.tr.setSelection(selection).scrollIntoView());
 }
-
-/** Gives the live editor focus with the cursor at the end of the document. */
-export function focusLiveEnd(view: EditorView): void {
-  view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
-  view.focus();
-}

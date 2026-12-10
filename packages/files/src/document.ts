@@ -5,9 +5,13 @@ export const BUFFER_SYNC_DELAY_MS = 150;
 /** Main refuses buffer:set above this many characters, so larger text is not backed up. */
 export const BUFFER_MAX_CHARS = 64 * 1024 * 1024;
 
+function isUtf8(encoding: string): boolean {
+  return /^utf-?8$/i.test(encoding);
+}
+
 /** Same wording as main's EncodingLossError, which does not cross IPC. */
 function unencodableMessage(encoding: string): string {
-  return /^utf-?8$/i.test(encoding)
+  return isUtf8(encoding)
     ? 'The text has characters that cannot be saved as UTF-8.'
     : `This file's encoding (${encoding}) can't hold some characters in the text. Use Save As to save it as UTF-8.`;
 }
@@ -151,7 +155,9 @@ export class TextDocument {
       filter,
     });
     if (path === null) return { ok: false, reason: 'cancelled' };
-    return this.writeTo(path, text, null);
+    // The file's encoding is kept when it can hold the text. Otherwise the new
+    // file is written as UTF-8, which is what the save error tells the user to do.
+    return this.writeTo(path, text, null, { fallbackToUtf8: true });
   }
 
   /** Reads the file again, dropping unsaved changes. Returns the new text. */
@@ -201,17 +207,29 @@ export class TextDocument {
     path: string,
     text: string,
     expectedMtimeMs: number | null,
+    options: { fallbackToUtf8?: boolean } = {},
   ): Promise<SaveResult> {
     const editsAtStart = this.edits;
     try {
-      const result = await this.api.invoke('file:write', {
-        path,
-        text,
-        encoding: this.stateValue.encoding,
-        bom: this.stateValue.bom,
-        eol: this.stateValue.eol,
-        expectedMtimeMs,
-      });
+      const write = (encoding: string, bom: boolean) =>
+        this.api.invoke('file:write', {
+          path,
+          text,
+          encoding,
+          bom,
+          eol: this.stateValue.eol,
+          expectedMtimeMs,
+        });
+      let result = await write(this.stateValue.encoding, this.stateValue.bom);
+      if (
+        !result.ok &&
+        result.reason === 'unencodable' &&
+        options.fallbackToUtf8 &&
+        !isUtf8(this.stateValue.encoding)
+      ) {
+        result = await write('utf-8', false);
+        if (result.ok) this.updateState({ encoding: 'utf-8', bom: false });
+      }
       if (!result.ok) {
         if (result.reason === 'changed-on-disk') return { ok: false, reason: result.reason };
         return {

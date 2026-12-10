@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createMarkdownEditor, type MarkdownEditor } from './editor';
+import { Slice } from '@milkdown/kit/prose/model';
+import { TextSelection } from '@milkdown/kit/prose/state';
+import { focusEnd } from './live/exit-block';
 
 const open: MarkdownEditor[] = [];
 
@@ -202,5 +205,45 @@ describe('editing next to blank lines', () => {
     const editor = await make(source, true);
     typeInParagraph(editor, 'After', '!');
     expect(editor.getMarkdown()).toBe('- a\n- b\n\n\nAfter.!\n');
+  });
+});
+
+describe('focusEnd', () => {
+  it('adds a paragraph after a final code block and puts the cursor in it', async () => {
+    const editor = await make('Text\n\n```js\nlet x = 1;\n```\n', true);
+    focusEnd(editor.view);
+    const { doc, selection } = editor.view.state;
+    expect(doc.lastChild?.type.name).toBe('paragraph');
+    expect(selection.$head.parent).toBe(doc.lastChild);
+    editor.view.dispatch(editor.view.state.tr.insertText('after'));
+    expect(editor.getMarkdown()).toContain('```\n\nafter');
+  });
+
+  it('only moves the cursor when the document ends in a paragraph', async () => {
+    const editor = await make('One\n\nTwo\n', true);
+    focusEnd(editor.view);
+    const { doc, selection } = editor.view.state;
+    expect(doc.childCount).toBe(2);
+    expect(selection.head).toBe(doc.content.size - 1);
+  });
+});
+
+describe('paste', () => {
+  it('reads pasted plain text as Markdown', async () => {
+    const editor = await make('', true);
+    const view = editor.view;
+    view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)));
+    const text = '## Pasted\n\n- one\n- two\n\n**bold**';
+    const event = {
+      clipboardData: { getData: (type: string) => (type === 'text/plain' ? text : '') },
+    } as unknown as ClipboardEvent;
+    const handled = view.someProp('handlePaste', (handle) =>
+      handle(view, event, Slice.empty),
+    );
+    expect(handled).toBe(true);
+    const names = nodeNames(editor);
+    expect(names).toContain('heading');
+    expect(names).toContain('bullet_list');
+    expect(editor.getMarkdown()).not.toContain('\\#');
   });
 });
