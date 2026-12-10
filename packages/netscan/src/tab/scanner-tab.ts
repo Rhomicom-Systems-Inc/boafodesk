@@ -1,4 +1,5 @@
 import {
+  FULL_SCAN_MAX_ADDRESSES,
   SCANNER_TAB_KIND,
   type BoafodeskApi,
   type ContextMenuItem,
@@ -91,6 +92,7 @@ class ScannerTab implements TabInstance<ScannerTabState> {
   private uiScheduled = false;
   private readonly unsubscribe: (() => void)[] = [];
   private readonly hints: HTMLElement[] = [];
+  private customPortsHint: HTMLElement | null = null;
   /** The scan this tab follows before its first status arrives. */
   private pendingId: string | null = null;
 
@@ -180,6 +182,7 @@ class ScannerTab implements TabInstance<ScannerTabState> {
     this.compareButton = button(t('compareRun'), () => void this.compare());
     this.customPortsField = field(t('customPortsLabel'), this.customPortsInput);
     this.customPortsInput.setAttribute('aria-describedby', this.hint(t('customPortsHint')));
+    this.customPortsHint = this.hints[this.hints.length - 1] ?? null;
 
     this.targetInput.value = state.target;
     this.customPortsInput.value = state.customPorts;
@@ -496,7 +499,18 @@ class ScannerTab implements TabInstance<ScannerTabState> {
       this.state.target !== '' &&
       !this.checking &&
       (this.check === null || this.check.error === null) &&
+      !this.fullScanTooLarge() &&
       this.profile() !== null
+    );
+  }
+
+  /** Main refuses a full port scan of more than FULL_SCAN_MAX_ADDRESSES addresses. */
+  private fullScanTooLarge(): boolean {
+    return (
+      this.state.profile === 'full' &&
+      this.check !== null &&
+      this.check.error === null &&
+      this.check.addressCount > FULL_SCAN_MAX_ADDRESSES
     );
   }
 
@@ -654,6 +668,7 @@ class ScannerTab implements TabInstance<ScannerTabState> {
     const { t } = this;
     this.syncSubnetSelect();
     this.customPortsField.hidden = this.state.profile !== 'custom';
+    if (this.customPortsHint) this.customPortsHint.hidden = this.state.profile !== 'custom';
     const running = this.isRunning();
     for (const control of [
       this.subnetSelect,
@@ -694,6 +709,11 @@ class ScannerTab implements TabInstance<ScannerTabState> {
           ? `${count}, ${scope}`
           : `${count}. ${t('scopeWarning', { scope })}`;
       if (check.scope !== 'local') this.checkLine.classList.add('kd-netscan-warn');
+      if (this.fullScanTooLarge()) {
+        this.checkLine.textContent += ` ${t('fullScanTooLarge', { max: FULL_SCAN_MAX_ADDRESSES })}`;
+        this.checkLine.classList.remove('kd-netscan-warn');
+        this.checkLine.classList.add('kd-netscan-error');
+      }
       this.scopeBadge.textContent = t(`scopeBadge.${check.scope}`);
       this.scopeBadge.hidden = false;
     }
