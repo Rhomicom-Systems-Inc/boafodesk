@@ -1,16 +1,26 @@
-import type { RendererModule } from '@boafodesk/contracts';
+import { updatesEnabledSetting, type Command, type RendererModule } from '@boafodesk/contracts';
 import { themeSetting, transparencySetting } from '@boafodesk/ui';
+import { requestUpdateCheck } from '../UpdateNotice';
 import { openSettingsCommand, settingsKind } from './settings-tab';
 import { NAMESPACE, enTranslations } from './strings';
 
-/** The Settings tab and the appearance settings it edits. */
+/** Checks for updates now. The update notice shows how it went. */
+export const checkForUpdatesCommand: Command = {
+  id: 'updater.check',
+  titleKey: 'settings:checkForUpdates',
+  run: () => requestUpdateCheck(),
+};
+
+/** The Settings tab, the settings it edits and the update check command. */
 export const settingsModule: RendererModule = {
   id: 'settings',
   register(registry) {
     registry.registerTranslations(NAMESPACE, 'en', enTranslations);
     registry.registerSetting(themeSetting);
     registry.registerSetting(transparencySetting);
+    registry.registerSetting(updatesEnabledSetting);
     registry.registerTabKind(settingsKind);
     registry.registerCommand(openSettingsCommand);
+    registry.registerCommand(checkForUpdatesCommand);
   },
 };

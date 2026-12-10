@@ -106,18 +106,20 @@ test('finds 0.0.2 at startup and opens its release page', async () => {
   }
 });
 
-test('does not check when updates are turned off', async () => {
+test('checks in the background only when updates are turned on', async () => {
   const userData = realpathSync(mkdtempSync(join(tmpdir(), 'kd-updater-user-')));
   writeFileSync(join(userData, 'settings.json'), JSON.stringify({ 'updates.enabled': false }));
   const before = server.requests.length;
   const app = await launch(userData);
   try {
     const page = await app.firstWindow();
-    const status = await page.evaluate(() => window.boafodesk.invoke('updater:check'));
-    expect(status).toEqual({ state: 'idle' });
     await page.waitForTimeout(12_000);
     await expect(page.getByTestId('update-notice')).toHaveAttribute('data-state', 'idle');
     expect(server.requests.slice(before)).toEqual([]);
+    // A check the user asks for runs anyway.
+    const status = await page.evaluate(() => window.boafodesk.invoke('updater:check'));
+    expect(status).toMatchObject({ state: 'available', version: '0.0.2' });
+    expect(server.requests.length).toBeGreaterThan(before);
   } finally {
     await app.close();
     rmSync(userData, { recursive: true, force: true });

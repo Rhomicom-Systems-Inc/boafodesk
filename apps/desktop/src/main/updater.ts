@@ -1,11 +1,10 @@
 import { existsSync } from 'node:fs';
 import { app, shell, type BrowserWindow } from 'electron';
 import { autoUpdater, type AppUpdater, type ProgressInfo, type UpdateInfo } from 'electron-updater';
-import { z } from 'zod';
 import {
   UserFacingError,
+  updatesEnabledSetting,
   type MainRegistry,
-  type SettingDefinition,
   type UpdateStatus,
 } from '@boafodesk/contracts';
 import { macSignatureDeps, verifyMacSignature } from './mac-signature';
@@ -21,20 +20,15 @@ import { macSignatureDeps, verifyMacSignature } from './mac-signature';
  *   unsigned app cannot replace itself.
  * - .deb and .rpm only tell the user a new version exists.
  * - Flatpak never checks. It updates through its package manager.
+ *
+ * The updates.enabled setting turns off the background checks only, and is
+ * read at each one, so it applies without a restart. A check the user asks
+ * for from the menu or the command palette runs either way.
  */
 
 export const RELEASES_URL = 'https://github.com/Rhomicom-Systems-Inc/boafodesk/releases';
 export const STARTUP_DELAY_MS = 10_000;
 export const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
-export const UPDATES_ENABLED_KEY = 'updates.enabled';
-
-export const updatesEnabledSetting: SettingDefinition<boolean> = {
-  key: UPDATES_ENABLED_KEY,
-  titleKey: 'settings.updates.enabled',
-  schema: z.boolean(),
-  defaultValue: true,
-};
-
 /** auto: download and install. notify: only report a new version. off: never check. */
 export type UpdateMode = 'auto' | 'notify' | 'off';
 
@@ -108,7 +102,7 @@ export interface UpdaterWindows {
 }
 
 export interface UpdaterOptions {
-  /** Reads the `updates.enabled` setting. Called after the setting is registered. */
+  /** Reads the `updates.enabled` setting before each background check. */
   readonly isEnabled: () => boolean;
   /**
    * Checks the macOS app signature. Called at most once, before the first update check, and
@@ -121,7 +115,7 @@ export interface UpdaterController {
   /** On macOS this can change from 'notify' to 'auto' once the signature has been checked. */
   readonly mode: UpdateMode;
   status(): UpdateStatus;
-  /** Starts the startup check (after a delay) and the periodic checks. */
+  /** Starts the startup check (after a delay) and the periodic checks, which skip while disabled. */
   start(): void;
   stop(): void;
 }
@@ -135,7 +129,8 @@ export function setupUpdater(
   const policy: PolicyInput = {
     platform: process.platform,
     isPackaged: app.isPackaged,
-    enabled: options.isEnabled(),
+    // The setting gates each background check instead, see backgroundCheck.
+    enabled: true,
     appImagePath: process.env['APPIMAGE'],
     flatpak: isFlatpak(process.env),
     macSigned: false,
@@ -208,6 +203,8 @@ export function setupUpdater(
 
   const check = async (): Promise<UpdateStatus> => {
     if (mode === 'off') return current;
+    // A download in progress or waiting to install is the newest news already.
+    if (current.state === 'downloading' || current.state === 'ready') return current;
     await resolveMode();
     try {
       await autoUpdater.checkForUpdates();
@@ -218,7 +215,21 @@ export function setupUpdater(
     return current;
   };
 
-  registry.handle('updater:check', () => check());
+  const backgroundCheck = (): void => {
+    if (!options.isEnabled()) return;
+    void check();
+  };
+
+  registry.handle('updater:check', () => {
+    if (mode === 'off') {
+      throw new UserFacingError(
+        policy.flatpak
+          ? 'This build updates through Flatpak. Run flatpak update.'
+          : 'This build does not check for updates.',
+      );
+    }
+    return check();
+  });
 
   // A window that starts listening after a status change asks for it.
   registry.handle('updater:getStatus', () => current);
@@ -258,8 +269,8 @@ export function setupUpdater(
       if (mode === 'off' || startupTimer || intervalTimer) return;
       startupTimer = setTimeout(() => {
         startupTimer = undefined;
-        void check();
-        intervalTimer = setInterval(() => void check(), CHECK_INTERVAL_MS);
+        backgroundCheck();
+        intervalTimer = setInterval(backgroundCheck, CHECK_INTERVAL_MS);
       }, STARTUP_DELAY_MS);
     },
     stop,

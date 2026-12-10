@@ -3,6 +3,7 @@ import { app, dialog, Menu, protocol } from 'electron';
 import { LOCAL_FILE_SCHEME_PRIVILEGES } from '@boafodesk/files/main';
 import { RUNNER_SCHEME_PRIVILEGES } from '@boafodesk/speed/main';
 import { createSqlDatabase, initStorage } from '@boafodesk/storage/main';
+import { UPDATES_ENABLED_KEY } from '@boafodesk/contracts';
 import { createWorkspaceMain } from '@boafodesk/workspace/main';
 import { nativeShowMenu, recordingShowMenu, setupContextMenus } from './context-menu';
 import { setupNativeAppearance } from './appearance';
@@ -13,7 +14,7 @@ import { MainRegistryImpl } from './registry';
 import { createFrameGuard, installSecurity, resolveRendererEntry } from './security';
 import { runSmokeTest, SMOKE_FLAG } from './smoke';
 import { setupWindowSessions } from './session-windows';
-import { setupUpdater, UPDATES_ENABLED_KEY } from './updater';
+import { setupUpdater } from './updater';
 import { registerWindowIpc } from './window-ipc';
 import { WindowManager } from './windows';
 
@@ -79,6 +80,12 @@ if (process.argv.includes(SMOKE_FLAG)) {
         windowIpc.mergeAllAndReport(target).catch((error: unknown) => {
           console.error('[desktop] Could not merge windows:', error);
         });
+      },
+      runCommand(windowId, commandId) {
+        const target = menuTargetWindow(windowId);
+        // macOS keeps running with no window: open the saved ones instead.
+        if (target === undefined) windowSessions.restoreWindows();
+        else registry.send(target, 'app:command', { commandId });
       },
     });
     await registry.registerAll([workspace.module, ...mainModules]);

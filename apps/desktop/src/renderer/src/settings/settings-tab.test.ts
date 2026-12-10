@@ -195,6 +195,24 @@ describe('settings tab', () => {
     expect(rows.value).toBe('5');
   });
 
+  it('edits the automatic update setting and follows changes made elsewhere', async () => {
+    const { host, settings } = render({ 'ui.theme': 'classic-dark', 'updates.enabled': true });
+    const box = host.querySelector<HTMLInputElement>('input[type=checkbox]');
+    expect(box?.parentElement?.textContent).toBe('updatesAuto');
+    expect(box?.checked).toBe(true);
+    box?.click();
+    await Promise.resolve();
+    expect(settings.values.get('updates.enabled')).toBe(false);
+
+    await settings.set('updates.enabled', true);
+    expect(box?.checked).toBe(true);
+  });
+
+  it('leaves out the updates section when the setting is not registered', () => {
+    const { host } = render();
+    expect(host.textContent).not.toContain('updatesAuto');
+  });
+
   it('says so when the tab layout settings are not registered', () => {
     const { host } = render();
     expect(host.querySelector('input[type=checkbox]')).toBeNull();

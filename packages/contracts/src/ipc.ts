@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { appearanceStateSchema } from './appearance';
 import { contextMenuItemSpecSchema } from './context-menu';
 import { eolSchema } from './document';
+import type { SettingDefinition } from './register';
 import {
   activeForwardSchema,
   connectionIdSchema,
@@ -158,6 +159,19 @@ export const updateStatusSchema = z.discriminatedUnion('state', [
   z.object({ state: z.literal('error'), message: z.string() }),
 ]);
 export type UpdateStatus = z.infer<typeof updateStatusSchema>;
+
+/** Background update checks. A check the user asks for runs either way. */
+export const UPDATES_ENABLED_KEY = 'updates.enabled';
+export const updatesEnabledSetting: SettingDefinition<boolean> = {
+  key: UPDATES_ENABLED_KEY,
+  titleKey: 'settings:updatesAuto',
+  schema: z.boolean(),
+  defaultValue: true,
+};
+
+/** Renderer commands the application menu in main may run in a window. */
+export const MENU_COMMAND_IDS = ['updater.check', 'settings.open'] as const;
+export type MenuCommandId = (typeof MENU_COMMAND_IDS)[number];
 
 /** Request/response channels, called with `invoke` from a renderer. */
 export const invokeChannels = {
@@ -1227,6 +1241,8 @@ export const eventChannels = {
   }),
   /** The theme, the OS contrast or transparency settings, or the window material changed. */
   'appearance:changed': appearanceStateSchema,
+  /** An application menu item asks the window to run one of its commands. */
+  'app:command': z.object({ commandId: z.enum(MENU_COMMAND_IDS) }),
   // ---- M5 ----
 
   /** Progress of the running scan. Sent to every window. */

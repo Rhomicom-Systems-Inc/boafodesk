@@ -169,7 +169,9 @@ Settings (Ctrl+,) has a theme picker with previews. Six themes ship: Classic Dar
 
 ## Updates
 
-The app checks GitHub Releases for new versions a short time after it starts and every 6 hours. Turn this off under Settings.
+The app checks GitHub Releases for new versions a short time after it starts and every 6 hours. To stop these background checks, clear "Check for updates automatically" under Settings, Updates.
+
+To check now, choose Check for Updates in the app menu (macOS) or the Help menu (Windows and Linux), or run "Check for updates" from the command palette. This works whether or not background checks are on, and the notice shows "Boafodesk is up to date." or the error when there is nothing to install.
 
 - Windows and AppImage: the update downloads in the background and installs when you quit or click restart. Each download is checked against the hash published with the release.
 - macOS: a notice links to the release page. Download the new version and replace the app. Once releases are signed, macOS updates install in the background as on Windows.

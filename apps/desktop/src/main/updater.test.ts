@@ -198,19 +198,59 @@ describe('setupUpdater', () => {
       'updater:install',
       'updater:openDownload',
     ]);
-    await expect(registry.invoke('updater:check')).resolves.toEqual({ state: 'idle' });
+    await expect(registry.invoke('updater:check')).rejects.toThrow(
+      'This build does not check for updates.',
+    );
     expect(mocks.updater.checkForUpdates).not.toHaveBeenCalled();
   });
 
-  it('never checks when the setting is off', async () => {
+  it('skips background checks while the setting is off, read at each check', async () => {
+    vi.useFakeTimers();
     setPlatform('darwin');
+    let enabled = false;
     const registry = new FakeRegistry();
     const macSigned = vi.fn(unsigned);
-    const controller = setupUpdater(registry, windows, { isEnabled: () => false, macSigned });
-    expect(controller.mode).toBe('off');
-    await registry.invoke('updater:check');
+    const controller = setupUpdater(registry, windows, { isEnabled: () => enabled, macSigned });
+    expect(controller.mode).toBe('notify');
+    controller.start();
+    await vi.advanceTimersByTimeAsync(STARTUP_DELAY_MS);
     expect(mocks.updater.checkForUpdates).not.toHaveBeenCalled();
     expect(macSigned).not.toHaveBeenCalled();
+    enabled = true;
+    await vi.advanceTimersByTimeAsync(CHECK_INTERVAL_MS);
+    expect(mocks.updater.checkForUpdates).toHaveBeenCalledTimes(1);
+    enabled = false;
+    await vi.advanceTimersByTimeAsync(CHECK_INTERVAL_MS);
+    expect(mocks.updater.checkForUpdates).toHaveBeenCalledTimes(1);
+    controller.stop();
+  });
+
+  it('checks when the user asks even with the setting off', async () => {
+    setPlatform('darwin');
+    const registry = new FakeRegistry();
+    setupUpdater(registry, windows, { isEnabled: () => false, macSigned: unsigned });
+    mocks.updater.checkForUpdates.mockImplementation(async () => {
+      mocks.updater.emit('update-not-available', { version: '0.0.1' });
+      return null;
+    });
+    await expect(registry.invoke('updater:check')).resolves.toEqual({ state: 'none' });
+  });
+
+  it('does not check again while an update downloads or waits to install', async () => {
+    setPlatform('win32');
+    const registry = new FakeRegistry();
+    setupUpdater(registry, windows, { isEnabled: () => true });
+    mocks.updater.emit('update-available', { version: '0.0.2' });
+    await expect(registry.invoke('updater:check')).resolves.toEqual({
+      state: 'downloading',
+      percent: 0,
+    });
+    mocks.updater.emit('update-downloaded', { version: '0.0.2' });
+    await expect(registry.invoke('updater:check')).resolves.toEqual({
+      state: 'ready',
+      version: '0.0.2',
+    });
+    expect(mocks.updater.checkForUpdates).not.toHaveBeenCalled();
   });
 
   it('is off under Flatpak', async () => {
@@ -220,7 +260,7 @@ describe('setupUpdater', () => {
     const registry = new FakeRegistry();
     const controller = setupUpdater(registry, windows, { isEnabled: () => true });
     expect(controller.mode).toBe('off');
-    await registry.invoke('updater:check');
+    await expect(registry.invoke('updater:check')).rejects.toThrow(/through Flatpak/);
     expect(mocks.updater.checkForUpdates).not.toHaveBeenCalled();
   });
 
