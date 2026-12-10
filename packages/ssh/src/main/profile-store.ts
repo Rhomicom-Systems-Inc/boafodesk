@@ -1,4 +1,5 @@
-import { sshProfileSchema, type SshProfile } from '@boafodesk/contracts';
+import { copyFileSync, renameSync } from 'node:fs';
+import { sshProfileSchema, UserFacingError, type SshProfile } from '@boafodesk/contracts';
 import { z } from 'zod';
 import { readTextOrNull, SerialQueue, writeFileAtomic } from './files';
 
@@ -8,6 +9,21 @@ const fileSchema = z.object({
   version: z.literal(FILE_VERSION),
   profiles: z.array(z.unknown()),
 });
+
+const newerSchema = z.object({ version: z.number().int().gt(FILE_VERSION) });
+
+/** Parses the file text, or returns null when it is not JSON. */
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
 
 type SecretFlags = Pick<SshProfile, 'hasPassword' | 'hasPassphrase'>;
 
@@ -19,38 +35,95 @@ type SecretFlags = Pick<SshProfile, 'hasPassword' | 'hasPassphrase'>;
 export class ProfileStore {
   private profiles: SshProfile[] | null = null;
   private readonly queue = new SerialQueue();
+  /** Where a damaged file was moved, until list() has reported it once. */
+  private movedTo: string | null = null;
+  /** Some profiles were skipped on load, so the next write keeps a copy of the old file. */
+  private backupBeforeWrite = false;
 
-  constructor(private readonly file: string) {}
+  constructor(
+    private readonly file: string,
+    private readonly now: () => number = Date.now,
+  ) {}
 
-  /** Loads the file once. A file that is not valid JSON is an error, so it is never overwritten. */
+  /**
+   * Loads the file once. A file that cannot be read, or that a newer version
+   * wrote, is an error and is left alone. A file that is not JSON, or not a
+   * profiles file, is moved aside and the list starts empty.
+   */
   private load(): SshProfile[] {
     if (this.profiles) return this.profiles;
-    const text = readTextOrNull(this.file);
+    let text: string | null;
+    try {
+      text = readTextOrNull(this.file);
+    } catch (error) {
+      throw new UserFacingError(`Cannot read the saved SSH profiles: ${errorText(error)}`);
+    }
     if (text === null) {
       this.profiles = [];
       return this.profiles;
     }
-    const parsed = fileSchema.safeParse(JSON.parse(text));
-    if (!parsed.success)
-      throw new Error(`${this.file} is not a profiles file this version can read`);
+    const json = parseJson(text);
+    const parsed = fileSchema.safeParse(json);
+    if (!parsed.success) {
+      if (newerSchema.safeParse(json).success) {
+        throw new UserFacingError(
+          'The saved SSH profiles were written by a newer version of Boafodesk. Update the app to use them.',
+        );
+      }
+      this.quarantine();
+      this.profiles = [];
+      return this.profiles;
+    }
     const profiles: SshProfile[] = [];
     for (const raw of parsed.data.profiles) {
       const profile = sshProfileSchema.safeParse(raw);
       if (profile.success) profiles.push(profile.data);
-      else console.error(`Skipping an invalid SSH profile in ${this.file}`);
+      else {
+        console.error(`Skipping an invalid SSH profile in ${this.file}`);
+        this.backupBeforeWrite = true;
+      }
     }
     this.profiles = profiles;
     return profiles;
   }
 
+  /** Moves a damaged file aside, so its contents are kept and a new list can be saved. */
+  private quarantine(): void {
+    const target = `${this.file}.corrupt-${this.now()}`;
+    try {
+      renameSync(this.file, target);
+    } catch (error) {
+      throw new UserFacingError(
+        `The saved SSH profiles file is damaged and could not be moved aside: ${errorText(error)}`,
+      );
+    }
+    console.error(`Moved a damaged SSH profiles file to ${target}`);
+    this.movedTo = target;
+  }
+
   private async persist(profiles: SshProfile[]): Promise<void> {
+    if (this.backupBeforeWrite) {
+      copyFileSync(this.file, `${this.file}.bak`);
+      this.backupBeforeWrite = false;
+    }
     const text = JSON.stringify({ version: FILE_VERSION, profiles }, null, 2) + '\n';
     await writeFileAtomic(this.file, text);
     this.profiles = profiles;
   }
 
+  /** The first call after a damaged file was moved aside reports that once. */
   list(): Promise<SshProfile[]> {
-    return this.queue.run(async () => this.load().map((p) => ({ ...p })));
+    return this.queue.run(async () => {
+      const profiles = this.load();
+      const movedTo = this.movedTo;
+      if (movedTo !== null) {
+        this.movedTo = null;
+        throw new UserFacingError(
+          `The saved SSH profiles file was damaged and was moved to ${movedTo}. Starting with an empty list.`,
+        );
+      }
+      return profiles.map((p) => ({ ...p }));
+    });
   }
 
   get(id: string): Promise<SshProfile | null> {
