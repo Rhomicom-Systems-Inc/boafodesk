@@ -38,8 +38,8 @@ const KIND_BADGES: Readonly<Record<string, string>> = {
   ssh: 'SSH',
   'ssh-profile': 'SSH',
   transfer: 'SFTP',
-  speed: 'NET',
-  netscan: 'IP',
+  dashboard: 'NET',
+  scanner: 'IP',
   settings: 'SET',
   text: 'TXT',
 };

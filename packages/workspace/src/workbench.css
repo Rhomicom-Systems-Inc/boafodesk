@@ -530,6 +530,10 @@ html[data-theme='kente-night'] .kd-titlebar {
   border: 1px solid var(--kd-border);
   border-radius: var(--kd-radius-lg, 10px);
   box-shadow: 0 10px 28px var(--kd-shadow);
+  /* Menus are portaled to body, outside .kd-workbench, so they set the font themselves. */
+  font:
+    13px system-ui,
+    sans-serif;
 }
 
 .kd-menu-item {

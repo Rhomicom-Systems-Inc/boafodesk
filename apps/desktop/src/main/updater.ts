@@ -2,7 +2,12 @@ import { existsSync } from 'node:fs';
 import { app, shell, type BrowserWindow } from 'electron';
 import { autoUpdater, type AppUpdater, type ProgressInfo, type UpdateInfo } from 'electron-updater';
 import { z } from 'zod';
-import type { MainRegistry, SettingDefinition, UpdateStatus } from '@boafodesk/contracts';
+import {
+  UserFacingError,
+  type MainRegistry,
+  type SettingDefinition,
+  type UpdateStatus,
+} from '@boafodesk/contracts';
 import { macSignatureDeps, verifyMacSignature } from './mac-signature';
 
 /**
@@ -220,7 +225,7 @@ export function setupUpdater(
 
   registry.handle('updater:install', () => {
     if (mode !== 'auto' || current.state !== 'ready') {
-      throw new Error('No update is ready to install');
+      throw new UserFacingError('No update is ready to install');
     }
     console.info('[updater] Restarting to install', current.version);
     autoUpdater.quitAndInstall(true, true);
@@ -228,10 +233,10 @@ export function setupUpdater(
 
   registry.handle('updater:openDownload', async () => {
     if (mode !== 'notify' || current.state !== 'available' || !current.downloadUrl) {
-      throw new Error('No download page to open');
+      throw new UserFacingError('No download page to open');
     }
     const url = current.downloadUrl;
-    if (!isAllowedDownloadUrl(url)) throw new Error('Download link is not allowed');
+    if (!isAllowedDownloadUrl(url)) throw new UserFacingError('Download link is not allowed');
     console.info('[updater] Opening download page', url);
     await shell.openExternal(url);
   });
