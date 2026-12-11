@@ -177,6 +177,7 @@ class TransferTab implements TabInstance<TransferTabState> {
       api: this.api,
       t: this.t,
       connect: (target, remoteDir) => this.connect(target, remoteDir),
+      importSessions: () => this.context.services.runCommand('vault.importSessions'),
     });
     this.start = start;
     this.cleanup.push(() => start.dispose());

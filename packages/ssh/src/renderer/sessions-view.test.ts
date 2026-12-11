@@ -26,6 +26,7 @@ function setup() {
   let tabs: ActiveTab[] = [];
   let onActiveTab: ((tab: ActiveTab | null) => void) | null = null;
   let answer = 0;
+  const commands: string[] = [];
   const api = {
     invoke: (channel: InvokeChannel, request?: unknown) => {
       calls.push({ channel, request });
@@ -53,6 +54,10 @@ function setup() {
       };
     },
     translate: (key) => key,
+    runCommand: (id) => {
+      commands.push(id);
+      return Promise.resolve();
+    },
   });
   const host = document.createElement('div');
   document.body.append(host);
@@ -62,6 +67,7 @@ function setup() {
     view,
     opened,
     calls,
+    commands,
     fireChanged: () => {
       for (const listener of listeners.get('ssh:profilesChanged') ?? []) {
         (listener as () => void)();
@@ -202,6 +208,15 @@ describe('SessionsView', () => {
     expect(dotA()).toBe('idle');
   });
 
+  it('runs the import from other apps', async () => {
+    const { host, commands } = setup();
+    await flush();
+    [...host.querySelectorAll<HTMLButtonElement>('[role=toolbar] button')]
+      .find((b) => b.textContent === 'importOtherApps')
+      ?.click();
+    expect(commands).toEqual(['vault.importSessions']);
+  });
+
   it('supports ArrowLeft/ArrowRight/Home/End on the toolbar and preserves tree focus on render', async () => {
     const { host, fireChanged } = setup();
     await flush();
@@ -219,16 +234,16 @@ describe('SessionsView', () => {
 
     const toolbar = host.querySelector<HTMLElement>('[role=toolbar]');
     const buttons = [...(toolbar?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
-    expect(buttons).toHaveLength(5);
+    expect(buttons).toHaveLength(6);
     buttons[0]?.focus();
     toolbar?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(document.activeElement).toBe(buttons[1]);
     toolbar?.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
-    expect(document.activeElement).toBe(buttons[4]);
+    expect(document.activeElement).toBe(buttons[5]);
     toolbar?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
     expect(document.activeElement).toBe(buttons[0]);
     toolbar?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
-    expect(document.activeElement).toBe(buttons[4]);
+    expect(document.activeElement).toBe(buttons[5]);
   });
 });
 

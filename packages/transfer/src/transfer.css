@@ -296,13 +296,26 @@
   min-width: 0;
 }
 
+/*
+ * A field, the site editor and the password prompt are columns, where a flex
+ * basis sets the height. Only fields in a row get a basis.
+ */
+.kd-transfer-field > .kd-sftp-input,
+.kd-transfer-form > .kd-transfer-field,
+.kd-transfer-prompt > .kd-transfer-field {
+  flex: 0 0 auto;
+}
+
+.kd-sftp-row > .kd-transfer-field:has(> .kd-transfer-port) {
+  flex: 0 0 6em;
+}
+
 .kd-transfer-form .kd-sftp-row {
   align-items: flex-end;
 }
 
 .kd-transfer-port {
   width: 6em;
-  flex: 0 0 6em;
 }
 
 .kd-transfer-form,

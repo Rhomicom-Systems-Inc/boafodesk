@@ -15,6 +15,8 @@ const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 
 
 function setup(profiles: SshProfile[] = [], profileId?: string) {
   const calls: { channel: string; request: unknown }[] = [];
+  const commands: string[] = [];
+  const titles: string[] = [];
   const host = document.createElement('div');
   document.body.append(host);
   const api = {
@@ -27,14 +29,23 @@ function setup(profiles: SshProfile[] = [], profileId?: string) {
       }
       return undefined;
     }),
+    on: vi.fn(() => () => undefined),
   } as unknown as BoafodeskApi;
   const context: TabContext = {
     tabId: 'pe-1',
-    setTitle: () => undefined,
+    setTitle: (title) => {
+      titles.push(title);
+    },
     setDirty: () => undefined,
     symbolsChanged: () => undefined,
     stateChanged: () => undefined,
-    services: unavailableWorkbenchServices({ translate: (key) => key }),
+    services: unavailableWorkbenchServices({
+      translate: (key) => key,
+      runCommand: (id) => {
+        commands.push(id);
+        return Promise.resolve();
+      },
+    }),
     t: (key) => key.replace(/^ssh:/, ''),
   };
   const instance = mountProfileEditor(
@@ -43,7 +54,7 @@ function setup(profiles: SshProfile[] = [], profileId?: string) {
     context,
     api,
   );
-  return { host, calls, instance };
+  return { host, calls, commands, titles, instance, api };
 }
 
 afterEach(() => {
@@ -55,7 +66,7 @@ describe('mountProfileEditor', () => {
     const { host } = setup();
     await flush();
 
-    const hints = [...host.querySelectorAll<HTMLElement>('.kd-ssh-hint')];
+    const hints = [...host.querySelectorAll<HTMLElement>('form .kd-ssh-hint')];
     expect(hints.length).toBeGreaterThan(0);
     const ids = new Set<string>();
     for (const hint of hints) {
@@ -151,5 +162,59 @@ describe('mountProfileEditor', () => {
     fwdRemove0?.click();
     const fwdSelect = host.querySelector<HTMLElement>('.kd-ssh-forward-form select');
     expect(document.activeElement).toBe(fwdSelect);
+  });
+
+  it('fills a new session from a saved one, without its secrets', async () => {
+    const saved = sshProfileSchema.parse({
+      id: 'imported',
+      name: 'Imported',
+      folder: 'from/app',
+      host: 'imported.example.com',
+      port: 2222,
+      username: 'deploy',
+      hasPassword: true,
+    });
+    const { host, calls, titles } = setup([saved]);
+    await flush();
+
+    const select = host.querySelector<HTMLSelectElement>('.kd-ssh-editor > .kd-ssh-field select')!;
+    expect([...select.options].map((option) => option.value)).toEqual(['', 'imported']);
+    expect(document.getElementById(select.getAttribute('aria-describedby')!)?.textContent).toBe(
+      'hintFillFrom',
+    );
+    select.value = 'imported';
+    select.dispatchEvent(new Event('change'));
+    expect(select.value).toBe('');
+    expect(titles.at(-1)).toBe('copyName');
+
+    host.querySelector('form')?.requestSubmit();
+    await flush();
+    const request = calls.find((call) => call.channel === 'ssh:profiles:save')?.request as {
+      profile: SshProfile;
+    };
+    expect(request.profile).toMatchObject({
+      host: 'imported.example.com',
+      port: 2222,
+      username: 'deploy',
+      folder: 'from/app',
+    });
+    expect(request.profile.id).not.toBe('imported');
+    expect(host.querySelector('.kd-ssh-editor > .kd-ssh-field')).toBeNull();
+  });
+
+  it('runs the import from other apps', async () => {
+    const { host, commands } = setup();
+    await flush();
+    [...host.querySelectorAll<HTMLButtonElement>('button')]
+      .find((b) => b.textContent === 'importOtherApps')
+      ?.click();
+    expect(commands).toEqual(['vault.importSessions']);
+  });
+
+  it('does not offer filling when editing a saved session', async () => {
+    const existing = sshProfileSchema.parse({ id: 'p1', name: 'One', host: 'one.example.com' });
+    const { host } = setup([existing], 'p1');
+    await flush();
+    expect(host.querySelector('.kd-ssh-editor > .kd-ssh-field')).toBeNull();
   });
 });

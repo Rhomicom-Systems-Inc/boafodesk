@@ -9,7 +9,7 @@ import type {
 } from '@boafodesk/contracts';
 import { createIcon } from '@boafodesk/ui/icons';
 import { confirmDelete, connectProfile, editProfile, importOpenSshConfig } from './actions';
-import { el, errorText, boafodesk, type Translate } from './dom';
+import { el, errorText, boafodesk, IMPORT_SESSIONS_COMMAND, type Translate } from './dom';
 import {
   allFolderPaths,
   buildSessionTree,
@@ -93,6 +93,7 @@ export class SessionsView implements SidebarViewInstance {
     this.duplicateButton = button(t('duplicate'), () => this.run(this.duplicateSelected()));
     this.deleteButton = button(t('delete'), () => this.run(this.deleteSelected()));
     button(t('importConfig'), () => this.run(importOpenSshConfig(this.services, this.api)));
+    button(t('importOtherApps'), () => this.run(this.services.runCommand(IMPORT_SESSIONS_COMMAND)));
 
     this.tree = el('ul', { class: 'kd-ssh-tree', role: 'tree', 'aria-label': t('sessionsTree') });
     this.empty = el('p', { class: 'kd-ssh-muted' }, t('sessionsEmpty'));

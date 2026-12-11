@@ -54,6 +54,7 @@ describe('StartScreen site editor', () => {
       api,
       t: translate,
       connect: (target) => connected.push(target),
+      importSessions: () => Promise.resolve(),
     });
     document.body.append(screen.element);
     await screen.load();
@@ -96,6 +97,7 @@ describe('StartScreen site editor', () => {
       api,
       t: translate,
       connect: (target) => connected.push(target),
+      importSessions: () => Promise.resolve(),
     });
     document.body.append(screen.element);
     await screen.load();
@@ -104,5 +106,29 @@ describe('StartScreen site editor', () => {
     host!.value = 'example.com';
     form.dispatchEvent(new Event('submit', { cancelable: true }));
     expect(connected).toEqual([{ protocol: 'sftp', target: { host: 'example.com' } }]);
+  });
+
+  it('runs the import and shows its failure', async () => {
+    const api = new FakeApi();
+    api.handle('transfer:sites:list', () => []);
+    api.handle('ssh:profiles:list', () => []);
+    let runs = 0;
+    const screen = new StartScreen({
+      api,
+      t: translate,
+      connect: () => undefined,
+      importSessions: () => {
+        runs += 1;
+        return Promise.reject(new Error('no command'));
+      },
+    });
+    document.body.append(screen.element);
+    await screen.load();
+    [...screen.element.querySelectorAll('button')]
+      .find((b) => b.textContent === 'importSessions')!
+      .click();
+    await flush();
+    expect(runs).toBe(1);
+    expect(screen.element.querySelector('[role="alert"]')?.textContent).toBe('no command');
   });
 });
