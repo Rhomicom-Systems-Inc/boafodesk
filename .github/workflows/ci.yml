@@ -138,6 +138,10 @@ jobs:
       - name: Create a temporary keychain with a test certificate
         run: scripts/mac-test-keychain.sh create "$RUNNER_TEMP/test-signing"
       - name: Build and sign the app unpacked
+        # electron-builder skips signing in pull request builds unless this is set.
+        # Safe here: the certificate is the throwaway test one, not a repository secret.
+        env:
+          CSC_FOR_PULL_REQUEST: 'true'
         run: pnpm --filter @boafodesk/desktop package --dir --mac --arm64 --config build/ci-test-signing.ts
       - name: Verify the signature and the hardened runtime
         run: |
