@@ -2,7 +2,7 @@
 
 Boafodesk can import saved sessions from four other apps: FileZilla, PuTTY, MobaXterm and Tabby. The formats below are described from sample files we wrote by hand (in `packages/vault/src/import/fixtures/`). Where a detail comes from general knowledge of the format and was not checked against a real install, it is marked [Likely].
 
-Run "Import sessions from another app..." from the command palette. Boafodesk looks in the default places below and lists what it finds. You can also pick a file.
+Run "Import sessions from another app..." from the command palette, or press "Import from other apps" in the SSH sessions sidebar, on the New SSH session page or on the transfer tab's start screen. Boafodesk looks in the default places below and lists what it finds. You can also pick a file.
 
 ## Common rules
 

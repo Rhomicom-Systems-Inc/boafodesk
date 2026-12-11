@@ -42,6 +42,8 @@ export interface StartScreenOptions {
   readonly api: BoafodeskApi;
   readonly t: Translate;
   connect(target: TransferTarget, remoteDir?: string): void;
+  /** Runs the import of sessions saved by other apps. New sites and profiles arrive as change events. */
+  importSessions(): Promise<void>;
 }
 
 /**
@@ -67,6 +69,9 @@ export class StartScreen {
     });
     this.editorHost = el('div', {});
     const addSiteBtn = button(t('addSite'), () => this.editSite(null, addSiteBtn));
+    const importBtn = button(t('importSessions'), () => {
+      options.importSessions().catch((error: unknown) => this.showError(errorText(error)));
+    });
     this.element = el(
       'div',
       { class: 'kd-transfer-start' },
@@ -81,6 +86,7 @@ export class StartScreen {
           { class: 'kd-sftp-row' },
           el('h2', { class: 'kd-transfer-heading' }, t('sitesLabel')),
           addSiteBtn,
+          importBtn,
         ),
         this.editorHost,
         this.sitesList,

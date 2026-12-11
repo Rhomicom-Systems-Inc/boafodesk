@@ -74,6 +74,7 @@ When you quit, the app saves every window, tab and split. On the next launch the
 - SSH: Quick connect (Ctrl+Alt+K) connects to `user@host:port`.
 - SSH: Show sessions (Ctrl+Alt+S) opens the saved sessions tree. SSH: New session creates one.
 - SSH: Import sessions from OpenSSH config reads `~/.ssh/config`, including `Include` and `Match`.
+- Import from other apps (in the sessions sidebar and on the New SSH session page) imports SSH sessions from FileZilla, PuTTY, MobaXterm and Tabby. On the New SSH session page, Fill from a saved session copies the settings of any saved or imported session. Saved passwords are not copied.
 - Sign-in methods: password, key file with passphrase, keyboard-interactive (for one-time codes) and the SSH agent. Jump hosts and ProxyCommand are supported.
 - The first time you connect to a host, the app shows its key fingerprint and asks you to accept it. Accepted keys go to `known_hosts`.
 - If a host's key has changed, the app refuses the connection and sends nothing to the server. The warning shows both keys and the line in `known_hosts` to remove if you trust the new key.
@@ -94,7 +95,7 @@ An SSH tab can show its remote files in the sidebar (SFTP files).
 - FTPS servers must present a valid certificate. If the certificate cannot be checked, the app shows it and asks.
 - Transfers wait in a queue that you can pause and resume. Partial files resume where they stopped. Failed transfers retry, and Settings controls how often and how many run in parallel per server.
 - Open a remote file in an editor tab. Saving uploads it back, and the app warns you if the remote file changed since you opened it.
-- Import sessions from another app... (command palette) imports saved sessions from FileZilla, PuTTY, MobaXterm and Tabby files. Imported passwords go to the vault.
+- Import sessions from another app... (command palette, or Import from other apps on the transfer tab's start screen) imports saved sessions from FileZilla, PuTTY, MobaXterm and Tabby files. FTP sites and SSH sessions appear in the start screen's lists right away. Imported passwords go to the vault.
 
 ## Speed dashboard
 

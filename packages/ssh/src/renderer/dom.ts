@@ -19,6 +19,9 @@ export function boafodesk(): BoafodeskApi {
   return (window as unknown as { boafodesk: BoafodeskApi }).boafodesk;
 }
 
+/** The vault package's command that imports sessions saved by other apps. */
+export const IMPORT_SESSIONS_COMMAND = 'vault.importSessions';
+
 export function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }

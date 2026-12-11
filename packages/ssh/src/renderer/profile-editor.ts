@@ -5,7 +5,7 @@ import type {
   TabInstance,
   TabKind,
 } from '@boafodesk/contracts';
-import { el, errorText, boafodesk, uniqueId } from './dom';
+import { el, errorText, boafodesk, IMPORT_SESSIONS_COMMAND, uniqueId } from './dom';
 import { createForwardForm, describeForward } from './forwards';
 import {
   draftFromProfile,
@@ -45,6 +45,8 @@ export function mountProfileEditor(
   let disposed = false;
   let saving = false;
   const errorSlots = new Map<string, ErrorSlot>();
+  let fillRow: HTMLElement | null = null;
+  let offProfilesChanged: (() => void) | null = null;
 
   const root = el('div', { class: 'kd-ssh kd-ssh-editor' });
   const form = el('form', { class: 'kd-ssh-form', novalidate: '' });
@@ -307,8 +309,90 @@ export function mountProfileEditor(
   }
 
   function reportError(error: unknown): void {
-    message.textContent = t('saveFailed', { message: errorText(error) });
+    showFailure(t('saveFailed', { message: errorText(error) }));
+  }
+
+  function showFailure(text: string): void {
+    message.textContent = text;
     message.className = 'kd-ssh-message kd-ssh-error';
+  }
+
+  /**
+   * For a new session: a list of saved sessions (imported ones included) to
+   * copy settings from, and a button that imports more from other apps.
+   */
+  function fillFromSaved(): HTMLElement {
+    const id = uniqueId('kd-ssh-pf');
+    const hintId = `${id}-hint`;
+    const select = el('select', { id, 'aria-describedby': hintId });
+    let profiles: SshProfile[] = [];
+    const showProfiles = (list: readonly SshProfile[]): void => {
+      profiles = [...list].sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
+      );
+      select.replaceChildren(
+        el('option', { value: '' }, t('fillFromNone')),
+        ...profiles.map((profile) =>
+          el(
+            'option',
+            { value: profile.id },
+            `${profile.name} (${profile.username ? `${profile.username}@` : ''}${profile.host}:${profile.port})`,
+          ),
+        ),
+      );
+    };
+    const refresh = (): void => {
+      api
+        .invoke('ssh:profiles:list')
+        .then((list) => {
+          if (!disposed) showProfiles(list);
+        })
+        .catch((error: unknown) => showFailure(t('profilesFailed', { message: errorText(error) })));
+    };
+    select.addEventListener('change', () => {
+      const chosen = profiles.find((profile) => profile.id === select.value);
+      select.value = '';
+      if (!chosen) return;
+      // Secrets are stored under the profile id, so they stay with the original.
+      draft = {
+        ...draftFromProfile(chosen),
+        id: draft.id,
+        name: t('copyName', { name: chosen.name }),
+        hasPassword: false,
+        hasPassphrase: false,
+      };
+      secrets.password = { value: '', clear: false };
+      secrets.passphrase = { value: '', clear: false };
+      markDirty();
+      context.setTitle(draft.name);
+      buildForm();
+    });
+    const importButton = el(
+      'button',
+      { type: 'button', class: 'kd-ssh-button' },
+      t('importOtherApps'),
+    );
+    importButton.addEventListener('click', () => {
+      context.services
+        .runCommand(IMPORT_SESSIONS_COMMAND)
+        .catch((error: unknown) => showFailure(errorText(error)));
+    });
+    offProfilesChanged = api.on('ssh:profilesChanged', refresh);
+    refresh();
+    return el(
+      'div',
+      { class: 'kd-ssh-field' },
+      el('label', { for: id }, t('fillFrom')),
+      el('div', { class: 'kd-ssh-inline' }, select, importButton),
+      el('div', { id: hintId, class: 'kd-ssh-hint' }, t('hintFillFrom')),
+    );
+  }
+
+  function removeFillRow(): void {
+    offProfilesChanged?.();
+    offProfilesChanged = null;
+    fillRow?.remove();
+    fillRow = null;
   }
 
   function buildForm(): void {
@@ -398,6 +482,8 @@ export function mountProfileEditor(
       if (disposed) return true;
       state.profileId = saved.id;
       context.stateChanged();
+      // The session exists now. Filling would overwrite it.
+      removeFillRow();
       draft = draftFromProfile(saved);
       secrets.password = { value: '', clear: false };
       secrets.passphrase = { value: '', clear: false };
@@ -432,12 +518,11 @@ export function mountProfileEditor(
     if (disposed) return;
     if (missing) draft = emptyDraft(crypto.randomUUID());
     context.setTitle(draft.name || t('profileNew'));
+    const editing = Boolean(state.profileId) && !missing;
+    if (!editing) fillRow = fillFromSaved();
     root.replaceChildren(
-      el(
-        'h1',
-        { class: 'kd-ssh-heading' },
-        state.profileId && !missing ? t('profileEdit') : t('profileNew'),
-      ),
+      el('h1', { class: 'kd-ssh-heading' }, editing ? t('profileEdit') : t('profileNew')),
+      ...(fillRow ? [fillRow] : []),
       form,
     );
     buildForm();
@@ -461,6 +546,7 @@ export function mountProfileEditor(
     serialize: () => profileTabStateSchema.parse(state),
     dispose() {
       disposed = true;
+      removeFillRow();
       root.remove();
     },
     isDirty: () => dirty,
