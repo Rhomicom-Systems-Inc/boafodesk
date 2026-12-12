@@ -526,6 +526,23 @@ for (const theme of THEMES) {
       await page.waitForTimeout(700);
       await shot(page, 'terminal');
 
+      // Rename the terminal tab, then show the tab menu that holds Rename tab.
+      const terminalTab = page
+        .getByRole('tab')
+        .filter({ has: page.locator('[data-badge=">_"]') });
+      await terminalTab.click({ button: 'right' });
+      await page.getByRole('menuitem', { name: 'Rename tab' }).click();
+      await expect(page.getByRole('combobox')).toBeFocused();
+      await page.keyboard.press(`${mod}+a`);
+      await page.keyboard.type('weather-api dev');
+      await expect(page.getByRole('option', { name: 'Rename to "weather-api dev"' })).toBeVisible();
+      await page.keyboard.press('Enter');
+      await expect(terminalTab).toHaveAccessibleName(/^weather-api dev/);
+      await terminalTab.click({ button: 'right' });
+      await expect(page.getByRole('menuitem', { name: 'Rename tab' })).toBeVisible();
+      await shot(page, 'tab-menu');
+      await page.keyboard.press('Escape');
+
       // SSH: sessions imported from the OpenSSH config, and the host key question.
       await page.getByRole('button', { name: 'SSH sessions', exact: true }).click();
       await page.getByRole('button', { name: 'Import OpenSSH config', exact: true }).click();
