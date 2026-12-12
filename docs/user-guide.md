@@ -30,6 +30,11 @@ The Flatpak build is a test build. It has no local terminals, because a Flatpak 
 - Every pane has a right-click menu. Shift+F10 or the menu key opens it from the keyboard.
 - Close tab is Ctrl+W. Toggle sidebar is Ctrl+B. Toggle distraction-free mode is Ctrl+Alt+F. In a Markdown tab Ctrl+B makes text bold, so toggle the sidebar from the command palette there.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/user-guide/tab-menu-dark.png">
+  <img src="images/user-guide/tab-menu-light.png" alt="The tab menu open on a terminal tab renamed to weather-api dev, with Rename tab among the close and move actions.">
+</picture>
+
 ### Session restore
 
 When you quit, the app saves every window, tab and split. On the next launch they come back:
