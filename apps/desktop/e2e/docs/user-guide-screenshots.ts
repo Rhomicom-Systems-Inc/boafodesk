@@ -154,9 +154,9 @@ Host db
   User admin
   ProxyJump web-prod
 
-Host raspberry-pi
-  HostName pi.example.com
-  User pi
+Host lab-desktop
+  HostName lab-desktop.example.com
+  User admin
 `;
 
 /** Hosts of the saved scan, all in the 192.0.2.0/24 documentation range. */
@@ -218,8 +218,8 @@ const SCAN_HOSTS = [
     rttMs: 4.7,
     mac: '02:00:5e:00:02:32',
     vendor: 'Example Boards',
-    reverseDns: 'pi.example.com',
-    mdnsName: 'raspberrypi.local',
+    reverseDns: 'lab-desktop.example.com',
+    mdnsName: 'lab-desktop.local',
     netbiosName: null,
     openPorts: [
       { port: 22, service: 'ssh' },
@@ -721,7 +721,7 @@ for (const theme of THEMES) {
       await toolbarButton(page, 'New IP Scanner').click();
       const scanner = page.locator('[data-tab-kind="scanner"]:visible');
       await scanner.getByRole('button', { name: 'Open Office network' }).click();
-      await expect(scanner.getByText('raspberrypi.local')).toBeVisible();
+      await expect(scanner.getByText('lab-desktop.local')).toBeVisible();
       await shot(page, 'scanner');
 
 
