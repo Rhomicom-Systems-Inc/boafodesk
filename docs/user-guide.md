@@ -216,6 +216,56 @@ If you chose Don't Allow, the scanner says local network access was refused. To 
 
 macOS may ask again after an update, while releases are not yet signed.
 
+## API client
+
+The API client sends web requests and reads API descriptions (OpenAPI and Swagger). Open it from the command palette: New API request, Open API spec from file, Open API spec from URL, or Open API collection.
+
+### Requests
+
+A request tab has a method, a URL, query parameters, headers, a body (none, JSON, form fields or raw text) and sign-in details (none, basic, bearer token or API key). Write a path parameter as `{petId}` in the URL and fill in its value below. Write a variable as `{{host}}`. Variables come from the environment you pick for a collection.
+
+Send runs the request. You can cancel while it runs. The response shows the status, time, size, headers, any redirects and the final address. The body appears in a read-only code view. JSON is indented only when it is small enough. HTML is never displayed as a page, only as text.
+
+Copy as curl shows the command for the request. Passwords and tokens appear as placeholders, never as real values.
+
+### Passwords and tokens
+
+Type a password, token or API key into its secret field once. It goes straight to the vault, and the tab keeps only a name. The field then says "Saved in vault", with Replace and Delete. Nothing you type there is written to your saved tabs, your collections or the screen again.
+
+A secret is tied to the site it was saved for. It is sent only to that site. The first send to a new site asks you to allow it. Reference one in a request as `{{secret:name}}`.
+
+Tabs you save and collections you write to disk are checked for values that look like tokens. If one is found, you see where, and you can choose Save anyway. Responses are never saved with your tabs.
+
+### Collections and environments
+
+A collection is a folder of saved requests. Save a request to a collection to keep it. An environment is a set of variables, such as a host name for development and another for production. Plain variables are stored in the collection's files. Secret variables are stored in the vault, and the files hold only their names.
+
+### Certificates
+
+If a site's certificate is not trusted, the request stops and shows who issued it. You can choose "Trust this certificate" for that site, and the request is sent again. Trust covers that site and that certificate, on every port. A different certificate asks again.
+
+### Redirects
+
+A redirect to a different site is not followed on its own. The tab names the new site and offers "Resend to" that site.
+
+### Large responses
+
+Large and binary responses are not shown. The tab shows the size and a Save as button. The temporary copy is removed when you send again or close the tab.
+
+### API descriptions
+
+An API spec tab opens a file or a URL, then lists the operations grouped by tag, with their parameters, bodies, responses and examples. Descriptions are shown as plain text. If the spec points to other web addresses, the tab lists them and asks before it loads them.
+
+Try it opens a request tab filled in from an operation and the server you choose. It never sends anything on its own. The first send of a request that came from a spec asks you to confirm the full address. A spec loaded from the web that points at your own computer or network gets a warning. Any double braces in spec text are broken up with an invisible character so a spec cannot read your variables or secrets, and the request tab tells you when that happened.
+
+### Not in this version
+
+- No scripts, tests or pre-request code.
+- No GraphQL, WebSocket or gRPC.
+- No client certificates and no OAuth sign-in flows.
+- No importing from other API tools.
+- Spec tabs do not reload on their own after a restart. Press Reload.
+
 ## Themes
 
 Settings (Ctrl+,) has a theme picker with previews. Six themes ship: Classic Dark (the default), Classic Light, Kente Night, Dusk Glass, Frost Glass and Emerald Glass.
