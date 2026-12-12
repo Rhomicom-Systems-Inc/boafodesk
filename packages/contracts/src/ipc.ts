@@ -57,6 +57,7 @@ import {
   vncSessionStateSchema,
   vncTargetSchema,
   vncTunnelSchema,
+  VNC_CLIPBOARD_MAX,
 } from './vnc';
 import {
   historyQuerySchema,
@@ -1200,6 +1201,21 @@ export const invokeChannels = {
   /** Ends the session and the SSH connection it ran through. */
   'vnc:disconnect': {
     request: z.object({ sessionId: vncSessionIdSchema }),
+    response: z.void(),
+  },
+  /**
+   * The text on this computer's clipboard, for a session of this window whose
+   * clipboardToServer option is on and which is not view-only. Null otherwise
+   * or when the clipboard holds no text. The app's pages may not read the
+   * clipboard themselves, so main reads it.
+   */
+  'vnc:clipboard:read': {
+    request: z.object({ sessionId: vncSessionIdSchema }),
+    response: z.object({ text: z.string().max(VNC_CLIPBOARD_MAX).nullable() }),
+  },
+  /** Puts text the server sent on this computer's clipboard, for a session of this window. */
+  'vnc:clipboard:write': {
+    request: z.object({ sessionId: vncSessionIdSchema, text: z.string().max(VNC_CLIPBOARD_MAX) }),
     response: z.void(),
   },
 } as const;
