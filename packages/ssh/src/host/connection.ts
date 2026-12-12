@@ -150,6 +150,22 @@ export class Connection {
     return fs;
   }
 
+  /** Opens a TCP stream to host:port from the target hop (forwardOut). No local port is bound. */
+  async openTunnel(host: string, port: number): Promise<ClientChannel> {
+    const target = this.target;
+    if (!target || this.ended) throw new Error('The connection is not ready');
+    const channel = await new Promise<ClientChannel>((resolve, reject) =>
+      target.forwardOut('127.0.0.1', 0, host, port, (error, opened) =>
+        error ? reject(new Error(`The SSH server cannot reach ${host}:${port}`)) : resolve(opened),
+      ),
+    );
+    if (this.ended) {
+      channel.destroy();
+      throw new Error('The connection closed');
+    }
+    return channel;
+  }
+
   requireSftp(): SftpService {
     if (!this.sftp || this.ended) throw new Error('The connection is not ready');
     return this.sftp;

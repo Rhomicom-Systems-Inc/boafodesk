@@ -1,8 +1,13 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { RemoteHostExtension, RemoteHostExtensionContext } from '@boafodesk/contracts';
+import type {
+  RemoteHostExtension,
+  RemoteHostExtensionContext,
+  RemoteHostPort,
+} from '@boafodesk/contracts';
 import { startTestServer } from '../main/test-support/ssh-server';
 import type { ConnectPlan, HostEvent } from './protocol';
 import { EXTENSION_SHUTDOWN_MS, RemoteHostService } from './service';
@@ -15,6 +20,7 @@ afterEach(async () => {
 
 interface FakeExtension extends RemoteHostExtension {
   readonly messages: unknown[];
+  readonly ports: (readonly RemoteHostPort[])[];
   readonly closed: string[];
   context: RemoteHostExtensionContext | null;
   shutdownCalls: number;
@@ -28,12 +34,14 @@ function fakeExtension(): {
   let finish: () => void = () => undefined;
   const ext: FakeExtension = {
     messages: [],
+    ports: [],
     closed: [],
     context: null,
     shutdownCalls: 0,
     finishShutdown: () => finish(),
-    handle(message) {
+    handle(message, ports) {
       ext.messages.push(message);
+      ext.ports.push(ports);
     },
     connectionClosed(id) {
       ext.closed.push(id);
@@ -55,7 +63,10 @@ function fakeExtension(): {
 }
 
 /** Runs a service whose questions are answered: host keys accepted, nothing else asked. */
-function service(createExtension?: (c: RemoteHostExtensionContext) => RemoteHostExtension) {
+function service(
+  createExtension?: (c: RemoteHostExtensionContext) => RemoteHostExtension,
+  createVncExtension?: (c: RemoteHostExtensionContext) => RemoteHostExtension,
+) {
   const events: HostEvent[] = [];
   const emit = (event: HostEvent): void => {
     events.push(event);
@@ -69,7 +80,7 @@ function service(createExtension?: (c: RemoteHostExtensionContext) => RemoteHost
       );
     }
   };
-  const svc = new RemoteHostService(emit, createExtension);
+  const svc = new RemoteHostService(emit, createExtension, createVncExtension);
   return { svc, events };
 }
 
@@ -155,6 +166,54 @@ describe('RemoteHostService extension hook', () => {
     expect(ext.closed).toEqual(['c1']);
     expect(second.closed).toBe(true);
     await expect(context.openSftp('c1')).rejects.toThrow(/Unknown SSH connection/);
+  });
+
+  it('routes vnc messages and their ports to the VNC extension only', () => {
+    const transfer = fakeExtension();
+    const vnc = fakeExtension();
+    const { svc, events } = service(transfer.create, vnc.create);
+    const port = { close: vi.fn() } as unknown as RemoteHostPort;
+    svc.handle({ type: 'vnc', message: { op: 'attach' } }, [port]);
+    expect(vnc.ext.messages).toEqual([{ op: 'attach' }]);
+    expect(vnc.ext.ports).toEqual([[port]]);
+    expect(transfer.ext.context).toBeNull();
+    vnc.ext.context?.emit({ type: 'closed' });
+    expect(events).toEqual([{ type: 'vnc', event: { type: 'closed' } }]);
+  });
+
+  it('opens a tunnel through a ready connection and tells every extension it closed', async () => {
+    const echo = createServer((socket) => socket.pipe(socket));
+    await new Promise<void>((resolve) => echo.listen(0, '127.0.0.1', resolve));
+    cleanups.push(() => new Promise((resolve) => echo.close(resolve)));
+    const echoPort = (echo.address() as AddressInfo).port;
+    const server = await startTestServer({ users: { alice: { password: 'pw' } } });
+    cleanups.push(() => server.close());
+    const transfer = fakeExtension();
+    const vnc = fakeExtension();
+    const { svc, events } = service(transfer.create, vnc.create);
+    svc.handle({ type: 'transfer', message: 'start' });
+    svc.handle({ type: 'vnc', message: 'start' });
+    const context = vnc.ext.context;
+    if (!context) throw new Error('No context');
+
+    await expect(context.openTunnel('nope', '127.0.0.1', echoPort)).rejects.toThrow(
+      /Unknown SSH connection/,
+    );
+    svc.handle({ type: 'connect', id: 'c1', plan: plan(server.port, false) });
+    await waitForEvent(events, (e) => e.type === 'status' && e.state === 'ready');
+
+    const stream = await context.openTunnel('c1', '127.0.0.1', echoPort);
+    const reply = new Promise<string>((resolve) =>
+      stream.on('data', (chunk) => resolve(Buffer.from(chunk).toString())),
+    );
+    stream.write(Buffer.from('ping'));
+    expect(await reply).toBe('ping');
+    stream.destroy();
+
+    svc.handle({ type: 'disconnect', id: 'c1' });
+    await waitForEvent(events, (e) => e.type === 'closed' && e.id === 'c1');
+    expect(transfer.ext.closed).toEqual(['c1']);
+    expect(vnc.ext.closed).toEqual(['c1']);
   });
 
   it('shutdown waits for the extension to stop', async () => {

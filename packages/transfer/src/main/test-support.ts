@@ -110,6 +110,22 @@ export class FakeEngine implements RemoteHostAccess {
     return this.sameTargets.has(`${closedId}>${liveId}@${windowId}`);
   }
 
+  postVnc(): void {}
+
+  onVncEvent(): () => void {
+    return () => undefined;
+  }
+
+  sshConnectionReady(): boolean {
+    return false;
+  }
+
+  adoptSshConnection(): boolean {
+    return false;
+  }
+
+  closeSshConnection(): void {}
+
   /** Sends an event to main on a later turn, as the process would. */
   emit(event: unknown): void {
     const parsed = engineEventSchema.parse(event);
@@ -205,6 +221,7 @@ export class Harness {
         }
       },
       registerSetting: () => undefined,
+      sendPort: () => false,
       registerMigrations: () => undefined,
       onReady: () => undefined,
       onShutdown: (listener) => {

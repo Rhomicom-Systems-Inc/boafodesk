@@ -543,8 +543,8 @@ describe('queue: control', () => {
 
   it('ignores malformed requests', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    h.engine.handle({ type: 'queueControl', action: 'explode' });
-    h.engine.handle('nonsense');
+    h.engine.handle({ type: 'queueControl', action: 'explode' }, []);
+    h.engine.handle('nonsense', []);
     expect(spy).toHaveBeenCalledTimes(2);
     spy.mockRestore();
   });

@@ -48,6 +48,17 @@ import {
   wakeRequestSchema,
 } from './scanner';
 import {
+  vncPromptAnswerSchema,
+  vncPromptSchema,
+  vncProfileSchema,
+  vncSessionIdSchema,
+  vncSessionOptionsSchema,
+  vncCloseReasonSchema,
+  vncSessionStateSchema,
+  vncTargetSchema,
+  vncTunnelSchema,
+} from './vnc';
+import {
   historyQuerySchema,
   liveSampleSchema,
   meteredModeSchema,
@@ -1124,6 +1135,73 @@ export const invokeChannels = {
     request: z.object({ sessionId }),
     response: z.object({ busy: z.boolean(), name: z.string().max(256).nullable() }),
   },
+
+  // ---- VNC viewer (packages/vnc, M5.6) ----
+
+  'vnc:profiles:list': {
+    request: z.void(),
+    response: z.array(vncProfileSchema),
+  },
+  /**
+   * Saves a profile. password: a string saves it, null deletes the saved one,
+   * absent keeps it. Changing the host, port or route deletes a saved
+   * password unless a new one comes with the request.
+   */
+  'vnc:profiles:save': {
+    request: z.object({
+      profile: vncProfileSchema,
+      password: z.string().max(4096).nullable().optional(),
+    }),
+    response: vncProfileSchema,
+  },
+  /** Deletes the profile and its saved password. */
+  'vnc:profiles:delete': {
+    request: z.object({ profileId: profileIdSchema }),
+    response: z.void(),
+  },
+  /**
+   * Starts a session and returns at once. Progress comes as vnc:status,
+   * questions as vnc:prompt, and once signed in the window gets the
+   * session's MessagePort on the vnc:port port channel. A route through SSH
+   * needs `tunnel`: a ready SSH connection this window owns. The session
+   * starts view-only with the clipboard off.
+   */
+  'vnc:connect': {
+    request: z.object({ target: vncTargetSchema, tunnel: vncTunnelSchema.optional() }),
+    response: z.object({ sessionId: vncSessionIdSchema, title: z.string().max(512) }),
+  },
+  'vnc:answer': {
+    request: z.object({
+      sessionId: vncSessionIdSchema,
+      promptId: z.string().min(1).max(128),
+      answer: vncPromptAnswerSchema,
+    }),
+    response: z.void(),
+  },
+  /**
+   * Moves a live session (and the SSH connection it runs through) to this
+   * window, for a tab that moved. The window then gets a new port on
+   * vnc:port. Null if the session no longer exists.
+   */
+  'vnc:attach': {
+    request: z.object({ sessionId: vncSessionIdSchema }),
+    response: z
+      .object({
+        state: vncSessionStateSchema,
+        options: vncSessionOptionsSchema,
+        pendingPrompt: z.object({ promptId: z.string(), prompt: vncPromptSchema }).nullable(),
+      })
+      .nullable(),
+  },
+  'vnc:options': {
+    request: z.object({ sessionId: vncSessionIdSchema, options: vncSessionOptionsSchema }),
+    response: z.void(),
+  },
+  /** Ends the session and the SSH connection it ran through. */
+  'vnc:disconnect': {
+    request: z.object({ sessionId: vncSessionIdSchema }),
+    response: z.void(),
+  },
 } as const;
 
 /** One-way events sent from main to a renderer. */
@@ -1258,7 +1336,85 @@ export const eventChannels = {
   /** Saved scans were added, renamed or deleted. */
   'scanner:savedChanged': z.object({}),
   'scanner:oui': ouiStatusSchema,
+
+  // ---- M5.6 ----
+
+  'vnc:status': z.object({
+    sessionId: vncSessionIdSchema,
+    state: vncSessionStateSchema,
+    /** Set with closed and error. */
+    reason: vncCloseReasonSchema.optional(),
+    /** Short text for the user, never a password or a path. */
+    message: z.string().max(1000).optional(),
+    /** The desktop name the server sent, once ready. Capped and stripped of control characters. */
+    desktopName: z.string().max(256).optional(),
+  }),
+  'vnc:prompt': z.object({
+    sessionId: vncSessionIdSchema,
+    promptId: z.string().min(1).max(128),
+    prompt: vncPromptSchema,
+  }),
+  'vnc:profilesChanged': z.object({}),
 } as const;
+
+/**
+ * Events that carry one MessagePort from main to a renderer. Main sends them
+ * with MainRegistry.sendPort. The preload passes the port to the page with
+ * window.postMessage (a MessagePort cannot cross the context bridge), and the
+ * page receives it with listenForPorts() from this package.
+ */
+export const portChannels = {
+  /**
+   * The byte channel of a signed-in session: RFB messages from the server's
+   * ServerInit on, as ArrayBuffers. See packages/vnc for the protocol on it.
+   */
+  'vnc:port': z.object({ sessionId: vncSessionIdSchema }),
+} as const;
+
+export type PortChannel = keyof typeof portChannels;
+export type PortPayload<C extends PortChannel> = z.output<(typeof portChannels)[C]>;
+
+export function isPortChannel(value: unknown): value is PortChannel {
+  return typeof value === 'string' && Object.hasOwn(portChannels, value);
+}
+
+/** The type of the window message the preload posts with a port. */
+export const PORT_MESSAGE_TYPE = 'boafodesk:port';
+
+/** The data of that window message. */
+export interface PortMessage {
+  readonly type: typeof PORT_MESSAGE_TYPE;
+  readonly channel: PortChannel;
+  readonly payload: unknown;
+}
+
+/**
+ * Calls `listener` with each port main sends on `channel` to this window.
+ * Only messages the preload posted to this same window count. Returns a
+ * function that stops listening.
+ */
+export function listenForPorts<C extends PortChannel>(
+  target: Window,
+  channel: C,
+  listener: (payload: PortPayload<C>, port: MessagePort) => void,
+): () => void {
+  const onMessage = (event: MessageEvent): void => {
+    // Only scripts of this same window, the preload among them, post with source === target.
+    if (event.source !== target) return;
+    const data = event.data as Partial<PortMessage> | null;
+    if (!data || data.type !== PORT_MESSAGE_TYPE || data.channel !== channel) return;
+    const [port] = event.ports;
+    if (!port) return;
+    const parsed = portChannels[channel].safeParse(data.payload);
+    if (!parsed.success) {
+      port.close();
+      return;
+    }
+    listener(parsed.data as PortPayload<C>, port);
+  };
+  target.addEventListener('message', onMessage);
+  return () => target.removeEventListener('message', onMessage);
+}
 
 /** Channels only the preload may call. BoafodeskApi.invoke refuses them. */
 export const preloadOnlyChannels: ReadonlySet<InvokeChannel> = new Set(['file:grantDropped']);

@@ -17,6 +17,7 @@ const workspacePackages = [
   '@boafodesk/transfer',
   '@boafodesk/ui',
   '@boafodesk/vault',
+  '@boafodesk/vnc',
   '@boafodesk/workspace',
 ];
 

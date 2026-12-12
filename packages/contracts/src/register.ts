@@ -5,6 +5,8 @@ import type {
   InvokeChannel,
   InvokeRequest,
   InvokeResponse,
+  PortChannel,
+  PortPayload,
 } from './ipc';
 import type { TabKind } from './tab-kind';
 import type { RemoteHostAccess, SshProfileWriter, TransferSiteWriter } from './transfer';
@@ -62,6 +64,14 @@ export interface RendererModule {
   activate?(services: WorkbenchServices): (() => void) | void;
 }
 
+/**
+ * A MessagePortMain from Electron, kept opaque so this package does not
+ * depend on Electron.
+ */
+export interface MainMessagePort {
+  close(): void;
+}
+
 /** Who sent an IPC request. Main fills this in after checking the sender frame. */
 export interface IpcSender {
   readonly windowId: number;
@@ -110,6 +120,17 @@ export interface MainRegistry {
   handle<C extends InvokeChannel>(channel: C, handler: InvokeHandler<C>): void;
   /** Sends an event to one window. Validated against its schema before sending. */
   send<C extends EventChannel>(windowId: number, channel: C, payload: EventPayload<C>): void;
+  /**
+   * Sends one MessagePort to one window's main frame, with a payload checked
+   * against its port channel schema. Returns false, and closes the port, when
+   * the window is gone or not showing our renderer.
+   */
+  sendPort<C extends PortChannel>(
+    windowId: number,
+    channel: C,
+    payload: PortPayload<C>,
+    port: MainMessagePort,
+  ): boolean;
   registerSetting<T>(setting: SettingDefinition<T>): void;
   /** Database migrations owned by a package, applied in version order. */
   registerMigrations(owner: string, migrations: readonly Migration[]): void;

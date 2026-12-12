@@ -9,6 +9,7 @@ import { mainModule as ssh } from '@boafodesk/ssh/main';
 import { mainModule as terminal } from '@boafodesk/terminal/main';
 import { mainModule as transfer } from '@boafodesk/transfer/main';
 import { mainModule as vault } from '@boafodesk/vault/main';
+import { mainModule as vnc } from '@boafodesk/vnc/main';
 
 /**
  * Main-side modules, registered in this order at startup. The workspace
@@ -29,4 +30,5 @@ export const mainModules: readonly MainModule[] = [
   search,
   speed,
   netscan,
+  vnc,
 ];

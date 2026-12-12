@@ -1,18 +1,20 @@
 /**
  * Entry point of the remote-host utility process: ssh2 connections, port
- * forwards, SFTP, FTP and the transfer queue. Main starts it with
+ * forwards, SFTP, FTP, the transfer queue and the VNC bridge. Main starts it with
  * utilityProcess.fork and talks to it over process.parentPort. SSH work is in
  * packages/ssh (RemoteHostService); the transfer engine from packages/transfer
  * runs beside it as an extension, so neither package imports the other here.
  */
 import { hostRequestSchema, RemoteHostService, type HostEvent } from '@boafodesk/ssh/host';
 import { createTransferEngine } from '@boafodesk/transfer/engine';
+import { createVncBridge } from '@boafodesk/vnc/host';
 
 const port = process.parentPort;
 
 const service = new RemoteHostService(
   (event: HostEvent) => port.postMessage(event),
   createTransferEngine,
+  createVncBridge,
 );
 
 port.on('message', (event: Electron.MessageEvent) => {
@@ -35,7 +37,7 @@ port.on('message', (event: Electron.MessageEvent) => {
     return;
   }
   try {
-    service.handle(parsed.data);
+    service.handle(parsed.data, event.ports);
   } catch (error) {
     console.error('remote-host: request failed:', error instanceof Error ? error.message : error);
   }

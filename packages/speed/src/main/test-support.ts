@@ -205,6 +205,7 @@ export class Harness {
           this.settings.values.set(definition.key, definition.defaultValue);
         }
       },
+      sendPort: () => false,
       registerMigrations: () => undefined,
       onReady: (listener) => {
         this.ready.push(listener);

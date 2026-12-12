@@ -9,6 +9,7 @@ import { rendererModule as ssh } from '@boafodesk/ssh/renderer';
 import { rendererModule as terminal } from '@boafodesk/terminal/renderer';
 import { rendererModule as transfer } from '@boafodesk/transfer/renderer';
 import { rendererModule as vault } from '@boafodesk/vault/renderer';
+import { rendererModule as vnc } from '@boafodesk/vnc/renderer';
 import { rendererModule as workspace } from '@boafodesk/workspace/renderer';
 import { settingsModule } from './settings/module';
 
@@ -25,5 +26,6 @@ export const rendererModules: readonly RendererModule[] = [
   search,
   speed,
   netscan,
+  vnc,
   settingsModule,
 ];

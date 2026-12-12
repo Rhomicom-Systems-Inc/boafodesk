@@ -156,8 +156,8 @@ docs/                   decisions, plan, user and contributor guides
 A tab that shows and controls a remote desktop running a standard VNC server, such as a Linux desktop, a Raspberry Pi or a virtual machine. It is a client only: it captures nothing and injects nothing on the local machine, so it needs no OS permissions and no signing. App-to-app sharing stays in M6.
 
 - Client: noVNC core (MPL-2.0, used as a library) [Likely] in the renderer. remote-host opens the TCP connection and passes bytes to the tab over a MessagePort shaped like a WebSocket. The bridge opens only the host and port the tab asked for, so it cannot be used as a general TCP proxy.
-- Encryption: the VNC protocol has no server identity check and weak password sign-in. Connections go through a saved SSH session's local forward by default. A direct connection shows a warning every time, as plain FTP does.
-- Sign-in: VNC password, stored in the vault and never sent automatically to a host whose address changed. Apple's Screen Sharing sign-in and the protocol's own TLS options are not in the first version [Likely unsupported over our bridge].
+- Encryption: the VNC protocol has no server identity check and weak password sign-in. Connections go through a tunnel on a saved SSH session by default. The tunnel opens no local listening port ([record 0025](decisions/0025-m5.6-contracts.md)). A direct connection shows a warning every time, as plain FTP does.
+- Sign-in: VNC password, stored in the vault and never sent automatically to a host whose address changed. remote-host signs in to the server itself, so the password never reaches a renderer. Apple's Screen Sharing sign-in and the protocol's own TLS options are not in the first version [Likely unsupported over our bridge].
 - Sessions start view-only, with a toggle for control. Clipboard sharing is off in both directions by default. Scale to fit and Send Ctrl+Alt+Del are in the tab's toolbar.
 - The scanner offers Open in VNC viewer for hosts with ports 5900 to 5910 open.
 - On restore the tab comes back as a placeholder with Reconnect, like SSH.
@@ -299,7 +299,7 @@ Runs while M5's signing work waits on the owner's accounts ([record 0024](decisi
 - `packages/vnc`: the viewer tab, the bridge in remote-host, SSH tunnelling through `packages/ssh`, vault storage for passwords.
 - Scanner link, command palette entries, user guide section.
 
-Acceptance: connect to a VNC server in Docker directly and through an SSH forward; a wrong password is refused; a direct connection shows the warning; view-only blocks input, checked on the server side; the bridge refuses a host or port no tab requested; the tab moves between windows without dropping the connection; the password is not on disk in plain text.
+Acceptance: connect to a VNC server in Docker directly and through an SSH forward; a wrong password is refused; a direct connection shows the warning; view-only blocks input, checked on the server side; the bridge refuses a host or port no tab requested; the tab moves between windows without a password prompt and without dropping the SSH connection (the VNC stream itself is opened again, [record 0025](decisions/0025-m5.6-contracts.md)); the password is not on disk in plain text.
 
 ### M5.7: API client (v0.8.x)
 
