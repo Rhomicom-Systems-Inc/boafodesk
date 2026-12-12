@@ -45,10 +45,11 @@ export class PortChannel implements RfbChannel {
     const bytes = ArrayBuffer.isView(data)
       ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
       : new Uint8Array(data);
-    // noVNC reuses the buffer it sends from, so each chunk is a copy that is then transferred.
+    // noVNC reuses the buffer it sends from, so each chunk is a copy. The copy
+    // is not transferred: Electron's MessagePortMain gets a transferred
+    // ArrayBuffer as null.
     for (let start = 0; start < bytes.length; start += PORT_MAX_CHUNK) {
-      const chunk = bytes.slice(start, start + PORT_MAX_CHUNK).buffer;
-      this.port.postMessage(chunk, [chunk]);
+      this.port.postMessage(bytes.slice(start, start + PORT_MAX_CHUNK).buffer);
     }
   }
 

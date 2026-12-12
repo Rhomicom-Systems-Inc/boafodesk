@@ -50,7 +50,7 @@ describe('PortChannel', () => {
     expect(port.posted).toEqual([]);
   });
 
-  it('splits outgoing data into chunks of at most 64 KiB and transfers copies', () => {
+  it('splits outgoing data into chunks of at most 64 KiB and posts copies without a transfer list', () => {
     const { port, channel } = setup();
     channel.open();
     const source = new Uint8Array(PORT_MAX_CHUNK * 2 + 5).map((_, index) => index % 251);
@@ -59,7 +59,7 @@ describe('PortChannel', () => {
     const sizes = port.posted.map((item) => (item.message as ArrayBuffer).byteLength);
     expect(sizes).toEqual([PORT_MAX_CHUNK, PORT_MAX_CHUNK, 5]);
     for (const item of port.posted) {
-      expect(item.transfer).toEqual([item.message]);
+      expect(item.transfer).toBeUndefined();
     }
     // noVNC reuses its buffer, so changing it later must not change what was sent.
     source.fill(0);
