@@ -723,11 +723,28 @@ describe('moving the tab to another window', () => {
       h.send({ op: 'attach', sessionId }, [newTab.bridgePort]);
       await novncHandshake(newTab);
       expect(oldTab.closed).toBe(true);
-      expect(server.connectionCount).toBe(3);
+      // 3, or more when the server is slow to see the old viewer go.
+      expect(server.connectionCount).toBeGreaterThanOrEqual(3);
       expect(server.authAttempts).toEqual([true, true]);
       expect(h.closedEvents(sessionId)).toEqual([]);
     },
   );
+
+  it('tries again while the server still counts the dropped viewer', async () => {
+    const h = harness();
+    const server = await stub({
+      password: 'pw',
+      refuseSecondClient: 'reason',
+      forgetViewerAfterMs: 300,
+    });
+    const { sessionId, tab: oldTab } = await openReady(h, server, { password: 'pw' });
+    const newTab = new TabEnd();
+    h.send({ op: 'attach', sessionId }, [newTab.bridgePort]);
+    expect((await novncHandshake(newTab)).name).toBe('Test desktop');
+    expect(oldTab.closed).toBe(true);
+    expect(server.connectionCount).toBeGreaterThan(3);
+    expect(h.closedEvents(sessionId)).toEqual([]);
+  });
 
   it('ends with auth-failed when the kept password stops working, without asking', async () => {
     const h = harness();
