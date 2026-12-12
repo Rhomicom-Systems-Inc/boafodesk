@@ -28,7 +28,13 @@ import { createWorkbenchCommands } from './commands';
 import { isEditableTarget, type PopupMenu } from './context-menu';
 import { baseName, chooseFileHandler } from './file-handlers';
 import { createOutlineView } from './outline-view';
-import { restoreTab, serializeTab, type TabRecord } from './serialize';
+import {
+  displayTitle,
+  normalizeTabName,
+  restoreTab,
+  serializeTab,
+  type TabRecord,
+} from './serialize';
 import {
   buildCloseConfirmation,
   selectCloseRange,
@@ -221,6 +227,49 @@ export class WorkbenchController {
     }
   }
 
+  /** The title the tab's kind set, ignoring a name the user gave the tab. */
+  tabKindTitle(tabId: string): string | undefined {
+    return this.tabs.get(tabId)?.title;
+  }
+
+  /**
+   * Gives a tab a name of the user's choosing, kept across restarts and moves
+   * between windows. null or a blank name goes back to the kind's title.
+   */
+  renameTab(tabId: string, name: string | null): void {
+    const tab = this.tabs.get(tabId);
+    if (!tab) return;
+    tab.customTitle = name === null ? null : normalizeTabName(name);
+    this.showTitle(tab);
+  }
+
+  /** Asks for a new name for a tab in the quick pick. */
+  async promptRenameTab(tabId: string): Promise<void> {
+    const tab = this.tabs.get(tabId);
+    if (!tab) return;
+    const choice = await this.showQuickPick<{ name: string | null }>({
+      placeholder: this.t('renamePlaceholder'),
+      initialQuery: displayTitle(tab),
+      items: (query) => {
+        const name = normalizeTabName(query);
+        return [
+          ...(name !== null ? [{ label: this.t('renameTo', { name }), value: { name } }] : []),
+          ...(tab.customTitle !== null
+            ? [{ label: this.t('renameReset'), detail: tab.title, value: { name: null } }]
+            : []),
+        ];
+      },
+    });
+    if (choice) this.renameTab(tabId, choice.name);
+  }
+
+  /** Puts a tab's displayed title on its panel and the window, and saves the session. */
+  private showTitle(tab: OpenTab): void {
+    this.api?.getPanel(tab.id)?.api.setTitle(displayTitle(tab));
+    if (this.api?.activePanel?.id === tab.id) this.syncActiveTabTitle();
+    this.scheduleSession();
+  }
+
   tabKindId(tabId: string): string | undefined {
     return this.tabs.get(tabId)?.kindId;
   }
@@ -330,8 +379,9 @@ export class WorkbenchController {
         continue;
       }
       const restored = restoreTab(tab, this.config.kinds);
-      if (restored.ok) this.createRecord(tab.id, tab.kind, tab.title, restored.state, null);
-      else this.createRecord(tab.id, tab.kind, tab.title, tab.state, restored.error);
+      const custom = tab.customTitle ?? null;
+      if (restored.ok) this.createRecord(tab.id, tab.kind, tab.title, restored.state, null, custom);
+      else this.createRecord(tab.id, tab.kind, tab.title, tab.state, restored.error, custom);
     }
     try {
       if (session.layout) api.fromJSON(session.layout as SerializedDockview);
@@ -412,7 +462,7 @@ export class WorkbenchController {
       return serialized;
     } catch (error) {
       console.error(`[workspace] Could not serialize tab ${tab.id}:`, error);
-      return { id: tab.id, kind: tab.kindId, title: tab.title, state: tab.lastState };
+      return { ...serializeTab({ ...tab, instance: null }), state: tab.lastState };
     }
   }
 
@@ -535,7 +585,7 @@ export class WorkbenchController {
   }
 
   private toActiveTab(tab: OpenTab): ActiveTab {
-    return { tabId: tab.id, kindId: tab.kindId, title: tab.title, instance: tab.instance };
+    return { tabId: tab.id, kindId: tab.kindId, title: displayTitle(tab), instance: tab.instance };
   }
 
   focusTab(tabId: string): void {
@@ -580,7 +630,7 @@ export class WorkbenchController {
         : [this.t('dontSave'), this.t('cancel')];
       const { response } = await this.ipc.invoke('dialog:message', {
         type: 'warning',
-        message: this.t('closeDirtyMessage', { title: tab.title }),
+        message: this.t('closeDirtyMessage', { title: displayTitle(tab) }),
         detail: [this.t('closeDirtyDetail'), ...risks.map((risk) => risk.label)].join('\n'),
         buttons,
         defaultId: 0,
@@ -590,7 +640,7 @@ export class WorkbenchController {
       if (canSave && response === 0 && !(await tab.instance?.save?.())) return;
     } else if (risks.length > 0) {
       const confirmation = buildCloseConfirmation(
-        [{ title: tab.title, dirty: false, risks }],
+        [{ title: displayTitle(tab), dirty: false, risks }],
         this.t,
       );
       if (confirmation && (await this.confirm(confirmation)) === confirmation.cancelId) return;
@@ -640,7 +690,7 @@ export class WorkbenchController {
     const losses = await Promise.all(
       tabs.map(async (tab) => {
         const [dirty, risks] = await Promise.all([this.isTabDirty(tab), this.closeRisksOf(tab)]);
-        return { tab, title: tab.title, dirty, risks };
+        return { tab, title: displayTitle(tab), dirty, risks };
       }),
     );
     const confirmation = buildCloseConfirmation(losses, this.t);
@@ -653,7 +703,7 @@ export class WorkbenchController {
         const unsavable = dirty.find((tab) => typeof tab.instance?.save !== 'function');
         if (unsavable) {
           this.focusTab(unsavable.id);
-          this.showStatus(this.t('cannotSaveAllTabs', { title: unsavable.title }));
+          this.showStatus(this.t('cannotSaveAllTabs', { title: displayTitle(unsavable) }));
           return false;
         }
         for (const tab of dirty) {
@@ -723,7 +773,7 @@ export class WorkbenchController {
         const unsavable = dirty.find((tab) => typeof tab.instance?.save !== 'function');
         if (unsavable) {
           this.focusTab(unsavable.id);
-          this.showStatus(this.t('cannotSaveAll', { title: unsavable.title }));
+          this.showStatus(this.t('cannotSaveAll', { title: displayTitle(unsavable) }));
           return;
         }
         for (const tab of dirty) {
@@ -821,9 +871,10 @@ export class WorkbenchController {
     }
     const id = this.tabs.has(tab.id) ? crypto.randomUUID() : tab.id;
     const restored = restoreTab(tab, this.config.kinds);
+    const custom = tab.customTitle ?? null;
     const record = restored.ok
-      ? this.createRecord(id, tab.kind, tab.title, restored.state, null)
-      : this.createRecord(id, tab.kind, tab.title, tab.state, restored.error);
+      ? this.createRecord(id, tab.kind, tab.title, restored.state, null, custom)
+      : this.createRecord(id, tab.kind, tab.title, tab.state, restored.error, custom);
     this.addPanel(record);
   }
 
@@ -847,6 +898,7 @@ export class WorkbenchController {
       serialized.title,
       serialized.state,
       this.t('crashedPlaceholder'),
+      serialized.customTitle ?? null,
     );
     const doc = tab.host.ownerDocument;
     const message = doc.createElement('p');
@@ -880,6 +932,7 @@ export class WorkbenchController {
     title: string,
     state: unknown,
     error: string | null,
+    customTitle: string | null = null,
   ): OpenTab {
     const host = document.createElement('div');
     host.className = 'kd-tab-host';
@@ -889,6 +942,7 @@ export class WorkbenchController {
       id,
       kindId,
       title,
+      customTitle,
       initialState: state,
       instance: null,
       host,
@@ -911,7 +965,7 @@ export class WorkbenchController {
     const added = this.api?.addPanel<PanelParams>({
       id: tab.id,
       component: 'tab',
-      title: tab.title,
+      title: displayTitle(tab),
       params: { tabId: tab.id, kindId: tab.kindId, dirty: tab.dirty },
       ...(reference ? { position: { referencePanel: reference, direction: split } } : {}),
       ...(firstGroup
@@ -933,9 +987,7 @@ export class WorkbenchController {
       tabId: tab.id,
       setTitle: (title) => {
         tab.title = title;
-        this.api?.getPanel(tab.id)?.api.setTitle(title);
-        if (this.api?.activePanel?.id === tab.id) this.syncActiveTabTitle();
-        this.scheduleSession();
+        this.showTitle(tab);
       },
       setDirty: (dirty) => {
         tab.dirty = dirty;
