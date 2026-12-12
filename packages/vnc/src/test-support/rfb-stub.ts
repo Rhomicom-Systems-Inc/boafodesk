@@ -68,7 +68,7 @@ export interface RfbStub {
   readonly clientCount: number;
   /** Connections accepted since start. */
   readonly connectionCount: number;
-  /** Connections that got their ServerInit. */
+  /** Connections open now that got their ServerInit. */
   readonly signedInCount: number;
   /** Resolves once `predicate` is true, checking every 10 ms. Rejects after `timeoutMs` (default 5000). */
   waitFor(predicate: () => boolean, timeoutMs?: number): Promise<void>;
