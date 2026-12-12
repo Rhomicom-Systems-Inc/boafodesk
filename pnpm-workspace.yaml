@@ -62,6 +62,8 @@ catalog:
   '@cloudflare/speedtest': 1.17.0
   '@m-lab/ndt7': 0.1.5
   uplot: 1.6.32
+  # VNC viewer (M5.6)
+  '@novnc/novnc': 1.7.0
   # API client (M5.7)
   '@apidevtools/swagger-parser': 13.1.0
   openapi-types: 12.1.3

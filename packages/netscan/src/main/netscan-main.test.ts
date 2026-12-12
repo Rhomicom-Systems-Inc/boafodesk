@@ -129,6 +129,7 @@ class Harness {
         this.events.push({ windowId, channel, payload: eventChannels[channel].parse(payload) });
       },
       registerSetting: () => undefined,
+      sendPort: () => false,
       registerMigrations: () => undefined,
       onReady: () => undefined,
       onShutdown: () => undefined,

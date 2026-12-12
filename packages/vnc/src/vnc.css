@@ -1,0 +1,149 @@
+.kd-vnc {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  color: var(--kd-text);
+  background: var(--kd-surface-bg);
+  font:
+    13px system-ui,
+    sans-serif;
+}
+
+.kd-vnc [hidden] {
+  display: none;
+}
+
+.kd-vnc h2,
+.kd-vnc h3 {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+
+.kd-vnc h2 {
+  font-size: 16px;
+}
+
+.kd-vnc h3 {
+  font-size: 14px;
+}
+
+.kd-vnc p {
+  margin: 4px 0;
+}
+
+.kd-vnc-muted,
+.kd-vnc-hint {
+  color: var(--kd-text-muted);
+}
+
+.kd-vnc-error {
+  color: var(--kd-danger);
+}
+
+.kd-vnc-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.kd-vnc-button[aria-pressed='true'] {
+  background: var(--kd-selection-bg);
+  border-color: var(--kd-focus-ring);
+}
+
+.kd-vnc-start {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  padding: 16px;
+  overflow: auto;
+}
+
+.kd-vnc-start > section {
+  flex: 1 1 320px;
+  min-width: 0;
+  max-width: 520px;
+}
+
+.kd-vnc-profiles {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kd-vnc-profile {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--kd-border);
+}
+
+.kd-vnc-profile-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kd-vnc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.kd-vnc-check {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.kd-vnc-connecting,
+.kd-vnc-placeholder {
+  max-width: 520px;
+  padding: 24px;
+}
+
+.kd-vnc-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--kd-border);
+  background: var(--kd-surface-alt-bg);
+}
+
+.kd-vnc-status {
+  margin: 0;
+  padding: 4px 8px;
+  color: var(--kd-text-muted);
+}
+
+.kd-vnc-prompt {
+  max-width: 360px;
+  margin: 8px;
+  padding: 12px;
+  border: 1px solid var(--kd-border);
+  border-radius: var(--kd-radius-md, 6px);
+  background: var(--kd-surface-alt-bg);
+}
+
+.kd-vnc-screen {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #000;
+}
+
+.kd-vnc-screen:focus-visible {
+  outline: 2px solid var(--kd-focus-ring);
+  outline-offset: -2px;
+}

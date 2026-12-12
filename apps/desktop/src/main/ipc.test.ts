@@ -34,6 +34,7 @@ const webContents = {
   mainFrame: topFrame as FakeFrame | null,
   isDestroyed: () => false,
   send: vi.fn(),
+  postMessage: vi.fn(),
 };
 const managedWindow = { id: 7, webContents };
 
@@ -62,6 +63,7 @@ describe('IpcRouter', () => {
     electron.handlers.clear();
     electron.listeners.clear();
     webContents.send.mockClear();
+    webContents.postMessage.mockClear();
     webContents.mainFrame = topFrame;
     errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
@@ -254,5 +256,33 @@ describe('IpcRouter', () => {
     webContents.mainFrame = topFrame;
     expect(() => router.send(7, 'pty:data', { sessionId: '', data: 'x' })).toThrow();
     expect(webContents.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends a port to a trusted window only and closes it otherwise', () => {
+    const router = createRouter();
+    const sessionId = '6f1c2a5e-8b1d-4c3e-9f2a-1b2c3d4e5f60';
+    const port = () => ({ close: vi.fn() });
+
+    const sent = port();
+    expect(router.sendPort(7, 'vnc:port', { sessionId }, sent)).toBe(true);
+    expect(webContents.postMessage).toHaveBeenCalledWith(
+      'kd:port',
+      { channel: 'vnc:port', payload: { sessionId } },
+      [sent],
+    );
+    expect(sent.close).not.toHaveBeenCalled();
+
+    const toStranger = port();
+    expect(router.sendPort(99, 'vnc:port', { sessionId }, toStranger)).toBe(false);
+    expect(toStranger.close).toHaveBeenCalled();
+
+    webContents.mainFrame = { url: 'https://example.com/', parent: null };
+    const toOtherPage = port();
+    expect(router.sendPort(7, 'vnc:port', { sessionId }, toOtherPage)).toBe(false);
+    expect(toOtherPage.close).toHaveBeenCalled();
+    expect(webContents.postMessage).toHaveBeenCalledTimes(1);
+
+    webContents.mainFrame = topFrame;
+    expect(() => router.sendPort(7, 'vnc:port', { sessionId: '' }, port())).toThrow();
   });
 });

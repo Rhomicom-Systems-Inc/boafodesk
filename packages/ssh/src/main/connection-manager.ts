@@ -217,6 +217,26 @@ export class ConnectionManager {
     }
   }
 
+  /** True if the connection exists, is authenticated and `windowId` owns it. */
+  readyFor(id: string, windowId: number): boolean {
+    const record = this.connections.get(id);
+    return record !== undefined && record.state === 'ready' && record.windowId === windowId;
+  }
+
+  /** Moves a connection to `windowId` without the attach details. False if it is gone. */
+  adopt(id: string, windowId: number): boolean {
+    const record = this.connections.get(id);
+    if (!record) return false;
+    record.windowId = windowId;
+    return true;
+  }
+
+  /** Ends a connection whichever window owns it. Used by other packages that opened it. */
+  close(id: string): void {
+    if (!this.connections.has(id)) return;
+    this.deps.post({ type: 'disconnect', id });
+  }
+
   attach(id: string, windowId: number): AttachResult | null {
     const record = this.connections.get(id);
     if (!record) return null;
@@ -407,6 +427,7 @@ export class ConnectionManager {
         return;
       }
       case 'transfer':
+      case 'vnc':
         // Handled by the RemoteHostAccess service, not by connections.
         return;
       default:

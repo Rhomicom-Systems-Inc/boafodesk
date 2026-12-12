@@ -182,6 +182,14 @@ jobs:
           bundle="$(ls apps/desktop/release/*.flatpak)"
           flatpak install --user --noninteractive --bundle "$bundle"
           flatpak info --user --show-permissions com.rhomicom.boafodesk
+      - name: Smoke test the installed Flatpak (virtual display)
+        # Ubuntu blocks unprivileged user namespaces through AppArmor, and the Flatpak
+        # sandbox (bwrap) needs them. This only changes the throwaway runner.
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo apt-get install -y xvfb
+          xvfb-run -a flatpak run --user com.rhomicom.boafodesk --smoke-test | tee smoke.json
+          grep -q '"ok":true' smoke.json
       - name: Upload the Flatpak bundle
         uses: actions/upload-artifact@v7
         with:
