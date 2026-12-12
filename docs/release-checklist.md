@@ -10,6 +10,7 @@ Signing keys and passwords live only in GitHub Actions secrets. Never put them i
 - [ ] Bump `version` in `apps/desktop/package.json`. That is the only place the version lives. The Release workflow fails if the tag does not match it.
 - [ ] Commit the bump with `git commit -s` and merge it through a pull request.
 - [ ] Write the release notes: new features, fixes, anything users must do. Do not name or compare with other apps.
+- [ ] If the UI changed since the last release, run `pnpm docs:screenshots` on macOS, review the image diff in the pull request, and commit the new images. Read [user-guide.md](user-guide.md) for anything the screenshots now contradict.
 
 ## 2. Tag and let CI build
 

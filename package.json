@@ -17,6 +17,7 @@
     "test:watch": "vitest",
     "test:e2e": "pnpm --filter @boafodesk/desktop test:e2e",
     "visual:capture": "pnpm --filter @boafodesk/desktop visual:capture",
+    "docs:screenshots": "pnpm --filter @boafodesk/desktop docs:screenshots",
     "postinstall": "node scripts/postinstall.mjs",
     "package": "pnpm --filter @boafodesk/desktop package",
     "package:mac": "pnpm --filter @boafodesk/desktop package:mac",

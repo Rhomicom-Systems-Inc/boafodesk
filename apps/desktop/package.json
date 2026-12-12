@@ -15,6 +15,7 @@
     "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.web.json",
     "test:e2e": "playwright test",
     "visual:capture": "node e2e/visual-capture.ts",
+    "docs:screenshots": "playwright test -c e2e/docs/playwright.config.ts",
     "package": "electron-vite build && electron-builder",
     "package:mac": "electron-vite build && electron-builder --mac --universal",
     "package:win": "electron-vite build && electron-builder --win --x64 --arm64",
