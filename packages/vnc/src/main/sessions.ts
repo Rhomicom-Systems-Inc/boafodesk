@@ -71,6 +71,8 @@ interface SessionRecord extends Omit<OpenSession, 'windowId'> {
   prompt: PendingPrompt | null;
   /** A password the user asked to save, kept until the bridge says it worked. */
   toSave: { requestId: string; password: string } | null;
+  /** The last password posted to the bridge: its request and whether the user typed it. */
+  sent: { requestId: string; typed: boolean } | null;
 }
 
 export interface AttachResult {
@@ -97,6 +99,12 @@ function describe(error: unknown): string {
  */
 export class VncSessions {
   private readonly sessions = new Map<string, SessionRecord>();
+  /**
+   * Profiles whose last password, saved or typed, the server refused. The
+   * bridge ends a session on a refused password, so the next session of the
+   * profile asks the user (retry) instead of sending the saved one again.
+   */
+  private readonly refused = new Set<string>();
   private subscribed = false;
 
   constructor(private readonly deps: SessionDeps) {}
@@ -150,6 +158,7 @@ export class VncSessions {
       options: { ...INITIAL_OPTIONS },
       prompt: null,
       toSave: null,
+      sent: null,
     });
     this.post({ op: 'open', sessionId: id, host, port, route: bridgeRoute });
     return id;
@@ -175,6 +184,7 @@ export class VncSessions {
     if (answer.save && pending.prompt.canSave) {
       record.toSave = { requestId, password: answer.value };
     }
+    record.sent = { requestId, typed: true };
     this.post({ op: 'password', sessionId, requestId, password: answer.value });
   }
 
@@ -214,6 +224,11 @@ export class VncSessions {
   disconnect(sessionId: string, windowId: number): void {
     if (!this.sessions.has(sessionId)) return;
     this.close(this.requireOwned(sessionId, windowId));
+  }
+
+  /** Forgets that the server refused a profile's password, after the saved one changed. */
+  forgetRefused(profileId: string): void {
+    this.refused.delete(profileId);
   }
 
   /** Detaches every session shown in a closed window and ends those not picked up in time. */
@@ -298,6 +313,9 @@ export class VncSessions {
         this.onPasswordOk(record, event.requestId);
         break;
       case 'closed':
+        if (event.reason === 'auth-failed' && record.profileId !== null && record.sent !== null) {
+          this.refused.add(record.profileId);
+        }
         this.end(record, event.reason, event.message);
         break;
     }
@@ -321,7 +339,9 @@ export class VncSessions {
   private async onAsk(record: SessionRecord, requestId: string, retry: boolean): Promise<void> {
     record.prompt = null;
     record.toSave = null;
+    record.sent = null;
     const { profileId, target } = record;
+    if (profileId !== null && this.refused.has(profileId)) retry = true;
     if (!retry && profileId !== null && target !== null) {
       let saved: string | null = null;
       try {
@@ -331,6 +351,7 @@ export class VncSessions {
       }
       if (this.sessions.get(record.id) !== record) return;
       if (saved !== null) {
+        record.sent = { requestId, typed: false };
         this.post({ op: 'password', sessionId: record.id, requestId, password: saved });
         return;
       }
@@ -349,6 +370,10 @@ export class VncSessions {
   }
 
   private onPasswordOk(record: SessionRecord, requestId: string): void {
+    const sent = record.sent;
+    if (sent?.requestId === requestId && sent.typed && record.profileId !== null) {
+      this.refused.delete(record.profileId);
+    }
     const pending = record.toSave;
     if (!pending || pending.requestId !== requestId) return;
     record.toSave = null;

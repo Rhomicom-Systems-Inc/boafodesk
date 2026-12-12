@@ -125,6 +125,7 @@ export function registerVncMain(registry: MainRegistry, deps: VncMainDeps): VncS
           await store.delete(passwordKey(profile.id));
           hasPassword = false;
         }
+        sessions.forgetRefused(profile.id);
       } else if (request.password !== undefined || hasPassword) {
         throw new UserFacingError(
           'Passwords cannot be changed now: the vault is locked or missing',
@@ -149,6 +150,7 @@ export function registerVncMain(registry: MainRegistry, deps: VncMainDeps): VncS
       if (store.available()) await store.delete(passwordKey(request.profileId));
     }
     await profiles.delete(request.profileId);
+    sessions.forgetRefused(request.profileId);
     deps.broadcastProfilesChanged();
   });
 

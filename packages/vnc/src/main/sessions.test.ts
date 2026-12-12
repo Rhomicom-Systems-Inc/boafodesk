@@ -377,6 +377,108 @@ describe('password prompts', () => {
   });
 });
 
+describe('refused passwords', () => {
+  /** Opens a profile session and answers the bridge's first ask. */
+  async function sessionAsking(requestId: string): Promise<string> {
+    const id = await connectProfile();
+    harness.host.emit({ type: 'ask', sessionId: id, requestId, retry: false });
+    await tick();
+    return id;
+  }
+
+  async function typeAnswer(id: string, value: string, save: boolean): Promise<void> {
+    const prompt = harness.eventsOn('vnc:prompt').at(-1);
+    await harness.invoke('vnc:answer', {
+      sessionId: id,
+      promptId: prompt?.promptId ?? '',
+      answer: { kind: 'secret', value, save },
+    });
+  }
+
+  async function savedProfile(): Promise<void> {
+    harness = new Harness();
+    await harness.invoke('vnc:profiles:save', { profile: profile(), password: SECRET });
+  }
+
+  it('prompts with retry after a saved password was refused, on every new session', async () => {
+    await savedProfile();
+    const first = await sessionAsking('r1');
+    expect(harness.host.ofOp('password')).toHaveLength(1);
+    harness.host.emit({ type: 'closed', sessionId: first, reason: 'auth-failed' });
+
+    const second = await sessionAsking('r2');
+    expect(harness.host.ofOp('password')).toHaveLength(1);
+    expect(harness.eventsOn('vnc:prompt').at(-1)?.prompt).toMatchObject({ retry: true });
+    await harness.invoke('vnc:disconnect', { sessionId: second });
+
+    await sessionAsking('r3');
+    expect(harness.host.ofOp('password')).toHaveLength(1);
+    expect(harness.eventsOn('vnc:prompt')).toHaveLength(2);
+  });
+
+  it('prompts with retry after a typed password was refused', async () => {
+    harness = new Harness();
+    await harness.invoke('vnc:profiles:save', { profile: profile() });
+    const first = await sessionAsking('r1');
+    await typeAnswer(first, 'wrong', false);
+    harness.host.emit({ type: 'closed', sessionId: first, reason: 'auth-failed' });
+    await sessionAsking('r2');
+    expect(harness.eventsOn('vnc:prompt').at(-1)?.prompt.retry).toBe(true);
+  });
+
+  it('a typed password that works clears the mark, saved or not', async () => {
+    await savedProfile();
+    const first = await sessionAsking('r1');
+    harness.host.emit({ type: 'closed', sessionId: first, reason: 'auth-failed' });
+    const second = await sessionAsking('r2');
+    await typeAnswer(second, 'typed', false);
+    harness.host.emit({ type: 'passwordOk', sessionId: second, requestId: 'r2' });
+    await tick();
+
+    const third = await sessionAsking('r3');
+    expect(harness.host.ofOp('password').at(-1)).toEqual({
+      op: 'password',
+      sessionId: third,
+      requestId: 'r3',
+      password: SECRET,
+    });
+  });
+
+  it.each([
+    ['a new password', { password: 'new' }],
+    ['a deleted password', { password: null }],
+  ])('saving %s clears the mark', async (_what, change) => {
+    await savedProfile();
+    const first = await sessionAsking('r1');
+    harness.host.emit({ type: 'closed', sessionId: first, reason: 'auth-failed' });
+    await harness.invoke('vnc:profiles:save', { profile: profile(), ...change });
+    await sessionAsking('r2');
+    if (change.password === null) {
+      expect(harness.eventsOn('vnc:prompt').at(-1)?.prompt.retry).toBe(false);
+    } else {
+      expect(harness.host.ofOp('password').at(-1)?.password).toBe('new');
+    }
+  });
+
+  it('deleting the profile clears the mark', async () => {
+    await savedProfile();
+    const first = await sessionAsking('r1');
+    harness.host.emit({ type: 'closed', sessionId: first, reason: 'auth-failed' });
+    await harness.invoke('vnc:profiles:delete', { profileId: 'p1' });
+    await harness.invoke('vnc:profiles:save', { profile: profile(), password: SECRET });
+    await sessionAsking('r2');
+    expect(harness.host.ofOp('password')).toHaveLength(2);
+  });
+
+  it('other close reasons leave no mark', async () => {
+    await savedProfile();
+    const first = await sessionAsking('r1');
+    harness.host.emit({ type: 'closed', sessionId: first, reason: 'lost' });
+    await sessionAsking('r2');
+    expect(harness.host.ofOp('password')).toHaveLength(2);
+  });
+});
+
 describe('vnc:attach', () => {
   it('moves a signed-in SSH session with a new port and adopts the SSH connection', async () => {
     harness = new Harness();
@@ -469,7 +571,11 @@ describe('options and disconnect', () => {
     await harness.invoke('vnc:disconnect', { sessionId: id });
     expect(harness.host.ofOp('close')).toEqual([{ op: 'close', sessionId: id }]);
     expect(harness.host.closedSsh).toEqual(['c1']);
+    expect(harness.eventsOn('vnc:status', 1)).toEqual([
+      { sessionId: id, state: 'closed', reason: 'closed' },
+    ]);
     await harness.invoke('vnc:disconnect', { sessionId: id });
+    expect(harness.eventsOn('vnc:status')).toHaveLength(1);
     expect(await harness.invoke('vnc:attach', { sessionId: id })).toBeNull();
   });
 
