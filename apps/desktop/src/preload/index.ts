@@ -4,13 +4,18 @@ import {
   ipcErrorText,
   ipcFailureMessage,
   isInvokeChannel,
+  isPortChannel,
+  PORT_MESSAGE_TYPE,
   preloadOnlyChannels,
+  type PortMessage,
   type EventChannel,
   type EventPayload,
   type BoafodeskApi,
 } from '@boafodesk/contracts';
 
 const WINDOW_ID_CHANNEL = 'kd:window-id';
+/** Matches PORT_CHANNEL in main's ipc.ts. */
+const PORT_CHANNEL = 'kd:port';
 const windowId: unknown = ipcRenderer.sendSync(WINDOW_ID_CHANNEL);
 
 const api: BoafodeskApi = {
@@ -48,3 +53,19 @@ const api: BoafodeskApi = {
 };
 
 contextBridge.exposeInMainWorld('boafodesk', api);
+
+// A MessagePort cannot cross the context bridge, so the preload posts it to
+// its own window, as Electron's docs show. listenForPorts() in the contracts
+// package receives it. Only ports main sends on a known port channel pass.
+ipcRenderer.on(PORT_CHANNEL, (event, message: unknown) => {
+  const [port] = event.ports;
+  if (!port) return;
+  const { channel, payload } = (message ?? {}) as { channel?: unknown; payload?: unknown };
+  if (!isPortChannel(channel)) {
+    port.close();
+    return;
+  }
+  const data: PortMessage = { type: PORT_MESSAGE_TYPE, channel, payload };
+  // "/" sends to this window's own origin only, which also works for file: pages.
+  window.postMessage(data, '/', [port]);
+});

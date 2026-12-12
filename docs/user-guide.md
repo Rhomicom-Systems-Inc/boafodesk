@@ -145,6 +145,20 @@ An SSH tab can show its remote files in the sidebar (SFTP files).
 - Open a remote file in an editor tab. Saving uploads it back, and the app warns you if the remote file changed since you opened it.
 - Import sessions from another app... (command palette, or Import from other apps on the transfer tab's start screen) imports saved sessions from FileZilla, PuTTY, MobaXterm and Tabby files. FTP sites and SSH sessions appear in the start screen's lists right away. Imported passwords go to the vault.
 
+## VNC viewer
+
+The VNC viewer shows and controls the desktop of another computer that runs a VNC server.
+
+- VNC: New connection opens a VNC tab. Pick a saved connection, or type a host and port (the default port is 5900) and press Connect. The IP scanner's Open in VNC viewer button opens a tab for a host that has a port from 5900 to 5910 open.
+- Route: Direct connects over the network. Through SSH sends the connection through one of your saved SSH sessions. The host and port are then the ones the SSH server sees, often `127.0.0.1`. SSH host key and password questions appear in the tab, and closing the tab ends the SSH connection too.
+- A direct connection is not encrypted and the app cannot check who answers. Anyone on the network between you and the server can read the screen and what you type. The app warns you and asks you to confirm every time you connect directly. Use a route through SSH when you can.
+- Saved connections keep the host, port and route. A password is optional. Leave the password field empty when you save to keep the one that is saved, or press Remove saved password to delete it. Saved passwords go to the vault (see [Passwords and the vault](#passwords-and-the-vault)). If the server asks for a password that is not saved, the tab asks for it, and for a saved connection you can choose to save it.
+- Sign-in works with servers that need no password and servers that use a VNC password. A server that offers only other sign-in methods is reported as unsupported.
+- A session starts view only. Control the remote desktop lets your keyboard and mouse reach the server. Send Ctrl+Alt+Del works only while you control it. Scale to fit shrinks or grows the picture to the tab.
+- The clipboard is off in both directions. Send my clipboard sends the text you copied here to the server when you return to the tab. Receive its clipboard copies text the server sends to your clipboard. Turn each on only for a server you trust.
+- You can move a VNC tab to another window without signing in again and without dropping its SSH connection. A server that asks its user to accept each viewer asks again.
+- After you restart the app, a VNC tab shows a Reconnect button. It never reconnects by itself.
+
 ## Speed dashboard
 
 <picture>

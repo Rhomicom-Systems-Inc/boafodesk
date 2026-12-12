@@ -1,0 +1,47 @@
+# A VNC server and an SSH server for the VNC viewer acceptance test, on a
+# fixed subnet so the test knows each address.
+name: boafodesk-vnc
+networks:
+  vnc:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.98.0/24
+volumes:
+  typed: {}
+services:
+  vnc:
+    # TigerVNC with VNC password sign-in. An xterm fills the screen and writes
+    # every key it gets to /typed/keys, so the test can check on the server
+    # side which keys arrived.
+    image: alpine:3.22
+    command: ['sh', '/acceptance/vnc-server.sh']
+    volumes:
+      - ./:/acceptance:ro
+      - typed:/typed
+    networks: { vnc: { ipv4_address: 172.30.98.10 } }
+  ssh:
+    # OpenSSH with password sign-in for user "alice" and TCP forwarding on, so
+    # the test can reach the VNC server through it.
+    image: alpine:3.22
+    command:
+      - sh
+      - -c
+      - >-
+        apk add --no-cache openssh >/dev/null && ssh-keygen -A >/dev/null &&
+        adduser -D alice && echo 'alice:acceptance-ssh' | chpasswd &&
+        exec /usr/sbin/sshd -D -e -o AllowTcpForwarding=yes -o PasswordAuthentication=yes
+    networks: { vnc: { ipv4_address: 172.30.98.11 } }
+  runner:
+    # Runs the acceptance test from inside the network. Started only by run.sh.
+    image: node:24-bookworm
+    profiles: [test]
+    depends_on: [vnc, ssh]
+    environment:
+      BOAFODESK_VNC_ACCEPTANCE: '1'
+    volumes:
+      - ../../..:/src:ro
+      - typed:/typed:ro
+    working_dir: /work
+    command: ['sh', '/src/packages/vnc/acceptance/runner.sh']
+    networks: { vnc: { ipv4_address: 172.30.98.20 } }

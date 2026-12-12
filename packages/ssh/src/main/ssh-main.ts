@@ -7,6 +7,7 @@ import {
   sshPromptAnswerSchema,
   sshTargetSchema,
   UserFacingError,
+  type MainMessagePort,
   type MainRegistry,
   type RemoteHostAccess,
   type SecretStore,
@@ -24,7 +25,8 @@ import { ProfileStore } from './profile-store';
 
 /** The remote-host process as main sees it. */
 export interface RemoteHost {
-  post(request: HostRequest): void;
+  /** `ports` are Electron MessagePortMain objects for the extension the request names. */
+  post(request: HostRequest, ports?: readonly MainMessagePort[]): void;
   stop(): Promise<void>;
 }
 
@@ -95,6 +97,7 @@ export function registerSshMain(registry: MainRegistry, deps: SshMainDeps): Conn
   });
 
   const transferListeners = new Set<(event: unknown) => void>();
+  const vncListeners = new Set<(event: unknown) => void>();
   const crashListeners = new Set<() => void>();
   const closedListeners = new Set<(connectionId: string) => void>();
   /** Calls every listener, so one that throws does not keep the others from running. */
@@ -119,6 +122,7 @@ export function registerSshMain(registry: MainRegistry, deps: SshMainDeps): Conn
   const host = deps.startHost(
     (event) => {
       if (event.type === 'transfer') notify(transferListeners, 'onTransferEvent', event.event);
+      else if (event.type === 'vnc') notify(vncListeners, 'onVncEvent', event.event);
       else manager?.onHostEvent(event);
     },
     () => {
@@ -153,6 +157,11 @@ export function registerSshMain(registry: MainRegistry, deps: SshMainDeps): Conn
     onSshConnectionClosed: (listener) => subscribe(closedListeners, listener),
     sameSshTarget: (closedId, liveId, windowId) =>
       connections.sameTarget(closedId, liveId, windowId),
+    postVnc: (message, ports) => host.post({ type: 'vnc', message }, ports),
+    onVncEvent: (listener) => subscribe(vncListeners, listener),
+    sshConnectionReady: (connectionId, windowId) => connections.readyFor(connectionId, windowId),
+    adoptSshConnection: (connectionId, windowId) => connections.adopt(connectionId, windowId),
+    closeSshConnection: (connectionId) => connections.close(connectionId),
   };
   registry.provide('remoteHost', remoteHost);
 

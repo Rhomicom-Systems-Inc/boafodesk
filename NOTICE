@@ -4,3 +4,5 @@ Copyright 2026 Rhomicom Systems Inc.
 This product includes software developed by Rhomicom Systems Inc. (https://www.rhomicom.com/).
 
 Third-party components keep their own licenses and copyright notices. The license file in the packaged app lists them.
+
+The VNC viewer includes the noVNC core library 1.7.0, Copyright (C) 2022 The noVNC authors, unmodified, under the Mozilla Public License 2.0 (https://mozilla.org/MPL/2.0/). Its source code is available at https://github.com/novnc/noVNC/tree/v1.7.0. noVNC includes pako, Copyright (C) 2014-2016 by Vitaly Puzrin, under the MIT License, and DES code under BSD-style licenses; their license texts ship with noVNC's source.

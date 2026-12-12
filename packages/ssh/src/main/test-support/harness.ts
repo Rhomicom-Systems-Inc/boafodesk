@@ -118,6 +118,7 @@ export class Harness {
         }
       },
       registerSetting: () => undefined,
+      sendPort: () => false,
       registerMigrations: () => undefined,
       onReady: () => undefined,
       onShutdown: (listener) => {

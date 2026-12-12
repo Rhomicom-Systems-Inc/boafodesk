@@ -99,6 +99,7 @@ describe.runIf(ENABLED)('scanner on the Docker test network', () => {
       },
       send: () => undefined,
       registerSetting: () => undefined,
+      sendPort: () => false,
       registerMigrations: () => undefined,
       onReady: () => undefined,
       onShutdown: () => undefined,

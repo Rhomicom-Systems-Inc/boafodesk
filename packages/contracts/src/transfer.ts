@@ -8,6 +8,7 @@ import {
   type SshProfile,
   type SshTarget,
 } from './remote';
+import type { MainMessagePort } from './register';
 import type { WorkbenchServices } from './workbench';
 
 /**
@@ -230,12 +231,45 @@ export interface RemoteHostExtensionContext {
    * Rejects if the connection does not exist or is not ready.
    */
   openSftp(connectionId: string): Promise<RemoteFs>;
+  /**
+   * Opens a TCP stream to host:port as the SSH server of a live, ready
+   * connection sees it (ssh2 forwardOut). No local port is bound. Rejects if
+   * the connection does not exist, is not ready, or the server refuses.
+   */
+  openTunnel(connectionId: string, host: string, port: number): Promise<TunnelStream>;
+}
+
+/**
+ * A byte stream through an SSH connection: a Node Duplex (an ssh2 channel),
+ * kept structural so this package does not depend on Node's types.
+ */
+export interface TunnelStream {
+  write(chunk: Uint8Array): boolean;
+  end(): void;
+  destroy(): void;
+  pause(): void;
+  resume(): void;
+  on(event: 'data', listener: (chunk: Uint8Array) => void): this;
+  on(event: 'drain' | 'close' | 'end', listener: () => void): this;
+  on(event: 'error', listener: (error: Error) => void): this;
+}
+
+/** Messages from main may carry MessagePorts. In the remote-host process they arrive here. */
+export interface RemoteHostPort {
+  postMessage(message: unknown): void;
+  on(event: 'message', listener: (event: { data: unknown }) => void): this;
+  on(event: 'close', listener: () => void): this;
+  start(): void;
+  close(): void;
 }
 
 /** Code that runs inside the remote-host process next to the SSH connections. */
 export interface RemoteHostExtension {
-  /** A message from main sent with RemoteHostAccess.postTransfer. Validate it. */
-  handle(message: unknown): void;
+  /**
+   * A message from main sent with RemoteHostAccess.postTransfer (or postVnc).
+   * Validate it. `ports` holds any MessagePorts sent with it.
+   */
+  handle(message: unknown, ports: readonly RemoteHostPort[]): void;
   /** An SSH connection of this process closed. */
   connectionClosed(connectionId: string): void;
   /** The process is about to exit. */
@@ -266,6 +300,16 @@ export interface RemoteHostAccess {
    * transfers from one connection to the other.
    */
   sameSshTarget(closedId: string, liveId: string, windowId: number): boolean;
+  /** Sends a message, and optionally MessagePorts, to the VNC bridge in the remote-host process. */
+  postVnc(message: unknown, ports?: readonly MainMessagePort[]): void;
+  /** Events the VNC bridge emitted. Not validated: the listener validates. */
+  onVncEvent(listener: (event: unknown) => void): () => void;
+  /** True if the SSH connection exists, is ready, and `windowId` owns it. */
+  sshConnectionReady(connectionId: string, windowId: number): boolean;
+  /** Moves an SSH connection to `windowId`, as ssh:attach does. False if it no longer exists. */
+  adoptSshConnection(connectionId: string, windowId: number): boolean;
+  /** Ends an SSH connection, whichever window owns it. Does nothing if it is gone. */
+  closeSshConnection(connectionId: string): void;
 }
 
 /** Saved SSH profiles, provided by packages/ssh as MainServices.sshProfiles (used by importers). */

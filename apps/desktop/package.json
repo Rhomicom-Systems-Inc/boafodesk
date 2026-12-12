@@ -1,7 +1,7 @@
 {
   "name": "@boafodesk/desktop",
   "productName": "Boafodesk",
-  "version": "0.7.4",
+  "version": "0.8.0",
   "private": true,
   "description": "Markdown and code editor, terminals, SSH and file transfer, speed dashboard and IP scanner in one desktop app.",
   "author": "Rhomicom Systems Inc.",
@@ -35,6 +35,7 @@
     "@boafodesk/transfer": "workspace:*",
     "@boafodesk/ui": "workspace:*",
     "@boafodesk/vault": "workspace:*",
+    "@boafodesk/vnc": "workspace:*",
     "@boafodesk/workspace": "workspace:*",
     "@xmldom/xmldom": "catalog:",
     "basic-ftp": "catalog:",
