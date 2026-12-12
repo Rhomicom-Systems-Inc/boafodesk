@@ -4,6 +4,8 @@ Boafodesk is one desktop app for writing, coding, terminals, remote servers, fil
 
 This guide describes the app as of version 0.7. Shortcuts are written for Windows and Linux. On macOS, use Cmd where the guide says Ctrl, except for shortcuts that say Ctrl on every platform (noted where they appear).
 
+Screenshots follow your system's light or dark setting. They are made with fixed sample data by `pnpm docs:screenshots`. System dialogs, such as file pickers and the macOS Local Network prompt, are not shown.
+
 ## Install
 
 Download the installer for your system from the GitHub release page. Check it against the release's SHA256SUMS file before you run it.
@@ -13,6 +15,11 @@ Releases are not signed yet, so macOS and Windows warn on the first launch. [Ins
 The Flatpak build is a test build. It has no local terminals, because a Flatpak sandbox cannot start shells on the host. SSH tabs and everything else work. See [Flatpak](#flatpak).
 
 ## Tabs, splits and windows
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/user-guide/tabs-and-splits-dark.png">
+  <img src="images/user-guide/tabs-and-splits-light.png" alt="A window split into two groups: a Markdown document on the left and two code tabs on the right.">
+</picture>
 
 - Every tool opens as a tab. Drag a tab to reorder it, to split the view, or out of the window to give it its own window.
 - Split right (Ctrl+\\) and Split down divide the current group. Focus next group and Focus previous group move between them.
@@ -32,6 +39,11 @@ When you quit, the app saves every window, tab and split. On the next launch the
 
 ## Command palette and search
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/user-guide/command-palette-dark.png">
+  <img src="images/user-guide/command-palette-light.png" alt="The command palette filtered to commands that contain the word split.">
+</picture>
+
 - Show command palette: Ctrl+Shift+P. Every command in the app is listed here, with its shortcut.
 - Go to file: Ctrl+P. Type part of a file name. Add `:line` to jump to a line, start with `@` for a symbol in the current file, or start with `>` for commands.
 - Go to symbol: Ctrl+Shift+O.
@@ -39,6 +51,11 @@ When you quit, the app saves every window, tab and split. On the next launch the
 - Add project folder (command palette) adds a folder to the file tree in the sidebar.
 
 ## Markdown editor
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/user-guide/markdown-dark.png">
+  <img src="images/user-guide/markdown-light.png" alt="A rendered Markdown document with a table and a code block, and its outline in the sidebar.">
+</picture>
 
 - New Markdown tab: Ctrl+N. Open file: Ctrl+O. Save: Ctrl+S. Save as: Ctrl+Shift+S.
 - The editor renders Markdown as you type. The raw syntax shows only around the cursor.
@@ -54,12 +71,22 @@ When you quit, the app saves every window, tab and split. On the next launch the
 
 ## Code editor
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/user-guide/code-dark.png">
+  <img src="images/user-guide/code-light.png" alt="A TypeScript file open in the code editor, with the project folder in the sidebar.">
+</picture>
+
 - New code tab is in the command palette. Files that are not Markdown open in the code editor, and so does any file over 5 MB.
 - Multiple cursors, column selection, syntax highlighting and Go to line (Ctrl+G on every platform).
 - Files keep their line endings (CRLF or LF) and encoding as found.
 - When another program changes an open file, the editor asks whether to reload it.
 
 ## Terminals
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/user-guide/terminal-dark.png">
+  <img src="images/user-guide/terminal-light.png" alt="A terminal tab listing a project folder and printing the start of its README.">
+</picture>
 
 - New terminal: Ctrl+Shift+` (Ctrl on every platform). New terminal with shell... lets you pick a shell. The app finds zsh, bash, PowerShell and, on Windows, WSL distributions.
 - Split the terminal with Ctrl+Shift+5 (Ctrl on every platform), or use Split right and Split down.
@@ -70,6 +97,11 @@ When you quit, the app saves every window, tab and split. On the next launch the
 - Closing a terminal with a running program asks first.
 
 ## SSH
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/user-guide/ssh-host-key-dark.png">
+  <img src="images/user-guide/ssh-host-key-light.png" alt="The unknown host prompt showing the server's key type and fingerprint, with imported OpenSSH sessions in the sidebar.">
+</picture>
 
 - SSH: Quick connect (Ctrl+Alt+K) connects to `user@host:port`.
 - SSH: Show sessions (Ctrl+Alt+S) opens the saved sessions tree. SSH: New session creates one.
@@ -85,10 +117,20 @@ When you quit, the app saves every window, tab and split. On the next launch the
 
 An SSH tab can show its remote files in the sidebar (SFTP files).
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/user-guide/sftp-sidebar-dark.png">
+  <img src="images/user-guide/sftp-sidebar-light.png" alt="A connected SSH tab with its remote files listed in the SFTP files sidebar.">
+</picture>
+
 - Follow terminal folder keeps the file list in the folder your remote shell is in. The remote shell must report its folder. Enable folder tracking gives you a one-line snippet that turns this on. Sync to terminal folder jumps there once.
 - Upload by dropping files on the list. Download, rename, delete and create folders from the right-click menu.
 
 ## File transfer
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/user-guide/transfer-dark.png">
+  <img src="images/user-guide/transfer-light.png" alt="A transfer tab with the local project folder above and the FTPS server's files below, and an empty transfer queue.">
+</picture>
 
 - Transfer: New transfer tab (Ctrl+Alt+T) opens a tab with a local pane and a remote pane. Drag files between them.
 - Protocols: SFTP through your saved SSH sessions, FTP, and FTPS (explicit and implicit). Plain FTP sends passwords unencrypted, and the app warns you.
@@ -99,6 +141,11 @@ An SSH tab can show its remote files in the sidebar (SFTP files).
 
 ## Speed dashboard
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/user-guide/speed-dashboard-dark.png">
+  <img src="images/user-guide/speed-dashboard-light.png" alt="The speed dashboard with the last test result, the live traffic graph and the history controls.">
+</picture>
+
 - The speed dashboard opens as the first tab at startup. Turn that off under Settings, or open it later with Speed: Open speed dashboard.
 - The live graph shows your network throughput each second.
 - Run test measures download, upload, latency and jitter with the provider you choose: Cloudflare (the default), M-Lab, or your own LibreSpeed server.
@@ -106,9 +153,19 @@ An SSH tab can show its remote files in the sidebar (SFTP files).
 - Scheduled tests run every 60 minutes while the app is open. They are skipped on battery and on metered networks, and both rules can be changed in Settings.
 - History is kept for a year. Views cover 24 hours, 7 days, 30 days and 1 year, filtered by network, with CSV export.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/user-guide/speed-history-dark.png">
+  <img src="images/user-guide/speed-history-light.png" alt="Thirty days of download, upload and latency history.">
+</picture>
+
 ## IP scanner
 
 The scanner finds devices on your network and the services they offer. It needs no administrator rights, and results stay on your computer unless you export them.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/user-guide/scanner-dark.png">
+  <img src="images/user-guide/scanner-light.png" alt="A saved scan of five hosts, with their addresses, names, MAC addresses and vendors.">
+</picture>
 
 ### Running a scan
 
@@ -156,6 +213,11 @@ macOS may ask again after an update, while releases are not yet signed.
 ## Themes
 
 Settings (Ctrl+,) has a theme picker with previews. Six themes ship: Classic Dark (the default), Classic Light, Kente Night, Dusk Glass, Frost Glass and Emerald Glass.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/user-guide/settings-themes-dark.png">
+  <img src="images/user-guide/settings-themes-light.png" alt="The theme picker in Settings, with a preview of each of the six themes.">
+</picture>
 
 - Glass themes use the system's translucent window material on macOS and on Windows 11.
 - Settings has two transparency sliders. Background transparency lets the desktop show through the toolbar, sidebars and tab strip. Content transparency does the same for editors, terminals and pages inside tabs. Text stays solid with both. By default, content transparency is half of the background setting. Choose Use default to go back to that.
