@@ -73,6 +73,8 @@ export class FakeRemoteHost implements RemoteHostAccess {
   /** Connection ids adoptSshConnection refuses. */
   readonly goneSsh = new Set<string>();
   readonly adopted: string[] = [];
+  /** "user@host:port" labels of live SSH connections. */
+  readonly sshLabels = new Map<string, string>();
   readonly closedSsh: string[] = [];
   private readonly vncListeners = new Set<(event: unknown) => void>();
   private readonly crashListeners = new Set<() => void>();
@@ -86,8 +88,8 @@ export class FakeRemoteHost implements RemoteHostAccess {
     this.crashListeners.add(listener);
     return () => this.crashListeners.delete(listener);
   }
-  sshConnectionLabel(): string | null {
-    return null;
+  sshConnectionLabel(connectionId: string): string | null {
+    return this.sshLabels.get(connectionId) ?? null;
   }
   onSshConnectionClosed(listener: (connectionId: string) => void): () => void {
     this.sshClosedListeners.add(listener);

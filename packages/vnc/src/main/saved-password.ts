@@ -44,6 +44,40 @@ export async function targetBinding(
   ]);
 }
 
+/**
+ * Host and port of an SSH connection label ("user@host:port", with an IPv6
+ * host in brackets), or null when it cannot be read.
+ */
+export function parseConnectionLabel(label: string): { host: string; port: number } | null {
+  const address = label.slice(label.lastIndexOf('@') + 1);
+  const colon = address.lastIndexOf(':');
+  if (colon <= 0) return null;
+  const portText = address.slice(colon + 1);
+  if (!/^\d{1,5}$/.test(portText)) return null;
+  let host = address.slice(0, colon);
+  if (host.startsWith('[') && host.endsWith(']')) host = host.slice(1, -1);
+  if (host === '') return null;
+  return { host, port: Number(portText) };
+}
+
+/**
+ * True when a live SSH connection, by its label, goes to the host and port
+ * of the SSH profile a saved password was bound to. A null label, or an SSH
+ * config alias that resolves to another name, does not match.
+ */
+export function labelMatches(
+  label: string | null,
+  ssh: { host: string; port: number } | null,
+): boolean {
+  if (label === null || ssh === null) return false;
+  const parsed = parseConnectionLabel(label);
+  const host =
+    ssh.host.startsWith('[') && ssh.host.endsWith(']') ? ssh.host.slice(1, -1) : ssh.host;
+  return (
+    parsed !== null && parsed.host.toLowerCase() === host.toLowerCase() && parsed.port === ssh.port
+  );
+}
+
 /** True when two endpoints differ in host, port or route. */
 export function endpointChanged(a: VncEndpoint, b: VncEndpoint): boolean {
   if (a.host !== b.host || a.port !== b.port || a.route.kind !== b.route.kind) return true;

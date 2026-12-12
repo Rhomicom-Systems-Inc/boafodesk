@@ -292,6 +292,51 @@ describe('password prompts', () => {
     expect(harness.eventsOn('vnc:prompt')).toHaveLength(1);
   });
 
+  describe('through an SSH tunnel', () => {
+    async function askThrough(label: string | null, sshHost = 'gw', sshPort = 2222) {
+      harness = new Harness();
+      harness.sshProfiles.push(
+        sshProfileSchema.parse({ id: 's1', name: 'Gw', host: sshHost, port: sshPort }),
+      );
+      await harness.invoke('vnc:profiles:save', {
+        profile: profile({ host: '127.0.0.1', route: SSH }),
+        password: SECRET,
+      });
+      harness.host.readySsh.add('c1@1');
+      if (label !== null) harness.host.sshLabels.set('c1', label);
+      const id = await connectProfile(1, 'c1');
+      harness.host.emit({ type: 'ask', sessionId: id, requestId: 'r1', retry: false });
+      await tick();
+      return id;
+    }
+
+    it('sends the saved password when the tunnel goes to the bound SSH server', async () => {
+      const id = await askThrough('alice@gw:2222');
+      expect(harness.host.ofOp('password')).toEqual([
+        { op: 'password', sessionId: id, requestId: 'r1', password: SECRET },
+      ]);
+      expect(harness.eventsOn('vnc:prompt')).toEqual([]);
+    });
+
+    it('matches a bracketed IPv6 label', async () => {
+      await askThrough('alice@[fd00::1]:22', 'fd00::1', 22);
+      expect(harness.host.ofOp('password')).toHaveLength(1);
+    });
+
+    it.each([
+      ['another host', 'alice@other:2222'],
+      ['another port', 'alice@gw:22'],
+      ['an unreadable label', 'gw'],
+      ['no label', null],
+    ])('prompts without saving through %s', async (_what, label) => {
+      await askThrough(label);
+      expect(harness.host.ofOp('password')).toEqual([]);
+      const prompts = harness.eventsOn('vnc:prompt');
+      expect(prompts).toHaveLength(1);
+      expect(prompts[0]?.prompt.canSave).toBe(false);
+    });
+  });
+
   it('cancel posts a null password', async () => {
     harness = new Harness();
     const id = await connectQuick();

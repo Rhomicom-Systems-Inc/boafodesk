@@ -12,6 +12,7 @@ import {
 import { VncProfileStore } from './profile-store';
 import {
   endpointChanged,
+  labelMatches,
   passwordFor,
   passwordKey,
   storePassword,
@@ -177,7 +178,13 @@ export function registerVncMain(registry: MainRegistry, deps: VncMainDeps): VncS
     } else if (request.tunnel) {
       throw new Error('A direct VNC connection does not take an SSH connection');
     }
-    const binding = profileId !== null ? await targetBinding(endpoint, lookupSsh) : null;
+    let binding = profileId !== null ? await targetBinding(endpoint, lookupSsh) : null;
+    if (binding !== null && endpoint.route.kind === 'ssh' && tunnelId !== null) {
+      // The tunnel must reach the SSH server the password was bound to, or the
+      // password is neither sent on its own nor saved in this session.
+      const label = registry.service('remoteHost').sshConnectionLabel(tunnelId);
+      if (!labelMatches(label, await lookupSsh(endpoint.route.sshProfileId))) binding = null;
+    }
     const sessionId = sessions.open({
       windowId: sender.windowId,
       endpoint: { host: endpoint.host, port: endpoint.port, route: endpoint.route },
