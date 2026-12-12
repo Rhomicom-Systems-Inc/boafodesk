@@ -77,8 +77,15 @@ export interface RfbStub {
   readonly signedInCount: number;
   /** Resolves once `predicate` is true, checking every 10 ms. Rejects after `timeoutMs` (default 5000). */
   waitFor(predicate: () => boolean, timeoutMs?: number): Promise<void>;
-  /** Sends a Raw FramebufferUpdate (32 bits per pixel) to every signed-in client. */
-  sendFramebufferUpdate(rect?: { x: number; y: number; width: number; height: number }): void;
+  /**
+   * Sends a Raw FramebufferUpdate (32 bits per pixel) to every signed-in
+   * client. `pixels` holds 4 bytes per pixel in the order the client asked
+   * for (noVNC: red, green, blue, unused). Default: mid grey.
+   */
+  sendFramebufferUpdate(
+    rect?: { x: number; y: number; width: number; height: number },
+    pixels?: Uint8Array,
+  ): void;
   /** Sends ServerCutText (Latin-1) to every signed-in client. */
   sendCutText(text: string): void;
   /** Changes the password for later sign-ins. */
@@ -319,7 +326,10 @@ export async function startRfbStub(options: RfbStubOptions): Promise<RfbStub> {
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
     },
-    sendFramebufferUpdate(rect = { x: 0, y: 0, width: options.width, height: options.height }) {
+    sendFramebufferUpdate(
+      rect = { x: 0, y: 0, width: options.width, height: options.height },
+      pixels?: Uint8Array,
+    ) {
       const head = Buffer.alloc(16);
       head[0] = 0;
       head.writeUInt16BE(1, 2);
@@ -328,8 +338,11 @@ export async function startRfbStub(options: RfbStubOptions): Promise<RfbStub> {
       head.writeUInt16BE(rect.width, 8);
       head.writeUInt16BE(rect.height, 10);
       head.writeInt32BE(0, 12);
-      const pixels = Buffer.alloc(rect.width * rect.height * 4, 0x7f);
-      broadcast(Buffer.concat([head, pixels]));
+      const size = rect.width * rect.height * 4;
+      if (pixels !== undefined && pixels.length !== size) {
+        throw new Error(`Expected ${size} bytes of pixels, got ${pixels.length}`);
+      }
+      broadcast(Buffer.concat([head, pixels ?? Buffer.alloc(size, 0x7f)]));
     },
     sendCutText(value) {
       const body = Buffer.from(value, 'latin1');

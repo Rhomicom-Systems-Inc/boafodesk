@@ -10,6 +10,9 @@ describe('tabBadgeLabel', () => {
     expect(tabBadgeLabel('transfer', 'File Transfer')).toBe('SFTP');
     expect(tabBadgeLabel('dashboard', 'Speed Test')).toBe('NET');
     expect(tabBadgeLabel('scanner', 'IP Scanner')).toBe('IP');
+    expect(tabBadgeLabel('vnc', 'Lab desktop')).toBe('VNC');
+    expect(tabBadgeLabel('api-request', 'New request')).toBe('API');
+    expect(tabBadgeLabel('api-spec', 'Weather API')).toBe('SPEC');
     expect(tabBadgeLabel('settings', 'Settings')).toBe('SET');
     expect(tabBadgeLabel('text', 'Scratch')).toBe('TXT');
     expect(tabBadgeLabel(undefined, 'Anything')).toBe('TAB');

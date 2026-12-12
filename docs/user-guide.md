@@ -149,6 +149,11 @@ An SSH tab can show its remote files in the sidebar (SFTP files).
 
 The VNC viewer shows and controls the desktop of another computer that runs a VNC server.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/user-guide/vnc-viewer-dark.png">
+  <img src="images/user-guide/vnc-viewer-light.png" alt="A VNC tab connected to a saved connection, showing the remote desktop scaled to fit, with the control and clipboard buttons above it.">
+</picture>
+
 - VNC: New connection opens a VNC tab. Pick a saved connection, or type a host and port (the default port is 5900) and press Connect. The IP scanner's Open in VNC viewer button opens a tab for a host that has a port from 5900 to 5910 open.
 - Route: Direct connects over the network. Through SSH sends the connection through one of your saved SSH sessions. The host and port are then the ones the SSH server sees, often `127.0.0.1`. SSH host key and password questions appear in the tab, and closing the tab ends the SSH connection too.
 - A direct connection is not encrypted and the app cannot check who answers. Anyone on the network between you and the server can read the screen and what you type. The app warns you and asks you to confirm every time you connect directly. Use a route through SSH when you can.
@@ -234,6 +239,11 @@ macOS may ask again after an update, while releases are not yet signed.
 
 The API client sends web requests and reads API descriptions (OpenAPI and Swagger). Open it from the command palette: New API request, Open API spec from file, Open API spec from URL, or Open API collection.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/user-guide/api-client-dark.png">
+  <img src="images/user-guide/api-client-light.png" alt="A GET request tab with its URL, a bearer token marked Saved in vault, and the 200 OK status line of the JSON response.">
+</picture>
+
 ### Requests
 
 A request tab has a method, a URL, query parameters, headers, a body (none, JSON, form fields or raw text) and sign-in details (none, basic, bearer token or API key). Write a path parameter as `{petId}` in the URL and fill in its value below. Write a variable as `{{host}}`. Variables come from the environment you pick for a collection.
@@ -296,6 +306,11 @@ Settings (Ctrl+,) has a theme picker with previews. Six themes ship: Classic Dar
 - Themes and transparency switch without a restart or reopening a window.
 
 ## Passwords and the vault
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/user-guide/vault-dark.png">
+  <img src="images/user-guide/vault-light.png" alt="The Create a master-password vault dialog, which explains that passwords saved so far move into the vault, with both password fields filled in.">
+</picture>
 
 - Saved passwords and passphrases are encrypted with a key held by your operating system: the Keychain on macOS, DPAPI on Windows, or the secret service on Linux. They are never written in plain text.
 - On Linux without a secret service, the app requires a master-password vault instead.
