@@ -5,7 +5,7 @@ packages:
 # Every dependency version lives here. Packages refer to it with "catalog:".
 catalog:
   # Shell and build
-  electron: 45.6.1
+  electron: 45.7.0
   electron-vite: 6.0.0
   electron-builder: 26.18.0
   electron-updater: 6.8.11
@@ -85,6 +85,12 @@ catalog:
   eslint-plugin-react-hooks: 7.1.1
   prettier: 3.10.2
   license-checker-rseidelsohn: 5.0.1
+
+# mermaid, rehype-katex and remark-math ask for katex 0.16, which has a
+# low-severity advisory (GHSA-238p-pmpm-9mq7, fixed in 0.18.2). Give them all
+# the katex version the editor uses.
+overrides:
+  katex: 0.19.1
 
 onlyBuiltDependencies:
   - electron
