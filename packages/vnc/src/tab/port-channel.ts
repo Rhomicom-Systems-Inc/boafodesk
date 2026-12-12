@@ -68,7 +68,16 @@ export class PortChannel implements RfbChannel {
   private receive(data: unknown): void {
     if (this.readyState !== OPEN || !isArrayBuffer(data)) return;
     const size = data.byteLength;
-    this.onmessage?.({ data });
+    try {
+      this.onmessage?.({ data });
+    } catch (error) {
+      // noVNC stopped partway through the server's bytes (for example a
+      // desktop over the size cap), so its state can no longer be trusted.
+      // Closing the port ends the session and noVNC reports the disconnect.
+      this.onerror?.(error);
+      this.close();
+      return;
+    }
     if (size > 0 && this.readyState === OPEN) this.port.postMessage({ ack: size });
   }
 }
