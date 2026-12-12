@@ -20,6 +20,7 @@ import { ConnectForm } from './connect-form';
 import { button, el, errorText, setPressed, toggleButton } from './dom';
 import { PortChannel } from './port-channel';
 import { showPasswordPrompt } from './prompt-form';
+import { guardFramebufferSize } from './size-guard';
 import { routeOf, targetLabel } from './target';
 import {
   createVncTabState,
@@ -63,7 +64,7 @@ export interface VncTabDeps {
 }
 
 const defaultLoadRfb = async (): Promise<RfbConstructor> =>
-  (await import('@novnc/novnc')).default as unknown as RfbConstructor;
+  guardFramebufferSize((await import('@novnc/novnc')).default as unknown as RfbConstructor);
 
 export function createVncTabKind(deps: VncTabDeps): TabKind<VncTabState> {
   return {

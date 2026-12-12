@@ -84,6 +84,25 @@ describe('PortChannel', () => {
     expect(port.posted).toEqual([]);
   });
 
+  it('closes the port without an ack when noVNC throws on incoming data', async () => {
+    const { port, channel } = setup();
+    const failure = new Error('bad update');
+    const onerror = vi.fn();
+    const onclose = vi.fn();
+    channel.onmessage = () => {
+      throw failure;
+    };
+    channel.onerror = onerror;
+    channel.onclose = onclose;
+    channel.open();
+    port.deliver(new ArrayBuffer(8));
+    expect(onerror).toHaveBeenCalledWith(failure);
+    expect(port.closed).toBe(true);
+    expect(port.posted).toEqual([]);
+    await Promise.resolve();
+    expect(onclose).toHaveBeenCalledTimes(1);
+  });
+
   it('closes the port, goes through closing to closed and calls onclose once', async () => {
     const { port, channel } = setup();
     const onclose = vi.fn();
