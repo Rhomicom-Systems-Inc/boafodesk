@@ -18,16 +18,19 @@ import {
   startTestFtpServer,
   type TestFtpServer,
 } from '../../../../packages/transfer/src/engine/test-support/ftp-server';
+import { startRfbStub, type RfbStub } from '../../../../packages/vnc/src/test-support/rfb-stub';
+import { reply, startHttpServer, type MockServer } from '../api-mock-server';
 
 /**
  * Screenshots for docs/user-guide.md, in Classic Light and Classic Dark.
  *
  * Each theme runs the same scenes against sample data: a demo project, a
- * home folder with an OpenSSH config, the in-process SSH and FTPS test
- * servers, a month of speed results and a saved scan of documentation
- * addresses (192.0.2.0/24). Before each capture the visible page text is
- * checked for this machine's user name, host name, home folder, addresses
- * and MAC addresses, and the run fails if any of them shows.
+ * home folder with an OpenSSH config, the in-process SSH, FTPS and VNC test
+ * servers, a local HTTP server for the API client, a month of speed results
+ * and a saved scan of documentation addresses (192.0.2.0/24). Before each
+ * capture the visible page text is checked for this machine's user name,
+ * host name, home folder, addresses and MAC addresses, and the run fails if
+ * any of them shows.
  */
 
 const appDir = resolve(__dirname, '../..');
@@ -36,6 +39,12 @@ const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
 const SSH_PASSWORD = 'docs-Ssh-Pa55-4d2a';
 const FTP_USER = 'deploy';
 const FTP_PASSWORD = 'docs-Ftp-Pa55-8c1e';
+const VNC_PASSWORD = 'docs-Vnc-Pa55-3f7b';
+const API_TOKEN = 'docs-Token-6a1d9e';
+const VAULT_PASSWORD = 'docs-Vault-Pa55-2b8c';
+/** Size of the sample remote desktop the VNC test server shows. */
+const REMOTE_WIDTH = 1280;
+const REMOTE_HEIGHT = 720;
 
 const THEMES = [
   { id: 'classic-light', suffix: 'light' },
@@ -264,6 +273,47 @@ const SSH_GREETING = [
   '\x1b[32mdeploy@web1\x1b[0m:\x1b[34m~\x1b[0m$ ',
 ].join('');
 
+/** What the API client's sample request gets back. */
+const FORECAST_JSON = JSON.stringify(
+  [
+    { date: '2026-12-14', highC: 31.5, lowC: 24 },
+    { date: '2026-12-15', highC: 32, lowC: 24.5 },
+    { date: '2026-12-16', highC: 31, lowC: 23.5 },
+  ],
+  null,
+  2,
+);
+
+/** The sample remote desktop, rendered to pixels and shown by the VNC test server. */
+const REMOTE_DESKTOP = `<!doctype html>
+<style>
+  body { margin: 0; width: ${REMOTE_WIDTH}px; height: ${REMOTE_HEIGHT}px; overflow: hidden;
+    font: 15px sans-serif; background: linear-gradient(135deg, #1d4e5f, #3c7a6b 60%, #c9a54b); }
+  .panel { height: 30px; background: #1b1f24; color: #e6e6e6; display: flex;
+    justify-content: space-between; align-items: center; padding: 0 14px; }
+  .window { position: absolute; background: #fff; border-radius: 6px; overflow: hidden;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
+  .title { background: #e3e5e8; color: #222; padding: 6px 12px; font-size: 14px; }
+  .term { left: 80px; top: 90px; width: 640px; background: #101418; }
+  .term pre { margin: 0; padding: 12px; color: #d8dee4; font: 14px/1.45 monospace; }
+  .term b { color: #7ec27e; font-weight: normal; }
+  .card { left: 780px; top: 150px; width: 400px; }
+  .card div.body { padding: 16px; color: #222; }
+  .card h1 { margin: 0 0 6px; font-size: 40px; font-weight: 300; }
+  .card p { margin: 4px 0; color: #555; }
+</style>
+<div class="panel"><span>Applications</span><span>Fri 11 Dec 17:05</span></div>
+<div class="window term"><div class="title">pi@raspberrypi: ~</div><pre><b>pi@raspberrypi</b>:~ $ uptime
+ 17:05:12 up 12 days,  3:41,  1 user,  load average: 0.08, 0.05, 0.01
+<b>pi@raspberrypi</b>:~ $ df -h /
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root        29G  7.9G   20G  29% /
+<b>pi@raspberrypi</b>:~ $ </pre></div>
+<div class="window card"><div class="title">Office dashboard</div><div class="body">
+  <h1>31.5 &deg;C</h1><p>Accra, partly cloudy</p><p>Weather API: ok</p><p>Backups: last run 02:00</p>
+</div></div>
+`;
+
 // ---- Run state ----
 
 /** The sample home folder. Its path shows in the transfer tab, so it is kept short. */
@@ -281,6 +331,8 @@ const ftpRoot = join(work, 'ftp');
 
 let sshServer: TestServer;
 let ftpServer: TestFtpServer;
+let vncServer: RfbStub;
+let apiServer: MockServer;
 
 function write(path: string, text: string): void {
   mkdirSync(dirname(path), { recursive: true });
@@ -423,6 +475,55 @@ async function openFile(app: ElectronApplication, page: Page, path: string): Pro
   await page.keyboard.press(`${mod}+o`);
 }
 
+/** Makes every message box in main answer with its first button. */
+async function answerMessageBoxes(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ dialog }) => {
+    dialog.showMessageBox = (() =>
+      Promise.resolve({ response: 0, checkboxChecked: false })) as typeof dialog.showMessageBox;
+  });
+}
+
+async function runCommand(page: Page, title: string): Promise<void> {
+  await page.locator('body').focus();
+  await page.keyboard.press(`${mod}+Shift+p`);
+  await page.keyboard.type(title);
+  await page.getByRole('option', { name: new RegExp(`^${title}`) }).click();
+}
+
+/**
+ * Renders REMOTE_DESKTOP in a hidden window in main and returns its pixels in
+ * the order noVNC asks for: red, green, blue, unused.
+ */
+async function remoteDesktopPixels(app: ElectronApplication): Promise<Buffer> {
+  const bitmap = await app.evaluate(
+    async ({ BrowserWindow }, { html, width, height }) => {
+      const win = new BrowserWindow({
+        show: false,
+        width,
+        height,
+        useContentSize: true,
+        webPreferences: { offscreen: true },
+      });
+      try {
+        await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+        const image = await win.webContents.capturePage();
+        return image.resize({ width, height }).toBitmap().toString('base64');
+      } finally {
+        win.destroy();
+      }
+    },
+    { html: REMOTE_DESKTOP, width: REMOTE_WIDTH, height: REMOTE_HEIGHT },
+  );
+  // toBitmap gives blue, green, red, alpha.
+  const pixels = Buffer.from(bitmap, 'base64');
+  for (let i = 0; i < pixels.length; i += 4) {
+    const blue = pixels[i]!;
+    pixels[i] = pixels[i + 2]!;
+    pixels[i + 2] = blue;
+  }
+  return pixels;
+}
+
 function toolbarButton(page: Page, name: string): Locator {
   return page.getByRole('toolbar', { name: 'Workbench' }).getByRole('button', { name, exact: true });
 }
@@ -454,12 +555,25 @@ test.beforeAll(async () => {
     password: FTP_PASSWORD,
     security: 'explicit',
   });
+  vncServer = await startRfbStub({
+    password: VNC_PASSWORD,
+    width: REMOTE_WIDTH,
+    height: REMOTE_HEIGHT,
+    name: 'raspberrypi',
+  });
+  apiServer = await startHttpServer((_request, response) => {
+    // No Date header, so the response looks the same on every run.
+    response.sendDate = false;
+    reply(response, 200, FORECAST_JSON, { 'Content-Type': 'application/json' });
+  });
   await prepareUserData();
 });
 
 test.afterAll(async () => {
   await sshServer?.close();
   await ftpServer?.close();
+  await vncServer?.close();
+  await apiServer?.close();
   rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 });
 
@@ -610,11 +724,65 @@ for (const theme of THEMES) {
       await expect(scanner.getByText('raspberrypi.local')).toBeVisible();
       await shot(page, 'scanner');
 
+
       // Theme picker in Settings.
       await toolbarButton(page, 'Open settings').click();
       const settings = page.locator('[data-tab-kind="settings"]:visible');
       await settings.getByRole('radio', { name: /^Classic Dark/ }).scrollIntoViewIfNeeded();
       await shot(page, 'settings-themes');
+
+      // VNC viewer connected to a saved connection, with the sample desktop.
+      await answerMessageBoxes(app);
+      await runCommand(page, 'VNC: New connection');
+      const vnc = page.locator('[data-tab-kind="vnc"]:visible');
+      await vnc.getByLabel('Name', { exact: true }).fill('Raspberry Pi');
+      await vnc.getByLabel('Host', { exact: true }).fill(vncServer.host);
+      await vnc.getByLabel('Port', { exact: true }).fill(String(vncServer.port));
+      await vnc.getByLabel('Route', { exact: true }).selectOption({ label: 'Direct (not encrypted)' });
+      await vnc.getByLabel('Password', { exact: true }).fill(VNC_PASSWORD);
+      await vnc.getByRole('button', { name: 'Save connection' }).click();
+      const updates = vncServer.messages.length;
+      await vnc.getByRole('button', { name: 'Connect to Raspberry Pi' }).click();
+      await expect(vnc.getByText('Connected to raspberrypi')).toBeVisible({ timeout: 20_000 });
+      await vncServer.waitFor(() =>
+        vncServer.messages
+          .slice(updates)
+          .some((message) => message.kind === 'FramebufferUpdateRequest'),
+      );
+      vncServer.sendFramebufferUpdate(undefined, await remoteDesktopPixels(app));
+      const scale = vnc.getByRole('button', { name: 'Scale to fit' });
+      if ((await scale.getAttribute('aria-pressed')) !== 'true') await scale.click();
+      await expect(vnc.locator('.kd-vnc-screen canvas')).toBeVisible();
+      await page.waitForTimeout(500);
+      await shot(page, 'vnc-viewer');
+
+      // API client: a request with a token saved in the vault, and its response.
+      await runCommand(page, 'API: New request');
+      const request = page.locator('[data-tab-kind="api-request"]:visible');
+      await request.getByLabel('URL', { exact: true }).fill(`${apiServer.origin}/forecast/accra`);
+      await request.getByLabel('Sign-in type').selectOption('bearer');
+      await request.getByLabel('Token', { exact: true }).fill(API_TOKEN);
+      await request.getByRole('button', { name: 'Save to vault' }).click();
+      await expect(request.locator('.kd-badge:visible', { hasText: 'Saved in vault' })).toHaveCount(
+        1,
+      );
+      await request.getByRole('button', { name: 'Send', exact: true }).click();
+      await expect(request.locator('.kd-api-response-head')).toContainText('200');
+      await expect(request.locator('.kd-api-body')).toContainText('2026-12-16');
+      // The response sits below the request form, so scroll down to it.
+      await request
+        .locator('section', { has: page.locator('.kd-api-response-head') })
+        .evaluate((section) => section.scrollIntoView({ block: 'start' }));
+      await shot(page, 'api-client');
+
+      // Creating a master-password vault for the passwords saved above.
+      await runCommand(page, 'Vault: Create master-password vault');
+      const vault = page.getByRole('dialog', { name: 'Create a master-password vault' });
+      await vault.getByLabel('New master password', { exact: true }).fill(VAULT_PASSWORD);
+      await vault.getByLabel('Confirm master password', { exact: true }).fill(VAULT_PASSWORD);
+      await shot(page, 'vault');
+      await vault.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await expect(vault).toHaveCount(0);
     } finally {
       await app.close();
     }
