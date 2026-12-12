@@ -54,8 +54,12 @@ export interface ApiClientMainDeps {
   pickSpecFile(windowId: number): Promise<string | null>;
   /** Asks where to save a response body. Null if cancelled. */
   saveAsPath(windowId: number, defaultName: string): Promise<string | null>;
-  /** The api-client session's closeAllConnections, so a new trust applies to the next request. */
-  closeAllConnections(): Promise<void>;
+  /**
+   * Moves api-host to a fresh session. The network service caches each
+   * certificate check per session, so this makes a trust change apply to the
+   * next request.
+   */
+  renewSession(): void;
   /** Folder for the package's files under user data. */
   readonly dataDir: string;
   readonly timers?: ClientTimers;
@@ -518,7 +522,7 @@ export function registerApiClientMain(
     });
     if (!agreed) return { trusted: false };
     if (!(await certs.trust(hostname))) return { trusted: false };
-    await deps.closeAllConnections();
+    deps.renewSession();
     return { trusted: true };
   });
 
@@ -526,7 +530,7 @@ export function registerApiClientMain(
 
   registry.handle('api:cert:untrust', async ({ hostname }) => {
     await certs.untrust(hostname);
-    await deps.closeAllConnections();
+    deps.renewSession();
   });
 
   // ---- spool, history and tabs ----

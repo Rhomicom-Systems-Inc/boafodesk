@@ -76,6 +76,7 @@ export class ApiHostClient implements ApiHostLink {
   private crashes: number[] = [];
   private idleTimer: unknown = null;
   private stopping = false;
+  private stale = false;
   private readonly leaving = new Map<HostProcess<ApiHostRequest>, () => void>();
 
   constructor(
@@ -133,6 +134,16 @@ export class ApiHostClient implements ApiHostLink {
       this.child?.postMessage({ type: 'fetch:cancel', fetchId });
   }
 
+  /**
+   * The next request or fetch runs in a newly forked process, once nothing
+   * runs in the current one. Used after the fork's session changes.
+   */
+  renew(): void {
+    if (!this.child) return;
+    this.stale = true;
+    if (this.pending.size === 0) void this.shutdownChild();
+  }
+
   async stop(): Promise<void> {
     this.stopping = true;
     this.clearIdle();
@@ -158,6 +169,7 @@ export class ApiHostClient implements ApiHostLink {
   }
 
   private ensureChild(): HostProcess<ApiHostRequest> {
+    if (this.child && this.stale && this.pending.size === 0) void this.shutdownChild();
     if (this.child) return this.child;
     if (this.stopping) throw new Error('The app is closing.');
     const now = this.now();
@@ -250,6 +262,7 @@ export class ApiHostClient implements ApiHostLink {
   private shutdownChild(): Promise<void> {
     const child = this.child;
     if (!child) return Promise.resolve();
+    this.stale = false;
     // Detached at once, so a request that starts meanwhile gets a new process.
     this.child = null;
     return new Promise((resolve) => {

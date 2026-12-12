@@ -8,6 +8,7 @@ import {
   type MessageBoxOptions,
   type OpenDialogOptions,
   type SaveDialogOptions,
+  type Session,
 } from 'electron';
 import type { MainModule, MainRegistry } from '@boafodesk/contracts';
 import { ApiHostClient, type HostProcess } from './main/api-host-client';
@@ -16,8 +17,14 @@ import { messageOf } from './main/files';
 import type { ApiHostRequest } from './shared/api-host-protocol';
 import type { SpecHostRequest } from './shared/spec-host-protocol';
 
-/** The in-memory session api-host uses. Main owns its certificate check. */
+/**
+ * The in-memory sessions api-host uses, one per generation. Main owns their
+ * certificate check.
+ */
 const PARTITION = 'api-client';
+let generation = 0;
+const apiSession = (): Session =>
+  session.fromPartition(generation === 0 ? PARTITION : `${PARTITION}-${generation}`);
 
 const timers = {
   set: (callback: () => void, ms: number): unknown => setTimeout(callback, ms),
@@ -33,7 +40,7 @@ function forkHost<Request>(
     serviceName,
     stdio: 'inherit',
     // api-spec-host gets no session: it never uses the network.
-    ...(withSession ? { session: session.fromPartition(PARTITION) } : {}),
+    ...(withSession ? { session: apiSession() } : {}),
   });
   return {
     postMessage: (message: Request) => child.postMessage(message),
@@ -80,12 +87,20 @@ async function openPath(windowId: number, options: OpenDialogOptions): Promise<s
 }
 
 function registerApiClient(registry: MainRegistry): void {
+  const installVerifyProc = (): void => {
+    apiSession().setCertificateVerifyProc((request, callback) => {
+      callback(main.verifyCertificate(request));
+    });
+  };
+  let apiHost: ApiHostClient | null = null;
   const main = registerApiClientMain(registry, {
-    createApiHost: () =>
-      new ApiHostClient(
+    createApiHost: () => {
+      apiHost = new ApiHostClient(
         () => forkHost<ApiHostRequest>('api-host.js', 'Boafodesk API host', true),
         timers,
-      ),
+      );
+      return apiHost;
+    },
     forkSpecHost: () =>
       forkHost<SpecHostRequest>('api-spec-host.js', 'Boafodesk API spec parser', false),
     windowIds: () => BrowserWindow.getAllWindows().map((win) => win.id),
@@ -115,15 +130,19 @@ function registerApiClient(registry: MainRegistry): void {
         : await dialog.showSaveDialog(options);
       return result.canceled || !result.filePath ? null : result.filePath;
     },
-    closeAllConnections: () => session.fromPartition(PARTITION).closeAllConnections(),
+    renewSession: () => {
+      // The network service caches each verify result for the life of a
+      // session, so a trust change takes a new session and a new api-host.
+      generation += 1;
+      installVerifyProc();
+      apiHost?.renew();
+    },
     dataDir: join(app.getPath('userData'), 'apiclient'),
   });
 
   registry.onReady(async () => {
     // Login prompts from servers and proxies are never answered: no 'login' handler.
-    session.fromPartition(PARTITION).setCertificateVerifyProc((request, callback) => {
-      callback(main.verifyCertificate(request));
-    });
+    installVerifyProc();
     try {
       await main.startup();
     } catch (error) {

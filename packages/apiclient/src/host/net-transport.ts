@@ -41,6 +41,9 @@ function sendWithNet(request: TransportRequest, signal: AbortSignal): Promise<Tr
       }
       discard();
     };
+    // Kept until the signal aborts or is dropped with its job. The request's
+    // 'close' is no end point: it fires once the upload is written, before
+    // the response, and a cancel after it must still abort the request.
     signal.addEventListener('abort', onAbort, { once: true });
 
     req.on('login', (_info, callback) => callback());
@@ -87,7 +90,6 @@ function sendWithNet(request: TransportRequest, signal: AbortSignal): Promise<Tr
       }
       body?.fail(error);
     });
-    req.on('close', () => signal.removeEventListener('abort', onAbort));
 
     try {
       for (const [name, value] of combine(request.headers)) req.setHeader(name, value);

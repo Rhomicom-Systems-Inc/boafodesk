@@ -92,7 +92,7 @@ class Harness {
   folder: string | null = null;
   specFile: string | null = null;
   savePath: string | null = null;
-  connectionsClosed = 0;
+  sessionsRenewed = 0;
   readonly main: ReturnType<typeof registerApiClientMain>;
   private readonly handlers = new Map<
     string,
@@ -138,8 +138,8 @@ class Harness {
       pickFolder: async () => this.folder,
       pickSpecFile: async () => this.specFile,
       saveAsPath: async () => this.savePath,
-      closeAllConnections: async () => {
-        this.connectionsClosed += 1;
+      renewSession: () => {
+        this.sessionsRenewed += 1;
       },
       dataDir,
       timers: this.timers,
@@ -462,13 +462,14 @@ describe('sending', () => {
     expect(detail).toContain('sha256/abc');
     expect(detail).toContain('Issuer: CN=api.example.com');
     expect(detail).toContain('every port');
-    expect(h.connectionsClosed).toBe(1);
+    expect(h.sessionsRenewed).toBe(1);
     expect(h.main.verifyCertificate(request)).toBe(0);
     expect(await h.invoke('api:cert:trust', { hostname: 'never.test' })).toEqual({
       trusted: false,
     });
 
     await h.invoke('api:cert:untrust', { hostname: 'api.example.com' });
+    expect(h.sessionsRenewed).toBe(2);
     expect(h.main.verifyCertificate(request)).toBe(-3);
   });
 

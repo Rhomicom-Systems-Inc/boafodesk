@@ -97,6 +97,58 @@ describe('ApiHostClient', () => {
     expect(children).toHaveLength(MAX_CRASHES + 1);
   });
 
+  it('forks a new process after renew, once the running work is done', async () => {
+    const { client, children } = setup();
+    const first = client.fetch('f1', 'https://a.test/x', ['https://a.test'], 10);
+    client.renew();
+    expect(children[0]!.sent.at(-1)).toMatchObject({ type: 'fetch:start' });
+    const second = client.fetch('f2', 'https://a.test/x', ['https://a.test'], 10);
+    expect(children).toHaveLength(1);
+    for (const fetchId of ['f1', 'f2']) {
+      children[0]!.emit({
+        type: 'fetch:done',
+        fetchId,
+        text: 'x',
+        finalUrl: 'https://a.test/x',
+        contentType: null,
+      });
+    }
+    await Promise.all([first, second]);
+    void client.fetch('f3', 'https://a.test/x', ['https://a.test'], 10);
+    expect(children[0]!.sent.at(-1)).toEqual({ type: 'shutdown' });
+    expect(children).toHaveLength(2);
+    expect(children[1]!.sent[0]).toMatchObject({ type: 'fetch:start', fetchId: 'f3' });
+
+    client.renew();
+    expect(children[1]!.sent.at(-1)).toMatchObject({ type: 'fetch:start' });
+    children[1]!.emit({
+      type: 'fetch:done',
+      fetchId: 'f3',
+      text: 'x',
+      finalUrl: 'https://a.test/x',
+      contentType: null,
+    });
+    await settle();
+    void client.fetch('f4', 'https://a.test/x', ['https://a.test'], 10);
+    expect(children).toHaveLength(3);
+  });
+
+  it('stops an idle process at once on renew', () => {
+    const { client, children } = setup();
+    client.renew();
+    expect(children).toHaveLength(0);
+    void client.fetch('f1', 'https://a.test/x', ['https://a.test'], 10);
+    children[0]!.emit({
+      type: 'fetch:done',
+      fetchId: 'f1',
+      text: 'x',
+      finalUrl: 'https://a.test/x',
+      contentType: null,
+    });
+    client.renew();
+    expect(children[0]!.sent.at(-1)).toEqual({ type: 'shutdown' });
+  });
+
   it('fails pending work and asks the process to stop on quit', async () => {
     const { client, children, timers } = setup();
     const outcome = client.fetch('f1', 'https://a.test/x', ['https://a.test'], 10);
