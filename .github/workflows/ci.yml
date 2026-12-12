@@ -185,10 +185,12 @@ jobs:
       - name: Smoke test the installed Flatpak (virtual display)
         # Ubuntu blocks unprivileged user namespaces through AppArmor, and the Flatpak
         # sandbox (bwrap) needs them. This only changes the throwaway runner.
+        # Electron's sandbox helper in the Flatpak (zypak) needs a session bus,
+        # which a CI shell lacks, so dbus-run-session starts one for the run.
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          sudo apt-get install -y xvfb
-          xvfb-run -a flatpak run --user com.rhomicom.boafodesk --smoke-test | tee smoke.json
+          sudo apt-get install -y xvfb dbus
+          dbus-run-session -- xvfb-run -a flatpak run --user com.rhomicom.boafodesk --smoke-test | tee smoke.json
           grep -q '"ok":true' smoke.json
       - name: Upload the Flatpak bundle
         uses: actions/upload-artifact@v7
