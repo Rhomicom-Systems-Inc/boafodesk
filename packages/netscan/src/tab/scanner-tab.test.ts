@@ -425,6 +425,29 @@ describe('host actions', () => {
     ]);
   });
 
+  it('offers Open in VNC viewer only for hosts with a port from 5900 to 5910', async () => {
+    const hosts = [
+      host('192.168.1.30', { openPorts: [{ port: 5901, service: 'vnc' }] }),
+      host('192.168.1.31', { openPorts: [{ port: 5911, service: null }] }),
+    ];
+    const { element, opened } = await setup({ current: done(hosts) });
+    clickRow(element, '192.168.1.31');
+    await flush();
+    expect([...element.querySelectorAll('button')].some((b) => b.textContent === 'openVnc')).toBe(
+      false,
+    );
+    clickRow(element, '192.168.1.30');
+    await flush();
+    click(element, 'openVnc');
+    expect(opened).toEqual([
+      {
+        kind: 'vnc',
+        init: { target: { host: '192.168.1.30', port: 5901, route: { kind: 'direct' } } },
+        options: undefined,
+      },
+    ]);
+  });
+
   it('uses port 22 when no SSH port was found', async () => {
     const { element, opened } = await setup({ current: done(found) });
     clickRow(element, '192.168.1.20');
