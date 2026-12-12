@@ -66,8 +66,6 @@ interface Session {
   served: PortState | null;
   /** The newest port, waiting for the session to be ready or for a new stream. */
   waiting: PortState | null;
-  /** The port of the most recent attach: if it closes, the session ends. */
-  latest: PortState | null;
   readonly ports: Set<PortState>;
   everServed: boolean;
   reattaching: boolean;
@@ -215,7 +213,6 @@ class VncBridge {
       signingIn: new Set(),
       served: null,
       waiting: null,
-      latest: null,
       ports: new Set(),
       everServed: false,
       reattaching: false,
@@ -385,7 +382,6 @@ class VncBridge {
       retired: false,
     };
     session.ports.add(state);
-    session.latest = state;
     port.on('message', (event) => this.portMessage(session, state, event.data));
     port.on('close', () => this.portClosed(session, state));
     port.start();
@@ -457,11 +453,18 @@ class VncBridge {
     this.post(session, state, SERVER_BANNER);
   }
 
+  /**
+   * A closed port does not end the session: only main does that. A tab that
+   * moves to another window closes its port before the new window attaches,
+   * so the stream it was served from is dropped, and the next attach signs in
+   * a new one with the kept password.
+   */
   private portClosed(session: Session, state: PortState): void {
     if (state.retired || session.state === 'ended') return;
     state.retired = true;
     session.ports.delete(state);
-    if (session.latest === state) this.end(session, 'closed', 'The viewer closed');
+    if (session.waiting === state) session.waiting = null;
+    if (session.served === state) this.dropCurrent(session);
   }
 
   private portMessage(session: Session, state: PortState, data: unknown): void {
@@ -610,7 +613,6 @@ class VncBridge {
     session.ports.clear();
     session.served = null;
     session.waiting = null;
-    session.latest = null;
     this.emit({
       type: 'closed',
       sessionId: session.id,

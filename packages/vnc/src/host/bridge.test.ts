@@ -651,13 +651,23 @@ describe('port protocol', () => {
     expect(tab.received - handshakeBytes).toBe(total);
   }, 20_000);
 
-  it('ends the session when the tab closes its port', async () => {
+  it('keeps the session when the tab closes its port and signs in again on the next attach', async () => {
     const h = harness();
-    const server = await stub();
-    const { tab } = await openReady(h, server);
+    const server = await stub({ password: 'kept' });
+    const { sessionId, tab } = await openReady(h, server, { password: 'kept' });
     tab.close();
-    expect(await h.waitEvent((e) => e.type === 'closed')).toMatchObject({ reason: 'closed' });
+    // The stream it was served from is dropped, the session stays.
     await server.waitFor(() => server.clientCount === 0);
+    await settle(30);
+    expect(h.closedEvents(sessionId)).toEqual([]);
+
+    const next = new TabEnd();
+    h.send({ op: 'attach', sessionId }, [next.bridgePort]);
+    expect(await novncHandshake(next)).toMatchObject({ name: 'Test desktop' });
+    expect(server.authAttempts).toEqual([true, true]);
+    expect(h.events.filter((e) => e.type === 'ask')).toHaveLength(1);
+    expect(server.connectionCount).toBe(2);
+    expect(server.signedInCount).toBe(1);
   });
 
   it('ends with lost when the server drops the connection', async () => {
