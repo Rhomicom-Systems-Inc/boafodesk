@@ -40,6 +40,9 @@ const KIND_BADGES: Readonly<Record<string, string>> = {
   transfer: 'SFTP',
   dashboard: 'NET',
   scanner: 'IP',
+  vnc: 'VNC',
+  'api-request': 'API',
+  'api-spec': 'SPEC',
   settings: 'SET',
   text: 'TXT',
 };
