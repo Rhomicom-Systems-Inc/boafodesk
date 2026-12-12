@@ -161,6 +161,8 @@ export class Harness {
   /** Window ids sendPort accepts. */
   readonly windows = new Set<number>([1, 2]);
   broadcasts = 0;
+  /** The fake system clipboard. */
+  clipboardText = '';
   private readonly handlers = new Map<
     string,
     (request: unknown, sender: { windowId: number }) => unknown
@@ -217,6 +219,12 @@ export class Harness {
         return pair;
       },
       newId: () => `id-${(this.ids += 1)}`,
+      clipboard: {
+        readText: async () => this.clipboardText,
+        writeText: async (text) => {
+          this.clipboardText = text;
+        },
+      },
       ...options,
     });
   }

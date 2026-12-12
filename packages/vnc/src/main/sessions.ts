@@ -171,6 +171,22 @@ export class VncSessions {
     return record;
   }
 
+  /** Throws unless the session exists and `windowId` owns it. */
+  requireOwner(sessionId: string, windowId: number): void {
+    this.requireOwned(sessionId, windowId);
+  }
+
+  /** True when `windowId` owns the session and its options let text go to the server. */
+  clipboardToServer(sessionId: string, windowId: number): boolean {
+    const record = this.sessions.get(sessionId);
+    return (
+      record !== undefined &&
+      record.windowId === windowId &&
+      record.options.clipboardToServer &&
+      !record.options.viewOnly
+    );
+  }
+
   answer(sessionId: string, promptId: string, answer: VncPromptAnswer, windowId: number): void {
     const record = this.requireOwned(sessionId, windowId);
     const pending = record.prompt;

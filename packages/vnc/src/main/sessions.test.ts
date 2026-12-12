@@ -1,4 +1,4 @@
-import { sshProfileSchema, type VncProfile } from '@boafodesk/contracts';
+import { sshProfileSchema, VNC_CLIPBOARD_MAX, type VncProfile } from '@boafodesk/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MAX_SESSIONS_PER_WINDOW } from './sessions';
 import { Harness, tick } from './test-support';
@@ -667,5 +667,59 @@ describe('cleanup', () => {
     vi.advanceTimersByTime(2000);
     expect(harness.host.ofOp('close')).toEqual([]);
     await harness.invoke('vnc:disconnect', { sessionId: id }, 2);
+  });
+});
+
+describe('clipboard', () => {
+  const sending = { viewOnly: false, clipboardToServer: true };
+
+  it('reads only for the owning window with clipboard sending on and view-only off', async () => {
+    harness = new Harness();
+    harness.clipboardText = 'copied';
+    const id = await connectQuick();
+    expect(await harness.invoke('vnc:clipboard:read', { sessionId: id })).toEqual({ text: null });
+    await harness.invoke('vnc:options', {
+      sessionId: id,
+      options: { viewOnly: true, clipboardToServer: true },
+    });
+    expect(await harness.invoke('vnc:clipboard:read', { sessionId: id })).toEqual({ text: null });
+    await harness.invoke('vnc:options', { sessionId: id, options: sending });
+    expect(await harness.invoke('vnc:clipboard:read', { sessionId: id })).toEqual({
+      text: 'copied',
+    });
+    expect(await harness.invoke('vnc:clipboard:read', { sessionId: id }, 2)).toEqual({
+      text: null,
+    });
+    expect(await harness.invoke('vnc:clipboard:read', { sessionId: 'nope' })).toEqual({
+      text: null,
+    });
+  });
+
+  it('reads null for an empty clipboard or text over the cap', async () => {
+    harness = new Harness();
+    const id = await connectQuick();
+    await harness.invoke('vnc:options', { sessionId: id, options: sending });
+    harness.clipboardText = '';
+    expect(await harness.invoke('vnc:clipboard:read', { sessionId: id })).toEqual({ text: null });
+    harness.clipboardText = 'x'.repeat(VNC_CLIPBOARD_MAX + 1);
+    expect(await harness.invoke('vnc:clipboard:read', { sessionId: id })).toEqual({ text: null });
+    harness.clipboardText = 'x'.repeat(VNC_CLIPBOARD_MAX);
+    expect((await harness.invoke('vnc:clipboard:read', { sessionId: id })).text).toHaveLength(
+      VNC_CLIPBOARD_MAX,
+    );
+  });
+
+  it('writes only for the owning window', async () => {
+    harness = new Harness();
+    const id = await connectQuick();
+    await expect(
+      harness.invoke('vnc:clipboard:write', { sessionId: id, text: 'evil' }, 2),
+    ).rejects.toThrow('another window');
+    await expect(
+      harness.invoke('vnc:clipboard:write', { sessionId: 'nope', text: 'evil' }),
+    ).rejects.toThrow('Unknown');
+    expect(harness.clipboardText).toBe('');
+    await harness.invoke('vnc:clipboard:write', { sessionId: id, text: 'from server' });
+    expect(harness.clipboardText).toBe('from server');
   });
 });

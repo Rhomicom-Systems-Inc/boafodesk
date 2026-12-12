@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import {
   invokeChannels,
   UserFacingError,
+  VNC_CLIPBOARD_MAX,
   vncProfileSchema,
   vncPromptAnswerSchema,
   vncSessionOptionsSchema,
@@ -31,6 +32,8 @@ export interface VncMainDeps {
   onWindowClosed(listener: (windowId: number) => void): void;
   /** A new MessageChannelMain. */
   createChannel(): PortPair;
+  /** This computer's clipboard, as Electron's clipboard module gives it. */
+  readonly clipboard: { readText(): Promise<string>; writeText(text: string): Promise<void> };
   readonly newId?: () => string;
   readonly detachGraceMs?: number;
 }
@@ -220,6 +223,18 @@ export function registerVncMain(registry: MainRegistry, deps: VncMainDeps): VncS
 
   registry.handle('vnc:disconnect', (request, sender) => {
     sessions.disconnect(request.sessionId, sender.windowId);
+  });
+
+  registry.handle('vnc:clipboard:read', async (request, sender) => {
+    if (!sessions.clipboardToServer(request.sessionId, sender.windowId)) return { text: null };
+    const text = await deps.clipboard.readText();
+    return { text: text === '' || text.length > VNC_CLIPBOARD_MAX ? null : text };
+  });
+
+  registry.handle('vnc:clipboard:write', async (request, sender) => {
+    sessions.requireOwner(request.sessionId, sender.windowId);
+    if (request.text.length > VNC_CLIPBOARD_MAX) throw new Error('The clipboard text is too long');
+    await deps.clipboard.writeText(request.text);
   });
 
   deps.onWindowClosed((windowId) => sessions.windowClosed(windowId));

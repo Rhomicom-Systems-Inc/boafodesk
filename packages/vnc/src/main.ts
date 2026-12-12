@@ -1,4 +1,4 @@
-import { app, BrowserWindow, MessageChannelMain } from 'electron';
+import { app, BrowserWindow, clipboard, MessageChannelMain } from 'electron';
 import type { MainModule, MainRegistry } from '@boafodesk/contracts';
 import { registerVncMain } from './main/vnc-main';
 
@@ -19,6 +19,7 @@ function registerVnc(registry: MainRegistry): void {
       });
     },
     createChannel: () => new MessageChannelMain(),
+    clipboard,
   });
 }
 
