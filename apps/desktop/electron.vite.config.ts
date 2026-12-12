@@ -4,6 +4,7 @@ import { defineConfig } from 'electron-vite';
 
 // Workspace packages ship TypeScript source, so they are bundled, not externalized.
 const workspacePackages = [
+  '@boafodesk/apiclient',
   '@boafodesk/contracts',
   '@boafodesk/editor-code',
   '@boafodesk/editor-md',
@@ -36,6 +37,10 @@ export default defineConfig({
           'net-host': resolve(__dirname, 'src/main/net-host.ts'),
           // The netscan package's utility process for scan probes, loaded by path at runtime.
           'scan-host': resolve(__dirname, '../../packages/netscan/src/scan-host.ts'),
+          // The apiclient package's utility process for API requests and spec fetches.
+          'api-host': resolve(__dirname, '../../packages/apiclient/src/api-host.ts'),
+          // The apiclient package's utility process for parsing one spec, forked per job.
+          'api-spec-host': resolve(__dirname, '../../packages/apiclient/src/api-spec-host.ts'),
           // The search package's worker thread, loaded by path at runtime.
           'search-worker': resolve(__dirname, '../../packages/search/src/worker.ts'),
         },

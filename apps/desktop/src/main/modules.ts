@@ -1,4 +1,5 @@
 import type { MainModule } from '@boafodesk/contracts';
+import { mainModule as apiclient } from '@boafodesk/apiclient/main';
 import { mainModule as editorCode } from '@boafodesk/editor-code/main';
 import { mainModule as editorMd } from '@boafodesk/editor-md/main';
 import { mainModule as files } from '@boafodesk/files/main';
@@ -29,6 +30,7 @@ export const mainModules: readonly MainModule[] = [
   editorCode,
   search,
   speed,
+  apiclient,
   netscan,
   vnc,
 ];

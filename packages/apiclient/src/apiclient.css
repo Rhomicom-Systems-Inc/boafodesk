@@ -1,0 +1,227 @@
+.kd-api {
+  --kd-api-text: var(--kd-text);
+  --kd-api-muted: var(--kd-text-muted);
+  --kd-api-bg: var(--kd-surface-bg);
+  --kd-api-alt: var(--kd-surface-alt-bg);
+  --kd-api-border: var(--kd-border);
+  --kd-api-danger: var(--kd-danger);
+  --kd-api-warning: var(--kd-warning);
+
+  display: flex;
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 12px;
+  overflow: auto;
+  color: var(--kd-api-text);
+  background: var(--kd-api-bg);
+  font:
+    13px system-ui,
+    sans-serif;
+}
+
+.kd-api h2,
+.kd-api h3,
+.kd-api h4 {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+
+.kd-api h2 {
+  font-size: 16px;
+}
+
+.kd-api h3 {
+  font-size: 14px;
+}
+
+.kd-api p {
+  margin: 4px 0;
+}
+
+.kd-api [hidden] {
+  display: none;
+}
+
+.kd-api-panel {
+  flex: 0 0 240px;
+  min-width: 0;
+  padding: 12px;
+  background: var(--kd-api-alt);
+  border: 1px solid var(--kd-api-border);
+  border-radius: var(--kd-radius-md, 6px);
+  align-self: flex-start;
+}
+
+.kd-api-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.kd-api-section {
+  padding: 12px;
+  background: var(--kd-api-alt);
+  border: 1px solid var(--kd-api-border);
+  border-radius: var(--kd-radius-md, 6px);
+}
+
+.kd-api-urlbar,
+.kd-api-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 4px 0;
+}
+
+.kd-api-url {
+  flex: 1;
+  min-width: 200px;
+}
+
+.kd-api-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.kd-api-check {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.kd-api-input,
+.kd-api-textarea {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.kd-api-row .kd-api-input {
+  flex: 1;
+}
+
+.kd-api-textarea {
+  width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.kd-api-muted {
+  color: var(--kd-api-muted);
+}
+
+.kd-api-error {
+  color: var(--kd-api-danger);
+}
+
+.kd-api-error:empty,
+.kd-api-muted:empty,
+.kd-api-warn:empty {
+  display: none;
+}
+
+.kd-api-warn {
+  font-weight: 600;
+  border-left: 3px solid var(--kd-api-warning);
+  padding-left: 6px;
+}
+
+.kd-api-wrap {
+  overflow-wrap: anywhere;
+}
+
+.kd-api-description,
+.kd-api-example {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.kd-api-example {
+  margin: 4px 0;
+  padding: 6px;
+  max-height: 240px;
+  overflow: auto;
+  background: var(--kd-api-bg);
+  border: 1px solid var(--kd-api-border);
+}
+
+.kd-api-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kd-api-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.kd-api-table th,
+.kd-api-table td {
+  padding: 2px 6px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--kd-api-border);
+}
+
+.kd-api-body {
+  height: 360px;
+  border: 1px solid var(--kd-api-border);
+}
+
+.kd-api-response-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.kd-api-status-ok {
+  border-color: var(--kd-api-border);
+}
+
+.kd-api-status-warn {
+  border-color: var(--kd-api-warning);
+}
+
+.kd-api-status-error {
+  border-color: var(--kd-api-danger);
+}
+
+.kd-api-operation {
+  margin: 4px 0;
+  padding: 4px 6px;
+  border: 1px solid var(--kd-api-border);
+  border-radius: var(--kd-radius-md, 6px);
+}
+
+.kd-api-operation > summary {
+  cursor: pointer;
+}
+
+.kd-api-schema ul {
+  margin: 2px 0;
+  padding-left: 16px;
+}
+
+.kd-api-media {
+  margin: 4px 0;
+}
+
+.kd-api-overlay {
+  position: fixed;
+  inset: 0;
+}
+
+.kd-api-dialog {
+  max-width: 520px;
+}
+
+.kd-api-dialog .kd-api-input {
+  width: 100%;
+}

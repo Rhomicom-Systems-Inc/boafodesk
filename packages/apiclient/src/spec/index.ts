@@ -1,0 +1,1 @@
+export { SpecHostService } from './service';

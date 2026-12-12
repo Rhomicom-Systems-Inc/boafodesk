@@ -1,4 +1,5 @@
 import type { RendererModule } from '@boafodesk/contracts';
+import { rendererModule as apiclient } from '@boafodesk/apiclient/renderer';
 import { rendererModule as editorCode } from '@boafodesk/editor-code/renderer';
 import { rendererModule as editorMd } from '@boafodesk/editor-md/renderer';
 import { rendererModule as files } from '@boafodesk/files/renderer';
@@ -25,6 +26,7 @@ export const rendererModules: readonly RendererModule[] = [
   editorCode,
   search,
   speed,
+  apiclient,
   netscan,
   vnc,
   settingsModule,

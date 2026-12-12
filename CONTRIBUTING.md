@@ -53,6 +53,7 @@ packages/transfer/     SFTP, FTP and FTPS, the transfer queue, remote editing
 packages/vault/        encrypted secrets, the master-password vault, session importers
 packages/speed/        speed tests, scheduler, live throughput, history
 packages/netscan/      IP scanner and Wake-on-LAN
+packages/apiclient/    API client: spec reader, requests, collections, api-host and api-spec-host
 packages/storage/      SQLite schema and migrations
 packages/ui/           shared components, theme tokens, themes and translations
 docs/                  plan, decision records and guides

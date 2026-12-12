@@ -1,0 +1,28 @@
+{
+  "name": "@boafodesk/apiclient",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./main": "./src/main.ts",
+    "./renderer": "./src/renderer.ts",
+    "./api-host": "./src/api-host.ts",
+    "./api-spec-host": "./src/api-spec-host.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@apidevtools/swagger-parser": "catalog:",
+    "@boafodesk/contracts": "workspace:*",
+    "@boafodesk/editor-code": "workspace:*",
+    "@boafodesk/ui": "workspace:*",
+    "yaml": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "electron": "catalog:",
+    "openapi-types": "catalog:"
+  }
+}

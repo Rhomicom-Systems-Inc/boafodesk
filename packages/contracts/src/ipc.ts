@@ -1,4 +1,26 @@
 import { z } from 'zod';
+import {
+  API_HISTORY_MAX,
+  API_REDIRECT_MAX,
+  API_SPEC_REF_DOCS_MAX,
+  apiCollectionIdSchema,
+  apiCollectionSchema,
+  apiCollectionSummarySchema,
+  apiEnvironmentsFileSchema,
+  apiErrorSchema,
+  apiHistoryEntrySchema,
+  apiOriginSchema,
+  apiRequestIdSchema,
+  apiRequestSlugSchema,
+  apiRequestTemplateSchema,
+  apiScopeSchema,
+  apiSecretInfoSchema,
+  apiSecretNameSchema,
+  apiSendResultSchema,
+  apiSpecResultSchema,
+  apiSpoolIdSchema,
+  apiTokenFindingSchema,
+} from './apiclient';
 import { appearanceStateSchema } from './appearance';
 import { contextMenuItemSpecSchema } from './context-menu';
 import { eolSchema } from './document';
@@ -1085,6 +1107,215 @@ export const invokeChannels = {
     response: ouiStatusSchema,
   },
 
+  // ---- API client (packages/apiclient, M5.7) ----
+
+  /**
+   * Resolves variables and secrets in main, then sends the request through
+   * api-host and resolves when it finished, failed or was cancelled. The
+   * renderer picks requestId so it can cancel before this resolves. The first
+   * send of a secret to an origin it was not sent to before asks in a native
+   * dialog. allowRedirectTo lists origins the user agreed to follow a 307 or
+   * 308 to after a redirect-needs-confirmation result. Progress comes as
+   * api:request:progress. tabId names the sending tab, so api:tab:closed
+   * can cancel its requests and delete its spool files.
+   */
+  'api:request:send': {
+    request: z.object({
+      requestId: apiRequestIdSchema,
+      tabId: z.string().min(1).max(128),
+      template: apiRequestTemplateSchema,
+      scope: apiScopeSchema,
+      allowRedirectTo: z.array(apiOriginSchema).max(API_REDIRECT_MAX).default([]),
+    }),
+    response: apiSendResultSchema,
+  },
+  /** Stops a running request. Its send resolves with the error code cancelled. */
+  'api:request:cancel': {
+    request: z.object({ requestId: apiRequestIdSchema }),
+    response: z.void(),
+  },
+  /**
+   * The request as a curl command line, built in main with every secret
+   * written as <secret:name>. Fails with the same errors as a send would
+   * before it reaches the network.
+   */
+  'api:curl': {
+    request: z.object({ template: apiRequestTemplateSchema, scope: apiScopeSchema }),
+    response: z.discriminatedUnion('ok', [
+      z.object({ ok: z.literal(true), text: z.string().max(4 * 1024 * 1024) }),
+      z.object({ ok: z.literal(false), error: apiErrorSchema }),
+    ]),
+  },
+  /**
+   * Stores a secret in the vault. The tab sends the value once and keeps
+   * only the name. A new value starts with no allowed origins. Rejects when
+   * the vault is locked.
+   */
+  'api:secret:set': {
+    request: z.object({
+      scope: apiScopeSchema,
+      name: apiSecretNameSchema,
+      value: z.string().min(1).max(16_384),
+    }),
+    response: z.void(),
+  },
+  'api:secret:delete': {
+    request: z.object({ scope: apiScopeSchema, name: apiSecretNameSchema }),
+    response: z.void(),
+  },
+  /** Names of the secrets stored for a scope, with their allowed origins. Never values. */
+  'api:secret:list': {
+    request: z.object({ scope: apiScopeSchema }),
+    response: z.object({ secrets: z.array(apiSecretInfoSchema).max(1000) }),
+  },
+  /** The collections the user created or opened, newest first. */
+  'api:collections:list': {
+    request: z.void(),
+    response: z.array(apiCollectionSummarySchema).max(1000),
+  },
+  /** Asks for an empty folder in a native dialog, then writes a manifest there. Null if cancelled. */
+  'api:collections:create': {
+    request: z.object({ name: z.string().min(1).max(256) }),
+    response: apiCollectionSchema.nullable(),
+  },
+  /** Asks for a collection folder in a native dialog. Null if cancelled. Rejects a folder without a manifest. */
+  'api:collections:open': {
+    request: z.void(),
+    response: apiCollectionSchema.nullable(),
+  },
+  /** Reads the collection's folder again: manifest and request files. */
+  'api:collections:get': {
+    request: z.object({ collectionId: apiCollectionIdSchema }),
+    response: apiCollectionSchema,
+  },
+  'api:collections:rename': {
+    request: z.object({ collectionId: apiCollectionIdSchema, name: z.string().min(1).max(256) }),
+    response: apiCollectionSummarySchema,
+  },
+  /** Removes the collection from the list. Its folder and vault secrets stay. */
+  'api:collections:forget': {
+    request: z.object({ collectionId: apiCollectionIdSchema }),
+    response: z.void(),
+  },
+  'api:requests:get': {
+    request: z.object({ collectionId: apiCollectionIdSchema, slug: apiRequestSlugSchema }),
+    response: apiRequestTemplateSchema,
+  },
+  /**
+   * Writes a request file. slug null makes a new file named from the
+   * template's name. When the token scan finds token-like values and
+   * allowTokens is not true, nothing is written and findings lists them.
+   */
+  'api:requests:save': {
+    request: z.object({
+      collectionId: apiCollectionIdSchema,
+      slug: apiRequestSlugSchema.nullable(),
+      template: apiRequestTemplateSchema,
+      allowTokens: z.boolean().default(false),
+    }),
+    response: z.object({
+      saved: z.boolean(),
+      slug: apiRequestSlugSchema.nullable(),
+      findings: z.array(apiTokenFindingSchema).max(1000),
+    }),
+  },
+  /** Renames the request and its file. Returns the new slug. */
+  'api:requests:rename': {
+    request: z.object({
+      collectionId: apiCollectionIdSchema,
+      slug: apiRequestSlugSchema,
+      name: z.string().min(1).max(256),
+    }),
+    response: z.object({ slug: apiRequestSlugSchema }),
+  },
+  'api:requests:delete': {
+    request: z.object({ collectionId: apiCollectionIdSchema, slug: apiRequestSlugSchema }),
+    response: z.void(),
+  },
+  'api:environments:get': {
+    request: z.object({ collectionId: apiCollectionIdSchema }),
+    response: apiEnvironmentsFileSchema,
+  },
+  /**
+   * Writes environments.json. Like api:requests:save, token-like plain
+   * values stop the write unless allowTokens is true. Deleting an
+   * environment deletes its vault secrets.
+   */
+  'api:environments:save': {
+    request: z.object({
+      collectionId: apiCollectionIdSchema,
+      environments: apiEnvironmentsFileSchema,
+      allowTokens: z.boolean().default(false),
+    }),
+    response: z.object({
+      saved: z.boolean(),
+      findings: z.array(apiTokenFindingSchema).max(1000),
+    }),
+  },
+  /**
+   * Loads a spec from a file. path null asks in a native dialog (null if
+   * cancelled); a path must be one the renderer may read. Remote $refs are
+   * fetched only from allowedOrigins, kept by the tab for the session.
+   */
+  'api:spec:openFile': {
+    request: z.object({
+      path: absPath.nullable(),
+      allowedOrigins: z.array(apiOriginSchema).max(API_SPEC_REF_DOCS_MAX).default([]),
+    }),
+    response: z.object({ path: absPath, result: apiSpecResultSchema }).nullable(),
+  },
+  /** Fetches a spec from an http or https URL through api-host, then loads it like a file. */
+  'api:spec:openUrl': {
+    request: z.object({
+      url: z.string().min(1).max(8192),
+      allowedOrigins: z.array(apiOriginSchema).max(API_SPEC_REF_DOCS_MAX).default([]),
+    }),
+    response: apiSpecResultSchema,
+  },
+  /**
+   * Shows the last failing certificate for the host in a native dialog with
+   * a warning that trust covers every port of the host. trusted is false if
+   * the user declined or main has no failing certificate for it.
+   */
+  'api:cert:trust': {
+    request: z.object({ hostname: z.string().min(1).max(255) }),
+    response: z.object({ trusted: z.boolean() }),
+  },
+  /** Host names with a trusted certificate, with its SHA-256 fingerprint. */
+  'api:cert:trusted': {
+    request: z.void(),
+    response: z
+      .array(z.object({ hostname: z.string().max(255), fingerprint256: z.string().max(256) }))
+      .max(10_000),
+  },
+  'api:cert:untrust': {
+    request: z.object({ hostname: z.string().min(1).max(255) }),
+    response: z.void(),
+  },
+  /** Asks where to save in a native dialog, then copies the spool file there. path is null if cancelled. */
+  'api:spool:saveAs': {
+    request: z.object({ spoolId: apiSpoolIdSchema }),
+    response: z.object({ path: absPath.nullable() }),
+  },
+  /** Deletes a spool file the tab no longer shows. Main also deletes them when the tab closes and on quit. */
+  'api:spool:release': {
+    request: z.object({ spoolId: apiSpoolIdSchema }),
+    response: z.void(),
+  },
+  /** Requests sent since the app started, newest first. In memory only. */
+  'api:history:list': {
+    request: z.void(),
+    response: z.array(apiHistoryEntrySchema).max(API_HISTORY_MAX),
+  },
+  /**
+   * The tab closed: main cancels its requests, deletes its spool files and,
+   * for a scratch tab, its secrets. Not called when a tab moves windows.
+   */
+  'api:tab:closed': {
+    request: z.object({ tabId: z.string().min(1).max(128) }),
+    response: z.void(),
+  },
+
   // ---- M4.6 ----
 
   /**
@@ -1326,6 +1557,19 @@ export const eventChannels = {
   'speed:scheduler': schedulerStatusSchema,
   /** Networks were added, renamed, re-marked or merged, or the current network changed. */
   'speed:networksChanged': z.object({}),
+
+  // ---- M5.7 ----
+
+  /** Bytes received so far by a running request, at most every 250 ms. Sent to the window that sent it. */
+  'api:request:progress': z.object({
+    requestId: apiRequestIdSchema,
+    receivedBytes: z.number().int().nonnegative(),
+    contentLength: z.number().int().nonnegative().nullable(),
+  }),
+  /** A request was added to the history. Sent to every window. */
+  'api:history:changed': z.object({}),
+  /** A collection was created, opened, renamed or forgotten, or its files changed. Sent to every window. */
+  'api:collections:changed': z.object({ collectionId: apiCollectionIdSchema.nullable() }),
 
   // ---- M4.6 ----
 

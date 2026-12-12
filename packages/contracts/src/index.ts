@@ -8,6 +8,7 @@ export * from './remote';
 export * from './terminal-view';
 export * from './transfer';
 export * from './speed';
+export * from './apiclient';
 export * from './appearance';
 export * from './context-menu';
 export * from './scanner';

@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     "./main": "./src/main.ts",
-    "./renderer": "./src/renderer.ts"
+    "./renderer": "./src/renderer.ts",
+    "./read-only-view": "./src/read-only-view.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

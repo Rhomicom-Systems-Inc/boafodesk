@@ -53,7 +53,8 @@ Boafodesk is written from scratch. Every line of code is either ours or comes fr
 | Renderer (per window) | React UI, Milkdown, CodeMirror, xterm.js, charts | Sandboxed, no Node access |
 | pty-host (utility process) | node-pty local shells | Native module, can hang on Windows ConPTY |
 | remote-host (utility process) | ssh2 sessions, port forwards, SFTP, FTP/FTPS pool, transfer queue, VNC connection bridge (M5.6) | Long-lived sockets, crypto load |
-| api-host (utility process, M5.7) | API client requests, spec loading and `$ref` resolution | Untrusted specs and responses stay out of main and the renderer; cookies and secrets never reach a page |
+| api-host (utility process, M5.7) | API client requests and spec fetches through Electron `net` with its own in-memory session | Untrusted responses stay out of main and the renderer; cookies and secrets never reach a page |
+| api-spec-host (utility process, M5.7) | Parsing one spec, started per job and killed after 20 seconds | Hostile YAML or JSON can only hang or crash a process with no network and no files ([record 0026](decisions/0026-m5.7-contracts.md)) |
 | net-host (utility process) | Throughput sampler, scheduler | Bursty network work |
 | scan-host (utility process) | IP scanner probes (ping, TCP, names, neighbor table), started per scan and stopped when idle | Many short probes and OS commands; a crash ends only the scan ([record 0018](decisions/0018-m5-contracts.md)) |
 
@@ -167,12 +168,12 @@ A tab that shows and controls a remote desktop running a standard VNC server, su
 
 An OpenAPI reader and a tool for building, sending and saving HTTP requests.
 
-- Spec reader (`api-spec` tab): OpenAPI 3.0 and 3.1 and Swagger 2.0, in JSON or YAML, from a file or a URL the user types. Parsed and validated with @apidevtools/swagger-parser (MIT) [Likely] in api-host. Our own viewer, built on the theme tokens, lists operations by tag with their parameters, schemas and examples. Try it opens a request tab filled in from the operation and shows the full target URL before anything is sent.
-- Specs are untrusted. `$ref` links to local files are not followed. Links to remote URLs are followed only after the user allows that origin, as with remote Markdown images.
+- Spec reader (`api-spec` tab): OpenAPI 3.0 and 3.1 and Swagger 2.0, in JSON or YAML, from a file or a URL the user types. Parsed and validated with @apidevtools/swagger-parser (MIT) in api-spec-host, a separate process per spec with a 20 second limit, a 10 MB cap and a YAML alias budget. Validation problems show as warnings and never stop a spec from rendering. Our own viewer, built on the theme tokens, lists operations by tag with their parameters, schemas and examples. Try it opens a request tab filled in from the operation and shows the full target URL before anything is sent.
+- Specs are untrusted. `$ref` links to local files are not followed. Links to remote URLs are followed only after the user allows that origin, as with remote Markdown images, and are capped at 50 documents and 25 MB.
 - Request tab (`api-request`): method, URL, path and query parameters, headers, JSON, form and raw bodies, and sign-in by basic, bearer token or API key. Environments hold `{{variables}}`. Copy as curl masks secrets.
-- Responses: status, headers, size and total time, with the body in a read-only CodeMirror view (JSON formatted). HTML is never rendered. Bodies over a size limit are saved to a file instead of shown. A running request can be cancelled.
-- Transport: Electron's `net` module or undici, chosen in the M5.7 spike. `net` uses the OS certificate store and system proxy [Likely]. Certificates are checked, with a per-host opt-out that warns. The Authorization header is dropped when a redirect goes to another origin.
-- Storage: collections are plain files in a project folder, one file per request, so they can live in git. Secrets are stored in the vault and referenced by name, never written to collection files. A check warns when a collection file holds what looks like a token. Request history stays in memory, because responses carry tokens and cookies.
+- Responses: status, headers, size and total time, with the body in a read-only CodeMirror view (JSON formatted). HTML is never rendered. Bodies over 2 MB are saved to a temporary file with a random name, readable only by the user, offered through Save as and deleted when the tab closes. A running request can be cancelled.
+- Transport: Electron's `net` module in api-host, chosen in the M5.7 spike ([record 0026](decisions/0026-m5.7-contracts.md)). It uses the OS certificate store and the system proxy. It refuses the Host, Content-Length, Keep-Alive, Transfer-Encoding, Proxy-Authorization and Referer headers, so the request tab rejects them. Certificates are checked, with a per-host opt-out tied to the certificate's fingerprint and confirmed in a dialog that warns. Our code follows redirects: when the origin changes it drops Authorization, Cookie and every header that holds a secret, and a cross-origin 307 or 308 asks first.
+- Storage: collections are plain files in a project folder, one file per request, so they can live in git. Secrets are stored in the vault and referenced by name, never written to collection files. The renderer sends a secret to main once and keeps only its name. Each secret is bound to the origins it was sent to: the first send to a new origin asks in a dialog from main, because a collection from git is untrusted. A check warns when a collection file holds what looks like a token. Request history stays in memory, because responses carry tokens and cookies.
 - Not in the first version: pre-request and test scripts (`node:vm` is not a sandbox), multipart and file bodies, OAuth 2 flows, client certificates, a timing breakdown, restoring the last response, and importing other apps' collections.
 
 ### Remote assistance (M6, after 1.0)
@@ -303,9 +304,9 @@ Acceptance: connect to a VNC server in Docker directly and through an SSH forwar
 
 ### M5.7: API client (v0.8.x)
 
-Design in section 4, "API client". Opens with a spike that picks Electron `net` or undici for requests in a utility process, measured on certificate store, proxy and cancel support. Version 0.9 stays reserved for M5's signed release candidate.
+Design in section 4, "API client". The spike picked Electron `net` over undici, measured on certificate store, proxy and cancel support ([record 0026](decisions/0026-m5.7-contracts.md)). Version 0.9 stays reserved for M5's signed release candidate.
 
-- `packages/apiclient`: api-host, the spec reader tab, the request tab, environments and collections.
+- `packages/apiclient`: api-host, api-spec-host, the spec reader tab, the request tab, environments and collections.
 - Vault references for secrets, command palette entries, user guide section.
 
 Acceptance: Swagger 2.0, OpenAPI 3.0 and 3.1 fixtures render; a spec with `$ref` links to `file:///etc/passwd` and to remote URLs resolves nothing without consent; a cross-origin redirect drops the Authorization header; an invalid certificate fails by default; a secret never appears in collection files, history, logs or session state; a 50 MB response does not freeze the window; cancel stops a slow request.

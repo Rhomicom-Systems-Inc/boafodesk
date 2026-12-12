@@ -1,7 +1,7 @@
 {
   "name": "@boafodesk/desktop",
   "productName": "Boafodesk",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "private": true,
   "description": "Markdown and code editor, terminals, SSH and file transfer, speed dashboard and IP scanner in one desktop app.",
   "author": "Rhomicom Systems Inc.",
@@ -22,6 +22,8 @@
     "package:linux": "electron-vite build && electron-builder --linux --x64 --arm64"
   },
   "dependencies": {
+    "@apidevtools/swagger-parser": "catalog:",
+    "@boafodesk/apiclient": "workspace:*",
     "@boafodesk/contracts": "workspace:*",
     "@boafodesk/editor-code": "workspace:*",
     "@boafodesk/editor-md": "workspace:*",

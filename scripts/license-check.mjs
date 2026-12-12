@@ -17,6 +17,8 @@ const ALLOWED = new Set(
     'Unlicense',
     'BlueOak-1.0.0',
     'Python-2.0',
+    // The Python Software Foundation License alone, as argparse 3 (under js-yaml) declares it.
+    'PSF-2.0',
     // Data only, never code.
     'CC-BY-4.0',
   ].map((id) => id.toLowerCase()),
