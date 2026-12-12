@@ -303,12 +303,12 @@ const REMOTE_DESKTOP = `<!doctype html>
   .card p { margin: 4px 0; color: #555; }
 </style>
 <div class="panel"><span>Applications</span><span>Fri 11 Dec 17:05</span></div>
-<div class="window term"><div class="title">pi@raspberrypi: ~</div><pre><b>pi@raspberrypi</b>:~ $ uptime
+<div class="window term"><div class="title">admin@lab-desktop: ~</div><pre><b>admin@lab-desktop</b>:~ $ uptime
  17:05:12 up 12 days,  3:41,  1 user,  load average: 0.08, 0.05, 0.01
-<b>pi@raspberrypi</b>:~ $ df -h /
+<b>admin@lab-desktop</b>:~ $ df -h /
 Filesystem      Size  Used Avail Use% Mounted on
 /dev/root        29G  7.9G   20G  29% /
-<b>pi@raspberrypi</b>:~ $ </pre></div>
+<b>admin@lab-desktop</b>:~ $ </pre></div>
 <div class="window card"><div class="title">Office dashboard</div><div class="body">
   <h1>31.5 &deg;C</h1><p>Accra, partly cloudy</p><p>Weather API: ok</p><p>Backups: last run 02:00</p>
 </div></div>
@@ -559,7 +559,7 @@ test.beforeAll(async () => {
     password: VNC_PASSWORD,
     width: REMOTE_WIDTH,
     height: REMOTE_HEIGHT,
-    name: 'raspberrypi',
+    name: 'lab-desktop',
   });
   apiServer = await startHttpServer((_request, response) => {
     // No Date header, so the response looks the same on every run.
@@ -731,19 +731,24 @@ for (const theme of THEMES) {
       await settings.getByRole('radio', { name: /^Classic Dark/ }).scrollIntoViewIfNeeded();
       await shot(page, 'settings-themes');
 
-      // VNC viewer connected to a saved connection, with the sample desktop.
+      // Close the earlier tabs, so the next scenes have one row of tabs.
       await answerMessageBoxes(app);
+      await page.getByRole('tab', { name: /^Settings/ }).click({ button: 'right' });
+      await page.getByRole('menuitem', { name: 'Close all', exact: true }).click();
+      await expect(page.getByRole('tab')).toHaveCount(0);
+
+      // VNC viewer connected to a saved connection, with the sample desktop.
       await runCommand(page, 'VNC: New connection');
       const vnc = page.locator('[data-tab-kind="vnc"]:visible');
-      await vnc.getByLabel('Name', { exact: true }).fill('Raspberry Pi');
+      await vnc.getByLabel('Name', { exact: true }).fill('Lab desktop');
       await vnc.getByLabel('Host', { exact: true }).fill(vncServer.host);
       await vnc.getByLabel('Port', { exact: true }).fill(String(vncServer.port));
       await vnc.getByLabel('Route', { exact: true }).selectOption({ label: 'Direct (not encrypted)' });
       await vnc.getByLabel('Password', { exact: true }).fill(VNC_PASSWORD);
       await vnc.getByRole('button', { name: 'Save connection' }).click();
       const updates = vncServer.messages.length;
-      await vnc.getByRole('button', { name: 'Connect to Raspberry Pi' }).click();
-      await expect(vnc.getByText('Connected to raspberrypi')).toBeVisible({ timeout: 20_000 });
+      await vnc.getByRole('button', { name: 'Connect to Lab desktop' }).click();
+      await expect(vnc.getByText('Connected to lab-desktop')).toBeVisible({ timeout: 20_000 });
       await vncServer.waitFor(() =>
         vncServer.messages
           .slice(updates)
@@ -769,10 +774,11 @@ for (const theme of THEMES) {
       await request.getByRole('button', { name: 'Send', exact: true }).click();
       await expect(request.locator('.kd-api-response-head')).toContainText('200');
       await expect(request.locator('.kd-api-body')).toContainText('2026-12-16');
-      // The response sits below the request form, so scroll down to it.
+      // Scroll so the method and URL row is at the top, with the sign-in
+      // section and the response status below it.
       await request
-        .locator('section', { has: page.locator('.kd-api-response-head') })
-        .evaluate((section) => section.scrollIntoView({ block: 'start' }));
+        .getByLabel('URL', { exact: true })
+        .evaluate((url) => url.scrollIntoView({ block: 'start' }));
       await shot(page, 'api-client');
 
       // Creating a master-password vault for the passwords saved above.

@@ -241,7 +241,7 @@ The API client sends web requests and reads API descriptions (OpenAPI and Swagge
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/user-guide/api-client-dark.png">
-  <img src="images/user-guide/api-client-light.png" alt="A request tab showing a 200 OK JSON response from a forecast endpoint, below the Copy as curl and Save to collection buttons.">
+  <img src="images/user-guide/api-client-light.png" alt="A GET request tab with its URL, a bearer token marked Saved in vault, and the 200 OK status line of the JSON response.">
 </picture>
 
 ### Requests
