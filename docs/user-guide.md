@@ -270,7 +270,7 @@ Large and binary responses are not shown. The tab shows the size and a Save as b
 
 An API spec tab opens a file or a URL, then lists the operations grouped by tag, with their parameters, bodies, responses and examples. Descriptions are shown as plain text. If the spec points to other web addresses, the tab lists them and asks before it loads them.
 
-Try it opens a request tab filled in from an operation and the server you choose. It never sends anything on its own. The first send of a request that came from a spec asks you to confirm the full address. A spec loaded from the web that points at your own computer or network gets a warning. Any double braces in spec text are broken up with an invisible character so a spec cannot read your variables or secrets, and the request tab tells you when that happened.
+Try it opens a request tab filled in from an operation and the server you choose. It never sends anything on its own. The first send of a request that came from a spec asks you to confirm the full address. A spec loaded from the web that points at your own computer or network gets a warning. Any double braces in spec text get a backslash in front of them so a spec cannot read your variables or secrets. The request still sends them as plain double braces, and the request tab tells you when that happened.
 
 ### Not in this version
 
