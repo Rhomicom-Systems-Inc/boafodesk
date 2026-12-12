@@ -54,8 +54,8 @@ th{border-bottom:2px solid var(--ink)}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
 <body>
 <header class="band"><div class="wrap">
-<h1>Boafodesk: a foundation stage, seven releases to 1.0, then remote assistance</h1>
-<p class="lede">Final draft, 2026-12-07, revised 2026-12-08 to add the rename to Boafodesk (M4.5), workbench polish and themes (M4.6) and remote assistance on the local network (M6). Built from scratch on open-source libraries, unsigned until M5. Section 3 lists what the owner still has to do, section 8 how the owner and Claude work together.</p>
+<h1>Boafodesk: a foundation stage, nine releases to 1.0, then remote assistance</h1>
+<p class="lede">Final draft, 2026-12-07, revised 2026-12-08 to add the rename to Boafodesk (M4.5), workbench polish and themes (M4.6) and remote assistance on the local network (M6). Revised 2026-12-12 to add a VNC viewer (M5.6), an API client (M5.7) and user guide screenshots. Built from scratch on open-source libraries, unsigned until M5. Section 3 lists what the owner still has to do, section 8 how the owner and Claude work together.</p>
 <div class="track" id="track"></div>
 <p class="legend">Bullets are the parallel work streams, one agent and one worktree each. M4.5 runs as one agent, so its bullets are tasks. M0 ships nothing to users. It proves packaging, the updater and the editor engine first.</p>
 </div></header>
@@ -72,6 +72,8 @@ Boafodesk is one open-source (Apache-2.0) desktop app for macOS, Windows 11 and 
 - SFTP, FTP and FTPS file transfer, as a sidebar on SSH tabs and as a dual-pane transfer tab,
 - an internet speed dashboard that doubles as the home page,
 - an IP scanner,
+- a VNC viewer for remote desktops that run a standard VNC server,
+- an OpenAPI reader and API client for testing HTTP APIs,
 - a choice of themes, including translucent glass themes.
 
 Everything opens as a tab. All tabs come back after a restart.
@@ -110,8 +112,10 @@ Boafodesk is written from scratch. Every line of code is either ours or comes fr
 | Main | Windows, menus, IPC routing, settings, session store, secrets (safeStorage is main-only [Likely]), updater, the hidden speed-test window | Owns everything that needs Electron's privileged APIs |
 | Renderer (per window) | React UI, Milkdown, CodeMirror, xterm.js, charts | Sandboxed, no Node access |
 | pty-host (utility process) | node-pty local shells | Native module, can hang on Windows ConPTY |
-| remote-host (utility process) | ssh2 sessions, port forwards, SFTP, FTP/FTPS pool, transfer queue | Long-lived sockets, crypto load |
-| net-host (utility process) | Throughput sampler, scheduler, IP scanner | Bursty network work |
+| remote-host (utility process) | ssh2 sessions, port forwards, SFTP, FTP/FTPS pool, transfer queue, VNC connection bridge (M5.6) | Long-lived sockets, crypto load |
+| api-host (utility process, M5.7) | API client requests, spec loading and `$ref` resolution | Untrusted specs and responses stay out of main and the renderer; cookies and secrets never reach a page |
+| net-host (utility process) | Throughput sampler, scheduler | Bursty network work |
+| scan-host (utility process) | IP scanner probes (ping, TCP, names, neighbor table), started per scan and stopped when idle | Many short probes and OS commands; a crash ends only the scan ([record 0018](decisions/0018-m5-contracts.md)) |
 
 Storage (better-sqlite3) starts in main and moves to its own utility process if profiling shows main blocking. If a utility process crashes, main restarts it and the affected tabs show a reconnect state. If a renderer crashes, main reloads the window from the last saved state.
 
@@ -121,7 +125,7 @@ Live state that must survive moving a tab between windows (pty sessions, SSH con
 
 Tabs and splits use dockview. Each window is an independent BrowserWindow with its own dockview layout. Moving a tab to another window serializes its view state, hands it to main, and recreates it in the target window, reattaching to the live session by id. dockview's built-in popouts are not used: they are child windows of one layout and need a same-origin URL that `file:` pages cannot provide [Verified by review]. M0 includes a spike that proves this design.
 
-Every tab kind (markdown, code, terminal, ssh, sftp-browser, transfer, dashboard, scanner, settings) implements one interface from `packages/contracts`: create, render, serialize, restore, dispose. Each package registers its kinds, commands, settings and translation namespace through its own `register()` entry, so no two agents edit a shared registry file. This interface is the future plugin seam (decision 34).
+Every tab kind (markdown, code, terminal, ssh, sftp-browser, transfer, dashboard, scanner, settings, and from M5.6 and M5.7 vnc, api-spec and api-request) implements one interface from `packages/contracts`: create, render, serialize, restore, dispose. Each package registers its kinds, commands, settings and translation namespace through its own `register()` entry, so no two agents edit a shared registry file. This interface is the future plugin seam (decision 34).
 
 From M4.6:
 
@@ -145,6 +149,8 @@ packages/transfer/      SFTP and FTP clients, connection pool, queue, remote edi
 packages/vault/         safeStorage adapter, master-password vault, importers
 packages/speed/         providers, scheduler, throughput sampler
 packages/netscan/       scanner, OUI data, Wake-on-LAN
+packages/vnc/           VNC viewer tab and connection bridge (M5.6)
+packages/apiclient/     OpenAPI reader, request tabs, environments, api-host (M5.7)
 packages/remote/        remote assistance: pairing, screen sharing, input (M6)
 packages/storage/       SQLite schema and migrations
 packages/ui/            shared components, theme tokens and themes, i18n
@@ -204,6 +210,30 @@ docs/                   decisions, plan, user and contributor guides
 - Linux and older Windows builds get a solid version of each glass theme, since there is no reliable blur there [Likely]. The OS settings for reduced transparency and high contrast also switch glass off.
 - Themes switch without a restart, except where window transparency has to be set when a window is created. Then the app offers to reopen the window [Likely].
 - Background images and patterns are local files shipped with the app or chosen by the user. Like custom CSS, themes cannot load remote resources. The M1 custom CSS themes for Markdown keep working on top of the tokens.
+
+### VNC viewer (M5.6)
+
+A tab that shows and controls a remote desktop running a standard VNC server, such as a Linux desktop, a Raspberry Pi or a virtual machine. It is a client only: it captures nothing and injects nothing on the local machine, so it needs no OS permissions and no signing. App-to-app sharing stays in M6.
+
+- Client: noVNC core (MPL-2.0, used as a library) [Likely] in the renderer. remote-host opens the TCP connection and passes bytes to the tab over a MessagePort shaped like a WebSocket. The bridge opens only the host and port the tab asked for, so it cannot be used as a general TCP proxy.
+- Encryption: the VNC protocol has no server identity check and weak password sign-in. Connections go through a saved SSH session's local forward by default. A direct connection shows a warning every time, as plain FTP does.
+- Sign-in: VNC password, stored in the vault and never sent automatically to a host whose address changed. Apple's Screen Sharing sign-in and the protocol's own TLS options are not in the first version [Likely unsupported over our bridge].
+- Sessions start view-only, with a toggle for control. Clipboard sharing is off in both directions by default. Scale to fit and Send Ctrl+Alt+Del are in the tab's toolbar.
+- The scanner offers Open in VNC viewer for hosts with ports 5900 to 5910 open.
+- On restore the tab comes back as a placeholder with Reconnect, like SSH.
+- Not covered: RDP, which has no mature client under a permissive license.
+
+### API client (M5.7)
+
+An OpenAPI reader and a tool for building, sending and saving HTTP requests.
+
+- Spec reader (`api-spec` tab): OpenAPI 3.0 and 3.1 and Swagger 2.0, in JSON or YAML, from a file or a URL the user types. Parsed and validated with @apidevtools/swagger-parser (MIT) [Likely] in api-host. Our own viewer, built on the theme tokens, lists operations by tag with their parameters, schemas and examples. Try it opens a request tab filled in from the operation and shows the full target URL before anything is sent.
+- Specs are untrusted. `$ref` links to local files are not followed. Links to remote URLs are followed only after the user allows that origin, as with remote Markdown images.
+- Request tab (`api-request`): method, URL, path and query parameters, headers, JSON, form and raw bodies, and sign-in by basic, bearer token or API key. Environments hold `{{variables}}`. Copy as curl masks secrets.
+- Responses: status, headers, size and total time, with the body in a read-only CodeMirror view (JSON formatted). HTML is never rendered. Bodies over a size limit are saved to a file instead of shown. A running request can be cancelled.
+- Transport: Electron's `net` module or undici, chosen in the M5.7 spike. `net` uses the OS certificate store and system proxy [Likely]. Certificates are checked, with a per-host opt-out that warns. The Authorization header is dropped when a redirect goes to another origin.
+- Storage: collections are plain files in a project folder, one file per request, so they can live in git. Secrets are stored in the vault and referenced by name, never written to collection files. A check warns when a collection file holds what looks like a token. Request history stays in memory, because responses carry tokens and cookies.
+- Not in the first version: pre-request and test scripts (`node:vm` is not a sandbox), multipart and file bodies, OAuth 2 flows, client certificates, a timing breakdown, restoring the last response, and importing other apps' collections.
 
 ### Remote assistance (M6, after 1.0)
 
@@ -322,6 +352,24 @@ Acceptance: with 60 tabs in one group every tab is visible or listed; while rows
 
 Acceptance: scan a Docker network in CI and find every container with correct open ports and names; install 0.9 on each OS, update to 1.0, and confirm settings and tabs survive.
 
+### M5.6: VNC viewer (v0.8)
+
+Runs while M5's signing work waits on the owner's accounts ([record 0024](decisions/0024-vnc-viewer-api-client-screenshots.md)). Design in section 4, "VNC viewer". Opens with a one-day spike: noVNC connects through a MessagePort bridge from remote-host, builds with electron-vite and passes the license check.
+
+- `packages/vnc`: the viewer tab, the bridge in remote-host, SSH tunnelling through `packages/ssh`, vault storage for passwords.
+- Scanner link, command palette entries, user guide section.
+
+Acceptance: connect to a VNC server in Docker directly and through an SSH forward; a wrong password is refused; a direct connection shows the warning; view-only blocks input, checked on the server side; the bridge refuses a host or port no tab requested; the tab moves between windows without dropping the connection; the password is not on disk in plain text.
+
+### M5.7: API client (v0.8.x)
+
+Design in section 4, "API client". Opens with a spike that picks Electron `net` or undici for requests in a utility process, measured on certificate store, proxy and cancel support. Version 0.9 stays reserved for M5's signed release candidate.
+
+- `packages/apiclient`: api-host, the spec reader tab, the request tab, environments and collections.
+- Vault references for secrets, command palette entries, user guide section.
+
+Acceptance: Swagger 2.0, OpenAPI 3.0 and 3.1 fixtures render; a spec with `$ref` links to `file:///etc/passwd` and to remote URLs resolves nothing without consent; a cross-origin redirect drops the Authorization header; an invalid certificate fails by default; a secret never appears in collection files, history, logs or session state; a 50 MB response does not freeze the window; cancel stops a slow request.
+
 ### M6: Remote assistance on the local network (v1.1)
 
 Design in section 4, "Remote assistance". The milestone opens with a spike and a decision record, each with a pass mark:
@@ -351,8 +399,22 @@ Native modules are built natively on each runner architecture. The macOS univers
 - Playwright driving the packaged app on every OS, with axe accessibility checks and keyboard-only flows.
 - CI runners, all free for public repos [Verified by review]: macOS arm64, `macos-15-intel`, Windows x64, `windows-11-arm`, Ubuntu x64, `ubuntu-24.04-arm`.
 - Linux runners use Docker: OpenSSH with a jump host, vsftpd with TLS, pure-ftpd, LibreSpeed, and a container network for the scanner. macOS and Windows runners cannot run these containers [Likely], so they use in-process test servers (ssh2's own server class and a Node FTP server).
+- From M5.6 and M5.7: a VNC server container on Linux runners and an in-process VNC protocol stub on macOS and Windows; a mock HTTP and HTTPS server with a self-signed certificate, redirects and slow responses.
 - Secrets test after every scripted session.
 - Performance: fail a build if cold start or keystroke latency regresses more than 15% against a rolling baseline. Absolute timings on shared runners are too noisy to gate on.
+
+### User guide screenshots
+
+A docs task that can run before M5.6 ([record 0024](decisions/0024-vnc-viewer-api-client-screenshots.md)). It extends the existing `pnpm visual:capture` script.
+
+- `pnpm docs:screenshots` drives the built app with Playwright through one scene per user guide section: tabs and splits, command palette, Markdown, code, terminal, SSH host key prompt, SFTP sidebar, transfer, speed dashboard, scanner, settings and themes, vault. Dialogs and panels are captured as element crops.
+- Every scene is captured in Classic Light and Classic Dark, at 1280 by 800. The guide shows the version that matches the reader's light or dark setting where the viewer supports it (an HTML `picture` element with a `prefers-color-scheme` source), with Classic Light as the fallback.
+- Fixed sample data: a fresh user-data folder, a fixture project, the end-to-end SSH and FTP test servers, seeded speed history, a saved scan with documentation addresses (192.0.2.0/24) and example.com names, a terminal prompt set through the environment, and fake vault entries.
+- Before each capture the script scans the page text for the machine's username, hostname, home folder and IP addresses, and fails if any appear.
+- Captured on macOS, so fonts render the same on every run. Glass themes appear in their solid form.
+- Images go to `docs/images/user-guide/`, with alt text in the guide. A unit test checks that every image the guide names exists and every image in the folder is used.
+- Taken by hand once per OS, because a page capture cannot see them: native right-click menus, window buttons, glass materials, and OS dialogs such as the macOS first-launch block, SmartScreen and the Local Network prompt. These go into the user guide and [Installing unsigned releases](install-unsigned.md).
+- The release checklist gains a step: regenerate the screenshots when the UI changed, and review the image diff.
 
 ## 8. How we work
 
@@ -424,6 +486,9 @@ One milestone per working session. Running all of them in one session would leav
 | Glass themes hurt readability or speed | Hard-to-read text, slower rendering | Glass on chrome only, opaque editor and terminal, solid fallback, OS reduced-transparency setting respected |
 | Old name left behind after the rename | Mixed branding, broken paths | One-agent rename, CI name check |
 | Remote assistance misused, for example by someone on a phone call talking a user into sharing | Someone takes control of a machine | Off by default, private networks only, new code per session, view-only until the host approves control, always-visible Stop, no unattended access |
+| VNC connections without encryption | Passwords and screen contents readable on the network | SSH tunnel by default, a warning on every direct connection, view-only start, clipboard off |
+| API client stores tokens or follows a hostile spec | Secrets on disk in plain text; a spec reads local files or reaches internal URLs | Secrets only in the vault, history in memory, `$ref` to files never followed and remote ones only after consent, secrets test covers collection files |
+| Screenshots show personal data | The capturing machine's username, hostname or addresses published in the docs | Fixed sample data and a page-text check that fails the capture |
 | Remote-control code flagged by antivirus | Warnings that taint the signed app | Comes after signing; the M6 spike decides whether input injection ships as an optional download |
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
@@ -436,6 +501,8 @@ const T=[['M0','foundation','Foundation',['CI and packaging','Updater (unsigned)
 ['M4','v0.4','Speed dashboard',['Providers and scheduler','History and charts']],
 ['M4.5','v0.5','Rename to Boafodesk',['One agent, every package','Weave Tile icons','CI old-name check']],
 ['M4.6','v0.6','Polish and themes',['Tabs and windows','Context menus','Six themes']],
+['M5.6','v0.8','VNC viewer',['noVNC bridge spike','Viewer tab and SSH tunnel']],
+['M5.7','v0.8.x','API client',['Transport spike','Spec reader','Requests and environments']],
 ['M5','v1.0','Scanner, signing, 1.0',['Scanner','Signing and notarization','Linux packaging and docs']],
 ['M6','v1.1','LAN remote assistance',['PAKE and injection spike','Remote package','Host panel and helper tab']]];
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
