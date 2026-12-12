@@ -27,6 +27,11 @@ export const HANDSHAKE_TIMEOUT_MS = 10_000;
 export const MAX_SESSIONS = 32;
 /** Ended session ids remembered so each gets exactly one closed event. */
 const REMEMBERED_ENDED = 1024;
+/**
+ * Waits before each new try when a one-viewer server still refuses after the
+ * old stream was dropped: it may not have seen that stream close yet.
+ */
+const REFUSED_RETRY_MS = [100, 250, 500, 1000];
 
 /** The server banner, security list (one type: None) and SecurityResult OK noVNC gets. */
 const SERVER_BANNER = Buffer.from('RFB 003.008\n', 'latin1');
@@ -408,9 +413,11 @@ class VncBridge {
       } catch (error) {
         if (session.state === 'ended') return;
         if (!(error instanceof HandshakeError) || !error.refusedViewer) throw error;
-        // The server takes one viewer at a time: drop the old stream first, then try once more.
+        // The server takes one viewer at a time: drop the old stream first, then try again.
         this.dropCurrent(session);
-        result = await this.connect(session, false);
+        const next = await this.connectAfterDrop(session);
+        if (next === null) return;
+        result = next;
       }
       if (session.state === 'ended') {
         result.link.destroy();
@@ -424,6 +431,27 @@ class VncBridge {
       if (waiting) this.serve(session, waiting);
     } catch (error) {
       this.failed(session, error);
+    }
+  }
+
+  /**
+   * Connects again after the old stream was dropped. A refusal is tried again
+   * after REFUSED_RETRY_MS. Null if the session ended meanwhile.
+   */
+  private async connectAfterDrop(
+    session: Session,
+  ): Promise<{ link: ServerLink; init: ServerInit } | null> {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await this.connect(session, false);
+      } catch (error) {
+        const wait = REFUSED_RETRY_MS[attempt];
+        if (wait === undefined || !(error instanceof HandshakeError) || !error.refusedViewer) {
+          throw error;
+        }
+        await new Promise((resolve) => setTimeout(resolve, wait));
+        if (session.state === 'ended') return null;
+      }
     }
   }
 

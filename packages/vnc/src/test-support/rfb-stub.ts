@@ -33,6 +33,11 @@ export interface RfbStubOptions {
    * more clients are accepted.
    */
   refuseSecondClient?: 'close' | 'reason';
+  /**
+   * How long the server keeps counting a viewer after its connection closed,
+   * as a busy server may. Default: it stops at once.
+   */
+  forgetViewerAfterMs?: number;
 }
 
 export type RfbClientMessageKind =
@@ -275,7 +280,9 @@ export async function startRfbStub(options: RfbStubOptions): Promise<RfbStub> {
     sockets.add(socket);
     socket.on('close', () => {
       sockets.delete(socket);
-      signedIn.delete(socket);
+      const forget = options.forgetViewerAfterMs;
+      if (forget === undefined) signedIn.delete(socket);
+      else setTimeout(() => signedIn.delete(socket), forget);
     });
     socket.on('error', () => socket.destroy());
     const reader = new SocketReader(socket);
