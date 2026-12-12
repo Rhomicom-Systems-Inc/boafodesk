@@ -1,0 +1,78 @@
+{
+  "swagger": "2.0",
+  "info": { "title": "Pet Store", "version": "1.0.0", "description": "A small Swagger 2.0 API." },
+  "host": "petstore.example.com",
+  "basePath": "/v1",
+  "schemes": ["https", "http"],
+  "consumes": ["application/json"],
+  "produces": ["application/json"],
+  "tags": [
+    { "name": "pets", "description": "Everything about pets" },
+    { "name": "store" }
+  ],
+  "securityDefinitions": {
+    "api_key": { "type": "apiKey", "name": "X-API-Key", "in": "header" }
+  },
+  "security": [{ "api_key": [] }],
+  "paths": {
+    "/pets/{petId}": {
+      "parameters": [
+        { "name": "petId", "in": "path", "required": true, "type": "integer", "format": "int64" }
+      ],
+      "get": {
+        "tags": ["pets"],
+        "operationId": "getPet",
+        "summary": "Find a pet",
+        "parameters": [
+          { "name": "fields", "in": "query", "type": "array", "items": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "The pet",
+            "schema": { "$ref": "#/definitions/Pet" },
+            "examples": { "application/json": { "id": 1, "name": "Rex" } }
+          },
+          "404": { "description": "Not found" }
+        }
+      },
+      "put": {
+        "tags": ["pets"],
+        "operationId": "updatePet",
+        "parameters": [
+          { "name": "body", "in": "body", "required": true, "schema": { "$ref": "#/definitions/Pet" } }
+        ],
+        "responses": { "204": { "description": "Updated" } }
+      }
+    },
+    "/pets/{petId}/photo": {
+      "post": {
+        "tags": ["pets"],
+        "consumes": ["multipart/form-data"],
+        "parameters": [
+          { "name": "petId", "in": "path", "required": true, "type": "integer" },
+          { "name": "file", "in": "formData", "required": true, "type": "file" },
+          { "name": "caption", "in": "formData", "type": "string" }
+        ],
+        "responses": { "200": { "description": "Uploaded" } }
+      }
+    },
+    "/health": {
+      "get": {
+        "security": [],
+        "responses": { "200": { "description": "OK" } }
+      }
+    }
+  },
+  "definitions": {
+    "Pet": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "id": { "type": "integer", "format": "int64" },
+        "name": { "type": "string", "example": "Rex" },
+        "status": { "type": "string", "enum": ["available", "sold"] },
+        "tag": { "type": "string", "x-nullable": true }
+      }
+    }
+  }
+}

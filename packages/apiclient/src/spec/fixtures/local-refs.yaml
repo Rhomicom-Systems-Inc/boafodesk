@@ -1,0 +1,17 @@
+openapi: 3.0.0
+info: { title: Local refs, version: '1' }
+paths:
+  /secret:
+    get:
+      responses:
+        '200':
+          description: Tries to read local files
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  passwd: { $ref: 'file:///etc/passwd' }
+                  sibling: { $ref: './x.yaml' }
+                  parent: { $ref: '../secret.json#/a' }
+                  absolute: { $ref: '/etc/hosts' }

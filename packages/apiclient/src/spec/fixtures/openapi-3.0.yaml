@@ -1,0 +1,94 @@
+openapi: 3.0.3
+info:
+  title: Orders
+  version: '2.1'
+  description: |
+    Orders service.
+    <script>alert(1)</script> stays plain text.
+servers:
+  - url: https://api.example.com/v2
+    description: Production
+  - url: http://localhost:8080
+tags:
+  - name: orders
+    description: Order handling
+paths:
+  /orders:
+    get:
+      tags: [orders]
+      summary: List orders
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - name: X-Request-Id
+          in: header
+          schema: { type: string, format: uuid }
+          example: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+      responses:
+        '200':
+          description: Orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Order' }
+              examples:
+                one:
+                  $ref: '#/components/examples/OneOrder'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      tags: [orders]
+      operationId: createOrder
+      requestBody:
+        $ref: '#/components/requestBodies/NewOrder'
+      responses:
+        '201': { description: Created }
+      security:
+        - bearer: []
+  /ping:
+    get:
+      responses:
+        '200':
+          description: Pong
+          content:
+            text/plain:
+              schema: { type: string }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, default: 20 }
+  examples:
+    OneOrder:
+      value: [{ id: 7, note: null }]
+  requestBodies:
+    NewOrder:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Order' }
+          example: { id: 1, note: first }
+  responses:
+    Error:
+      description: Something went wrong
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message: { type: string }
+  schemas:
+    Order:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer }
+        note: { type: string, nullable: true }
+        status:
+          oneOf:
+            - { type: string, enum: [open, closed] }
+            - { type: integer }
+        default: { type: boolean, description: A property named default }

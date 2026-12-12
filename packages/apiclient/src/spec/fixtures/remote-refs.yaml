@@ -1,0 +1,16 @@
+openapi: 3.0.0
+info: { title: Remote refs, version: '1' }
+paths:
+  /pets:
+    get:
+      responses:
+        '200':
+          description: Pets from a shared schema
+          content:
+            application/json:
+              schema: { $ref: 'https://schemas.example.com/common.yaml#/Pet' }
+        default:
+          description: Error from elsewhere
+          content:
+            application/json:
+              schema: { $ref: 'https://other.example.org/errors.json#/Error' }

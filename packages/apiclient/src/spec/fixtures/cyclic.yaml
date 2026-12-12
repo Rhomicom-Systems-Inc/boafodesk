@@ -1,0 +1,46 @@
+openapi: 3.0.0
+info: { title: Tree, version: '1' }
+paths:
+  /nodes:
+    get:
+      responses:
+        '200':
+          description: A tree
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Node' }
+  /people:
+    get:
+      responses:
+        '200':
+          description: People
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Person' }
+  /loop:
+    get:
+      responses:
+        '200':
+          description: A ref that points at itself
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Loop' }
+components:
+  schemas:
+    Node:
+      type: object
+      properties:
+        name: { type: string }
+        children:
+          type: array
+          items: { $ref: '#/components/schemas/Node' }
+    Person:
+      type: object
+      properties:
+        employer: { $ref: '#/components/schemas/Company' }
+    Company:
+      type: object
+      properties:
+        owner: { $ref: '#/components/schemas/Person' }
+    Loop:
+      $ref: '#/components/schemas/Loop'
