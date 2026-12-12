@@ -464,3 +464,112 @@ describe('WorkbenchController menu commands', () => {
     await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1));
   });
 });
+
+describe('WorkbenchController renaming tabs', () => {
+  const renamedSession = (): WindowSession => ({
+    ...session('b1'),
+    tabs: [
+      {
+        id: 'tab-b1',
+        kind: 'text',
+        title: 'zsh',
+        customTitle: 'Build server',
+        state: { bufferId: 'b1' },
+      },
+    ],
+  });
+
+  /** A text kind that hands out each tab's setTitle. */
+  const titledKind = (titles: Map<string, (title: string) => void>) => ({
+    ...textKind(),
+    render: (
+      _host: HTMLElement,
+      state: { bufferId: string },
+      ctx: { tabId: string; setTitle(title: string): void },
+    ) => {
+      titles.set(ctx.tabId, ctx.setTitle);
+      return { serialize: () => state, dispose: () => undefined };
+    },
+  });
+
+  it('restores a custom name and goes back to the kind title when reset', async () => {
+    const { controller } = await setup({ session: renamedSession() });
+    expect(controller.getSnapshot().activeTabTitle).toBe('Build server');
+    expect(controller.snapshot()?.tabs[0]).toMatchObject({
+      title: 'zsh',
+      customTitle: 'Build server',
+    });
+
+    controller.renameTab('tab-b1', null);
+    expect(controller.getSnapshot().activeTabTitle).toBe('zsh');
+    expect(controller.snapshot()?.tabs[0]).not.toHaveProperty('customTitle');
+  });
+
+  it('keeps the custom name while the kind changes its title', async () => {
+    const titles = new Map<string, (title: string) => void>();
+    const { controller } = await setup({ session: null, kind: titledKind(titles) });
+    const id = controller.openTab('text');
+    render(controller, id);
+    controller.renameTab(id, '  Logs  ');
+    titles.get(id)?.('tail -f app.log');
+    expect(controller.getSnapshot().activeTabTitle).toBe('Logs');
+    expect(controller.tabKindTitle(id)).toBe('tail -f app.log');
+
+    controller.renameTab(id, ' \n ');
+    expect(controller.getSnapshot().activeTabTitle).toBe('tail -f app.log');
+  });
+
+  it('saves the custom name when serialize fails', async () => {
+    const { controller } = await setup({
+      session: renamedSession(),
+      kind: textKind({
+        serialize: () => {
+          throw new Error('broken');
+        },
+      }),
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    render(controller, 'tab-b1');
+    expect(controller.snapshot()?.tabs[0]).toMatchObject({
+      customTitle: 'Build server',
+      state: { bufferId: 'b1' },
+    });
+  });
+
+  it('keeps the custom name of a tab from another window, even with a clashing id', async () => {
+    const { controller } = await setup({ session: session('b1') });
+    controller.adopt({
+      id: 'tab-b1',
+      kind: 'text',
+      title: 'zsh',
+      customTitle: 'Moved',
+      state: { bufferId: 'b2' },
+    });
+    expect(controller.listTabs().map((tab) => tab.title)).toEqual(['b1', 'Moved']);
+  });
+
+  it('keeps the custom name of a crash placeholder', async () => {
+    const { controller } = await setup({ session: renamedSession(), crashed: true });
+    expect(controller.listTabs()[0]?.title).toBe('Build server');
+    const container = document.createElement('div');
+    controller.attach('tab-b1', container);
+    container.querySelector('button')?.click();
+    expect(controller.snapshot()?.tabs[0]).toMatchObject({ customTitle: 'Build server' });
+  });
+
+  it('asks for the name in the quick pick', async () => {
+    const { controller } = await setup({ session: renamedSession() });
+    const done = controller.promptRenameTab('tab-b1');
+    const request = controller.getSnapshot().quickPick;
+    expect(request?.options.initialQuery).toBe('Build server');
+    const items = await request?.options.items('Prod db');
+    expect(items?.map((item) => item.label)).toEqual([
+      'renameTo {"name":"Prod db"}',
+      'renameReset',
+    ]);
+    expect(await request?.options.items('   ')).toHaveLength(1);
+    request?.resolve(items?.[0]?.value ?? null);
+    await done;
+    expect(controller.getSnapshot().activeTabTitle).toBe('Prod db');
+  });
+});

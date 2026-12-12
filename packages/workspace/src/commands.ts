@@ -66,6 +66,15 @@ export function createWorkbenchCommands(controller: WorkbenchController): Comman
       },
     },
     {
+      id: 'workspace.renameTab',
+      titleKey: 'workspace:command.renameTab',
+      enabled: () => active() !== null,
+      async run() {
+        const tab = active();
+        if (tab) await controller.promptRenameTab(tab.tabId);
+      },
+    },
+    {
       id: 'workspace.toggleSidebar',
       titleKey: 'workspace:command.toggleSidebar',
       keybinding: 'CmdOrCtrl+B',

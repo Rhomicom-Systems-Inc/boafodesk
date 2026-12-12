@@ -77,7 +77,10 @@ const searchId = z.string().min(1).max(128);
 export const serializedTabSchema = z.object({
   id: tabId,
   kind: z.string().min(1).max(64),
+  /** The title the tab kind set. */
   title: z.string().max(512),
+  /** A name the user gave the tab. Shown instead of `title` while set. */
+  customTitle: z.string().min(1).max(512).optional(),
   state: z.unknown(),
 });
 export type SerializedTab = z.infer<typeof serializedTabSchema>;

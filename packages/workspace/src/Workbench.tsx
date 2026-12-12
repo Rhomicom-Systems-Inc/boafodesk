@@ -112,6 +112,12 @@ function TabMenu({
     { key: 'close-all', label: t('closeAll'), run: closeRange('all') },
     { key: 'separator', separator: true },
     {
+      key: 'rename',
+      label: t('renameTab'),
+      run: () => void controller.promptRenameTab(tabId).catch(controller.reportError),
+    },
+    { key: 'separator-rename', separator: true },
+    {
       key: 'new',
       label: t('moveToNewWindow'),
       run: () => void controller.move(tabId, 'new'),
@@ -183,7 +189,8 @@ function TabHeader({ api, params }: IDockviewPanelHeaderProps<PanelParams>) {
 
   const stop = (event: { stopPropagation(): void }): void => event.stopPropagation();
   const kindId = params.kindId ?? controller.tabKindId(params.tabId);
-  const badge = tabBadgeLabel(kindId, title);
+  // The badge follows the kind's title, so a renamed code tab keeps its file type.
+  const badge = tabBadgeLabel(kindId, controller.tabKindTitle(params.tabId) ?? title);
 
   return (
     <div
