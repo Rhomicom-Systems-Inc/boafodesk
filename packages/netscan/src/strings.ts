@@ -109,6 +109,7 @@ export const netscanStrings: TranslationResources = {
   detailPorts: 'Open ports',
   openSsh: 'Open SSH',
   openSftp: 'Open SFTP',
+  openVnc: 'Open in VNC viewer',
   openBrowser: 'Open in browser',
   wake: 'Wake on LAN',
   wakeSent: 'Wake-on-LAN packet sent to {{count}} hosts.',
