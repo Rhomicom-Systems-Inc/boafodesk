@@ -46,6 +46,8 @@ export interface TestServerOptions {
   readonly users: Readonly<Record<string, TestUser>>;
   /** Folder that SFTP's "/" maps to. No SFTP without it. */
   readonly sftpRoot?: string;
+  /** What the shell prints when it opens. Defaults to "welcome" and a line break. */
+  readonly shellGreeting?: string;
 }
 
 export interface TestServer {
@@ -286,7 +288,7 @@ export async function startTestServer(options: TestServerOptions): Promise<TestS
         session.on('shell', (acceptShell) => {
           shellChannels += 1;
           const stream = acceptShell();
-          stream.write('welcome\r\n');
+          stream.write(options.shellGreeting ?? 'welcome\r\n');
           stream.on('data', (data: Buffer) => stream.write(`out:${data.toString()}`));
         });
         session.on('sftp', (acceptSftp, rejectSftp) => {

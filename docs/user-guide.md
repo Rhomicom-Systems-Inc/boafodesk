@@ -129,7 +129,7 @@ An SSH tab can show its remote files in the sidebar (SFTP files).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/user-guide/transfer-dark.png">
-  <img src="images/user-guide/transfer-light.png" alt="A transfer tab with the local project folder above and the FTPS server's files below, and an empty transfer queue.">
+  <img src="images/user-guide/transfer-light.png" alt="A transfer tab with the local project folder on the left, the FTPS server's files on the right, and an empty transfer queue below.">
 </picture>
 
 - Transfer: New transfer tab (Ctrl+Alt+T) opens a tab with a local pane and a remote pane. Drag files between them.

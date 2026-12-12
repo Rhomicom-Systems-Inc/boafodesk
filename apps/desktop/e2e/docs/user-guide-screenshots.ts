@@ -249,16 +249,35 @@ db.transaction(() => {
 db.close();
 `;
 
+/**
+ * What the test SSH server's shell prints: a login banner, an OSC 7 report of
+ * the home folder (so the SFTP sidebar follows it) and a prompt.
+ */
+const SSH_GREETING = [
+  'Welcome to web1 (Example Linux 6.8)\r\n',
+  '\r\n',
+  '  System load:  0.08    Memory usage: 31%\r\n',
+  '  Disk usage:   42%     Uptime:       12 days\r\n',
+  '\r\n',
+  'Last login: Fri Dec 11 17:02:41 2026 from 192.0.2.42\r\n',
+  '\x1b]7;file://web1/home/deploy\x07',
+  '\x1b[32mdeploy@web1\x1b[0m:\x1b[34m~\x1b[0m$ ',
+].join('');
+
 // ---- Run state ----
 
-const root = join(process.platform === 'win32' ? tmpdir() : '/tmp', 'boafodesk-docs');
-const home = join(root, 'home');
+/** The sample home folder. Its path shows in the transfer tab, so it is kept short. */
+const root = join(process.platform === 'win32' ? tmpdir() : '/tmp', 'boafodesk-demo');
+const home = root;
 const project = join(home, 'projects', 'weather-api');
+/** Everything else lives in a hidden folder, out of the sample home's listings. */
+const work = join(root, '.docs');
 /** Seeded once; each theme starts from a fresh copy of it. */
-const seededUserData = join(root, 'user-data-seeded');
-const userData = join(root, 'user-data');
-const sftpRoot = join(root, 'sftp');
-const ftpRoot = join(root, 'ftp');
+const seededUserData = join(work, 'user-data-seeded');
+const userData = join(work, 'user-data');
+const sftpRoot = join(work, 'sftp');
+const sftpHome = join(sftpRoot, 'home', 'deploy');
+const ftpRoot = join(work, 'ftp');
 
 let sshServer: TestServer;
 let ftpServer: TestFtpServer;
@@ -282,9 +301,9 @@ function createSampleFiles(): void {
     '{\n  "name": "weather-api",\n  "version": "1.2.0",\n  "scripts": { "start": "node dist/server.js" }\n}\n',
   );
   write(join(project, 'docs', 'deploy.md'), '# Deploying\n\nCopy `dist/` to the web server.\n');
-  for (const name of ['app.log', 'access.log']) write(join(sftpRoot, 'logs', name), 'ok\n');
-  write(join(sftpRoot, 'deploy.sh'), '#!/bin/sh\n');
-  write(join(sftpRoot, 'notes.txt'), 'Server notes\n');
+  for (const name of ['app.log', 'access.log']) write(join(sftpHome, 'logs', name), 'ok\n');
+  write(join(sftpHome, 'deploy.sh'), '#!/bin/sh\n');
+  write(join(sftpHome, 'notes.txt'), 'Server notes\n');
   write(join(ftpRoot, 'index.html'), '<!doctype html><title>Weather</title>\n');
   write(join(ftpRoot, 'robots.txt'), 'User-agent: *\n');
   write(join(ftpRoot, 'assets', 'site.css'), 'body { margin: 0; }\n');
@@ -427,6 +446,7 @@ test.beforeAll(async () => {
   sshServer = await startTestServer({
     users: { deploy: { password: SSH_PASSWORD } },
     sftpRoot,
+    shellGreeting: SSH_GREETING,
   });
   ftpServer = await startTestFtpServer({
     root: ftpRoot,
@@ -528,6 +548,11 @@ for (const theme of THEMES) {
       const sftp = page.getByRole('complementary', { name: 'SFTP files' });
       await expect(sftp.getByRole('option', { name: /^notes\.txt,/ })).toBeVisible();
       await shot(page, 'sftp-sidebar');
+
+      // Close the left group so the remaining tabs get the full width.
+      await page.getByRole('tab', { name: /Speed/ }).click({ button: 'right' });
+      await page.getByRole('menuitem', { name: 'Close all', exact: true }).click();
+      await expect(page.getByRole('tab', { name: /README\.md/ })).toHaveCount(0);
 
       // Transfer tab over FTPS.
       await page.locator('body').focus();
