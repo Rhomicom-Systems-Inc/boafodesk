@@ -22,7 +22,7 @@ import { parsePortList } from '../shared/port-list';
 import { renderDiff } from './diff-view';
 import { showDialog } from './dialog';
 import { boafodesk, button, el, errorMessage, field, setOptions, uniqueId } from './dom';
-import { mergeHosts, sshPort, webUrls } from './hosts';
+import { mergeHosts, sshPort, vncPort, webUrls } from './hosts';
 import { ResultsTable, type Schedule } from './results-table';
 import {
   createScannerTabState,
@@ -929,6 +929,9 @@ class ScannerTab implements TabInstance<ScannerTabState> {
     const { t } = this;
     const anyWeb = hosts.some((host) => webUrls(host).length > 0);
     const anyMac = hosts.some((host) => host.mac !== null);
+    const vnc: ContextMenuItem[] = hosts.some((host) => vncPort(host) !== null)
+      ? [{ id: 'netscan.vnc', label: t('openVnc'), run: () => this.openVnc(hosts) }]
+      : [];
     return [
       {
         id: 'netscan.ssh',
@@ -942,6 +945,7 @@ class ScannerTab implements TabInstance<ScannerTabState> {
         enabled: hosts.length > 0,
         run: () => this.openSftp(hosts),
       },
+      ...vnc,
       {
         id: 'netscan.browser',
         label: t('openBrowser'),
@@ -968,6 +972,15 @@ class ScannerTab implements TabInstance<ScannerTabState> {
       this.context.services.openTab('ssh', {
         target: { host: host.ip, port: sshPort(host) },
         title: this.label(host),
+      });
+    }
+  }
+
+  /** Opens the VNC viewer for each host with a VNC port. The tab asks before a direct connection. */
+  private openVnc(hosts: readonly ScanHost[]): void {
+    for (const host of this.limited(hosts.filter((item) => vncPort(item) !== null))) {
+      this.context.services.openTab('vnc', {
+        target: { host: host.ip, port: vncPort(host), route: { kind: 'direct' } },
       });
     }
   }

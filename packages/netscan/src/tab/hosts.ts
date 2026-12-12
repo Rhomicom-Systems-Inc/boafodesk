@@ -100,6 +100,11 @@ export function sshPort(host: ScanHost): number {
   return host.openPorts?.find((open) => open.service === 'ssh')?.port ?? SSH_DEFAULT_PORT;
 }
 
+/** The first open port in 5900-5910 (VNC displays :0 to :10), or null. */
+export function vncPort(host: ScanHost): number | null {
+  return host.openPorts?.find((open) => open.port >= 5900 && open.port <= 5910)?.port ?? null;
+}
+
 const WEB_PORTS: readonly { port: number; scheme: 'https' | 'http' }[] = [
   { port: 443, scheme: 'https' },
   { port: 8443, scheme: 'https' },

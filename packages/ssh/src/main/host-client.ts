@@ -1,4 +1,5 @@
-import { utilityProcess, type UtilityProcess } from 'electron';
+import { utilityProcess, type MessagePortMain, type UtilityProcess } from 'electron';
+import type { MainMessagePort } from '@boafodesk/contracts';
 import { hostEventSchema, type HostEvent, type HostRequest } from '../host/protocol';
 
 /** At most this many unexpected restarts within RESTART_WINDOW_MS. */
@@ -47,10 +48,12 @@ export class RemoteHostClient {
     });
   }
 
-  post(request: HostRequest): void {
+  /** Sends a request, with MessagePorts for the extension it names. */
+  post(request: HostRequest, ports: readonly MainMessagePort[] = []): void {
     if (!this.child) this.start();
     if (!this.child) throw new Error('The SSH process is not running');
-    this.child.postMessage(request);
+    // MainMessagePort is the contracts package's opaque name for MessagePortMain.
+    this.child.postMessage(request, ports as MessagePortMain[]);
   }
 
   /** Closes every connection, then the process itself. Does not restart it. */

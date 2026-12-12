@@ -115,6 +115,8 @@ export const hostRequestSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('cancelTransfer'), transferId: id }),
   /** A message for the remote-host extension (the transfer engine). It validates the content. */
   z.object({ type: z.literal('transfer'), message: z.unknown() }),
+  /** A message for the VNC bridge (packages/vnc). It validates the content. Ports travel beside it. */
+  z.object({ type: z.literal('vnc'), message: z.unknown() }),
   z.object({ type: z.literal('shutdown') }),
 ]);
 export type HostRequest = z.infer<typeof hostRequestSchema>;
@@ -171,10 +173,14 @@ const connectionEventSchema = z.discriminatedUnion('type', [
 /** An event from the remote-host extension, passed to main without looking inside. */
 const transferEventSchema = z.object({ type: z.literal('transfer'), event: z.unknown() });
 
+/** An event from the VNC bridge, passed to main without looking inside. */
+const vncEventSchema = z.object({ type: z.literal('vnc'), event: z.unknown() });
+
 export const hostEventSchema = z.union([
   connectionEventSchema,
   resultEventSchema,
   transferEventSchema,
+  vncEventSchema,
 ]);
 export type HostEvent = z.infer<typeof hostEventSchema>;
 

@@ -1,4 +1,10 @@
-import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent, type WebFrameMain } from 'electron';
+import {
+  ipcMain,
+  type IpcMainEvent,
+  type IpcMainInvokeEvent,
+  type MessagePortMain,
+  type WebFrameMain,
+} from 'electron';
 import {
   eventChannels,
   invokeChannels,
@@ -6,7 +12,11 @@ import {
   ipcInvalidMessage,
   isInvokeChannel,
   isUserFacingError,
+  portChannels,
   type EventChannel,
+  type MainMessagePort,
+  type PortChannel,
+  type PortPayload,
   type EventPayload,
   type InvokeChannel,
   type InvokeHandler,
@@ -16,6 +26,9 @@ import type { WindowManager } from './windows';
 
 /** Internal channel the preload uses once, synchronously, to learn its window id. */
 export const WINDOW_ID_CHANNEL = 'kd:window-id';
+
+/** Internal channel that carries a MessagePort to the preload, which hands it to the page. */
+export const PORT_CHANNEL = 'kd:port';
 
 /**
  * Decides whether a frame may talk to main: it must be the top frame of a
@@ -93,6 +106,30 @@ export class IpcRouter {
     if (!win || win.webContents.isDestroyed()) return;
     if (!this.isTrustedFrame(win.webContents.mainFrame)) return;
     win.webContents.send(channel, eventChannels[channel].parse(payload));
+  }
+
+  /**
+   * Sends a MessagePort to a window's main frame. Closes the port and returns
+   * false when the window is gone or its top frame is not our renderer.
+   * Throws if the payload does not match the channel's schema.
+   */
+  sendPort<C extends PortChannel>(
+    windowId: number,
+    channel: C,
+    payload: PortPayload<C>,
+    port: MainMessagePort,
+  ): boolean {
+    const checked = portChannels[channel].parse(payload);
+    const win = this.windows.get(windowId);
+    if (!win || win.webContents.isDestroyed() || !this.isTrustedFrame(win.webContents.mainFrame)) {
+      port.close();
+      return false;
+    }
+    // MainMessagePort is the contracts package's opaque name for MessagePortMain.
+    win.webContents.postMessage(PORT_CHANNEL, { channel, payload: checked }, [
+      port as MessagePortMain,
+    ]);
+    return true;
   }
 
   private checkSender(event: IpcMainInvokeEvent): IpcSender {

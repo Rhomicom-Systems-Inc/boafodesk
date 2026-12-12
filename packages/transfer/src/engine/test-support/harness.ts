@@ -46,7 +46,7 @@ export function createEngineHarness(options: EngineHarnessOptions = {}): EngineH
     jobs,
     acceptCertificates: options.acceptCertificates ?? true,
     send(request) {
-      harness.engine.handle(request);
+      harness.engine.handle(request, []);
     },
     call(connectionId, call) {
       nextRequest += 1;
@@ -109,6 +109,7 @@ export function createEngineHarness(options: EngineHarnessOptions = {}): EngineH
   (harness as { engine: RemoteHostExtension }).engine = createTransferEngine({
     emit,
     openSftp: options.openSftp ?? (() => Promise.reject(new Error('No SSH connection'))),
+    openTunnel: () => Promise.reject(new Error('No SSH connection')),
   });
   return harness;
 }

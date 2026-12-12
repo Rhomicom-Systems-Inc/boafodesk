@@ -3,6 +3,9 @@ import type {
   CreateRemoteHostExtension,
   RemoteFs,
   RemoteHostExtension,
+  RemoteHostExtensionContext,
+  RemoteHostPort,
+  TunnelStream,
 } from '@boafodesk/contracts';
 import { Connection, type ConnectionHost } from './connection';
 import type { HostCall, HostEvent, HostReply, HostRequest } from './protocol';
@@ -11,7 +14,9 @@ function describe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** How long shutdown waits for the extension to stop its work. */
+type ExtensionName = 'transfer' | 'vnc';
+
+/** How long shutdown waits for the extensions to stop their work. */
 export const EXTENSION_SHUTDOWN_MS = 2_000;
 
 /**
@@ -25,15 +30,18 @@ export class RemoteHostService {
   /** Which connection each waiting question belongs to, to cancel them when it closes. */
   private readonly waitingOwner = new Map<string, string>();
   private readonly transferOwner = new Map<string, string>();
-  private extension: RemoteHostExtension | null = null;
+  private readonly extensions = new Map<ExtensionName, RemoteHostExtension>();
 
   constructor(
     private readonly emit: (event: HostEvent) => void,
-    /** Code that runs beside the connections, such as the transfer engine (M3). */
+    /** Code that runs beside the connections: the transfer engine (M3). */
     readonly createExtension?: CreateRemoteHostExtension,
+    /** The VNC bridge (M5.6). */
+    readonly createVncExtension?: CreateRemoteHostExtension,
   ) {}
 
-  handle(request: HostRequest): void {
+  /** `ports` are MessagePorts that came with the request, passed to the extension it names. */
+  handle(request: HostRequest, ports: readonly RemoteHostPort[] = []): void {
     switch (request.type) {
       case 'connect': {
         if (this.connections.has(request.id)) {
@@ -79,7 +87,10 @@ export class RemoteHostService {
         return;
       }
       case 'transfer':
-        this.ensureExtension()?.handle(request.message);
+        this.ensureExtension('transfer')?.handle(request.message, ports);
+        return;
+      case 'vnc':
+        this.ensureExtension('vnc')?.handle(request.message, ports);
         return;
       case 'shutdown':
         void this.shutdown();
@@ -88,35 +99,52 @@ export class RemoteHostService {
   }
 
   /**
-   * Closes every connection, then gives the extension up to
+   * Closes every connection, then gives the extensions up to
    * EXTENSION_SHUTDOWN_MS to finish.
    */
   async shutdown(): Promise<void> {
     for (const connection of [...this.connections.values()]) connection.disconnect();
-    const extension = this.extension;
-    if (!extension) return;
+    const extensions = [...this.extensions.values()];
+    if (extensions.length === 0) return;
     let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<void>((resolve) => {
       timer = setTimeout(resolve, EXTENSION_SHUTDOWN_MS);
     });
     try {
-      await Promise.race([extension.shutdown(), timeout]);
+      await Promise.race([Promise.allSettled(extensions.map((e) => e.shutdown())), timeout]);
     } finally {
       clearTimeout(timer);
     }
   }
 
   /**
-   * Creates the extension on the first transfer message, so SSH keeps working
-   * even if the extension cannot start.
+   * Creates an extension on its first message, so SSH keeps working even if
+   * the extension cannot start.
    */
-  private ensureExtension(): RemoteHostExtension | null {
-    if (this.extension || !this.createExtension) return this.extension;
-    this.extension = this.createExtension({
-      emit: (event) => this.emit({ type: 'transfer', event }),
+  private ensureExtension(name: ExtensionName): RemoteHostExtension | null {
+    const existing = this.extensions.get(name);
+    if (existing) return existing;
+    const create = name === 'transfer' ? this.createExtension : this.createVncExtension;
+    if (!create) return null;
+    const context: RemoteHostExtensionContext = {
+      emit: (event) =>
+        this.emit(name === 'transfer' ? { type: 'transfer', event } : { type: 'vnc', event }),
       openSftp: (connectionId) => this.openSftp(connectionId),
-    });
-    return this.extension;
+      openTunnel: (connectionId, host, port) => this.openTunnel(connectionId, host, port),
+    };
+    const extension = create(context);
+    this.extensions.set(name, extension);
+    return extension;
+  }
+
+  private async openTunnel(
+    connectionId: string,
+    host: string,
+    port: number,
+  ): Promise<TunnelStream> {
+    const connection = this.connections.get(connectionId);
+    if (!connection) throw new Error('Unknown SSH connection');
+    return connection.openTunnel(host, port);
   }
 
   private openSftp(connectionId: string): Promise<RemoteFs> {
@@ -152,11 +180,13 @@ export class RemoteHostService {
 
   private onClosed(id: string): void {
     this.connections.delete(id);
-    try {
-      this.extension?.connectionClosed(id);
-    } catch (error) {
-      // The connection's own events must still reach main.
-      console.error('remote-host: extension failed on connectionClosed:', describe(error));
+    for (const extension of this.extensions.values()) {
+      try {
+        extension.connectionClosed(id);
+      } catch (error) {
+        // The connection's own events must still reach main.
+        console.error('remote-host: extension failed on connectionClosed:', describe(error));
+      }
     }
     for (const [requestId, owner] of this.waitingOwner) {
       if (owner !== id) continue;

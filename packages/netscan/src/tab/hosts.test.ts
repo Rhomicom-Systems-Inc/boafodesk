@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { host } from './fake-api';
-import { bestName, ipToNumber, matchesFilter, sshPort, viewHosts, webUrls } from './hosts';
+import { bestName, ipToNumber, matchesFilter, sshPort, viewHosts, vncPort, webUrls } from './hosts';
 
 describe('hosts', () => {
   it('turns addresses into numbers that sort correctly', () => {
@@ -57,5 +57,15 @@ describe('hosts', () => {
   it('finds the SSH port', () => {
     expect(sshPort(host('1.1.1.1', { openPorts: [{ port: 2200, service: 'ssh' }] }))).toBe(2200);
     expect(sshPort(host('1.1.1.1'))).toBe(22);
+  });
+});
+
+describe('vncPort', () => {
+  it('finds an open port from 5900 to 5910 only', () => {
+    expect(vncPort(host('1.1.1.1', { openPorts: [{ port: 5900, service: null }] }))).toBe(5900);
+    expect(vncPort(host('1.1.1.1', { openPorts: [{ port: 5910, service: 'vnc' }] }))).toBe(5910);
+    expect(vncPort(host('1.1.1.1', { openPorts: [{ port: 5899, service: null }] }))).toBeNull();
+    expect(vncPort(host('1.1.1.1', { openPorts: [{ port: 5911, service: null }] }))).toBeNull();
+    expect(vncPort(host('1.1.1.1'))).toBeNull();
   });
 });

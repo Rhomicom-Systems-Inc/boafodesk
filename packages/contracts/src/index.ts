@@ -12,3 +12,4 @@ export * from './apiclient';
 export * from './appearance';
 export * from './context-menu';
 export * from './scanner';
+export * from './vnc';

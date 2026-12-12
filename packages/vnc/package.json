@@ -1,0 +1,25 @@
+{
+  "name": "@boafodesk/vnc",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./main": "./src/main.ts",
+    "./renderer": "./src/renderer.ts",
+    "./host": "./src/host.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@boafodesk/contracts": "workspace:*",
+    "@boafodesk/ssh": "workspace:*",
+    "@boafodesk/ui": "workspace:*",
+    "@novnc/novnc": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "electron": "catalog:"
+  }
+}

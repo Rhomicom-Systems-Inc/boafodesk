@@ -22,6 +22,9 @@ export class MainRegistryImpl implements MainRegistry {
   send: MainRegistry['send'] = (windowId, channel, payload) =>
     this.router.send(windowId, channel, payload);
 
+  sendPort: MainRegistry['sendPort'] = (windowId, channel, payload, port) =>
+    this.router.sendPort(windowId, channel, payload, port);
+
   registerSetting<T>(setting: SettingDefinition<T>): void {
     if (this.settings.has(setting.key)) throw new Error(`Duplicate setting: ${setting.key}`);
     this.settings.set(setting.key, setting as SettingDefinition);

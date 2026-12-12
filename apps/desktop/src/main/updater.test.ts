@@ -56,6 +56,9 @@ class FakeRegistry implements MainRegistry {
   registerSetting: MainRegistry['registerSetting'] = (setting) => {
     this.settings.push(setting.key);
   };
+  sendPort(): boolean {
+    return false;
+  }
   registerMigrations(): void {}
   provide(): void {}
   service(): never {
