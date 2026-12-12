@@ -21,6 +21,9 @@ export const vncHostSchema = z
 const port = z.number().int().min(1).max(65535);
 
 /** The default VNC port, display :0. */
+/** Longest clipboard text passed either way, in characters. Longer text is not passed. */
+export const VNC_CLIPBOARD_MAX = 1024 * 1024;
+
 export const VNC_DEFAULT_PORT = 5900;
 
 /**
