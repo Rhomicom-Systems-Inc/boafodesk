@@ -80,5 +80,7 @@ export const vncStrings: TranslationResources = {
   promptSave: 'Save password',
   promptSubmit: 'Sign in',
 
+  clipboardTooLong: 'The text is too long to copy.',
+  closeRiskConnected: 'The VNC connection {{title}} is open',
   clipboardFailed: 'The clipboard could not be used: {{message}}',
 };

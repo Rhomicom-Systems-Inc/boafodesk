@@ -7,7 +7,9 @@ import {
   type PortPayload,
   type TabContext,
   type TabInstance,
+  type CloseRisk,
   type TabKind,
+  VNC_CLIPBOARD_MAX,
   type VncPrompt,
   type VncProfile,
   type VncSessionOptions,
@@ -55,8 +57,9 @@ export interface VncTabDeps {
   readonly listenPorts?: (
     listener: (payload: PortPayload<'vnc:port'>, port: MessagePort) => void,
   ) => () => void;
-  readonly readClipboard?: () => Promise<string>;
-  readonly writeClipboard?: (text: string) => Promise<void>;
+  /** Reads this computer's clipboard for a session. Null when main does not allow it. */
+  readonly readClipboard?: (sessionId: string) => Promise<string | null>;
+  readonly writeClipboard?: (sessionId: string, text: string) => Promise<void>;
 }
 
 const defaultLoadRfb = async (): Promise<RfbConstructor> =>
@@ -108,6 +111,7 @@ class VncTab implements TabInstance<VncTabState> {
   private receiveClipboard = false;
   private ready = false;
   private desktopName: string | undefined;
+  private title = '';
   private lastSent = '';
   private abort: AbortController | null = null;
   private busy = false;
@@ -177,6 +181,19 @@ class VncTab implements TabInstance<VncTabState> {
     } catch {
       // The session ended on its own meanwhile, so there is nothing left to close.
     }
+  }
+
+  /** A live session ends when the tab closes. */
+  closeRisks(): readonly CloseRisk[] {
+    if (this.phase !== 'session' || !this.ready) return [];
+    return [
+      {
+        kind: 'ssh',
+        label: this.t('closeRiskConnected', {
+          title: this.title !== '' ? this.title : this.t('tabTitle'),
+        }),
+      },
+    ];
   }
 
   dispose(): void {
@@ -370,6 +387,7 @@ class VncTab implements TabInstance<VncTabState> {
           .catch(() => undefined);
         return;
       }
+      this.title = result.title;
       this.context.setTitle(result.title);
       this.update({ sessionId: result.sessionId });
       this.adoptSession(result.sessionId);
@@ -613,24 +631,38 @@ class VncTab implements TabInstance<VncTabState> {
   private syncClipboard(): void {
     const rfb = this.rfb;
     if (!rfb || !this.ready || !this.options.clipboardToServer || this.options.viewOnly) return;
-    const read = this.deps.readClipboard ?? (() => navigator.clipboard.readText());
-    read().then(
+    const sessionId = this.sessionId;
+    if (sessionId === null) return;
+    // The app's pages may not read the clipboard, so main does it and returns null when sending is off.
+    const read =
+      this.deps.readClipboard ??
+      (async (id: string) => (await this.api.invoke('vnc:clipboard:read', { sessionId: id })).text);
+    read(sessionId).then(
       (text) => {
-        if (this.rfb !== rfb || text === '' || text === this.lastSent) return;
+        if (this.rfb !== rfb || text === null || text === '' || text === this.lastSent) return;
         if (!this.options.clipboardToServer || this.options.viewOnly) return;
         this.lastSent = text;
         rfb.clipboardPasteFrom(text);
       },
       () => {
-        // The browser refused to read the clipboard, for example when the window has no focus. Try again at the next focus.
+        // Main could not read the clipboard just now. Try again at the next focus.
       },
     );
   }
 
   private onServerClipboard(text: string): void {
     if (!this.receiveClipboard) return;
-    const write = this.deps.writeClipboard ?? ((value) => navigator.clipboard.writeText(value));
-    write(text).catch((error: unknown) =>
+    const sessionId = this.sessionId;
+    if (sessionId === null) return;
+    const write =
+      this.deps.writeClipboard ??
+      ((id: string, value: string) =>
+        this.api.invoke('vnc:clipboard:write', { sessionId: id, text: value }));
+    const run =
+      text.length > VNC_CLIPBOARD_MAX
+        ? Promise.reject(new Error(this.t('clipboardTooLong')))
+        : write(sessionId, text);
+    run.catch((error: unknown) =>
       this.setStatus(this.t('clipboardFailed', { message: errorText(error) })),
     );
   }

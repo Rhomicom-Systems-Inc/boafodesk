@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   unavailableWorkbenchServices,
+  VNC_CLIPBOARD_MAX,
   type ConnectSshWithoutShell,
   type PortPayload,
   type TabContext,
@@ -105,8 +106,8 @@ function setup(options: { profiles?: VncProfile[]; ssh?: ConnectSshWithoutShell 
           listeners.add(listener);
           return () => listeners.delete(listener);
         },
-        readClipboard: () => Promise.resolve(fixture.clipboard.text),
-        writeClipboard: (text) => {
+        readClipboard: (_id) => Promise.resolve(fixture.clipboard.text),
+        writeClipboard: (_id, text) => {
           fixture.clipboard.written.push(text);
           return Promise.resolve();
         },
@@ -697,6 +698,97 @@ describe('clipboard', () => {
     window.dispatchEvent(new Event('focus'));
     await flush();
     expect(rfb.pasted).toEqual(['first', 'second']);
+  });
+
+  async function readyTab(
+    fixture: Fixture,
+  ): Promise<{ tab: TabInstance<VncTabState>; rfb: FakeRfb }> {
+    const tab = fixture.render({});
+    await flush();
+    await quickConnect(fixture.host);
+    fixture.sendPort('v1');
+    await flush();
+    fixture.api.emit('vnc:status', { sessionId: 'v1', state: 'ready' });
+    return { tab, rfb: FakeRfb.instances[0]! };
+  }
+
+  it('uses the main process clipboard channels by default', async () => {
+    const fixture = setup();
+    const kind = createVncTabKind({
+      connectSsh: () => Promise.resolve({ connectionId: 'ssh1', title: 'Jump' }),
+      api: () => fixture.api,
+      loadRfb: () => Promise.resolve(FakeRfb),
+      listenPorts: (listener) => {
+        fixture.sendPort = (sessionId, port = new FakePort()) => {
+          listener({ sessionId }, port.asPort());
+          return port;
+        };
+        return () => undefined;
+      },
+    });
+    const context = {
+      tabId: 't1',
+      setTitle: () => undefined,
+      setDirty: () => undefined,
+      symbolsChanged: () => undefined,
+      stateChanged: () => undefined,
+      services: unavailableWorkbenchServices(),
+      t: translate,
+    } as TabContext;
+    kind.render(fixture.host, kind.restore({}), context);
+    await flush();
+    await quickConnect(fixture.host);
+    fixture.sendPort('v1');
+    await flush();
+    fixture.api.emit('vnc:status', { sessionId: 'v1', state: 'ready' });
+    const rfb = FakeRfb.instances[0]!;
+    fixture.api.handle('vnc:clipboard:read', () => ({ text: 'from main' }));
+    buttonNamed(fixture.host, 'controlToggle').click();
+    await flush();
+    buttonNamed(fixture.host, 'sendClipboard').click();
+    await flush();
+    expect(fixture.api.requests('vnc:clipboard:read')).toEqual([{ sessionId: 'v1' }]);
+    expect(rfb.pasted).toEqual(['from main']);
+    buttonNamed(fixture.host, 'receiveClipboard').click();
+    rfb.serverClipboard('to main');
+    await flush();
+    expect(fixture.api.requests('vnc:clipboard:write')).toEqual([
+      { sessionId: 'v1', text: 'to main' },
+    ]);
+  });
+
+  it('does not write text over the limit and shows the failure', async () => {
+    const fixture = setup();
+    const { rfb } = await readyTab(fixture);
+    buttonNamed(fixture.host, 'receiveClipboard').click();
+    rfb.serverClipboard('x'.repeat(VNC_CLIPBOARD_MAX + 1));
+    await flush();
+    expect(fixture.api.requests('vnc:clipboard:write')).toEqual([]);
+    expect(fixture.host.querySelector('.kd-vnc-status')!.textContent).toContain('clipboardFailed');
+  });
+
+  it('lists a live session as a close risk', async () => {
+    const fixture = setup();
+    const tab = fixture.render({});
+    await flush();
+    expect(tab.closeRisks?.()).toEqual([]);
+    await quickConnect(fixture.host);
+    expect(tab.closeRisks?.()).toEqual([]);
+    fixture.api.emit('vnc:status', { sessionId: 'v1', state: 'ready' });
+    expect(tab.closeRisks?.()).toEqual([
+      { kind: 'ssh', label: 'closeRiskConnected {"title":"Desk"}' },
+    ]);
+  });
+
+  it('handles the closed status that follows its own disconnect quietly', async () => {
+    const fixture = setup();
+    await readyTab(fixture);
+    buttonNamed(fixture.host, 'disconnect').click();
+    await flush();
+    fixture.api.emit('vnc:status', { sessionId: 'v1', state: 'closed', reason: 'closed' });
+    expect(fixture.host.querySelector('.kd-vnc-placeholder')!.textContent).toContain(
+      'closeReason.closed',
+    );
   });
 
   it('ignores a clipboard that cannot be read', async () => {
