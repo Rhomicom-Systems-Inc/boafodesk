@@ -95,6 +95,15 @@ async function launch(): Promise<{ app: ElectronApplication; page: Page }> {
   const page = await app.firstWindow();
   await page.waitForLoadState('domcontentloaded');
   await stubDialogs(app);
+  console.log(
+    'vault-check',
+    await app.evaluate(({ app: a, safeStorage }) => [
+      a.getName(),
+      safeStorage.isEncryptionAvailable(),
+      safeStorage.getSelectedStorageBackend(),
+    ]),
+  );
+  app.process().stderr?.on('data', (chunk: Buffer) => process.stdout.write(`app-stderr ${chunk.toString('utf8')}`));
   return { app, page };
 }
 
