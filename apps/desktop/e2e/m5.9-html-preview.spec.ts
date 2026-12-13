@@ -282,8 +282,8 @@ test('HTML opens in the code editor, Preview splits right, and Open with lists t
     await expect(page.locator('[data-tab-kind="code"]:visible')).toBeVisible();
     await page.locator('body').focus();
     await page.keyboard.press(`${mod}+Shift+p`);
-    await page.getByRole('combobox').fill('Open with');
-    await page.keyboard.press('Enter');
+    await page.keyboard.type('Open with');
+    await page.getByRole('option', { name: /^Open with/ }).click();
     await expect(page.getByRole('option', { name: /image/i })).toBeVisible();
     await page.getByRole('option', { name: /image/i }).click();
     await expect(page.locator('[data-tab-kind="image"]:visible')).toBeVisible();
