@@ -12,6 +12,8 @@ import {
 } from 'electron';
 import {
   LOCAL_FILE_SCHEME,
+  RECENT_FILES_ENABLED_KEY,
+  recentFilesEnabledSetting,
   type InvokeRequest,
   type IpcSender,
   type MainModule,
@@ -22,11 +24,13 @@ import { readTextFile, statPath, writeTextFile } from './file-io';
 import { listFolder } from './folders';
 import { serveLocalFile } from './local-files';
 import { PathAccessService } from './paths';
+import { RecentFilesStore } from './recent';
 import { EncodingLossError } from './text-codec';
 import { listThemes, readTheme } from './themes';
 import { FileWatchers } from './watchers';
 
 export { PathAccessService, canonicalPath, isInside } from './paths';
+export { RecentFilesStore } from './recent';
 
 /**
  * Lets renderers load local images through `kd-file://local/<path>`. Pass it
@@ -78,6 +82,14 @@ export const mainModule: MainModule = {
     const themesFolder = join(userData, 'themes');
     const access = new PathAccessService(userData);
     registry.provide('paths', access);
+    const recent = new RecentFilesStore(userData, access);
+    registry.provide('recentFiles', recent);
+    registry.registerSetting(recentFilesEnabledSetting);
+    registry.onReady(() => {
+      const settings = registry.service('settings');
+      recent.setEnabled(settings.get<boolean>(RECENT_FILES_ENABLED_KEY));
+      settings.onChange(RECENT_FILES_ENABLED_KEY, (value) => recent.setEnabled(value === true));
+    });
 
     const requireAllowed = (path: string): void => {
       if (!access.isAllowed(path)) throw new Error('Access to this path was not granted');
@@ -98,7 +110,10 @@ export const mainModule: MainModule = {
         filters: FILTERS[request.filter ?? 'any'],
       });
       if (result.canceled) return { paths: [] };
-      for (const path of result.filePaths) access.grant(path);
+      for (const path of result.filePaths) {
+        access.grant(path);
+        recent.markPicked(path);
+      }
       return { paths: result.filePaths };
     });
 
@@ -119,8 +134,24 @@ export const mainModule: MainModule = {
     });
 
     registry.handle('file:grantDropped', (request) => {
-      for (const path of request.paths) access.grant(path);
+      for (const path of request.paths) {
+        access.grant(path);
+        recent.markPicked(path);
+      }
     });
+
+    registry.handle('file:reveal', (request) => {
+      requireAllowed(request.path);
+      shell.showItemInFolder(request.path);
+    });
+
+    registry.handle('recent:list', () => [...recent.list()]);
+
+    registry.handle('recent:open', async (request) => ({ path: await recent.open(request.id) }));
+
+    registry.handle('recent:opened', (request) => recent.opened(request.path));
+
+    registry.handle('recent:clear', () => recent.clear());
 
     registry.handle('file:stat', async (request) => {
       requireAllowed(request.path);

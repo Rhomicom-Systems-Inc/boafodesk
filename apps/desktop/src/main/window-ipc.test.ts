@@ -53,6 +53,15 @@ describe('registerWindowIpc', () => {
     expect(orphans).toEqual([[textTab('a', 'buf-a')]]);
   });
 
+  it('tells listeners each time a window is ready', () => {
+    const { ipc, open } = setup();
+    const readyIds: number[] = [];
+    ipc.onReady((windowId) => readyIds.push(windowId));
+    const win = open();
+    expect(readyIds).toEqual([win.id]);
+    expect(ipc.isReady(win.id)).toBe(true);
+  });
+
   describe('mergeAll', () => {
     afterEach(() => {
       vi.useRealTimers();

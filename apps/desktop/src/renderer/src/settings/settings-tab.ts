@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   MAX_TRANSPARENCY,
+  RECENT_FILES_ENABLED_KEY,
   SETTING_KEYS,
   UPDATES_ENABLED_KEY,
   type AppearanceState,
@@ -354,6 +355,31 @@ function renderSettings(host: HTMLElement, context: TabContext): TabInstance<Set
     );
   }
 
+  // Files: the recently opened list. Left out where the setting is not registered.
+  const files = el('section', 'kd-settings-section');
+  const recentEnabled = readOptional<boolean>(settings, RECENT_FILES_ENABLED_KEY);
+  if (recentEnabled !== undefined) {
+    const heading = el('h3', undefined, t('files'));
+    heading.id = `${id}-files`;
+    files.setAttribute('aria-labelledby', heading.id);
+    const row = el('label', 'kd-settings-row');
+    const box = el('input');
+    box.type = 'checkbox';
+    box.className = 'kd-settings-check';
+    box.checked = recentEnabled !== false;
+    box.setAttribute('aria-describedby', `${id}-files-hint`);
+    box.addEventListener('change', () => save(RECENT_FILES_ENABLED_KEY, box.checked));
+    row.append(box, el('span', undefined, t('recentFiles')));
+    const hint = el('p', 'kd-settings-note', t('recentFilesHint'));
+    hint.id = `${id}-files-hint`;
+    files.append(heading, row, hint);
+    cleanups.push(
+      settings.onChange(RECENT_FILES_ENABLED_KEY, (value) => {
+        box.checked = value !== false;
+      }),
+    );
+  }
+
   // Updates: background checks. The section is left out where the setting
   // is not registered.
   const updates = el('section', 'kd-settings-section');
@@ -412,6 +438,7 @@ function renderSettings(host: HTMLElement, context: TabContext): TabInstance<Set
   }
 
   root.append(header, error, appearance, tabs);
+  if (recentEnabled !== undefined) root.append(files);
   if (updatesEnabled !== undefined) root.append(updates);
   root.append(about);
   host.append(root);

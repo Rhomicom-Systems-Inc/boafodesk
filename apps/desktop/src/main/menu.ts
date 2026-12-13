@@ -1,5 +1,5 @@
 import { BrowserWindow, Menu, type MenuItemConstructorOptions } from 'electron';
-import type { MenuCommandId } from '@boafodesk/contracts';
+import type { MenuCommandId, RecentFile } from '@boafodesk/contracts';
 
 /** What the menu's own items do. */
 export interface MenuActions {
@@ -7,7 +7,30 @@ export interface MenuActions {
   mergeAllWindows(windowId: number | undefined): void;
   /** Runs a renderer command in the given window, or the focused or first one. */
   runCommand(windowId: number | undefined, commandId: MenuCommandId): void;
+  /** The recently opened files, newest first, for the Open recent submenu. */
+  recentFiles(): readonly RecentFile[];
+  /** Opens a recently opened file, by entry id, in the given window. */
+  openRecent(windowId: number | undefined, id: string): void;
+  clearRecent(): void;
+  /** True while any window is open. */
+  hasWindow(): boolean;
 }
+
+/**
+ * The shortcut text File menu items show on Windows and Linux. The workbench
+ * handles these keys (packages/workspace/src/commands.ts), so the menu only
+ * displays them and never registers them. macOS cannot show a shortcut
+ * without also running the item, and the key would then run the command
+ * twice, so it shows them only while no window is open: then no workbench
+ * sees the key and the menu runs the command (decision record 0029).
+ */
+const FILE_SHORTCUTS: Partial<Record<MenuCommandId, string>> = {
+  'workspace.newMarkdown': 'CmdOrCtrl+N',
+  'workspace.openFile': 'CmdOrCtrl+O',
+  'workspace.save': 'CmdOrCtrl+S',
+  'workspace.saveAs': 'CmdOrCtrl+Shift+S',
+  'workspace.closeTab': 'CmdOrCtrl+W',
+};
 
 /**
  * The application menu template. It holds standard roles, whose labels the
@@ -15,8 +38,9 @@ export interface MenuActions {
  * Main has no translations yet, so those labels are English, like the crash
  * dialog's. Workbench shortcuts (save, close tab, settings, toggle sidebar
  * and so on) are handled in the renderer, so the menu must not claim their
- * keys: its items carry no accelerators, and there is no Close Window item
- * on CmdOrCtrl+W, which closes the tab instead.
+ * keys: File menu items show theirs unregistered on Windows and Linux, and on
+ * macOS only while no window is open. There is no Close Window item on
+ * CmdOrCtrl+W, which closes the tab instead.
  */
 export function menuTemplate(
   platform: NodeJS.Platform,
@@ -38,6 +62,55 @@ export function menuTemplate(
     click: (_item, win) => actions.runCommand(win?.id, commandId),
   });
   const mac = platform === 'darwin';
+  const windowOpen = actions.hasWindow();
+  const fileCommand = (
+    id: string,
+    label: string,
+    commandId: MenuCommandId,
+  ): MenuItemConstructorOptions => {
+    const item = command(id, label, commandId);
+    const accelerator = FILE_SHORTCUTS[commandId];
+    if (accelerator === undefined) return item;
+    if (mac) return windowOpen ? item : { ...item, accelerator };
+    return { ...item, accelerator, registerAccelerator: false };
+  };
+  const recent = actions.recentFiles();
+  const openRecent: MenuItemConstructorOptions = {
+    id: 'open-recent',
+    label: mac ? 'Open Recent' : 'Open recent',
+    submenu: [
+      ...recent.map((file): MenuItemConstructorOptions => ({
+        id: `recent-${file.id}`,
+        label: file.path,
+        click: (_item, win) => actions.openRecent(win?.id, file.id),
+      })),
+      ...(recent.length > 0 ? [{ type: 'separator' } as const] : []),
+      {
+        id: 'clear-recent',
+        label: mac ? 'Clear Menu' : 'Clear recently opened',
+        enabled: recent.length > 0,
+        click: () => actions.clearRecent(),
+      },
+    ],
+  };
+  const fileItems: MenuItemConstructorOptions[] = [
+    fileCommand('new-markdown', 'New Markdown', 'workspace.newMarkdown'),
+    fileCommand('new-code', mac ? 'New Code File' : 'New code file', 'workspace.newCode'),
+    { type: 'separator' },
+    fileCommand('open-file', mac ? 'Open File…' : 'Open file...', 'workspace.openFile'),
+    openRecent,
+    fileCommand(
+      'add-project-folder',
+      mac ? 'Add Project Folder…' : 'Add project folder...',
+      'workspace.addProjectFolder',
+    ),
+    { type: 'separator' },
+    fileCommand('save', 'Save', 'workspace.save'),
+    fileCommand('save-as', mac ? 'Save As…' : 'Save as...', 'workspace.saveAs'),
+    fileCommand('save-all', mac ? 'Save All' : 'Save all', 'workspace.saveAll'),
+    { type: 'separator' },
+    fileCommand('close-tab', mac ? 'Close Tab' : 'Close tab', 'workspace.closeTab'),
+  ];
   const settings = command('settings', mac ? 'Settings…' : 'Settings', 'settings.open');
   const checkForUpdates = command(
     'check-for-updates',
@@ -64,6 +137,7 @@ export function menuTemplate(
               { role: 'quit' },
             ],
           },
+          { role: 'fileMenu', submenu: fileItems },
           { role: 'editMenu' },
           {
             role: 'window',
@@ -78,7 +152,16 @@ export function menuTemplate(
           },
         ]
       : [
-          { role: 'fileMenu', submenu: [settings, { type: 'separator' }, { role: 'quit' }] },
+          {
+            role: 'fileMenu',
+            submenu: [
+              ...fileItems,
+              { type: 'separator' },
+              settings,
+              { type: 'separator' },
+              { role: 'quit' },
+            ],
+          },
           { role: 'editMenu' },
           { role: 'window', submenu: [{ role: 'minimize' }, { type: 'separator' }, merge] },
           { role: 'help', submenu: [checkForUpdates] },

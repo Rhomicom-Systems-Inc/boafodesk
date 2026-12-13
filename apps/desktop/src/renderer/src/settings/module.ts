@@ -1,4 +1,9 @@
-import { updatesEnabledSetting, type Command, type RendererModule } from '@boafodesk/contracts';
+import {
+  recentFilesEnabledSetting,
+  updatesEnabledSetting,
+  type Command,
+  type RendererModule,
+} from '@boafodesk/contracts';
 import { surfaceTransparencySetting, themeSetting, transparencySetting } from '@boafodesk/ui';
 import { requestUpdateCheck } from '../UpdateNotice';
 import { openSettingsCommand, settingsKind } from './settings-tab';
@@ -20,6 +25,7 @@ export const settingsModule: RendererModule = {
     registry.registerSetting(transparencySetting);
     registry.registerSetting(surfaceTransparencySetting);
     registry.registerSetting(updatesEnabledSetting);
+    registry.registerSetting(recentFilesEnabledSetting);
     registry.registerTabKind(settingsKind);
     registry.registerCommand(openSettingsCommand);
     registry.registerCommand(checkForUpdatesCommand);

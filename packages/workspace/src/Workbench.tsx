@@ -99,6 +99,23 @@ function TabMenu({
   const closeRange = (range: CloseRange) => () =>
     void controller.requestCloseRange(tabId, range).catch(controller.reportError);
   const { left, right } = controller.tabNeighbors(tabId);
+  const path = controller.tabFilePath(tabId);
+  const fileItems: PopupMenuItem[] =
+    path === null
+      ? []
+      : [
+          {
+            key: 'reveal',
+            label: t(controller.isMac ? 'revealInFinder' : 'showInFolder'),
+            run: () => void controller.revealPath(path).catch(controller.reportError),
+          },
+          {
+            key: 'copy-path',
+            label: t('copyPath'),
+            run: () => void controller.copyPath(path).catch(controller.reportError),
+          },
+          { key: 'separator-file', separator: true },
+        ];
   const items: PopupMenuItem[] = [
     { key: 'close', label: t('close'), shortcut: 'Del', run: closeRange('one') },
     {
@@ -111,6 +128,7 @@ function TabMenu({
     { key: 'close-right', label: t('closeRight'), disabled: right === 0, run: closeRange('right') },
     { key: 'close-all', label: t('closeAll'), run: closeRange('all') },
     { key: 'separator', separator: true },
+    ...fileItems,
     ...(controller.canDuplicate(tabId)
       ? [
           {
@@ -330,6 +348,7 @@ function Watermark(_props: IWatermarkPanelProps) {
 const COMMAND_ICONS: Readonly<Record<string, IconName>> = {
   'workspace.newMarkdown': 'markdown',
   'workspace.newCode': 'code',
+  'workspace.openFile': 'folderOpen',
   'ssh.quickConnect': 'sessions',
   'settings.open': 'settings',
 };
@@ -360,6 +379,7 @@ const HIDDEN_KINDS = new Set(['text', MARKDOWN_KIND_ID, CODE_KIND_ID, 'ssh', 'se
 const NEW_COMMANDS = [
   'workspace.newMarkdown',
   'workspace.newCode',
+  'workspace.openFile',
   'ssh.quickConnect',
   'settings.open',
 ];

@@ -110,6 +110,8 @@ On each OS, open a Markdown tab, a code tab, a terminal (not in the Flatpak), an
 - [ ] The app reports the new version. On macOS, use About Boafodesk in the app menu. On Windows and Linux, check the installed programs list or the package manager.
 - [ ] An update check against the previous release reports the new version (section 9 covers the signed update test).
 - [ ] Saved SSH passwords still unlock after the update.
+- [ ] Opening files from the OS (from 0.8.5). macOS: open a .md file with Open With, Boafodesk, both with the app running and with it quit, and drop one on the Dock icon. The file opens as a tab, and the app is not the default for .md unless it was before. Linux .deb and .rpm: the app is listed under Open With for a .md and a .txt file. Windows: the per-user installer registers no file types. Check that double-clicking a .txt, .md and .json file still opens the same app as before installing.
+- [ ] File menu shortcuts run once (from 0.8.5). On each OS press Ctrl/Cmd+O, Ctrl/Cmd+S and Ctrl/Cmd+W with focus in a Markdown tab, a code tab and a terminal: one dialog or action each time. On macOS, close every window and press Cmd+O: a window opens with the open dialog.
 - [ ] The IP scanner finds devices on the local subnet. On macOS 15 and later, the Local Network prompt appears on the first scan.
 
 ### Moving from ad-hoc to Developer ID signing

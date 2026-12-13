@@ -1,3 +1,4 @@
+import type { ContextMenuRequest, ContextMenuResult } from './context-menu';
 import type { Command } from './register';
 import type { TabInstance } from './tab-kind';
 
@@ -128,6 +129,8 @@ export type SidebarTranslate = (key: string, values?: Record<string, string | nu
 export interface SidebarViewInstance {
   dispose(): void;
   focus?(): void;
+  /** The view's right-click menu. Without it, text fields get the edit menu and nothing else does. */
+  contextMenu?(request: ContextMenuRequest): ContextMenuResult;
 }
 
 /** An outline or symbol entry, e.g. a heading or a function. */

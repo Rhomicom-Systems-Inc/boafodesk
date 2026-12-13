@@ -132,6 +132,7 @@ export class FakeWindowIpc implements WindowIpc {
   onOrphaned(listener: (tabs: SerializedTab[]) => void): void {
     this.orphanListener = listener;
   }
+  onReady(): void {}
   mergeAll(): Promise<{ windows: number; failed: number }> {
     return Promise.resolve({ windows: 0, failed: 0 });
   }

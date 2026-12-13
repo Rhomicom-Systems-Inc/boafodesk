@@ -209,6 +209,20 @@ describe('settings tab', () => {
     expect(box?.checked).toBe(true);
   });
 
+  it('edits the recently opened files setting and follows changes made elsewhere', async () => {
+    const { host, settings } = render({ 'ui.theme': 'classic-dark', 'files.recentEnabled': true });
+    const box = host.querySelector<HTMLInputElement>('input[type=checkbox]');
+    expect(box?.parentElement?.textContent).toBe('recentFiles');
+    expect(box?.checked).toBe(true);
+    box?.click();
+    await Promise.resolve();
+    expect(settings.values.get('files.recentEnabled')).toBe(false);
+
+    await settings.set('files.recentEnabled', true);
+    expect(box?.checked).toBe(true);
+    expect(render().host.textContent).not.toContain('recentFiles');
+  });
+
   it('leaves out the updates section when the setting is not registered', () => {
     const { host } = render();
     expect(host.textContent).not.toContain('updatesAuto');
