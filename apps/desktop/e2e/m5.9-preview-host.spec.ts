@@ -24,6 +24,7 @@ interface PreviewWindow {
     on(channel: string, listener: (payload: unknown) => void): () => void;
   };
   blockedOffers?: unknown[];
+  missedClick?: boolean;
 }
 
 interface OpenResult {
@@ -140,9 +141,7 @@ function openPreview(page: Page, tabId: string, path: string): Promise<OpenResul
 
 /**
  * Inserts an empty-sandbox iframe showing `url` and returns its frame once loaded.
- * The frame is fixed on top of the window. Below the app it is off screen, so a
- * click first scrolls to it, and the startup Speed dashboard taking focus can
- * scroll back before the click lands, which then misses the frame.
+ * The frame is fixed on top of the window, so a click in it needs no scroll.
  */
 async function insertFrame(page: Page, id: string, url: string): Promise<Frame> {
   await page.evaluate(
@@ -175,6 +174,33 @@ async function reload(page: Page, id: string, url: string): Promise<void> {
 
 function offers(page: Page): Promise<unknown[]> {
   return page.evaluate(() => (window as unknown as PreviewWindow).blockedOffers ?? []);
+}
+
+/**
+ * Clicks `selector` in a preview frame. The frame runs in its own process, and
+ * for a moment after it loads the window can still send mouse input to the
+ * iframe element in the app's page, so the link never sees the click. The page
+ * cannot see clicks that reach the frame, so a click it sees on an iframe
+ * missed, and is tried again.
+ */
+async function clickInFrame(page: Page, frame: Frame, selector: string): Promise<void> {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    await page.evaluate(() => {
+      const win = window as unknown as PreviewWindow;
+      win.missedClick = false;
+      window.addEventListener(
+        'click',
+        (event) => {
+          if (event.target instanceof HTMLIFrameElement) win.missedClick = true;
+        },
+        { capture: true, once: true },
+      );
+    });
+    await frame.click(selector);
+    if (!(await page.evaluate(() => (window as unknown as PreviewWindow).missedClick))) return;
+    await page.waitForTimeout(250);
+  }
+  throw new Error(`Every click on ${selector} landed on the iframe, not in the frame`);
 }
 
 test('serves a folder-scope page with its CSS, images and font, and runs no script', async () => {
@@ -238,7 +264,7 @@ test('frames navigate only to an issued URL, and web links are offered, not open
     // A link to a web page never loads and is offered to the tab once. The
     // window's frame-src stops it, so the frame shows an error page until the
     // tab loads its issued URL again, which main allows.
-    await frame.click('#web');
+    await clickInFrame(page, frame, '#web');
     await expect
       .poll(() => offers(page))
       .toEqual([{ tabId: 'tab-c', url: 'https://example.invalid/page' }]);
@@ -246,7 +272,7 @@ test('frames navigate only to an issued URL, and web links are offered, not open
     await reload(page, 'preview-c', opened.url);
     await expect.poll(() => frame.url()).toBe(opened.url);
 
-    await frame.click('#mail');
+    await clickInFrame(page, frame, '#mail');
     await expect.poll(() => offers(page)).toHaveLength(2);
     expect((await offers(page))[1]).toEqual({
       tabId: 'tab-c',
@@ -256,7 +282,7 @@ test('frames navigate only to an issued URL, and web links are offered, not open
     await expect.poll(() => frame.url()).toBe(opened.url);
 
     // A link to another page of the folder is not an issued URL either.
-    await frame.click('#sibling');
+    await clickInFrame(page, frame, '#sibling');
     await page.waitForTimeout(500);
     expect(frame.url()).toBe(opened.url);
     expect(await frame.evaluate(() => document.getElementById('web') !== null)).toBe(true);
