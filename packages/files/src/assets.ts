@@ -11,6 +11,7 @@ export const IMAGE_CONTENT_TYPES: Readonly<Record<string, string>> = {
   svg: 'image/svg+xml',
   avif: 'image/avif',
   bmp: 'image/bmp',
+  ico: 'image/x-icon',
 };
 
 export const MAX_ASSET_BYTES = 50 * 1024 * 1024;

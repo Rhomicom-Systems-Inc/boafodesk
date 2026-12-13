@@ -29,7 +29,8 @@ import { EncodingLossError } from './text-codec';
 import { listThemes, readTheme } from './themes';
 import { FileWatchers } from './watchers';
 
-export { PathAccessService, canonicalPath, isInside } from './paths';
+export { IMAGE_CONTENT_TYPES } from './assets';
+export { PathAccessService, canonicalPath, isCaseInsensitive, isInside } from './paths';
 export { RecentFilesStore } from './recent';
 
 /**
