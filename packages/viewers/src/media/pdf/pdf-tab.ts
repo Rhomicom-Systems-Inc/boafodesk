@@ -1119,10 +1119,10 @@ export class PdfTab implements TabInstance<PdfState> {
     const div = view.textLayer?.textDivs[match.start.run];
     if (!div) return;
     const box = div.getBoundingClientRect();
-    const area = this.scroller.getBoundingClientRect();
-    const margin = area.height / 4;
-    if (box.top < area.top + margin || box.bottom > area.bottom - margin) {
-      this.scroller.scrollTop += box.top - area.top - area.height / 3;
+    const frame = this.scroller.getBoundingClientRect();
+    const margin = frame.height / 4;
+    if (box.top < frame.top + margin || box.bottom > frame.bottom - margin) {
+      this.scroller.scrollTop += box.top - frame.top - frame.height / 3;
     }
   }
 
