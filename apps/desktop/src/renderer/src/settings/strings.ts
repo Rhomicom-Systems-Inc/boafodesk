@@ -42,6 +42,10 @@ export const enTranslations: TranslationResources = {
   tabsWrap: 'Wrap tabs onto more rows when they do not fit',
   tabsMaxRows: 'Most tab rows',
   tabsUnavailable: 'Tab layout settings are not available in this version.',
+  files: 'Files',
+  recentFiles: 'Remember recently opened files',
+  recentFilesHint:
+    'Lists the last 15 files you opened under File, Open recent. Turning this off clears the list.',
   updates: 'Updates',
   updatesAuto: 'Check for updates automatically',
   updatesHint:
