@@ -44,6 +44,15 @@ When you quit, the app saves every window, tab and split. On the next launch the
 - Local terminals reopen in their last folder with their scrollback. Scrollback is encrypted, because it can hold secrets. Turn it off under Settings if you prefer.
 - SSH and transfer tabs come back as placeholders with a Reconnect button. The app never reconnects to a server by itself.
 
+## Opening and saving files
+
+- The File menu holds New Markdown, New code file, Open file..., Open recent, Add project folder..., Save, Save as..., Save all and Close tab. On macOS it sits between the app menu and Edit. The toolbar has an Open file button.
+- Open file (Ctrl+O) opens one or more files as tabs without a project folder. Dropping files on a window does the same.
+- Open recent lists the last 15 files you opened, newest first, with their full paths. It is also in the command palette as Open recent file. A file that is no longer on disk is taken off the list when you pick it. Clear recently opened empties the list. To stop keeping the list, turn off Remember recently opened files under Settings, Files, which also clears it. On macOS the list also shows in the Dock menu.
+- Save all saves every tab with unsaved changes. An untitled tab asks where to save it, one at a time, and Cancel skips that tab.
+- Right-click a tab, or a file or folder in the file tree, for Reveal in Finder (Show in folder on Windows and Linux) and Copy path.
+- Files you open from your file manager or with the app's name on the command line open as tabs in the running window. On macOS the installer lists the app under Open With for Markdown, plain text, log, JSON, YAML, TOML, INI, CSV and XML files, and the .deb, .rpm and Flatpak packages do the same on Linux. It never becomes the default app for these types unless you choose it. The Windows installer and the AppImage register no file types, so use Open With and pick the app, or Open file.
+
 ## Command palette and search
 
 <picture>
@@ -64,7 +73,7 @@ When you quit, the app saves every window, tab and split. On the next launch the
   <img src="images/user-guide/markdown-light.png" alt="A rendered Markdown document with a table and a code block, and its outline in the sidebar.">
 </picture>
 
-- New Markdown tab: Ctrl+N. Open file: Ctrl+O. Save: Ctrl+S. Save as: Ctrl+Shift+S.
+- New Markdown tab: Ctrl+N. Open file: Ctrl+O. Save: Ctrl+S. Save as: Ctrl+Shift+S. See [Opening and saving files](#opening-and-saving-files).
 - The editor renders Markdown as you type. The raw syntax shows only around the cursor.
 - Markdown: Toggle source mode (Ctrl+/) switches to plain Markdown text and back.
 - Tables, math (KaTeX), Mermaid diagrams and code blocks with highlighting are supported. Insert table is in the command palette.

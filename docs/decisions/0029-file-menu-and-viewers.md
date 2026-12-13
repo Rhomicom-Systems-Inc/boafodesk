@@ -1,6 +1,6 @@
 # Decision record 0029: File menu and file viewers
 
-Date: 2026-12-13. Status: proposed, for the owner's review before 0.8.5 starts. Chosen by: the owner (rows 1 to 3), and the lead agent for the rest, with the consultant model's review (Fable 5.2), which changed rows 3, 5, 6, 12 and 13 and added rows 15 to 17. Owner should review: yes, rows 6, 7, 10 and 16. No for the rest.
+Date: 2026-12-13. Status: accepted (the owner merged the plan on 2026-12-13). Rows 12 and 16 were settled during the 0.8.5 build, see "Settled while building 0.8.5" below. Chosen by: the owner (rows 1 to 3), and the lead agent for the rest, with the consultant model's review (Fable 5.2), which changed rows 3, 5, 6, 12 and 13 and added rows 15 to 17. Owner should review: yes, rows 6, 7, 10 and 16. No for the rest.
 
 Plan section 4, "File menu and opening files" and "File viewers", holds the design, and section 5, "0.8.5" and "M5.9", the work.
 
@@ -25,3 +25,16 @@ Open file, Save, Save as and dropping files already work: Ctrl/Cmd+O opens any f
 | 15 | Greyed-out File menu items | Grey out items whose command cannot run, or keep them enabled | Keep them enabled in 0.8.5. Greying out needs a state channel from every window and menu rebuilds on each focus and tab change. A command that cannot run does nothing, as from the command palette | no |
 | 16 | File associations on Windows | Register them, or leave Windows out | Register them, then check on a clean Windows install that the app did not become the default for any type. The installer may set a default where the user never chose one [Likely]. If it does, Windows associations are dropped and Open with still works through Open file | yes |
 | 17 | Links in the HTML preview | Open web links on click, or offer them | Offer them. Main sees a frame navigation but cannot tell a click from a meta refresh, so a cancelled http, https or mailto navigation shows an Open in browser button in the tab's status bar and nothing opens without that click. The frame may navigate only to its own issued URL | no |
+
+## Settled while building 0.8.5
+
+Chosen by the lead agent from the plan and the Electron and electron-builder sources. Owner should review: yes, rows B and C. No for the rest.
+
+| # | Question | Choice and reason | Owner should review |
+| --- | --- | --- | --- |
+| A | Row 12, macOS shortcuts | On macOS a menu accelerator takes the key before the page, and `registerAccelerator: false` works only on Windows and Linux. So macOS File menu items show their shortcut only while no window is open. The menu is rebuilt when the first window opens and after the last one closes. With no window open, Cmd+O and the other File shortcuts run through the menu: main opens the saved windows and runs the command once the first window reports ready. With a window open, the renderer handles the keys as before, so each shortcut runs once | no |
+| B | Row 16, Windows associations | None. electron-builder writes file associations into the NSIS installer only for a per-machine install (`nsis.perMachine`), and ours is per user. The release checklist checks that installing changes no default on Windows. Users open files with Open With or Open file. Registering them would mean a per-machine installer that needs admin rights, which is a larger change than this release | yes |
+| C | Linux MIME types | `mimeTypes` are set on the .deb, .rpm and Flatpak targets only, and `fileAssociations` carry no `mimeType`. With a `mimeType` electron-builder also writes a MIME database file that redefines the type for the whole system, and its glob comes out wrong for entries with more than one extension. AppImage gets none, since it has no install step and electron-builder merges list options, so it could not clear a value set for all Linux targets | yes |
+| D | A recent entry whose file is gone | `recent:open` returns a null path instead of an error, and main shows "This file is no longer on disk" and drops the entry. Electron rewrites error messages thrown across IPC, so a null is clearer to handle | no |
+| E | Open recent labels | The menu shows the full path of each file, so two files with the same name can be told apart. The command palette shows the name with the path below it | no |
+| F | Where the list is kept | `recent-files.json` in user data, written atomically, with a version field. Main accepts the renderer's "opened" report only for a path main itself granted from a dialog or a drop in this session, so page script still cannot add a path | no |
