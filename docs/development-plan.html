@@ -54,8 +54,8 @@ th{border-bottom:2px solid var(--ink)}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
 <body>
 <header class="band"><div class="wrap">
-<h1>Boafodesk: a foundation stage, nine releases to 1.0, then remote assistance</h1>
-<p class="lede">Final draft, 2026-12-07, revised 2026-12-08 to add the rename to Boafodesk (M4.5), workbench polish and themes (M4.6) and remote assistance on the local network (M6). Revised 2026-12-12 to add a VNC viewer (M5.6), an API client (M5.7) and user guide screenshots. Built from scratch on open-source libraries, unsigned until M5. Section 3 lists what the owner still has to do, section 8 how the owner and Claude work together.</p>
+<h1>Boafodesk: a foundation stage, ten releases to 1.0, then remote assistance</h1>
+<p class="lede">Final draft, 2026-12-07, revised 2026-12-08 to add the rename to Boafodesk (M4.5), workbench polish and themes (M4.6) and remote assistance on the local network (M6). Revised 2026-12-12 to add a VNC viewer (M5.6), an API client (M5.7) and user guide screenshots. Revised 2026-12-13 to add an opt-in AI assistant (M5.8). Built from scratch on open-source libraries, unsigned until M5. Section 3 lists what the owner still has to do, section 8 how the owner and Claude work together.</p>
 <div class="track" id="track"></div>
 <p class="legend">Bullets are the parallel work streams, one agent and one worktree each. M4.5 runs as one agent, so its bullets are tasks. M0 ships nothing to users. It proves packaging, the updater and the editor engine first.</p>
 </div></header>
@@ -74,6 +74,7 @@ Boafodesk is one open-source (Apache-2.0) desktop app for macOS, Windows 11 and 
 - an IP scanner,
 - a VNC viewer for remote desktops that run a standard VNC server,
 - an OpenAPI reader and API client for testing HTTP APIs,
+- an optional AI assistant in the editors, terminals and API client, off until the user turns it on and chooses a provider: a cloud service with the user's own key, or a model running on the user's own machine or network,
 - a choice of themes, including translucent glass themes.
 
 Everything opens as a tab. All tabs come back after a restart.
@@ -102,6 +103,7 @@ Boafodesk is written from scratch. Every line of code is either ours or comes fr
 | Logo artwork | Before M4.5 | Decided 2026-12-08: the Weave Tile logo (record 0014, item 10). Vector artwork approved 2026-12-08 and stored in `docs/brand/`: `boafodesk-logo.svg` (full), `boafodesk-logo-small.svg` (32 px and below) and `boafodesk-logo-mono.svg` (one color). M4.5 builds every icon from these files |
 | Rename the GitHub repo | During M4.5 | Done 2026-12-08, ahead of M4.5: the repo is now `Rhomicom-Systems-Inc/boafodesk` and the local working folder is `boafodesk`. GitHub redirects the old URL while no new repo takes the old name [Likely]. M4.5 points the updater feed, `homepage` and release URLs at the new repo |
 | IEEE OUI list redistribution terms | M5 | Confirm. Until then the app downloads the list on first use |
+| AI provider keys for testing | M5.8 spike and release checks | Run the cloud latency measurement and the manual check of each first-class cloud provider (OpenAI, Anthropic, Google Gemini) with the owner's own keys, or provide keys through a local environment variable. Agents never store them. CI uses recorded fixtures and needs no key |
 
 ## 4. Architecture
 
@@ -115,6 +117,7 @@ Boafodesk is written from scratch. Every line of code is either ours or comes fr
 | remote-host (utility process) | ssh2 sessions, port forwards, SFTP, FTP/FTPS pool, transfer queue, VNC connection bridge (M5.6) | Long-lived sockets, crypto load |
 | api-host (utility process, M5.7) | API client requests and spec fetches through Electron `net` with its own in-memory session | Untrusted responses stay out of main and the renderer; cookies and secrets never reach a page |
 | api-spec-host (utility process, M5.7) | Parsing one spec, started per job and killed after 20 seconds | Hostile YAML or JSON can only hang or crash a process with no network and no files ([record 0026](decisions/0026-m5.7-contracts.md)) |
+| ai-host (utility process, M5.8) | AI provider requests through Electron `net` with its own in-memory session, started per request and stopped when idle | Not running while AI is off, so "no AI traffic" can be checked. Keys arrive per request from main and the vault stays in main ([record 0028](decisions/0028-ai-assistant.md)) |
 | net-host (utility process) | Throughput sampler, scheduler | Bursty network work |
 | scan-host (utility process) | IP scanner probes (ping, TCP, names, neighbor table), started per scan and stopped when idle | Many short probes and OS commands; a crash ends only the scan ([record 0018](decisions/0018-m5-contracts.md)) |
 
@@ -152,6 +155,7 @@ packages/speed/         providers, scheduler, throughput sampler
 packages/netscan/       scanner, OUI data, Wake-on-LAN
 packages/vnc/           VNC viewer tab and connection bridge (M5.6)
 packages/apiclient/     OpenAPI reader, request tabs, environments, api-host (M5.7)
+packages/ai/            AI assistant: ai-host, provider adapters, redaction, consent (M5.8)
 packages/remote/        remote assistance: pairing, screen sharing, input (M6)
 packages/storage/       SQLite schema and migrations
 packages/ui/            shared components, theme tokens and themes, i18n
@@ -235,6 +239,144 @@ An OpenAPI reader and a tool for building, sending and saving HTTP requests.
 - Transport: Electron's `net` module in api-host, chosen in the M5.7 spike ([record 0026](decisions/0026-m5.7-contracts.md)). It uses the OS certificate store and the system proxy. It refuses the Host, Content-Length, Keep-Alive, Transfer-Encoding, Proxy-Authorization and Referer headers, so the request tab rejects them. Certificates are checked, with a per-host opt-out tied to the certificate's fingerprint and confirmed in a dialog that warns. Our code follows redirects: when the origin changes it drops Authorization, Cookie and every header that holds a secret, and a cross-origin 307 or 308 asks first.
 - Storage: collections are plain files in a project folder, one file per request, so they can live in git. Secrets are stored in the vault and referenced by name, never written to collection files. The renderer sends a secret to main once and keeps only its name. Each secret is bound to the origins it was sent to: the first send to a new origin asks in a dialog from main, because a collection from git is untrusted. A check warns when a collection file holds what looks like a token. Request history stays in memory, because responses carry tokens and cookies.
 - Not in the first version: pre-request and test scripts (`node:vm` is not a sandbox), multipart and file bodies, OAuth 2 flows, client certificates, a timing breakdown, restoring the last response, and importing other apps' collections.
+
+### AI assistant (M5.8)
+
+Optional help from a language model in the editors, the terminals and the API client ([record 0028](decisions/0028-ai-assistant.md)). It is off by default. Nothing works and nothing is sent until the user turns AI on in Settings, chooses a provider and confirms the first request of each feature. The model only writes text. It never runs a command, sends an API request, saves a file or changes a setting by itself.
+
+Process model:
+
+- A new `ai-host` utility process sends every AI request, through Electron `net` with its own in-memory session `ai`. Main forks it when a request starts and stops it after 60 seconds with nothing running, as with api-host. When the user turns AI off, main kills ai-host, calls `closeAllConnections()` on the `ai` session (killing the process cancels its requests, but idle pooled connections live in the network service and can stay open [Likely]), and refuses all `ai:*` IPC from then on.
+- Main owns the rules. It reads the AI settings itself and never trusts a renderer's claim that AI is on. It holds the provider keys, checks consent, enforces the never-read file patterns against the path it opened each file for, redacts, builds the prompt, applies the token caps and keeps the request log. ai-host gets a finished HTTP request with the key already in its header, sends it, parses the stream and reports text, usage and errors. It never reads the vault, files or settings.
+- Renderers gather the context (text near the cursor, a selection, terminal lines), show ghost text, panels and previews, and never see a key or open a connection. Main treats everything a renderer sends as untrusted, so a compromised renderer cannot skip a rule or grant its own consent.
+- Why not reuse api-host: its session carries per-host certificate exceptions and runs requests from collections that may come from git. A separate process means "AI off" can be checked by its absence, and an API client bug or crash cannot touch AI traffic, or the other way round.
+- What is reused: the `Transport` interface, the `net` transport and the chunk queue from `packages/apiclient/src/host`, exported through a new `@boafodesk/apiclient/transport` subpath. That brings the OS certificate store, the system proxy, refused sign-in prompts and the cancel behavior the M5.7 spike measured. Moving the transport and the token scan into a shared package is a recorded follow-up (decision 0028, item 9).
+- Network rules for AI requests: strict certificate checks with no per-host exception in the first version. Any 3xx answer is an error and is never followed, so a key cannot reach another origin. Loopback means a literal address in 127.0.0.0/8, `::1`, or exactly `localhost`. A host name that only resolves to a loopback address counts as remote. Plain http to loopback is allowed. Plain http to any other address warns at the first request of each session, as plain FTP does, and inline completion is refused there, because the text and any key travel unencrypted.
+
+Provider interface (`packages/ai/src/shared`). One adapter per wire format, pure functions with no I/O, so cloud and local models plug in the same way and every adapter is unit-tested against recorded streams:
+
+```ts
+interface AiAdapter {
+  id: 'openai-compatible' | 'anthropic' | 'ollama';
+  chat(request: AiChatRequest, provider: AiProviderConfig): TransportRequest;
+  fim?(request: AiFimRequest, provider: AiProviderConfig): TransportRequest; // fill in the middle
+  models?(provider: AiProviderConfig): TransportRequest;
+  parseModels?(body: string): AiModelInfo[];
+  parseStream(body: AsyncIterable<Uint8Array>): AsyncIterable<AiEvent>; // text, usage, done, error
+}
+```
+
+Main calls `chat` or `fim`, adds the key, and hands the `TransportRequest` to ai-host. Streams are parsed by our own server-sent events reader (OpenAI-compatible, Anthropic) and newline-delimited JSON reader (Ollama). A provider in Settings is a preset (adapter, base URL, auth style, whether a key is needed) plus the user's model names and key. Wire details the adapters handle: Anthropic needs the `anthropic-version` header and a `max_tokens` value on every request [Likely]. Newer OpenAI models take `max_completion_tokens` instead of `max_tokens`, and reasoning models can spend a small output cap before writing any text [Likely], so presets mark which models suit inline completion. OpenAI-compatible streams carry usage only when `stream_options.include_usage` is set, and many local servers never send it [Likely].
+
+| Provider | Adapter | Default endpoint | Key | Support |
+|----------|---------|------------------|-----|---------|
+| OpenAI | openai-compatible | `https://api.openai.com/v1` | Bearer | First-class |
+| Anthropic | anthropic | `https://api.anthropic.com/v1` | `x-api-key` | First-class |
+| Google Gemini | openai-compatible, through Gemini's OpenAI-compatible endpoint [Likely] | `https://generativelanguage.googleapis.com/v1beta/openai` [Likely] | Bearer | First-class |
+| Ollama | ollama (native API, for fill in the middle and `keep_alive`) | `http://127.0.0.1:11434` [Likely] | None | First-class |
+| Docker Model Runner | openai-compatible | `http://127.0.0.1:12434/engines/v1` [Likely], with host TCP access turned on in Docker [Likely] | None | First-class |
+| LM Studio, llama.cpp server, vLLM, LocalAI, Jan | openai-compatible | Each tool's usual local port on 127.0.0.1 [Likely] | Optional | Preset |
+| Mistral, OpenRouter, Groq, DeepSeek, xAI, Together | openai-compatible | Each service's documented base URL | Bearer | Preset |
+| Azure OpenAI | openai-compatible | The resource's `/openai/v1` URL only [Likely]. Older deployment URLs with `api-version` are not supported | `api-key` [Likely] | Preset |
+| Any other OpenAI-compatible endpoint | openai-compatible | Typed by the user | Bearer, a custom header name, or none | Generic |
+
+First-class means a tested preset with recorded fixtures in CI, a manual check in the release checklist and a line in the user guide. Presets are the generic adapter with a filled-in URL and are tested only through the generic fixtures. Not in the first version: AWS Bedrock (requests need SigV4 signing) and Google Vertex AI (needs OAuth). Users can reach both through an OpenAI-compatible gateway.
+
+Ollama defaults to 127.0.0.1 because `localhost` can resolve to `::1` while Ollama listens on IPv4 only [Likely].
+
+No vendor SDK. Each wire format is one POST and a stream, about 150 lines per adapter. The vendor SDKs bring their own fetch stack, which would skip Electron `net` and with it the OS certificate store, the system proxy and the cancel behavior the M5.7 spike measured ([record 0026](decisions/0026-m5.7-contracts.md)). They would also add dependencies that change on each vendor's schedule. The official OpenAI and Anthropic SDKs are under permissive licenses [Likely], so the license check is not the reason. M5.8 adds no new runtime dependency.
+
+Settings (an "AI assistant" section in the Settings tab):
+
+- AI assistant: off (the default) or on. Off hides every AI menu item, command, ghost text and panel in every window, and main stops all AI traffic as above.
+- Provider: none selected until the user picks one. There is no default. With AI on and no provider, every AI command opens this section with "Choose a provider first" and sends nothing.
+- Per provider: base URL, a chat model and an optional completion model (a small fast model for inline completion), and the key. The key field is write-only, as in the API client: main stores it in the vault under `ai:<providerId>:key`, bound to the provider's origin, and the renderer keeps only the fact that a key exists. Changing the base URL to another origin clears the binding and asks again.
+- Test connection and List models: each sends one request only when clicked (a model list call, which carries the key but no user content). Find local servers probes the usual loopback ports of the local runtimes in the table, again only when clicked. There is no background polling.
+- One switch per feature. Explicit features (rewrite, summarize, explain, command suggestion, explain last error, the API client features) are on once AI is on. Inline completion in the editors and in the terminal is off until switched on, because it sends text on every pause in typing.
+- Context options: include the file name (off), include the last 20 terminal lines with command suggestions (off), file patterns that AI never reads (with defaults, below).
+- Preview: "first time for each feature with each provider" (the default) or "every request".
+- Token budgets per cloud provider, tokens used today, a "Requests this session" log, and Forget consents.
+- Each provider row links to that provider's own data and retention policy. The app makes no claim about what a provider keeps.
+
+Data flow for one request:
+
+1. A tab asks through `context.ai` (a new optional member of `TabContext` in `packages/contracts`), naming the feature and passing typed context parts, for example `{ kind: 'selection', text, language }`.
+2. Main checks in order: AI on, provider chosen, feature on, the tab's file against the never-read patterns, vault state (below), the token budget. Any failure returns a typed error and nothing is sent.
+3. Main redacts the parts, then trims them to the feature's size limit at a line boundary. Redacting first means a limit can never cut a secret in half and send a piece that no longer matches. The tab sends a window somewhat larger than the limit for this reason.
+4. Main builds the prompt from versioned templates in `packages/ai/src/main/prompts`. Context is wrapped in labeled blocks and the system text says block content is data. That wording is a weak defense against planted instructions. The real controls are in "Model output" below.
+5. If this feature with this provider and origin has no consent yet, or the preview setting is "every request", main sends the exact redacted payload to the tab with a one-time consent token bound to a hash of that payload, and waits. Send returns the token. Main accepts it once, only for that payload.
+6. Main charges an estimate (characters divided by 4 [Guess]) to the budget, resolves the key, sends the request to ai-host, and streams text back to the tab with a sequence number, so a late answer to an old request is dropped. When the provider reports usage, main replaces the estimate. A cancelled request keeps the estimate, because the provider still bills the input.
+7. Main adds the redacted payload and the answer to the in-memory request log. The key never appears there, and main runs every provider error message through the redactor, key included.
+
+What leaves the machine, per feature. Size limits are first guesses, to be tuned in the spike [Guess]:
+
+| Feature | Sent | Never sent |
+|---------|------|------------|
+| Inline completion (editors) | Up to 6 KB before the cursor and 2 KB after it, the language, the file name if that option is on | File path, other files, anything from files that match the never-read patterns |
+| Rewrite, summarize | The selection, or the whole document up to 32 KB, and the instruction | File path |
+| Explain selected code | The selection, the language, up to 40 lines around it | File path |
+| Terminal inline completion | The command typed so far, read from the screen between the prompt marks, the shell, the OS family | Other screen contents, the folder, the SSH host name |
+| Command suggestion | The user's request, the shell, the OS family, the last 20 screen lines if that option is on | Environment variables, the folder |
+| Explain last error | The last command, its exit code and the last 4 KB of its output, the shell, the OS family | Earlier output |
+| Draft a request from a spec | The user's goal and the chosen operation from the spec: method, path, parameters, request schema up to 4 levels, server URLs | Environment values, secrets, other operations |
+| Explain a response | Method, URL with query values masked, status, headers without Authorization, Cookie, Set-Cookie and other secret headers, the first 8 KB of the body | Spooled bodies past 8 KB, the request's secrets |
+
+With a loopback provider the payload stays on this machine. A provider on another address, a LAN host included, counts as leaving the machine, and the preview says where it goes.
+
+Redaction (main, before the preview, so the preview shows what is sent):
+
+- Vault values. Main gets every value in the vault through a main-only function passed to the AI module at registration (not a new `SecretStore` method, so no other package can list secrets). Each value is matched raw, percent-encoded, and in base64 at all three byte alignments, so a value inside a longer base64 string such as an encoded `user:password` is still found. The API client's `Redactor` matches one alignment only and gets this extension. Values shorter than 6 characters are skipped, since they would match ordinary text.
+- Token patterns. The API client's token scan (`packages/apiclient/src/shared/token-scan.ts`, exported through a subpath like the transport) runs on every part with AI options: `/` is added to the candidate characters, so keys that contain it are caught, and `{{...}}` references are not skipped. A separate rule masks everything from a `-----BEGIN ... PRIVATE KEY-----` line to its END line, because the scan alone matches only the BEGIN line.
+- .env and config style content: values whose name contains KEY, TOKEN, SECRET, PASSWORD, PASSWD, PWD, PASS, PRIVATE, CREDENTIAL, AUTH or DSN are masked in `NAME=value`, `export NAME=value`, YAML `name: value` and JSON `"name": "value"` forms.
+- Files AI never reads: `.env*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, `*.kdbx`, `id_*` and everything under `.ssh/`, `.netrc`, `.npmrc`, `.pgpass`, `.git-credentials`, `.kube/config`, `*.tfvars`, `*.tfstate`, `credentials*`, plus the user's own patterns. Files opened over SFTP are checked by their remote name. AI commands are disabled in those tabs, with the reason shown.
+- Terminal text. Rows that xterm.js marks as wrapped are joined before matching, so a token split across two rows is still caught. The command typed so far is read from the screen, never from keystrokes, so input the shell does not echo (a password at a sudo prompt) is never sent. Context capture also pauses while the last line looks like a password or passphrase prompt.
+- API responses: secret headers are dropped, the body goes through the token scan, and the request's own resolved secrets go through the `Redactor` as in M5.7.
+- Placeholders are numbered (`<redacted:1>`, `<redacted:2>`). When a rewrite comes back, main puts the original values back in place of the placeholders before the diff preview, so Accept never writes a placeholder over a real secret. If the model dropped or changed a placeholder, the preview flags it and Accept stays off until the user edits it.
+- Vault locked, or no secret backend: main cannot read the vault values, so requests to any provider that is not on loopback are refused with "Unlock the vault to use AI with this provider". Loopback providers still work with the pattern rules only.
+- Redaction is a backstop and cannot promise that nothing private is sent. A password written in plain words in a selected paragraph will go out. The preview and the user guide say so.
+
+Preview and consent. The first request of each feature to each provider shows a dialog with the exact payload (the system text, the context with redactions highlighted, the model, the destination URL), its size and an estimated token count, and Send and Cancel. Send stores consent for that feature, provider and origin. Consent is asked again when the base URL moves to another origin, when the user turns on a context option that widens what the feature sends, and when a prompt template version sends more kinds of context. Why not every request: inline completion would be unusable, and repeated prompts teach people to click through. Why not once per provider: a user who agreed to send a selection has not agreed to send terminal output. Inline completion cannot pause for a dialog, so switching it on shows a sample payload built from the current file. The "every request" setting exists for users who want it, and the request log shows every payload sent this session.
+
+Model output:
+
+- Always text. Explanations render as Markdown through the same sanitizer as the Markdown editor. Remote images are never fetched, and links open only after a confirmation that shows the URL.
+- Editor changes (rewrite, inline completion) appear as ghost text or a diff preview and apply only on Accept. Each one is a single undo step.
+- Terminal suggestions are one line. A suggestion with a line break is shown as text with Copy and cannot be inserted. Before display, escape sequences, C0 and C1 control characters (tab included, since it would start shell completion), bidirectional controls and zero-width characters are removed.
+- Insert is offered only when OSC 133 marks show the cursor at a prompt (between the prompt end and command start marks) and the terminal is on its normal screen, not the alternate screen of a full-screen program. Text then goes to the prompt with no line ending, as a bracketed paste when the shell turned that mode on, so the user still presses Enter to run it. Without the marks, suggestions offer Copy only.
+- Commands that delete, format, change ownership or permissions of large trees, or pipe a download into a shell are flagged in the warning color. The flag only warns. It blocks nothing.
+- API drafts open in a new unsaved request tab and are never sent. Every `{{` in model output is escaped, as Try it escapes spec text, so a hostile spec cannot make the model insert a reference to a stored secret. The secret origin check from M5.7 still applies when the user sends.
+- AI is never offered inside security prompts: unknown or changed host keys, certificate trust, secret origin dialogs and the vault password.
+- No tool calling or agents in the first version. The model cannot ask the app to do anything.
+
+Inline completion latency budget [Guess, set by the spike]:
+
+- Trigger after 200 ms with no typing, only with the cursor at the end of a token or line and no selection. One request in flight per tab. The next keystroke cancels it.
+- While the user types characters that match the ghost text, the same completion stays and no new request goes out.
+- The prefix window starts at a line boundary and moves in steps of whole lines, so a local server can reuse its prompt cache between requests [Likely]. A window that slides one character per keystroke would defeat that cache.
+- From the end of the pause to the first ghost character, with a warm model: p50 under 500 ms and p95 under 1,000 ms with a local model, p50 under 1,000 ms and p95 under 2,500 ms with a cloud model. Past 3 seconds the request is dropped without a message.
+- Output capped at 64 tokens and three lines, cut at the first blank line. Fill in the middle in the first version only through Ollama's native API, falling back to a chat prompt for models without an insert template [Likely]. Other providers use a chat prompt with prefix and suffix blocks, which is slower and less exact [Likely].
+- Keystroke latency must stay inside the existing 15% regression gate with AI on. All AI work in the renderer is asynchronous and never blocks input.
+
+Cost controls:
+
+- Output caps per feature: 64 tokens for inline completion, 512 for explanations and suggestions, 2,048 for rewrite and summarize.
+- Two daily token budgets per cloud provider, counted as in step 6 of the data flow and kept across restarts: 2,000,000 tokens for inline completion and 500,000 for everything else [Guess, both]. A notice appears at 80%. At a budget, those requests stop until midnight local time, with a message and a link to raise it. Loopback providers have no budget by default.
+- Inline completion is the main cost. At one request per pause with 2,000 tokens of context, an hour of steady typing can send several hundred requests and around a million input tokens [Guess], which is why it starts off and has its own budget.
+- Settings shows tokens used today per provider. It shows no money amounts, because prices change and differ by model.
+- A 429 or 503 answer to an explicit request is retried once after its Retry-After, at most 10 seconds. Inline completion is never retried.
+
+Offline: loopback providers work with no network. With a cloud provider and no network (`net.isOnline()` false, or a connection error), inline completion stays quiet and explicit commands show "Provider unreachable". Nothing is queued and nothing is sent later. A local server that is down gives "Could not reach the model server at" followed by its URL, with a link to Settings.
+
+Terminal context: xterm.js has no built-in OSC 133 support, so the terminal registers its own handler and places markers [Likely]. A one-click snippet for zsh, bash, fish and PowerShell turns the marks on, like the OSC 7 snippet. Bash needs `PS0` or a DEBUG trap for the command start mark, so its snippet is harder than the OSC 7 one [Likely]. Without the marks, terminal inline completion is unavailable, suggestions offer Copy only, and Explain last error works on the selection or the last 50 lines. SSH tabs work the same way, with the snippet added on the remote side.
+
+Not in the first version: a free-form chat panel, project-wide indexing or embeddings, images (so no AI in the VNC viewer), tool calling, voice, and providers that need SigV4 or OAuth.
+
+Tests:
+
+- Unit: each adapter against recorded streams (text, usage, missing usage, errors, a stream cut halfway), the server-sent events and NDJSON readers, redaction against a corpus that includes public secret-scanner test fixtures under a permissive license and an ordinary-code corpus for false positives, placeholder restore, prompt templates, the consent token, budget accounting, terminal suggestion cleaning, the loopback rule.
+- A mock provider server in the test suite that speaks all three wire formats, can be slow, can redirect, can fail and records every byte it receives. The redaction and AI-off acceptance tests read its recordings.
+- End to end: every feature against the mock server with AI on, the preview flow, cancel on keystroke, AI off in the middle of a stream, forged `ai:*` IPC from a window.
+- Manual, in the release checklist: each first-class provider on at least one OS, and Ollama on each OS.
 
 ### Remote assistance (M6, after 1.0)
 
@@ -371,6 +513,43 @@ Design in section 4, "API client". The spike picked Electron `net` over undici, 
 
 Acceptance: Swagger 2.0, OpenAPI 3.0 and 3.1 fixtures render; a spec with `$ref` links to `file:///etc/passwd` and to remote URLs resolves nothing without consent; a cross-origin redirect drops the Authorization header; an invalid certificate fails by default; a secret never appears in collection files, history, logs or session state; a 50 MB response does not freeze the window; cancel stops a slow request.
 
+### M5.8: AI assistant (v0.8.x)
+
+Design in section 4, "AI assistant" ([record 0028](decisions/0028-ai-assistant.md)). Like M5.6 and M5.7 it needs no signing, so it runs while M5 waits on the owner's accounts. Version 0.9 stays reserved for M5's signed release candidate. If the accounts arrive first, M5 goes ahead and this milestone ships after 1.0 as v1.1, with M6 moving to v1.2.
+
+Opens with a spike of four to five days, each part with a pass mark:
+
+- Inline completion latency, measured from the end of the typing pause to the first ghost character over 200 completions in a 1,000-line TypeScript file, with a warm model and the first request left out. With Ollama and a coder model of about 1.5 billion parameters on the owner's Apple Silicon Mac with 16 GB (the chip is recorded with the result): p50 under 500 ms and p95 under 1,000 ms. With one cloud provider and a fast model: p50 under 1,000 ms and p95 under 2,500 ms on the owner's network [Guess, both]. Windows and Linux numbers are recorded but do not gate. Keystroke latency stays inside the 15% gate.
+- Streaming through `net` in a utility process: server-sent events from a cloud provider and NDJSON from Ollama arrive chunk by chunk, not buffered until the end. The `ai` session's `webRequest` events see requests made from the utility process, since the AI-off acceptance test depends on them.
+- Redaction on a corpus of files, terminal scrollback (with tokens wrapped across rows) and API responses, seeded with vault values and with public secret-scanner test fixtures: 100% of vault values removed in raw, percent-encoded and base64 form (inside longer base64 strings too), zero `.env` secret values sent, every private key body masked, and at least 95% of the fixture tokens caught. On 50,000 lines of ordinary code, under 1% of lines lose text to a false match [Guess].
+- Cancel: the next keystroke aborts the request within 50 ms (the socket closes on HTTP/1.1, the stream resets on HTTP/2), no stale ghost text is ever shown, and Ollama stops generating once the client goes away [Likely]. Turning AI off leaves no open connection on the `ai` session.
+- OSC 133 marks through a local shell on each OS (ConPTY included), through SSH and inside a terminal multiplexer, with the bash, zsh, fish and PowerShell snippets.
+- Whether the Milkdown editor can show ghost text as a ProseMirror decoration without breaking IME composition. Fallback: inline completion in the code editor and Markdown source mode only, with rewrite and summarize in both.
+
+Streams, each in its own worktree from `milestone/m5.8`:
+
+- S1 ai-host and adapters (`packages/ai`, host and shared): the process, the three adapters, the stream readers, the presets, the mock provider server.
+- S2 main (`packages/ai`, main): settings enforcement, vault keys bound to origins, the never-read check, consent tokens, redaction and placeholder restore, prompt templates, budgets, the request log, the `ai:*` IPC and the `context.ai` contract. Security-sensitive, so it runs on the most capable model (section 8).
+- S3 editors (`packages/editor-code`, `packages/editor-md`): inline completion, rewrite with preset and custom instructions, summarize, explain selected code, the diff preview, the result panel.
+- S4 terminals (`packages/terminal`, `packages/ssh`): the OSC 133 handler and snippets, inline command completion, the command suggestion box, explain last error, suggestion cleaning and the insert rules.
+- S5 settings and API client (Settings tab, `packages/apiclient`): the AI assistant section, the preview dialog, draft a request from a spec, explain a response, the transport and token-scan subpath exports, command palette entries, the user guide section and the Privacy change.
+
+Acceptance:
+
+- A secret never leaves the machine: with a seeded vault and seeded tokens in an open file, a `.env` file, a file opened over SFTP, terminal scrollback (local and SSH) and an API response, every feature runs against the mock provider, and none of the seeded values appears in any form in the bytes it recorded. Seeded secrets placed across each feature's size limit are not sent in part.
+- With AI turned off, no AI network traffic happens: a scripted session runs every editor, terminal and API client action, the mock provider records zero connections, ai-host is not running, and the `ai` session reports no requests. Turning AI off during a stream stops it within one second, leaves no open connection, and later actions send nothing. A feature switched off sends nothing while the others work.
+- No feature works until a provider is chosen: with AI on and no provider, every AI command shows the provider prompt and the mock provider records nothing.
+- A suggested command never runs without a keypress: accepting a terminal suggestion leaves it at the prompt, and the pty receives no carriage return or line feed until the user presses Enter. A suggestion with a line break, a tab or an escape sequence cannot be inserted as is. Insert is not offered on the alternate screen or without prompt marks.
+- The first request of each feature to a new provider shows the preview, and Cancel sends nothing. A changed base URL asks again. Forged `ai:*` IPC from a window, including a reused or mismatched consent token, sends nothing. The end-to-end test switch that confirms dialogs cannot grant AI consent in a packaged build.
+- A rewrite of text that holds a vault value writes the original value back on Accept, never a placeholder.
+- A provider that answers with a redirect gets an error, and the redirect target receives nothing.
+- With the vault locked, a cloud provider is refused and a loopback provider works.
+- A remote image in model output is never fetched.
+- The next keystroke cancels an inline completion and the mock provider sees the request aborted.
+- The budget counts cancelled requests and providers that report no usage, survives a restart, and stops requests at the limit.
+- A local provider works with the network turned off, and a cloud provider fails fast with a clear message.
+- The provider key is not on disk in plain text, never reaches a renderer, and never appears in the request log or an error message.
+
 ### M6: Remote assistance on the local network (v1.1)
 
 Design in section 4, "Remote assistance". The milestone opens with a spike and a decision record, each with a pass mark:
@@ -401,6 +580,7 @@ Native modules are built natively on each runner architecture. The macOS univers
 - CI runners, all free for public repos [Verified by review]: macOS arm64, `macos-15-intel`, Windows x64, `windows-11-arm`, Ubuntu x64, `ubuntu-24.04-arm`.
 - Linux runners use Docker: OpenSSH with a jump host, vsftpd with TLS, pure-ftpd, LibreSpeed, and a container network for the scanner. macOS and Windows runners cannot run these containers [Likely], so they use in-process test servers (ssh2's own server class and a Node FTP server).
 - From M5.6 and M5.7: a VNC server container on Linux runners and an in-process VNC protocol stub on macOS and Windows; a mock HTTP and HTTPS server with a self-signed certificate, redirects and slow responses.
+- From M5.8: a mock AI provider server that speaks the OpenAI-compatible, Anthropic and Ollama wire formats, can be slow, redirect or fail, and records every byte it receives.
 - Secrets test after every scripted session.
 - Performance: fail a build if cold start or keystroke latency regresses more than 15% against a rolling baseline. Absolute timings on shared runners are too noisy to gate on.
 
@@ -491,6 +671,11 @@ One milestone per working session. Running all of them in one session would leav
 | API client stores tokens or follows a hostile spec | Secrets on disk in plain text; a spec reads local files or reaches internal URLs | Secrets only in the vault, history in memory, `$ref` to files never followed and remote ones only after consent, secrets test covers collection files |
 | Screenshots show personal data | The capturing machine's username, hostname or addresses published in the docs | Fixed sample data and a page-text check that fails the capture |
 | Remote-control code flagged by antivirus | Warnings that taint the signed app | Comes after signing; the M6 spike decides whether input injection ships as an optional download |
+| Prompt injection from file, terminal or spec content | Planted text makes the model suggest a harmful command, insert a reference to a stored secret, or give a misleading explanation | The model only writes text the user must accept. Commands insert without a line ending, one line only, cleaned, flagged when risky, and only at a known prompt. `{{` escaped in API drafts and the M5.7 secret origin check still applies. No tool calling. No AI in security prompts |
+| Secret leakage to an AI provider | Passwords, keys or tokens sent to a third party | Vault values, token patterns, private key blocks and secret-named config values redacted in main before the preview and before trimming. Files such as `.env` and SSH keys never read. Non-loopback providers refused while the vault is locked. Preview on first use. Acceptance test on the bytes a mock provider received |
+| AI cost overruns | A surprise bill from a cloud provider, mostly from inline completion | No default provider. Inline completion off until switched on. Output caps. Separate daily token budgets with a notice at 80%, counted from estimates when usage is missing. No retries for inline completion |
+| Flaky or slow local model servers | Ghost text lags, features fail, users blame the app | 3 second drop for inline completion, cancel on the next keystroke, errors that name the server URL, Test connection in Settings, latency pass marks in the spike |
+| License of an AI SDK | GPL or AGPL code, or a dependency that bypasses the app's transport | No vendor SDK: plain HTTPS through the existing transport and our own stream readers, so M5.8 adds no runtime dependency. The license check stays as it is |
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
 <script>
@@ -504,6 +689,7 @@ const T=[['M0','foundation','Foundation',['CI and packaging','Updater (unsigned)
 ['M4.6','v0.6','Polish and themes',['Tabs and windows','Context menus','Six themes']],
 ['M5.6','v0.8','VNC viewer',['noVNC bridge spike','Viewer tab and SSH tunnel']],
 ['M5.7','v0.8.x','API client',['Transport spike','Spec reader','Requests and environments']],
+['M5.8','v0.8.x','AI assistant',['Latency and redaction spike','ai-host and adapters','Main: rules and redaction','Editors','Terminals','Settings and API client']],
 ['M5','v1.0','Scanner, signing, 1.0',['Scanner','Signing and notarization','Linux packaging and docs']],
 ['M6','v1.1','LAN remote assistance',['PAKE and injection spike','Remote package','Host panel and helper tab']]];
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
