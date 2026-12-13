@@ -599,6 +599,11 @@ export const invokeChannels = {
        * ssh:resize are ignored. Forwards from the profile are not started.
        */
       shell: z.boolean().default(true),
+      /**
+       * False leaves the profile's forwards out. A duplicate tab sets it, since
+       * the original tab already holds those local ports.
+       */
+      forwards: z.boolean().default(true),
     }),
     response: z.object({ connectionId: connectionIdSchema, title: z.string() }),
   },

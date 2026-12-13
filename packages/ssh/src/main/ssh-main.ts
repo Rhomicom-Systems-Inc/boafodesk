@@ -253,7 +253,13 @@ export function registerSshMain(registry: MainRegistry, deps: SshMainDeps): Conn
 
   registry.handle('ssh:connect', async (request, sender) => {
     const target = sshTargetSchema.parse(request.target);
-    const built = await plans.build(target, request.cols, request.rows, request.shell !== false);
+    const built = await plans.build(
+      target,
+      request.cols,
+      request.rows,
+      request.shell !== false,
+      request.forwards !== false,
+    );
     const connectionId = connections.open(built.plan, built.hops, sender.windowId);
     return { connectionId, title: built.title };
   });

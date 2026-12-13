@@ -383,3 +383,78 @@ describe('SSH tab', () => {
     expect(risks?.[0]?.label).toContain('closeRiskConnected');
   });
 });
+
+describe('SSH tab duplicate', () => {
+  it('copies the target and the reported folder, never the connection or forwards', async () => {
+    const h = harness();
+    h.fake.handlers.set('ssh:connect', () => ({ connectionId: 'c1', title: 'me@box' }));
+    const tab = h.mount(sshTabStateSchema.parse({ target: { profileId: 'p1' } }));
+    await flush();
+    h.fake.emit('ssh:status', { connectionId: 'c1', state: 'ready' });
+
+    await expect(tab.duplicate?.()).resolves.toEqual({
+      target: { profileId: 'p1' },
+      title: 'me@box',
+      skipForwards: true,
+    });
+    h.options.onCwd?.("/srv/it's here", 'box');
+    await expect(tab.duplicate?.()).resolves.toEqual({
+      target: { profileId: 'p1' },
+      title: 'me@box',
+      skipForwards: true,
+      startFolder: "/srv/it's here",
+    });
+  });
+
+  it('connects without forwards and changes folder once the shell is ready', async () => {
+    const h = harness();
+    h.fake.handlers.set('ssh:connect', () => ({ connectionId: 'c2', title: 'me@box' }));
+    const tab = h.mount(
+      sshTabStateSchema.parse({
+        target: { host: 'box', username: 'me' },
+        skipForwards: true,
+        startFolder: "/srv/it's here",
+      }),
+    );
+    await flush();
+    expect(h.fake.callsTo('ssh:connect')[0]?.request).toEqual({
+      target: { host: 'box', username: 'me' },
+      cols: 100,
+      rows: 30,
+      forwards: false,
+    });
+    h.fake.emit('ssh:status', { connectionId: 'c2', state: 'authenticating' });
+    expect(h.fake.callsTo('ssh:write')).toEqual([]);
+
+    h.fake.emit('ssh:status', { connectionId: 'c2', state: 'ready' });
+    await flush();
+    expect(h.fake.callsTo('ssh:write').map((call) => call.request)).toEqual([
+      { connectionId: 'c2', data: "cd '/srv/it'\\''s here'\r" },
+    ]);
+    expect(tab.serialize()).not.toHaveProperty('startFolder');
+    expect(tab.serialize()).toMatchObject({ skipForwards: true });
+
+    // A later ready, after a reconnect, does not change folder again.
+    h.fake.emit('ssh:status', { connectionId: 'c2', state: 'ready' });
+    await flush();
+    expect(h.fake.callsTo('ssh:write')).toHaveLength(1);
+  });
+
+  it('sends nothing and says so when the folder is not safe to type', async () => {
+    const h = harness();
+    h.fake.handlers.set('ssh:connect', () => ({ connectionId: 'c3', title: 'me@box' }));
+    const tab = h.mount(
+      sshTabStateSchema.parse({
+        target: { host: 'box' },
+        skipForwards: true,
+        startFolder: '/tmp/x\n touch pwned',
+      }),
+    );
+    await flush();
+    h.fake.emit('ssh:status', { connectionId: 'c3', state: 'ready' });
+    await flush();
+    expect(h.fake.callsTo('ssh:write')).toEqual([]);
+    expect(h.view.notice).toHaveBeenCalledWith('noticeFolderSkipped');
+    expect(tab.serialize()).not.toHaveProperty('startFolder');
+  });
+});
