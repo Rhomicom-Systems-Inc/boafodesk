@@ -193,7 +193,7 @@ export function mountHtmlPreview(
     renderBar();
     context.stateChanged();
     void open();
-    let allowed: readonly string[] = [];
+    let allowed: readonly string[];
     try {
       allowed = services.settings.get<string[]>(remoteContentSetting.key);
     } catch {
