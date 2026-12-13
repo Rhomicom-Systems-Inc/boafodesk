@@ -18,6 +18,7 @@ beforeEach(() => {
   mkdirSync(join(root, 'userData'));
   writeFileSync(join(project, 'pic #1.png'), Buffer.from([0x89, 0x50]));
   writeFileSync(join(project, 'logo.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+  writeFileSync(join(project, 'favicon.ico'), Buffer.from([0, 0, 1, 0]));
   writeFileSync(join(project, 'notes.md'), '# hi');
   writeFileSync(join(root, 'secret', 'photo.png'), 'p');
   symlinkSync(join(root, 'secret', 'photo.png'), join(project, 'link.png'));
@@ -37,6 +38,12 @@ describe('serveLocalFile', () => {
     expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
     expect(response.headers.get('Content-Security-Policy')).toBeNull();
     expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([0x89, 0x50]);
+  });
+
+  it('serves an icon file as an image', async () => {
+    const response = await serveLocalFile(localFileUrl(join(project, 'favicon.ico')), access);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Type')).toBe('image/x-icon');
   });
 
   it('serves SVG inside a sandbox policy', async () => {
