@@ -33,9 +33,23 @@ jobs:
       - run: pnpm name-check
 
   e2e:
-    name: End-to-end (macOS)
-    # macOS runs Electron's sandbox without extra setup, unlike the Linux runners.
-    runs-on: macos-latest
+    name: End-to-end (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # macOS runs Electron's sandbox without extra setup.
+          - name: macOS
+            os: macos-latest
+            report: playwright-report-macos
+          - name: Windows x64
+            os: windows-latest
+            report: playwright-report-windows-x64
+          # Linux runs the tests under a virtual display.
+          - name: Linux x64
+            os: ubuntu-latest
+            report: playwright-report-linux-x64
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -43,13 +57,27 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      # node-pty has no Linux prebuilds, so pnpm install compiles it.
+      - name: Install build tools for node-pty
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y python3 make g++
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test:e2e
+      - name: Run the end-to-end tests
+        if: runner.os != 'Linux'
+        run: pnpm test:e2e
+      - name: Run the end-to-end tests (virtual display)
+        if: runner.os == 'Linux'
+        # Ubuntu blocks unprivileged user namespaces through AppArmor, and
+        # Electron's sandbox needs them. This only changes the throwaway runner.
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo apt-get install -y xvfb libgtk-3-0t64 libnss3 libgbm1 libasound2t64
+          xvfb-run -a pnpm test:e2e
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: ${{ matrix.report }}
           path: |
             apps/desktop/playwright-report
             apps/desktop/test-results
