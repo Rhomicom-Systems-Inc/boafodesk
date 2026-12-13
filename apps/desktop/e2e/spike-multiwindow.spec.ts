@@ -45,7 +45,18 @@ async function waitForOutput(page: Page, pattern: RegExp): Promise<RegExpMatchAr
   return match;
 }
 
+/** The terminal tab. Shells may set their own title, so find it by its badge. */
+const terminalTab = (page: Page) =>
+  page.getByRole('tab').filter({ has: page.locator('[data-badge=">_"]') });
+
+/** The shell's process id variable: PowerShell on Windows, a POSIX shell elsewhere. */
+const PID = process.platform === 'win32' ? '$PID' : '$$';
+
 async function runInTerminal(page: Page, command: string): Promise<void> {
+  // Keys typed before the shell draws its prompt can be lost (PowerShell drops them).
+  await expect
+    .poll(async () => (await terminalText(page)).trim(), { timeout: 20_000 })
+    .not.toBe('');
   await page.locator('[data-tab-kind="terminal"] .xterm').first().click();
   await page.keyboard.type(command);
   await page.keyboard.press('Enter');
@@ -131,7 +142,7 @@ test('terminal and unsaved text tabs move between windows without losing state',
     // Terminal: capture the shell PID and some output.
     await first.getByRole('button', { name: 'New Terminal' }).click();
     await expect(first.locator('[data-tab-kind="terminal"] .xterm')).toBeVisible();
-    await runInTerminal(first, 'echo pid-$$');
+    await runInTerminal(first, `echo pid-${PID}`);
     const [, pid] = await waitForOutput(first, /pid-(\d+)/);
     await runInTerminal(first, 'echo spike-$((6*7))');
     await waitForOutput(first, /spike-42/);
@@ -149,7 +160,8 @@ test('terminal and unsaved text tabs move between windows without losing state',
 
     // Move the terminal to a new window.
     const secondPromise = app.waitForEvent('window');
-    await moveTab(first, 'Terminal', 'Move to new window');
+    await terminalTab(first).click({ button: 'right' });
+    await first.getByRole('menuitem', { name: 'Move to new window' }).click();
     const second = await secondPromise;
     await second.waitForLoadState('domcontentloaded');
     const secondId = await windowIdOf(second);
@@ -162,8 +174,8 @@ test('terminal and unsaved text tabs move between windows without losing state',
 
     // The terminal kept its output and its shell.
     await waitForOutput(second, /spike-42/);
-    await second.getByRole('tab', { name: /^Terminal/ }).click();
-    await runInTerminal(second, 'echo again-$$');
+    await terminalTab(second).click();
+    await runInTerminal(second, `echo again-${PID}`);
     const [, pidAfter] = await waitForOutput(second, /again-(\d+)/);
     expect(pidAfter).toBe(pid);
 
@@ -202,13 +214,13 @@ test('closing a terminal tab ends its shell, and quitting ends the rest', async 
   try {
     const page = await app.firstWindow();
     await page.getByRole('button', { name: 'New Terminal' }).click();
-    await runInTerminal(page, 'echo pid-$$');
+    await runInTerminal(page, `echo pid-${PID}`);
     const [, closedPid] = await waitForOutput(page, /pid-(\d+)/);
-    await page.getByRole('tab', { name: /^Terminal/ }).press('Delete');
+    await terminalTab(page).press('Delete');
     await expect.poll(() => processAlive(closedPid!), { timeout: 5_000 }).toBe(false);
 
     await page.getByRole('button', { name: 'New Terminal' }).click();
-    await runInTerminal(page, 'echo pid-$$');
+    await runInTerminal(page, `echo pid-${PID}`);
     const [, openPid] = await waitForOutput(page, /pid-(\d+)/);
     await app.close();
     await expect.poll(() => processAlive(openPid!), { timeout: 5_000 }).toBe(false);

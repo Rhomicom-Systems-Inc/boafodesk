@@ -59,6 +59,8 @@ async function launch(): Promise<{ app: ElectronApplication; page: Page }> {
   const app = await electron.launch({ args: ['.', `--user-data-dir=${userData}`], cwd: appDir });
   const page = await app.firstWindow();
   await page.waitForLoadState('domcontentloaded');
+  // The first start opens a Speed tab once. Reloading before it is open loses it.
+  await expect(page.locator('.kd-dock').getByRole('tab')).toHaveCount(1);
   // Terminal text is read from the DOM renderer's rows.
   await invoke(page, 'settings:set', { key: 'terminal.gpuRendering', value: false });
   await page.reload();
@@ -158,7 +160,15 @@ function terminalText(page: Page): Promise<string> {
     .evaluate((el) => (el.textContent ?? '').replace(/\u00a0/g, ' '));
 }
 
+/** The terminal tab. Shells may set their own title, so find it by its badge. */
+const terminalTab = (page: Page) =>
+  page.getByRole('tab').filter({ has: page.locator('[data-badge=">_"]') });
+
 async function runInTerminal(page: Page, command: string): Promise<void> {
+  // Keys typed before the shell draws its prompt can be lost (PowerShell drops them).
+  await expect
+    .poll(async () => (await terminalText(page)).trim(), { timeout: 20_000 })
+    .not.toBe('');
   await page.locator('[data-tab-kind="terminal"] .xterm').first().click();
   await page.keyboard.type(command);
   await page.keyboard.press('Enter');
@@ -263,7 +273,7 @@ test('a terminal keeps its output and gets one resize per row change', async () 
       expect(added).toBeLessThan(60);
       await addTextTabs(app, page, [`Wide tab title ${added}`]);
     }
-    await page.getByRole('tab', { name: /^Terminal/ }).click();
+    await terminalTab(page).click();
     await page.waitForTimeout(500);
     const afterWrap = await resizes(app);
     console.log(`[m4.6] wrapped after ${added} tabs; resizes: ${JSON.stringify(afterWrap)}`);
@@ -393,7 +403,7 @@ test('merging three windows keeps a terminal and an unsaved tab, and survives a 
 
     // Speed (opened on first start), Home tab, the terminal and the note.
     await expect(dockTabs(page)).toHaveCount(4);
-    await page.getByRole('tab', { name: /^Terminal/ }).click();
+    await terminalTab(page).click();
     await expect.poll(() => terminalText(page), { timeout: 20_000 }).toContain('merge-25');
     await tabNamed(page, 'Unsaved note').click();
     await expect(page.getByRole('textbox', { name: 'Text editor' })).toHaveValue(
