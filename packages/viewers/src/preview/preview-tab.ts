@@ -184,8 +184,8 @@ export function mountHtmlPreview(
     if (disposed) return;
     blockedUrl = null;
     renderBlocked();
-    if (url === null) void open();
-    else showFrame(url);
+    // Ask main again: a folder added since the last load widens the scope.
+    void open();
   }
 
   function allowRemoteContent(): void {

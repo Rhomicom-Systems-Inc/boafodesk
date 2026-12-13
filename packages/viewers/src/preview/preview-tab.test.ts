@@ -151,15 +151,15 @@ describe('HTML preview tab', () => {
     expect(host.querySelector('.kd-preview-message')?.textContent).toContain('denied');
   });
 
-  it('loads the same URL again when the file changes, and opens again after a delete', async () => {
+  it('opens again when the file changes, so a new scope applies, and after a delete', async () => {
     const tab = mountHtmlPreview(host, { path: PATH, allowRemote: false }, context());
     await tab.ready;
     const setSrc = vi.spyOn(frame(), 'src', 'set');
     emit('file:changed', { path: '/other.html', change: 'changed', mtimeMs: 1 });
     expect(setSrc).not.toHaveBeenCalled();
     emit('file:changed', { path: PATH, change: 'changed', mtimeMs: 2 });
-    expect(setSrc).toHaveBeenCalledWith(URL_ONE);
-    expect(called('viewer:preview:open')).toHaveLength(1);
+    await vi.waitFor(() => expect(setSrc).toHaveBeenCalledWith(URL_ONE));
+    expect(called('viewer:preview:open')).toHaveLength(2);
 
     emit('file:changed', { path: PATH, change: 'deleted', mtimeMs: null });
     expect(host.querySelector('.kd-preview-message')?.textContent).toBe('viewers:preview.missing');
