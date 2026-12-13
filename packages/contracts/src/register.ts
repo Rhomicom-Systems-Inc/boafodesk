@@ -7,6 +7,7 @@ import type {
   InvokeResponse,
   PortChannel,
   PortPayload,
+  RecentFile,
 } from './ipc';
 import type { TabKind } from './tab-kind';
 import type { RemoteHostAccess, SshProfileWriter, TransferSiteWriter } from './transfer';
@@ -205,6 +206,30 @@ export interface MainServices {
   database: SqlDatabase;
   /** Provided by packages/files. */
   fileWrites: OwnFileWrites;
+  /** Provided by packages/files (0.8.5). */
+  recentFiles: RecentFilesAccess;
+}
+
+/**
+ * The recently opened files list (0.8.5), kept in main. The application menu
+ * shows it, and the desktop app marks files the OS asked it to open as picks.
+ */
+export interface RecentFilesAccess {
+  /** Newest first. Empty when the list is turned off. */
+  list(): readonly RecentFile[];
+  /**
+   * Marks a file the user picked outside a dialog (the OS opened it), so a
+   * later recent:opened for it is accepted. Grants it as well.
+   */
+  notePicked(path: string): void;
+  /**
+   * Grants access to an entry and returns its path. Takes a missing file off
+   * the list and returns null.
+   */
+  open(id: string): Promise<string | null>;
+  clear(): void;
+  /** Called after any change to the list. Returns a function that stops listening. */
+  onChange(listener: () => void): () => void;
 }
 
 /**

@@ -206,8 +206,39 @@ export const updatesEnabledSetting: SettingDefinition<boolean> = {
   defaultValue: true,
 };
 
+/** Remember recently opened files (0.8.5). Turning it off clears the list. */
+export const RECENT_FILES_ENABLED_KEY = 'files.recentEnabled';
+export const recentFilesEnabledSetting: SettingDefinition<boolean> = {
+  key: RECENT_FILES_ENABLED_KEY,
+  titleKey: 'settings:recentFiles',
+  schema: z.boolean(),
+  defaultValue: true,
+};
+
+/** Most entries the recently opened list keeps. */
+export const MAX_RECENT_FILES = 15;
+
+export const recentFileSchema = z.object({
+  /** Stable while the file stays in the list. Menus open entries by id, never by path. */
+  id: z.string().min(1).max(64),
+  path: absPath,
+  name: z.string().max(4096),
+});
+export type RecentFile = z.infer<typeof recentFileSchema>;
+
 /** Renderer commands the application menu in main may run in a window. */
-export const MENU_COMMAND_IDS = ['updater.check', 'settings.open'] as const;
+export const MENU_COMMAND_IDS = [
+  'updater.check',
+  'settings.open',
+  'workspace.newMarkdown',
+  'workspace.newCode',
+  'workspace.openFile',
+  'workspace.addProjectFolder',
+  'workspace.save',
+  'workspace.saveAs',
+  'workspace.saveAll',
+  'workspace.closeTab',
+] as const;
 export type MenuCommandId = (typeof MENU_COMMAND_IDS)[number];
 
 /** Request/response channels, called with `invoke` from a renderer. */
@@ -419,6 +450,37 @@ export const invokeChannels = {
   'project:list': {
     request: z.void(),
     response: z.array(absPath),
+  },
+  /** Shows a granted file or folder in Finder or the file manager. */
+  'file:reveal': {
+    request: z.object({ path: absPath }),
+    response: z.void(),
+  },
+  /** The recently opened files, newest first. Empty when the list is turned off. */
+  'recent:list': {
+    request: z.void(),
+    response: z.array(recentFileSchema).max(MAX_RECENT_FILES),
+  },
+  /**
+   * Grants access to a recently opened file and returns its path, by entry id.
+   * Null for an unknown id or a file that has gone, which is taken off the list.
+   */
+  'recent:open': {
+    request: z.object({ id: z.string().min(1).max(64) }),
+    response: z.object({ path: absPath.nullable() }),
+  },
+  /**
+   * Tells main a file opened in a tab. Main adds it to the list only when the
+   * user picked it this session (open dialog, drop, the OS or the list
+   * itself), so page script cannot add a path.
+   */
+  'recent:opened': {
+    request: z.object({ path: absPath }),
+    response: z.void(),
+  },
+  'recent:clear': {
+    request: z.void(),
+    response: z.void(),
   },
   /** Asks for a folder and adds it as a project folder. */
   'project:add': {
@@ -1598,6 +1660,11 @@ export const eventChannels = {
   'appearance:changed': appearanceStateSchema,
   /** An application menu item asks the window to run one of its commands. */
   'app:command': z.object({ commandId: z.enum(MENU_COMMAND_IDS) }),
+  /**
+   * Files to open as tabs, already granted: from the OS (command line, a
+   * second launch, macOS open-file) or the Open recent menu.
+   */
+  'app:openFiles': z.object({ paths: z.array(absPath).min(1).max(100) }),
   // ---- M5 ----
 
   /** Progress of the running scan. Sent to every window. */
