@@ -1,0 +1,72 @@
+.kd-preview {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  color: var(--kd-text);
+}
+
+.kd-preview-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.kd-preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 4px 12px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--kd-border);
+  color: var(--kd-text-muted);
+}
+
+.kd-preview-bar-alert {
+  color: var(--kd-text);
+  background-color: var(--kd-warning-bg);
+  border-bottom-color: var(--kd-warning);
+}
+
+.kd-preview-bar-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.kd-preview-bar button {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font: inherit;
+  color: var(--kd-text);
+  background-color: var(--kd-button-bg);
+  border: 1px solid var(--kd-button-border);
+  border-radius: 4px;
+  padding: 2px 10px;
+  cursor: pointer;
+}
+
+.kd-preview-bar button:hover {
+  background-color: var(--kd-button-hover-bg);
+}
+
+.kd-preview-bar button:focus-visible {
+  outline: 2px solid var(--kd-focus-ring);
+  outline-offset: -2px;
+}
+
+/* Pages are written for a white canvas, so the frame stays white in dark themes. */
+.kd-preview-frame {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border: 0;
+  background: #fff;
+}
+
+.kd-preview-message {
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
