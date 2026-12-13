@@ -16,7 +16,8 @@ import {
 /**
  * Duplicate tab: a local terminal copy starts in the folder the original is
  * in now, and an SSH copy connects again with the saved password and changes
- * into the folder the original shell reported with OSC 7.
+ * into the folder the original shell reported with OSC 7. Both keep the name
+ * the user gave the original.
  */
 
 const appDir = resolve(__dirname, '..');
@@ -74,7 +75,7 @@ function visibleText(page: Page, kind: 'terminal' | 'ssh'): Promise<string> {
 test.describe('local terminal', () => {
   test.skip(process.platform === 'win32', 'Windows shells report no folder without OSC 7');
 
-  test('a duplicate opens next to the original in its current folder', async () => {
+  test('a duplicate opens next to the original in its current folder with its name', async () => {
     test.setTimeout(120_000);
     const folder = join(root, 'work dir');
     mkdirSync(folder);
@@ -91,14 +92,20 @@ test.describe('local terminal', () => {
         .toContain('ready-42');
       const before = await dockTabs(page).count();
 
-      const terminalTab = page
-        .getByRole('tab')
-        .filter({ has: page.locator('[data-badge=">_"]') })
-        .first();
+      const terminalTabs = page.getByRole('tab').filter({ has: page.locator('[data-badge=">_"]') });
+      const terminalTab = terminalTabs.first();
+      await terminalTab.click({ button: 'right' });
+      await page.getByRole('menuitem', { name: 'Rename tab' }).click();
+      await page.getByRole('combobox').fill('Build server');
+      await expect(page.getByRole('option', { name: 'Rename to "Build server"' })).toBeVisible();
+      await page.keyboard.press('Enter');
+      await expect(terminalTab).toHaveAccessibleName(/^Build server/);
+
       await terminalTab.click({ button: 'right' });
       await page.getByRole('menuitem', { name: 'Duplicate' }).click();
       await expect(dockTabs(page)).toHaveCount(before + 1);
       await expect(page.locator('[data-tab-kind="terminal"]')).toHaveCount(2);
+      await expect(terminalTabs.nth(1)).toHaveAccessibleName(/^Build server/);
 
       const copy = page.locator('[data-tab-kind="terminal"]:visible .xterm');
       await expect(copy).toBeVisible();
@@ -131,7 +138,7 @@ test.describe('SSH', () => {
     await server.close();
   });
 
-  test('a duplicate reconnects with the saved password and changes into the reported folder', async () => {
+  test('a duplicate reconnects with the saved password, changes into the reported folder and keeps its name', async () => {
     test.setTimeout(120_000);
     const { app, page } = await launch();
     try {
@@ -155,8 +162,17 @@ test.describe('SSH', () => {
       expect(server.shellChannels()).toBe(1);
 
       await page.getByRole('tab', { name: /^tester@127\.0\.0\.1/ }).click({ button: 'right' });
+      await page.getByRole('menuitem', { name: 'Rename tab' }).click();
+      await page.getByRole('combobox').fill('Prod box');
+      await expect(page.getByRole('option', { name: 'Rename to "Prod box"' })).toBeVisible();
+      await page.keyboard.press('Enter');
+      const named = page.getByRole('tab', { name: /^Prod box/ });
+      await expect(named).toHaveCount(1);
+
+      await named.click({ button: 'right' });
       await page.getByRole('menuitem', { name: 'Duplicate' }).click();
       await expect(page.locator('[data-tab-kind="ssh"]')).toHaveCount(2);
+      await expect(named).toHaveCount(2);
 
       // A second connection, with no host key or password prompt.
       await expect.poll(() => server.shellChannels(), { timeout: 20_000 }).toBe(2);

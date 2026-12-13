@@ -611,6 +611,22 @@ describe('WorkbenchController duplicating tabs', () => {
     });
   });
 
+  it('keeps the name the user gave the original', async () => {
+    const { controller, api } = await setup({ session: session('b1', 'b2'), kind: copyKind() });
+    render(controller, 'tab-b1', 'tab-b2');
+    controller.renameTab('tab-b1', 'Build server');
+    const id = await controller.duplicateTab('tab-b1');
+    expect(api.addCalls.at(-1)).toMatchObject({ id, title: 'Build server' });
+    expect(controller.snapshot()?.tabs.find((tab) => tab.id === id)).toMatchObject({
+      customTitle: 'Build server',
+    });
+
+    const plain = await controller.duplicateTab('tab-b2');
+    expect(controller.snapshot()?.tabs.find((tab) => tab.id === plain)).not.toHaveProperty(
+      'customTitle',
+    );
+  });
+
   it('does nothing for kinds without duplicate', async () => {
     const { controller, api } = await setup({ session: session('b1') });
     render(controller, 'tab-b1');
