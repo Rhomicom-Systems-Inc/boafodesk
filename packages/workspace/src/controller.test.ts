@@ -10,6 +10,7 @@ import type {
   TabKind,
   WindowSession,
 } from '@boafodesk/contracts';
+import { createWorkbenchCommands } from './commands';
 import { WorkbenchController } from './controller';
 
 interface FakePanel {
@@ -571,5 +572,64 @@ describe('WorkbenchController renaming tabs', () => {
     request?.resolve(items?.[0]?.value ?? null);
     await done;
     expect(controller.getSnapshot().activeTabTitle).toBe('Prod db');
+  });
+});
+
+describe('WorkbenchController duplicating tabs', () => {
+  /** A text kind whose tabs duplicate into a buffer named after their own. */
+  const copyKind = (): TabKind<{ bufferId: string }> => ({
+    ...textKind(),
+    create: (init) => ({ bufferId: init?.bufferId ?? 'new' }),
+    render: (_host, state) => ({
+      serialize: () => state,
+      dispose: () => undefined,
+      duplicate: () => Promise.resolve({ bufferId: `${state.bufferId}-copy` }),
+    }),
+  });
+
+  it('opens the copy right after the original in its group', async () => {
+    const { controller, api } = await setup({
+      session: session('b1', 'b2', 'b3'),
+      kind: copyKind(),
+    });
+    render(controller, 'tab-b1', 'tab-b2', 'tab-b3');
+    expect(controller.canDuplicate('tab-b2')).toBe(true);
+    const id = await controller.duplicateTab('tab-b2');
+    expect(id).toBeTruthy();
+    expect(api.addCalls.at(-1)).toMatchObject({
+      id,
+      position: { referenceGroup: { id: 'group-1' }, direction: 'within', index: 2 },
+    });
+    render(controller, id!);
+    expect(
+      controller
+        .listTabs()
+        .find((tab) => tab.tabId === id)
+        ?.instance?.serialize(),
+    ).toEqual({
+      bufferId: 'b2-copy',
+    });
+  });
+
+  it('does nothing for kinds without duplicate', async () => {
+    const { controller, api } = await setup({ session: session('b1') });
+    render(controller, 'tab-b1');
+    const added = api.addCalls.length;
+    expect(controller.canDuplicate('tab-b1')).toBe(false);
+    await expect(controller.duplicateTab('tab-b1')).resolves.toBeNull();
+    expect(api.addCalls).toHaveLength(added);
+  });
+
+  it('offers the Duplicate tab command only for tabs that can be duplicated', async () => {
+    const { controller, api } = await setup({ session: session('b1'), kind: copyKind() });
+    const command = createWorkbenchCommands(controller).find(
+      (entry) => entry.id === 'workspace.duplicateTab',
+    )!;
+    expect(controller.isEnabled(command)).toBe(false);
+    render(controller, 'tab-b1');
+    api.getPanel('tab-b1')?.api.setActive();
+    expect(controller.isEnabled(command)).toBe(true);
+    await command.run(controller.services);
+    expect(api.panels.map((panel) => panel.id)).toHaveLength(2);
   });
 });
