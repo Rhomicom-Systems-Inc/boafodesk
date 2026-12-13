@@ -68,7 +68,7 @@ function visibleText(page: Page, kind: 'terminal' | 'ssh'): Promise<string> {
   return page
     .locator(`[data-tab-kind="${kind}"]:visible .xterm-rows`)
     .first()
-    .evaluate((el) => (el.textContent ?? '').replace(/ /g, ' '));
+    .evaluate((el) => (el.textContent ?? '').replace(/\u00a0/g, ' '));
 }
 
 test.describe('local terminal', () => {
