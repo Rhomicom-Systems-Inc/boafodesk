@@ -1,23 +1,53 @@
 import { stat } from 'node:fs/promises';
 import { isAbsolute, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
 /** Most paths one app:openFiles event carries (its schema's limit). */
 const MAX_PATHS_PER_EVENT = 100;
 
+/** A URL with a scheme and an authority part, such as `https://host/x`. */
+const URL_WITH_AUTHORITY = /^[a-z][a-z\d+.-]*:\/\//i;
+
 /**
  * The file paths on a command line: everything after the executable (and,
  * when Electron runs the app from source, after the app folder) that is not
  * a flag, resolved against `cwd`. Whether each is a file is checked later.
+ *
+ * Linux file managers fill the desktop entry's `%U` with `file://` URLs, so
+ * those become paths. Any other URL is skipped, and so is a `file:` URL on
+ * another host, except on Windows, where it is a UNC path.
  */
 export function pathsFromArgv(
   argv: readonly string[],
   options: { readonly defaultApp: boolean; readonly cwd: string },
 ): string[] {
   const args = argv.slice(options.defaultApp ? 2 : 1);
-  return args
-    .filter((arg) => arg !== '' && !arg.startsWith('-'))
-    .map((arg) => (isAbsolute(arg) ? resolve(arg) : resolve(options.cwd, arg)));
+  const paths: string[] = [];
+  for (const arg of args) {
+    if (arg === '' || arg.startsWith('-')) continue;
+    if (/^file:/i.test(arg)) {
+      const path = pathOfFileUrl(arg);
+      if (path !== null) paths.push(path);
+      continue;
+    }
+    if (URL_WITH_AUTHORITY.test(arg)) continue;
+    paths.push(isAbsolute(arg) ? resolve(arg) : resolve(options.cwd, arg));
+  }
+  return paths;
+}
+
+/** The local path a `file:` URL names, or null when it names none. */
+function pathOfFileUrl(url: string): string | null {
+  try {
+    return resolve(fileURLToPath(url));
+  } catch (error) {
+    // ERR_INVALID_URL, ERR_INVALID_FILE_URL_HOST and ERR_INVALID_FILE_URL_PATH:
+    // malformed, on another host, or with an encoded slash.
+    const code = (error as NodeJS.ErrnoException).code;
+    if (typeof code === 'string' && code.startsWith('ERR_INVALID_')) return null;
+    throw error;
+  }
 }
 
 /**

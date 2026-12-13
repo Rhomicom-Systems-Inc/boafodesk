@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   isExistingFile,
@@ -27,6 +28,40 @@ describe('pathsFromArgv', () => {
     ]);
     expect(pathsFromArgv(['electron', '.'], { defaultApp: true, cwd: '/w' })).toEqual([]);
   });
+
+  it('turns file URLs from Linux file managers into paths', () => {
+    const local = resolve('/home/ama/My notes #1.md');
+    const url = pathToFileURL(local).href;
+    expect(url).toContain('%20');
+    expect(pathsFromArgv(['/app/boafodesk', url], { defaultApp: false, cwd: '/w' })).toEqual([
+      local,
+    ]);
+    expect(
+      pathsFromArgv(['/app/boafodesk', url.replace('file:', 'FILE:')], {
+        defaultApp: false,
+        cwd: '/w',
+      }),
+    ).toEqual([local]);
+  });
+
+  // On Windows a file URL with a host is a UNC path, so it is kept there.
+  it.skipIf(process.platform === 'win32')(
+    'skips file URLs on another host, malformed ones and other URLs',
+    () => {
+      expect(
+        pathsFromArgv(
+          [
+            '/app/boafodesk',
+            'file://server/share/a.md',
+            'file:///a%2Fb.md',
+            'https://example.com/a.md',
+            'sftp://host/a.md',
+          ],
+          { defaultApp: false, cwd: '/w' },
+        ),
+      ).toEqual([]);
+    },
+  );
 });
 
 describe('secondInstanceDataSchema', () => {
