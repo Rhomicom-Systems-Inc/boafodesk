@@ -9,7 +9,7 @@ import { _electron as electron, expect, test } from '@playwright/test';
  * reaches the result card, history and the chart.
  *
  * The test starts the official LibreSpeed image with Docker and skips when
- * Docker is not available. Set BOAFODESK_E2E_LIBRESPEED_URL to use a server
+ * Docker cannot run Linux containers, as on Windows CI runners. Set BOAFODESK_E2E_LIBRESPEED_URL to use a server
  * that is already running instead.
  */
 
@@ -27,10 +27,10 @@ function docker(args: string[]): string {
   return execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
+/** True if Docker runs and can start Linux containers, which the image is. */
 function dockerAvailable(): boolean {
   try {
-    docker(['info', '--format', '{{.ServerVersion}}']);
-    return true;
+    return docker(['info', '--format', '{{.OSType}}']).trim() === 'linux';
   } catch {
     return false;
   }
@@ -86,7 +86,10 @@ test.afterEach(() => {
 });
 
 test('a LibreSpeed test reaches the result card, history and the chart', async () => {
-  test.skip(serverUrl === null, 'Needs Docker or BOAFODESK_E2E_LIBRESPEED_URL');
+  test.skip(
+    serverUrl === null,
+    'Needs Docker with Linux containers or BOAFODESK_E2E_LIBRESPEED_URL',
+  );
   test.setTimeout(150_000);
   const home = join(root, 'home');
   const userData = join(root, 'user-data');
