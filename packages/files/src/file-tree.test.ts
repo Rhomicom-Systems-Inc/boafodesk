@@ -422,3 +422,44 @@ describe('FileTree', () => {
     for (const key of used) expect(fileTreeStrings).toHaveProperty(key as string);
   });
 });
+
+describe('context menu', () => {
+  const request = (target: Element | null) => ({
+    target,
+    x: 0,
+    y: 0,
+    source: 'mouse' as const,
+    shiftKey: false,
+  });
+
+  it('offers Reveal and Copy path for an item, and the edit menu elsewhere', async () => {
+    await settle();
+    const invoke = vi.fn(() => Promise.resolve());
+    api.invoke = invoke as unknown as BoafodeskApi['invoke'];
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+
+    const menu = tree.contextMenu(request(item('/q').querySelector('.kd-files-row')));
+    if (!Array.isArray(menu)) throw new Error('Expected menu items');
+    expect(menu.map((entry) => ('label' in entry ? entry.label : entry.type))).toEqual([
+      'files:revealInFinder',
+      'files:copyPath',
+    ]);
+    expect(item('/q').getAttribute('aria-selected')).toBe('true');
+    await (menu[0] && 'run' in menu[0] ? menu[0].run?.() : undefined);
+    expect(invoke).toHaveBeenCalledWith('file:reveal', { path: '/q' });
+    await (menu[1] && 'run' in menu[1] ? menu[1].run?.() : undefined);
+    expect(writeText).toHaveBeenCalledWith('/q');
+
+    expect(tree.contextMenu(request(host.querySelector('button')))).toBe('edit');
+  });
+
+  it('says so when the file manager cannot show the item', async () => {
+    await settle();
+    api.invoke = (() => Promise.reject(new Error('denied'))) as BoafodeskApi['invoke'];
+    const menu = tree.contextMenu(request(item('/p')));
+    if (!Array.isArray(menu)) throw new Error('Expected menu items');
+    await (menu[0] && 'run' in menu[0] ? menu[0].run?.() : undefined);
+    expect(showStatus).toHaveBeenCalledWith('files:revealFailed {"name":"p","message":"denied"}');
+  });
+});

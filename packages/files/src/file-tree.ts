@@ -1,6 +1,8 @@
 import type {
   BoafodeskApi,
   Command,
+  ContextMenuRequest,
+  ContextMenuResult,
   FolderEntry,
   SidebarTranslate,
   SidebarView,
@@ -144,6 +146,40 @@ export class FileTree implements SidebarViewInstance {
     this.setRoots(services.projects.list());
     host.ownerDocument.defaultView?.addEventListener('focus', this.onWindowFocus);
     liveTrees.add(this);
+  }
+
+  /** Reveal and Copy path for the file or folder under the pointer, or the focused one. */
+  contextMenu(request: ContextMenuRequest): ContextMenuResult {
+    const item = request.target?.closest('li[role="treeitem"]');
+    const node = item ? this.nodes.get(item as HTMLLIElement) : undefined;
+    // Elsewhere, such as the toolbar, keep what the sidebar offered before: the edit menu.
+    if (!node) return 'edit';
+    this.setActive(node, false);
+    const { path, name } = node;
+    return [
+      {
+        id: 'files.reveal',
+        label: this.t(
+          this.api.platform === 'darwin' ? 'files:revealInFinder' : 'files:showInFolder',
+        ),
+        run: () =>
+          this.api.invoke('file:reveal', { path }).catch((error: unknown) => {
+            this.services.showStatus(
+              this.t('files:revealFailed', { name, message: errorText(error) }),
+            );
+          }),
+      },
+      {
+        id: 'files.copyPath',
+        label: this.t('files:copyPath'),
+        run: () =>
+          navigator.clipboard.writeText(path).catch((error: unknown) => {
+            this.services.showStatus(
+              this.t('files:copyFailed', { name, message: errorText(error) }),
+            );
+          }),
+      },
+    ];
   }
 
   focus(): void {
@@ -634,4 +670,9 @@ export const fileTreeStrings = {
   openFailed: 'Could not open {{name}}: {{message}}',
   addFailed: 'Could not add the folder: {{message}}',
   removeFailed: 'Could not remove {{name}}: {{message}}',
+  revealInFinder: 'Reveal in Finder',
+  showInFolder: 'Show in folder',
+  copyPath: 'Copy path',
+  revealFailed: 'Could not show {{name}}: {{message}}',
+  copyFailed: 'Could not copy the path of {{name}}: {{message}}',
 } as const;
