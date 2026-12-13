@@ -170,19 +170,6 @@ test('direct: warns, refuses a wrong password once, enforces view-only, moves wi
     await typeOnScreen(tab, 'ok');
     await stub.waitFor(() => keyEvents() > 0, 10_000);
 
-    // The saved password is in no file under userData, in any common form.
-    const encodings = [
-      Buffer.from(VNC_PASSWORD),
-      Buffer.from(Buffer.from(VNC_PASSWORD).toString('base64')),
-      Buffer.from(VNC_PASSWORD, 'utf16le'),
-    ];
-    for (const path of filesUnder(userData)) {
-      const bytes = readFileSync(path);
-      for (const needle of encodings) {
-        expect(bytes.includes(needle), `${path} holds the password`).toBe(false);
-      }
-    }
-
     // Moving the tab to a new window signs in a new stream with the kept password.
     const firstId = await windowIdOf(page);
     const connections = stub.connectionCount;
@@ -208,6 +195,20 @@ test('direct: warns, refuses a wrong password once, enforces view-only, moves wi
     await stub.waitFor(() => keyEvents() > keysBefore, 10_000);
   } finally {
     await app.close();
+  }
+
+  // The saved password is in no file under userData, in any common form. This
+  // runs after the app quits, because Windows locks the files Chromium has open.
+  const encodings = [
+    Buffer.from(VNC_PASSWORD),
+    Buffer.from(Buffer.from(VNC_PASSWORD).toString('base64')),
+    Buffer.from(VNC_PASSWORD, 'utf16le'),
+  ];
+  for (const path of filesUnder(userData)) {
+    const bytes = readFileSync(path);
+    for (const needle of encodings) {
+      expect(bytes.includes(needle), `${path} holds the password`).toBe(false);
+    }
   }
 });
 
