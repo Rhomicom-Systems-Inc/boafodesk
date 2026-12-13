@@ -59,6 +59,8 @@ async function launch(): Promise<{ app: ElectronApplication; page: Page }> {
   const app = await electron.launch({ args: ['.', `--user-data-dir=${userData}`], cwd: appDir });
   const page = await app.firstWindow();
   await page.waitForLoadState('domcontentloaded');
+  // The first start opens a Speed tab once. Reloading before it is open loses it.
+  await expect(page.locator('.kd-dock').getByRole('tab')).toHaveCount(1);
   // Terminal text is read from the DOM renderer's rows.
   await invoke(page, 'settings:set', { key: 'terminal.gpuRendering', value: false });
   await page.reload();
@@ -198,10 +200,9 @@ test('60 tabs stay within three rows and every one is in the All tabs list', asy
   test.setTimeout(120_000);
   const { app, page } = await launch();
   try {
-    // The first start also opens a Speed tab. Wait for it, so it is not counted late.
-    await expect(dockTabs(page)).toHaveCount(1);
     const titles = Array.from({ length: 60 }, (_, i) => `Tab${i + 1}`);
     await addTextTabs(app, page, titles);
+    // The first start also opens a Speed tab.
     await expect(dockTabs(page)).toHaveCount(61);
 
     const tabHeight = await page
