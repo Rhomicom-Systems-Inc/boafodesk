@@ -37,3 +37,45 @@ export function chooseFileHandler(
   }
   return best;
 }
+
+/**
+ * Like chooseFileHandler, but when the handler that would win on extension
+ * alone refuses the file by size and is final (finalWhenTooLarge), returns it
+ * as too large instead of falling through to a lower handler.
+ */
+export function resolveFileHandler(
+  handlers: readonly FileHandler[],
+  path: string,
+  size: number,
+  kindId?: string,
+): { readonly handler: FileHandler; readonly tooLarge: boolean } | null {
+  const unlimited = chooseFileHandler(handlers, path, 0, kindId);
+  if (
+    unlimited?.finalWhenTooLarge &&
+    unlimited.maxBytes !== undefined &&
+    size > unlimited.maxBytes
+  ) {
+    return { handler: unlimited, tooLarge: true };
+  }
+  const handler = chooseFileHandler(handlers, path, size, kindId);
+  return handler ? { handler, tooLarge: false } : null;
+}
+
+/**
+ * Every handler that accepts the file, one per tab kind (its best), highest
+ * priority first. For Open with.
+ */
+export function acceptingHandlers(
+  handlers: readonly FileHandler[],
+  path: string,
+  size: number,
+): FileHandler[] {
+  const best = new Map<string, FileHandler>();
+  for (const handler of handlers) {
+    const chosen = chooseFileHandler([handler], path, size);
+    if (!chosen) continue;
+    const current = best.get(handler.kindId);
+    if (!current || handler.priority > current.priority) best.set(handler.kindId, handler);
+  }
+  return [...best.values()].sort((a, b) => b.priority - a.priority);
+}

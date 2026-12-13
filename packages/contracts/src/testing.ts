@@ -13,6 +13,7 @@ export function unavailableWorkbenchServices(
   return {
     openTab: fail,
     openFile: fail,
+    openFileWith: fail,
     whenRestored: () => Promise.resolve(),
     activeTab: () => null,
     onActiveTabChange: () => () => undefined,

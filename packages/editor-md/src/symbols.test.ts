@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { extractHeadings, headingName } from './symbols';
 
 function outline(markdown: string) {
-  return extractHeadings(markdown).map((s) => [s.level, s.name, s.location.line]);
+  return extractHeadings(markdown).map((s) => [
+    s.level,
+    s.name,
+    'line' in s.location ? s.location.line : null,
+  ]);
 }
 
 describe('extractHeadings', () => {

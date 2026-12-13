@@ -38,6 +38,8 @@ export const rendererModule: RendererModule = {
       notReady: 'The window is still starting.',
       notAFile: 'Not a file: {{path}}',
       noHandler: 'No tab kind can open {{name}}.',
+      openWithPlaceholder: 'Open {{name}} with',
+      fileTooLarge: 'This file is too large to view: {{name}}',
       unknownCommand: 'Unknown command: {{id}}',
       unknownView: 'Unknown sidebar view: {{id}}',
       noTabs: 'No open tabs',

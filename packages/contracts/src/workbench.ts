@@ -22,9 +22,21 @@ export interface WorkbenchServices {
   whenRestored(): Promise<void>;
   /**
    * Opens a file in the right tab kind (see FileHandler), or focuses the tab
-   * that already shows it. Rejects if no handler accepts the file.
+   * that already shows it. With `kindId`, only a tab of that kind counts as
+   * already showing it. `split` opens a new tab in a new group to the right of
+   * or below the active tab. Rejects if no handler accepts the file, and with
+   * FileTooLargeError when the handler that would win refuses it by size
+   * (see FileHandler.finalWhenTooLarge).
    */
-  openFile(path: string, options?: { location?: TextLocation; kindId?: string }): Promise<void>;
+  openFile(
+    path: string,
+    options?: { location?: TextLocation; kindId?: string; split?: 'right' | 'below' },
+  ): Promise<void>;
+  /**
+   * Lists every tab kind whose handler accepts the file and opens it in the
+   * one the user picks. Resolves without opening anything if cancelled.
+   */
+  openFileWith(path: string): Promise<void>;
   /** The focused tab of this window, or null. */
   activeTab(): ActiveTab | null;
   onActiveTabChange(listener: (tab: ActiveTab | null) => void): () => void;
@@ -64,6 +76,38 @@ export interface ActiveTab {
 export interface TextLocation {
   readonly line: number;
   readonly column?: number;
+}
+
+/** A page of a paged document such as a PDF, 1-based (M5.9). */
+export interface PageLocation {
+  readonly page: number;
+  /** Fraction of the page height to scroll to, 0 for the top. */
+  readonly top?: number;
+}
+
+/** Where reveal() moves to. Text tabs get a TextLocation, paged viewers a PageLocation. */
+export type RevealLocation = TextLocation | PageLocation;
+
+export function isPageLocation(location: RevealLocation): location is PageLocation {
+  return 'page' in location;
+}
+
+/**
+ * openFile() rejects with this when the handler that would open the file
+ * refuses it by size and is final (FileHandler.finalWhenTooLarge). The
+ * workbench shows "This file is too large to view".
+ */
+export class FileTooLargeError extends Error {
+  constructor(
+    readonly path: string,
+    readonly kindId: string,
+    readonly maxBytes: number,
+    /** Translated message. The workbench passes its own. */
+    message = 'This file is too large to view',
+  ) {
+    super(message);
+    this.name = 'FileTooLargeError';
+  }
 }
 
 export interface QuickPickItem<T> {
@@ -109,6 +153,13 @@ export interface FileHandler {
   readonly extensions: readonly string[] | '*';
   /** Files larger than this many bytes are not accepted. */
   readonly maxBytes?: number;
+  /**
+   * When this handler would win for the file's extension but the file is over
+   * maxBytes, the workbench refuses the file with FileTooLargeError instead of
+   * falling through to a lower handler (M5.9 viewers, so a large PDF does not
+   * reach the code editor and fail as binary).
+   */
+  readonly finalWhenTooLarge?: boolean;
   /** State for a new tab showing `path`, passed to the kind's create(). */
   createInit(path: string, location?: TextLocation): unknown;
   /** The file a tab of this kind shows, from its serialized state, or null. */
@@ -139,7 +190,7 @@ export interface DocumentSymbol {
   /** Heading level or nesting depth, starting at 1. */
   readonly level: number;
   readonly kind: 'heading' | 'function' | 'class' | 'variable' | 'other';
-  readonly location: TextLocation;
+  readonly location: RevealLocation;
 }
 
 /** Context handed to Command.run(). */
