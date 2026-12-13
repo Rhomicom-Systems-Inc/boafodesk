@@ -539,8 +539,8 @@ export class WorkbenchController {
 
   /**
    * Opens a copy of a tab right after it in its group, from the init the tab
-   * gives, and returns the new tab's id. Resolves null when the tab cannot be
-   * duplicated.
+   * gives, and returns the new tab's id. The copy keeps a name the user gave
+   * the original. Resolves null when the tab cannot be duplicated.
    */
   async duplicateTab(tabId: string): Promise<string | null> {
     const tab = this.tabs.get(tabId);
@@ -552,7 +552,7 @@ export class WorkbenchController {
     if (!this.api) throw new Error(this.t('notReady'));
     const state = kind.create(init as Partial<unknown> | undefined);
     const id = crypto.randomUUID();
-    const copy = this.createRecord(id, kind.id, this.kindTitle(kind), state, null);
+    const copy = this.createRecord(id, kind.id, this.kindTitle(kind), state, null, tab.customTitle);
     this.addPanel(copy, undefined, false, tabId);
     return id;
   }

@@ -17,3 +17,7 @@ Version 0.8.3 adds Duplicate to the tab menu and the command palette (Duplicate 
 ## Not carried over
 
 Running programs, shell variables, aliases, history, scrollback and activated environments. A duplicate is a new shell. The user guide says so in its Terminals and SSH sections.
+
+## Update in 0.8.4
+
+2026-12-13: a duplicate now keeps a name the user gave the original tab (Rename tab), for local terminal and SSH tabs. The workbench copies the name when it opens the copy, so neither tab kind needed a change. A tab with no name of its own still gets the automatic name. Row 7 is unchanged: an SSH copy that reconnects starts in the login folder, and the user guide now says so.

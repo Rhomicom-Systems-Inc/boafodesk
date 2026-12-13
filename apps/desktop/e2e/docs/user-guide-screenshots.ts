@@ -640,7 +640,7 @@ for (const theme of THEMES) {
       await page.waitForTimeout(700);
       await shot(page, 'terminal');
 
-      // Rename the terminal tab, then show the tab menu that holds Rename tab.
+      // Rename the terminal tab, then show the tab menu that holds Duplicate and Rename tab.
       const terminalTab = page
         .getByRole('tab')
         .filter({ has: page.locator('[data-badge=">_"]') });
@@ -653,6 +653,7 @@ for (const theme of THEMES) {
       await page.keyboard.press('Enter');
       await expect(terminalTab).toHaveAccessibleName(/^weather-api dev/);
       await terminalTab.click({ button: 'right' });
+      await expect(page.getByRole('menuitem', { name: 'Duplicate' })).toBeVisible();
       await expect(page.getByRole('menuitem', { name: 'Rename tab' })).toBeVisible();
       await shot(page, 'tab-menu');
       await page.keyboard.press('Escape');
