@@ -269,7 +269,15 @@ test('HTML opens in the code editor, Preview splits right, and Open with lists t
   const app = await launch([file, svg]);
   try {
     const page = await readyWindow(app);
+    // The files open one after the other, and each new tab becomes active.
+    // Wait for the last one, or it can take over after Preview is found, and
+    // the click then waits on a button that is hidden.
+    await expect(page.getByRole('tab', { name: /^drawing\.svg/ })).toBeVisible();
     await page.getByRole('tab', { name: /^page\.html/ }).click();
+    await expect(page.getByRole('tab', { name: /^page\.html/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     await expect(page.locator('[data-tab-kind="code"]:visible')).toBeVisible();
     await expect(page.locator('[data-tab-kind="html-preview"]')).toHaveCount(0);
 
