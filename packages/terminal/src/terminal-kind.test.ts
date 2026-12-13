@@ -89,3 +89,117 @@ describe('terminalKind render', () => {
     expect(host.classList.contains('kd-terminal-host')).toBe(false);
   });
 });
+
+describe('terminalKind duplicate', () => {
+  beforeAll(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+    window.matchMedia = (query: string): MediaQueryList =>
+      ({
+        matches: false,
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+      }) as unknown as MediaQueryList;
+  });
+
+  afterEach(() => {
+    document.body.replaceChildren();
+    setTerminalViewSettings(null);
+    delete (window as unknown as { boafodesk?: unknown }).boafodesk;
+    vi.unstubAllGlobals();
+  });
+
+  function mount(state: ReturnType<typeof terminalKind.create>, handlers: Record<string, Handler>) {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(): void {}
+        disconnect(): void {}
+      },
+    );
+    const calls: { channel: string; request: unknown }[] = [];
+    (window as unknown as { boafodesk: unknown }).boafodesk = {
+      invoke: (channel: string, request: unknown) => {
+        calls.push({ channel, request });
+        const handler = handlers[channel];
+        return handler ? Promise.resolve().then(() => handler(request)) : Promise.resolve();
+      },
+      on: () => () => undefined,
+    };
+    const host = document.createElement('div');
+    document.body.append(host);
+    const instance = terminalKind.render(host, state, {
+      tabId: 't1',
+      setTitle: () => undefined,
+      setDirty: () => undefined,
+      symbolsChanged: () => undefined,
+      stateChanged: () => undefined,
+      services: unavailableWorkbenchServices({
+        settings: {
+          get: () => undefined as never,
+          set: () => Promise.resolve(),
+          onChange: () => () => undefined,
+        },
+      }),
+      t: (key) => key,
+    });
+    return { instance, calls };
+  }
+
+  type Handler = (request: unknown) => unknown;
+  const live: Record<string, Handler> = {
+    'pty:spawn': () => ({ sessionId: 's1', restored: null }),
+    'pty:attach': () => ({ scrollback: '' }),
+  };
+
+  it('copies the shell and asks main for the live folder, never the session or restore ids', async () => {
+    const state = terminalKind.create({ shellId: 'wsl:Ubuntu', cwd: '/start' });
+    const { instance, calls } = mount(state, { ...live, 'pty:cwd': () => ({ cwd: '/now/here' }) });
+    await vi.waitFor(() => expect(calls.some((c) => c.channel === 'pty:resize')).toBe(true));
+    const init = await instance.duplicate?.();
+    expect(calls.find((c) => c.channel === 'pty:cwd')?.request).toEqual({ sessionId: 's1' });
+    expect(init).toEqual({ cwd: '/now/here', shellId: 'wsl:Ubuntu' });
+    const copy = terminalKind.create(init as Partial<typeof state>);
+    expect(copy.restoreId).not.toBe(state.restoreId);
+    expect(copy.sessionId).toBeUndefined();
+    instance.dispose();
+  });
+
+  it('falls back to the folder the tab knows when main has none or fails', async () => {
+    const none = mount(terminalKind.create({ cwd: '/start' }), {
+      ...live,
+      'pty:cwd': () => ({ cwd: null }),
+    });
+    await vi.waitFor(() => expect(none.calls.some((c) => c.channel === 'pty:resize')).toBe(true));
+    await expect(none.instance.duplicate?.()).resolves.toEqual({ cwd: '/start' });
+    none.instance.dispose();
+
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const failing = mount(terminalKind.create({ cwd: '/start' }), {
+      ...live,
+      'pty:cwd': () => {
+        throw new Error('gone');
+      },
+    });
+    await vi.waitFor(() =>
+      expect(failing.calls.some((c) => c.channel === 'pty:resize')).toBe(true),
+    );
+    await expect(failing.instance.duplicate?.()).resolves.toEqual({ cwd: '/start' });
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+    failing.instance.dispose();
+  });
+
+  it('opens the default shell in the default folder when nothing is known', async () => {
+    const { instance, calls } = mount(terminalKind.create(), {
+      ...live,
+      'pty:attach': () => null,
+    });
+    await vi.waitFor(() => expect(calls.filter((c) => c.channel === 'pty:attach')).toHaveLength(1));
+    await expect(instance.duplicate?.()).resolves.toEqual({});
+    expect(calls.some((c) => c.channel === 'pty:cwd')).toBe(false);
+    instance.dispose();
+  });
+});

@@ -1367,6 +1367,15 @@ export const invokeChannels = {
     request: z.object({ sessionId }),
     response: z.object({ busy: z.boolean(), name: z.string().max(256).nullable() }),
   },
+  /**
+   * The folder a local terminal is in now, for Duplicate: the last OSC 7
+   * report, else the shell process's folder (macOS and Linux), else the folder
+   * the shell started in. Null when none is known.
+   */
+  'pty:cwd': {
+    request: z.object({ sessionId }),
+    response: z.object({ cwd: z.string().max(4096).nullable() }),
+  },
 
   // ---- VNC viewer (packages/vnc, M5.6) ----
 

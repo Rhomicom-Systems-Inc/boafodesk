@@ -10,7 +10,7 @@ import { processCwd } from './process-cwd';
 import type { HostEvent } from './protocol';
 import { PtyHostClient } from './pty-host-client';
 import { MAX_SAVED_AGE_MS, RestoreStore, type SavedTerminal } from './restore-store';
-import { saveSessions } from './save-sessions';
+import { saveSessions, sessionCwd } from './save-sessions';
 import { SessionTable } from './session-table';
 import { DEFAULT_SHELL_KEY, RESTORE_SCROLLBACK_KEY, settingDefinitions } from './settings';
 import {
@@ -26,6 +26,9 @@ import {
 
 /** How long a session whose window closed waits for another window to attach before it is killed. */
 const DETACHED_GRACE_MS = 10_000;
+
+/** The longest folder pty:spawn accepts. */
+const MAX_CWD_LENGTH = 4096;
 
 function isExecutable(path: string): boolean {
   try {
@@ -173,7 +176,8 @@ function registerTerminal(registry: MainRegistry): void {
     const folder = wsl ? wanted[0] : wanted.find(isDirectory);
     const command = shellCommand(shellId, wsl ? folder : undefined);
     const cwd = wsl ? homedir() : (folder ?? homedir());
-    sessions.add(id, sender.windowId, request.restoreId ?? null, folder ?? cwd);
+    // A WSL shell without a folder starts in its own home, so record no Windows folder for it.
+    sessions.add(id, sender.windowId, request.restoreId ?? null, folder ?? (wsl ? '' : cwd));
     try {
       const pid = await host.spawn({
         type: 'spawn',
@@ -221,6 +225,14 @@ function registerTerminal(registry: MainRegistry): void {
   registry.handle('pty:foreground', (request, sender) => {
     requireAttached(request.sessionId, sender.windowId);
     return host.foreground(request.sessionId);
+  });
+
+  registry.handle('pty:cwd', async (request, sender) => {
+    requireAttached(request.sessionId, sender.windowId);
+    const record = sessions.get(request.sessionId);
+    if (!record) throw new Error('Unknown terminal session');
+    const cwd = await sessionCwd(record, (pid) => processCwd(pid, process.platform));
+    return { cwd: cwd && cwd.length <= MAX_CWD_LENGTH ? cwd : null };
   });
 
   registry.handle('pty:kill', async (request, sender) => {

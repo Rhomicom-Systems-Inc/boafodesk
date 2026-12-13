@@ -187,6 +187,23 @@ function mountTerminal(host: HTMLElement, initial: TerminalState, context: TabCo
       ];
     },
     contextMenu: (request) => terminalContextMenu(request) ?? null,
+    duplicate: async (): Promise<Partial<TerminalState>> => {
+      // Main knows the live shell's folder best. Without a live shell, the
+      // last folder this tab heard of is the one it reported or started in.
+      let cwd = state.cwd;
+      const sessionId = state.sessionId;
+      if (attached && sessionId) {
+        try {
+          cwd = (await api.invoke('pty:cwd', { sessionId })).cwd ?? cwd;
+        } catch (error) {
+          console.error('Could not read the terminal folder, using the last known one:', error);
+        }
+      }
+      return {
+        ...(cwd ? { cwd } : {}),
+        ...(state.shellId ? { shellId: state.shellId } : {}),
+      };
+    },
   };
   return instance;
 }

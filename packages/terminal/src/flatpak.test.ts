@@ -37,6 +37,7 @@ describe('registerFlatpakTerminal', () => {
     registerFlatpakTerminal(registry);
     expect([...handlers.keys()].sort()).toEqual([
       'pty:attach',
+      'pty:cwd',
       'pty:foreground',
       'pty:kill',
       'pty:resize',
@@ -68,7 +69,7 @@ describe('registerFlatpakTerminal', () => {
   it('rejects input for sessions that cannot exist', async () => {
     const { registry, handlers } = fakeRegistry();
     registerFlatpakTerminal(registry);
-    for (const channel of ['pty:write', 'pty:resize', 'pty:foreground'] as const) {
+    for (const channel of ['pty:write', 'pty:resize', 'pty:foreground', 'pty:cwd'] as const) {
       await expect(call(handlers, channel, { sessionId: 'old' })).rejects.toThrow(
         'Unknown terminal session',
       );
