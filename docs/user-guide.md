@@ -101,9 +101,25 @@ When you quit, the app saves every window, tab and split. On the next launch the
 
 These tabs only show a file. They never change it. Open them like any other file: Open file, the file tree, dropping a file on the window, Open recent, or from your file manager.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/user-guide/image-viewer-dark.png">
+  <img src="images/user-guide/image-viewer-light.png" alt="An image tab showing a landscape picture at actual size, with the fit and zoom buttons above it and its size in pixels in the status bar.">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/user-guide/pdf-viewer-dark.png">
+  <img src="images/user-guide/pdf-viewer-light.png" alt="A PDF tab showing the first page of a report, with the page box, zoom, fit and Find buttons above it.">
+</picture>
+
 - Images (PNG, JPEG, GIF, WebP, AVIF, BMP and ICO) open in the image viewer. Fit to window and actual size switch the view, Ctrl or Cmd with + and - zooms (so does Ctrl or Cmd with the mouse wheel), and dragging pans. The status bar shows the file size and the picture's size in pixels. An animated GIF plays.
 - PDF files open in the PDF viewer. Pages load as you scroll, so large files open quickly. Go to page, zoom to fit the width or the page, find in the document and copying text all work from the keyboard. The PDF's bookmarks show in the Outline view in the sidebar. A password-protected file asks for its password, which the app does not keep. A PDF never runs its own scripts, and links to web pages open in your browser.
 - Files over 64 MB (images) or 256 MB (PDF files) are not opened. The status bar says "This file is too large to view".
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/user-guide/html-preview-dark.png">
+  <img src="images/user-guide/html-preview-light.png" alt="An HTML file in the code editor on the left and its static preview in a split on the right, with the bar that says scripts are off and remote content is blocked.">
+</picture>
+
 - HTML files open in the code editor. Press Preview at the top of the editor, or run Open preview from the command palette, to see the page in a split to the right. The preview reloads within a second whenever you save the file. A new file that is not saved yet has no preview button.
 - SVG files open in the code editor too, because they are text. Preview shows them in the image viewer, and the script inside an SVG never runs.
 - The HTML preview is static, and the bar at the top of the tab says so. Scripts, forms and pop-ups are off, so a page that needs JavaScript looks incomplete. Links within the page scroll to their target. A link to a web address does not open by itself. The tab shows the address with an Open in browser button, and only that button opens it.
