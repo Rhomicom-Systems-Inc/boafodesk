@@ -89,8 +89,8 @@ function writeFixtures(): void {
   );
 
   // The project folder gives folder scope. The lone file is granted as Open file grants it.
-  const project = realpathSync(join(root, 'project'));
-  const page = realpathSync(join(alone, 'page.html'));
+  const project = realpathSync.native(join(root, 'project'));
+  const page = realpathSync.native(join(alone, 'page.html'));
   writeFileSync(
     join(userData, 'projects.json'),
     JSON.stringify({ version: 2, folders: [{ path: project, real: project }] }),
@@ -102,7 +102,7 @@ function writeFixtures(): void {
 }
 
 test.beforeEach(() => {
-  root = realpathSync(mkdtempSync(join(tmpdir(), 'boafodesk-preview-')));
+  root = realpathSync.native(mkdtempSync(join(tmpdir(), 'boafodesk-preview-')));
   userData = join(root, 'user-data');
   mkdirSync(userData);
   writeFixtures();
