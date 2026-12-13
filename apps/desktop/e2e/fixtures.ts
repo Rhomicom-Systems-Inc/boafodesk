@@ -12,6 +12,14 @@ import {
 /** Absolute path of apps/desktop, where the built app lives. */
 export const appDir = resolve(__dirname, '..');
 
+/**
+ * Playwright starts Electron with --password-store=basic, so on Linux the app
+ * gets no OS key store and cannot save passwords. Tests that save one skip there.
+ */
+export const noOsKeyStore = process.platform === 'linux';
+export const noOsKeyStoreReason =
+  'Playwright starts Electron with --password-store=basic, so Linux has no OS key store';
+
 /** WCAG 2.1 level A and AA, the accessibility bar for every screen. */
 export const wcagTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
