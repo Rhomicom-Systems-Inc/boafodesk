@@ -77,7 +77,14 @@ jobs:
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           sudo apt-get install -y xvfb dbus-x11 gnome-keyring libgtk-3-0t64 libnss3 libgbm1 libasound2t64
-          dbus-run-session -- sh -c 'printf ci-keyring | gnome-keyring-daemon --unlock --components=secrets > /dev/null && xvfb-run -a pnpm test:e2e'
+          cat > "$RUNNER_TEMP/keyring-check.cjs" <<'JS'
+          const { app, safeStorage } = require('electron');
+          app.whenReady().then(() => {
+            console.log('keyring-check', safeStorage.isEncryptionAvailable(), safeStorage.getSelectedStorageBackend(), process.env.XDG_CURRENT_DESKTOP, process.env.DBUS_SESSION_BUS_ADDRESS);
+            app.quit();
+          });
+          JS
+          dbus-run-session -- sh -c 'printf ci-keyring | gnome-keyring-daemon --unlock --components=secrets; xvfb-run -a pnpm --filter @boafodesk/desktop exec electron --no-sandbox "$RUNNER_TEMP/keyring-check.cjs"; xvfb-run -a pnpm --filter @boafodesk/desktop exec electron "$RUNNER_TEMP/keyring-check.cjs"; xvfb-run -a pnpm test:e2e'
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v7
