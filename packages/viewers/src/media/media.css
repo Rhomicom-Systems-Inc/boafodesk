@@ -1,0 +1,207 @@
+.kd-media {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: var(--kd-surface-bg);
+  color: var(--kd-text);
+}
+
+.kd-media[hidden],
+.kd-media [hidden] {
+  display: none;
+}
+
+.kd-media-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--kd-border);
+  flex: none;
+}
+
+.kd-media-button {
+  white-space: nowrap;
+}
+
+.kd-media-zoom {
+  min-width: 3.5em;
+  color: var(--kd-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.kd-media-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.kd-media-message {
+  margin: 0;
+  padding: 24px;
+  color: var(--kd-text-muted);
+}
+
+.kd-media-error {
+  margin: 0;
+  padding: 12px;
+  color: var(--kd-danger);
+}
+
+/* Image viewer */
+
+.kd-image-viewport {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  cursor: grab;
+  background-color: var(--kd-surface-bg);
+}
+
+.kd-image-viewport.kd-image-panning {
+  cursor: grabbing;
+}
+
+.kd-image-stage {
+  flex: none;
+  margin: auto;
+  /* A checkerboard shows through transparent pixels. */
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(45deg, #d0d0d0 25%, transparent 25%, transparent 75%, #d0d0d0 75%),
+    linear-gradient(45deg, #d0d0d0 25%, transparent 25%, transparent 75%, #d0d0d0 75%);
+  background-size: 16px 16px;
+  background-position:
+    0 0,
+    8px 8px;
+}
+
+.kd-image-stage img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.kd-image-pixelated .kd-image-stage img {
+  image-rendering: pixelated;
+}
+
+/* PDF viewer */
+
+.kd-pdf-page-input {
+  width: 4em;
+  text-align: right;
+}
+
+.kd-pdf-find-input {
+  min-width: 14em;
+}
+
+.kd-pdf-scroller {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  background-color: var(--kd-chrome-bg, var(--kd-surface-bg));
+}
+
+.kd-pdf-pages {
+  box-sizing: border-box;
+  padding-top: 12px;
+  margin: 0 auto;
+  width: max-content;
+  min-width: 100%;
+}
+
+.kd-pdf-page {
+  position: relative;
+  margin: 0 auto 12px;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px var(--kd-border);
+  overflow: hidden;
+}
+
+.kd-pdf-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.kd-pdf-text {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: CanvasText;
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  opacity: 1;
+}
+
+.kd-pdf-text :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0 0;
+}
+
+.kd-pdf-text ::selection {
+  background-color: var(--kd-selection-bg);
+}
+
+.kd-pdf-links {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.kd-pdf-link {
+  position: absolute;
+  display: block;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.kd-pdf-link:hover {
+  background-color: rgb(0 100 255 / 0.12);
+}
+
+.kd-pdf-link:focus-visible {
+  outline: 2px solid var(--kd-focus-ring);
+}
+
+.kd-pdf-password {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 24em;
+  padding: 24px;
+}
+
+.kd-pdf-password h2 {
+  margin: 0;
+  font-size: 1.1em;
+}
+
+::highlight(kd-pdf-find) {
+  background-color: rgb(255 213 0 / 0.4);
+  color: transparent;
+}
+
+::highlight(kd-pdf-find-current) {
+  background-color: rgb(255 140 0 / 0.65);
+  color: transparent;
+}
