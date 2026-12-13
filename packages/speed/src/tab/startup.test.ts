@@ -33,12 +33,21 @@ function setup(tabs: ActiveTab[], openDashboard: boolean) {
 
 describe('openDashboardAtStartup', () => {
   it('waits for restore, then opens the dashboard first and focuses it', async () => {
-    const { api, services, order, opened, focused } = setup([tab('a', 'terminal')], true);
+    const { api, services, order, opened, focused } = setup([], true);
     await openDashboardAtStartup(services, api);
     expect(order).toEqual(['restored']);
     expect(api.requests('speed:startup')).toHaveLength(1);
     expect(opened).toEqual([{ kind: 'dashboard', init: undefined, options: { first: true } }]);
     expect(focused).toEqual(['new-tab']);
+  });
+
+  it('opens the dashboard behind tabs the window already has, without focusing it', async () => {
+    const { api, services, opened, focused } = setup([tab('a', 'terminal')], true);
+    await openDashboardAtStartup(services, api);
+    expect(opened).toEqual([
+      { kind: 'dashboard', init: undefined, options: { first: true, background: true } },
+    ]);
+    expect(focused).toEqual([]);
   });
 
   it('leaves a restored dashboard tab and the active tab alone', async () => {

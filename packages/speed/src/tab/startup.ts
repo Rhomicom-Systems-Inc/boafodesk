@@ -19,8 +19,10 @@ export function openOrFocusDashboard(services: WorkbenchServices, first = false)
 /**
  * Asks main once at startup whether to open the dashboard. Only the first
  * window to ask gets a yes. A dashboard restored with the window is left as
- * it is, so the tab that was active before the restart stays active. Errors
- * are logged, never thrown.
+ * it is, so the tab that was active before the restart stays active. When
+ * the window already has tabs, such as restored tabs or files opened with the
+ * app, the dashboard opens behind them and does not take focus. Errors are
+ * logged, never thrown.
  */
 export async function openDashboardAtStartup(
   services: WorkbenchServices,
@@ -30,7 +32,12 @@ export async function openDashboardAtStartup(
     await services.whenRestored();
     const { openDashboard } = await api.invoke('speed:startup');
     if (!openDashboard) return;
-    if (services.listTabs().some((tab) => tab.kindId === DASHBOARD_TAB_KIND)) return;
+    const tabs = services.listTabs();
+    if (tabs.some((tab) => tab.kindId === DASHBOARD_TAB_KIND)) return;
+    if (tabs.length > 0) {
+      services.openTab(DASHBOARD_TAB_KIND, undefined, { first: true, background: true });
+      return;
+    }
     openOrFocusDashboard(services, true);
   } catch (error) {
     console.error('Could not open the speed dashboard at startup', error);
