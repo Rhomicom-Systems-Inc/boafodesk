@@ -37,10 +37,11 @@ import {
 } from './pdf-state';
 
 /**
- * How the file reaches pdf.js. Both ways work. The spike measured them on a
- * 1,000-page file, see the decision record for M5.9 (record 0030 follow-up).
+ * How the file reaches pdf.js. On a 1,000-page file both ways drew the first
+ * page in about 200 ms and peaked within 1% of each other in memory, so the
+ * choice rests on large files: reading by range never holds the whole file.
  */
-export const PDF_LOAD_MODE: PdfLoadMode = 'whole';
+export const PDF_LOAD_MODE: PdfLoadMode = 'range';
 
 const ZOOM_STEPS = [0.1, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 6, 8] as const;
 /** Canvas size limit in pixels. Beyond it a page is drawn at lower resolution. */
@@ -49,6 +50,9 @@ const MAX_CANVAS_PIXELS = 16 * 1024 * 1024;
 const MAX_LIVE_PAGES = 24;
 const SCROLL_SAVE_MS = 400;
 const RERENDER_AFTER_ZOOM_MS = 120;
+/** Pages let go of before the document is cleaned up, and the wait for a quiet moment. */
+const CLEANUP_AFTER_RELEASES = 40;
+const DOCUMENT_CLEANUP_DELAY_MS = 250;
 const FILE_CHANGE_DEBOUNCE_MS = 300;
 const PAGE_SIZE_BATCH = 24;
 const FIND_HIGHLIGHT = 'kd-pdf-find';
@@ -80,6 +84,8 @@ interface PageView {
   canvas: HTMLCanvasElement | null;
   textLayer: TextLayer | null;
   textContainer: HTMLElement | null;
+  /** Kept so it can be cleaned up on release without asking the worker for it again. */
+  page: PDFPageProxy | null;
   renderTask: RenderTask | null;
   /** Bumped whenever the page is released, so work that finished late knows to stop. */
   token: number;
@@ -130,6 +136,8 @@ export class PdfTab implements TabInstance<PdfState> {
   private frame = 0;
   private scrollTimer: ReturnType<typeof setTimeout> | null = null;
   private zoomTimer: ReturnType<typeof setTimeout> | null = null;
+  private cleanupTimer: ReturnType<typeof setTimeout> | null = null;
+  private releasedSinceCleanup = 0;
   private reloadTimer: ReturnType<typeof setTimeout> | null = null;
   private answerPassword: ((password: string | null) => void) | null = null;
   private search: PdfSearch | null = null;
@@ -296,7 +304,7 @@ export class PdfTab implements TabInstance<PdfState> {
   dispose(): void {
     this.disposed = true;
     cancelAnimationFrame(this.frame);
-    for (const timer of [this.scrollTimer, this.zoomTimer, this.reloadTimer]) {
+    for (const timer of [this.scrollTimer, this.zoomTimer, this.reloadTimer, this.cleanupTimer]) {
       if (timer !== null) clearTimeout(timer);
     }
     this.answerPassword?.(null);
@@ -364,6 +372,7 @@ export class PdfTab implements TabInstance<PdfState> {
     this.phase = 'ready';
     this.statusEl.hidden = true;
     this.toolbar.hidden = false;
+    this.scroller.hidden = false;
     this.pageCount.textContent = this.t('viewers:pdf.pageOf', { count: doc.numPages });
     this.pagesEl.replaceChildren();
     this.column = new PageColumn(doc.numPages, size);
@@ -382,6 +391,7 @@ export class PdfTab implements TabInstance<PdfState> {
         canvas: null,
         textLayer: null,
         textContainer: null,
+        page: null,
         renderTask: null,
         token: 0,
         live: false,
@@ -762,12 +772,35 @@ export class PdfTab implements TabInstance<PdfState> {
     view.el.dataset['state'] = 'idle';
     view.live = false;
     view.drawing = false;
-    if (this.doc !== null) {
-      void this.doc.getPage(view.index + 1).then(
-        (page) => page.cleanup(),
-        () => undefined,
-      );
+    if (view.page !== null) {
+      view.page.cleanup();
+      view.page = null;
+      this.releasedSinceCleanup += 1;
+      this.scheduleDocumentCleanup();
     }
+  }
+
+  /**
+   * The worker keeps what it parsed for every page it has served. Scrolling
+   * through a long file would grow it without bound, so once enough pages
+   * have been let go the document is cleaned up, but only while nothing is
+   * being drawn, because cleaning up under a running render breaks it.
+   */
+  private scheduleDocumentCleanup(): void {
+    if (this.cleanupTimer !== null || this.releasedSinceCleanup < CLEANUP_AFTER_RELEASES) return;
+    this.cleanupTimer = setTimeout(() => {
+      this.cleanupTimer = null;
+      const doc = this.doc;
+      if (doc === null || this.disposed) return;
+      if (this.pages.some((view) => view.drawing)) {
+        this.scheduleDocumentCleanup();
+        return;
+      }
+      this.releasedSinceCleanup = 0;
+      doc.cleanup(true).catch((error: unknown) => {
+        console.error('Could not clean up the document:', error);
+      });
+    }, DOCUMENT_CLEANUP_DELAY_MS);
   }
 
   private async drawPage(view: PageView): Promise<void> {
@@ -784,6 +817,7 @@ export class PdfTab implements TabInstance<PdfState> {
     try {
       const page = await doc.getPage(view.index + 1);
       if (stale()) return;
+      view.page = page;
       const viewport = page.getViewport({ scale: zoom * POINTS_TO_CSS });
       const canvas = document.createElement('canvas');
       canvas.className = 'kd-pdf-canvas';
@@ -919,7 +953,9 @@ export class PdfTab implements TabInstance<PdfState> {
     const column = this.column;
     if (column === null || this.phase !== 'ready') return;
     if (document.activeElement !== this.pageInput) {
-      this.pageInput.value = String(column.anchorAt(this.scroller.scrollTop).index + 1);
+      // The browser rounds scroll positions, so a page just scrolled to can sit a pixel above its own top.
+      const index = column.anchorAt(this.scroller.scrollTop + 1).index;
+      this.pageInput.value = String(index + 1);
     }
   }
 
