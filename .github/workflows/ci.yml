@@ -69,10 +69,14 @@ jobs:
         if: runner.os == 'Linux'
         # Ubuntu blocks unprivileged user namespaces through AppArmor, and
         # Electron's sandbox needs them. This only changes the throwaway runner.
+        # Saved passwords need an OS key store: a session bus with an unlocked
+        # GNOME keyring, which Electron picks on a GNOME desktop.
+        env:
+          XDG_CURRENT_DESKTOP: GNOME
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          sudo apt-get install -y xvfb libgtk-3-0t64 libnss3 libgbm1 libasound2t64
-          xvfb-run -a pnpm test:e2e
+          sudo apt-get install -y xvfb dbus-x11 gnome-keyring libgtk-3-0t64 libnss3 libgbm1 libasound2t64
+          dbus-run-session -- sh -c 'printf "" | gnome-keyring-daemon --unlock --components=secrets > /dev/null && xvfb-run -a pnpm test:e2e'
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v7
