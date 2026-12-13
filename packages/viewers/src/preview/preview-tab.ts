@@ -231,6 +231,9 @@ export function mountHtmlPreview(
         if (event.tabId !== tabId) return;
         blockedUrl = event.url;
         renderBlocked();
+        // The window's frame-src stops the load before main sees it, so the frame
+        // shows an error page. Load the page again.
+        if (url !== null) showFrame(url);
       }),
     );
     api

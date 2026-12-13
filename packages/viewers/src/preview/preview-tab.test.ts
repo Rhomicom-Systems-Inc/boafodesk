@@ -222,6 +222,10 @@ describe('HTML preview tab', () => {
     const bar = host.querySelector<HTMLElement>('.kd-preview-bar-alert');
     expect(bar?.hidden).toBe(false);
     expect(bar?.textContent).toContain('https://example.com/next');
+    const frame = host.querySelector('iframe');
+    if (frame) frame.src = 'about:blank';
+    emit('viewer:preview:blocked', { tabId: 'tab-1', url: 'https://example.com/next' });
+    expect(frame?.src).toMatch(/^kd-preview:/);
     expect(open).not.toHaveBeenCalled();
     bar?.querySelector('button')?.click();
     expect(open).toHaveBeenCalledTimes(1);
