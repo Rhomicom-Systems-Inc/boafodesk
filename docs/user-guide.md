@@ -25,6 +25,7 @@ The Flatpak build is a test build. It has no local terminals, because a Flatpak 
 - Split right (Ctrl+\\) and Split down divide the current group. Focus next group and Focus previous group move between them.
 - When tabs do not fit in one row, the tab strip wraps onto more rows. Turn this off, or set the most rows, under Settings, or use Toggle tab wrapping. With wrapping off, the list at the end of the tab strip shows every tab in the group.
 - Rename tab (right-click a tab, or the command palette for the active tab) gives a tab a name of your own, such as "Build server" for a terminal. The name stays when the shell or program in the tab sets its own title, and it comes back after a restart and when the tab moves to another window. While an SSH tab has its own name, its connection state shows only in the bar above the terminal. To go back to the automatic name, choose Rename tab again and pick Use the automatic name.
+- Duplicate (right-click a terminal or SSH tab, or Duplicate tab in the command palette for the active tab) opens a copy right after it. See [Terminals](#terminals) and [SSH](#ssh) for what the copy carries over.
 - Right-click a tab for Close others, Close to the left, Close to the right and Close all. If any of those tabs has unsaved changes, a running program, a connected SSH session or an active transfer, one confirmation lists all of them before anything closes.
 - Merge all windows (Window menu or command palette) moves every tab from the other windows into the current one and closes the empty windows. Terminals, SSH sessions and unsaved edits move with their tabs. Split layouts in the other windows are not kept.
 - Every pane has a right-click menu. Shift+F10 or the menu key opens it from the keyboard.
@@ -101,6 +102,9 @@ When you quit, the app saves every window, tab and split. On the next launch the
 - Programs running in the terminal cannot write to your clipboard.
 - Settings cover the font, font size, default shell, GPU rendering and saving scrollback for restore.
 - Closing a terminal with a running program asks first.
+- Duplicate (right-click the tab, or Duplicate tab in the command palette) opens a new terminal with the same shell, including one you picked with New terminal with shell... or a WSL distribution. It starts in the folder the original is in now. The app takes that folder from the last folder report the shell sent (OSC 7), then on macOS and Linux from the shell process itself, and otherwise uses the folder the original tab started in.
+- Windows PowerShell and cmd do not send folder reports by default, so on Windows a duplicate of those shells starts in the folder the original tab started in, not the one you changed to.
+- A duplicate is a new shell. It does not carry over running programs, shell variables, aliases, history, scrollback or activated environments (such as a Python virtual environment).
 
 ## SSH
 
@@ -118,6 +122,9 @@ When you quit, the app saves every window, tab and split. On the next launch the
 - If a host's key has changed, the app refuses the connection and sends nothing to the server. The warning shows both keys and the line in `known_hosts` to remove if you trust the new key.
 - Port forwards: local, remote and dynamic (SOCKS) forwards are listed in the session's Active forwards panel, where you can add, stop and remove them.
 - Passwords and passphrases you choose to save are stored encrypted (see [Passwords and the vault](#passwords-and-the-vault)).
+- Duplicate (right-click the tab, or Duplicate tab in the command palette) opens a new connection to the same saved session or quick-connect address, with the same user, key, jump hosts and saved passwords. Host key checks and any password or one-time code prompts happen as for any new connection. The two tabs are independent: closing or losing one leaves the other connected.
+- If the original shell reported its folder (see Enable folder tracking under [SFTP sidebar](#sftp-sidebar)), the duplicate types `cd` with that folder once its shell is ready. The folder is quoted for POSIX shells such as bash, zsh and sh. A folder that contains control characters, a backslash, `!` or curly quotes is not sent, and the duplicate stays in the login folder.
+- A duplicate does not copy port forwards, because the original already holds their local ports. Add forwards to the copy from its Active forwards panel if you need them. Running programs, shell variables, aliases, history and scrollback are not carried over either.
 
 ### SFTP sidebar
 
