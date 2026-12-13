@@ -26,6 +26,8 @@ export const sshStrings: TranslationResources = {
   noticeAuthenticating: 'Authenticating',
   noticeAuthenticatingHop: 'Authenticating with {{hop}}',
   noticeReady: 'Connected',
+  noticeFolderSkipped:
+    'Did not change folder: the folder the original tab reported has characters that cannot be typed safely.',
   noticeClosed: 'Connection closed',
   noticeError: 'Connection failed: {{message}}',
   noticeMismatch: 'Host key for {{hop}} changed. Connection refused',

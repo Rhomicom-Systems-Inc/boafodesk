@@ -31,5 +31,8 @@ export function registerFlatpakTerminal(registry: MainRegistry): void {
   registry.handle('pty:foreground', () => {
     throw new Error('Unknown terminal session');
   });
+  registry.handle('pty:cwd', () => {
+    throw new Error('Unknown terminal session');
+  });
   registry.handle('pty:kill', () => undefined);
 }

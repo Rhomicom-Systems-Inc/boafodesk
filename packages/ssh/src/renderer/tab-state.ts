@@ -8,6 +8,13 @@ export const sshTabStateSchema = z.object({
   /** The title main gave the connection, shown while the tab is a placeholder. */
   title: z.string().max(255).default(''),
   connectionId: connectionIdSchema.optional(),
+  /**
+   * A remote folder to change into once the shell is ready, set by Duplicate.
+   * Cleared after it is sent.
+   */
+  startFolder: z.string().min(1).max(4096).optional(),
+  /** True for a duplicate tab: the profile's forwards stay with the original. */
+  skipForwards: z.boolean().optional(),
 });
 export type SshTabState = z.infer<typeof sshTabStateSchema>;
 

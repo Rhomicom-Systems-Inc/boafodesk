@@ -599,6 +599,11 @@ export const invokeChannels = {
        * ssh:resize are ignored. Forwards from the profile are not started.
        */
       shell: z.boolean().default(true),
+      /**
+       * False leaves the profile's forwards out. A duplicate tab sets it, since
+       * the original tab already holds those local ports.
+       */
+      forwards: z.boolean().default(true),
     }),
     response: z.object({ connectionId: connectionIdSchema, title: z.string() }),
   },
@@ -1366,6 +1371,15 @@ export const invokeChannels = {
   'pty:foreground': {
     request: z.object({ sessionId }),
     response: z.object({ busy: z.boolean(), name: z.string().max(256).nullable() }),
+  },
+  /**
+   * The folder a local terminal is in now, for Duplicate: the last OSC 7
+   * report, else the shell process's folder (macOS and Linux), else the folder
+   * the shell started in. Null when none is known.
+   */
+  'pty:cwd': {
+    request: z.object({ sessionId }),
+    response: z.object({ cwd: z.string().max(4096).nullable() }),
   },
 
   // ---- VNC viewer (packages/vnc, M5.6) ----

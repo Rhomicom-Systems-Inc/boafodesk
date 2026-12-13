@@ -111,6 +111,15 @@ function TabMenu({
     { key: 'close-right', label: t('closeRight'), disabled: right === 0, run: closeRange('right') },
     { key: 'close-all', label: t('closeAll'), run: closeRange('all') },
     { key: 'separator', separator: true },
+    ...(controller.canDuplicate(tabId)
+      ? [
+          {
+            key: 'duplicate',
+            label: t('duplicateTab'),
+            run: () => void controller.duplicateTab(tabId).catch(controller.reportError),
+          },
+        ]
+      : []),
     {
       key: 'rename',
       label: t('renameTab'),

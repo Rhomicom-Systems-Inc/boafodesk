@@ -18,6 +18,7 @@ import { el, errorText, boafodesk, trapTabKey } from './dom';
 import { createForwardForm, describeForward } from './forwards';
 import { createPromptForm } from './prompt-form';
 import { formatHostTarget } from './quick-connect';
+import { remoteCdCommand } from './remote-cd';
 import { autoReconnectSetting } from './settings';
 import {
   createSshTabState,
@@ -326,12 +327,27 @@ export function mountSshTab(
       overlay = null;
       renderOverlay();
       sendSize();
+      sendStartFolder();
     }
   }
 
   function sendSize(): void {
     if (!connectionId || status !== 'ready') return;
     api.invoke('ssh:resize', { connectionId, cols: view.cols, rows: view.rows }).catch(reportError);
+  }
+
+  /** Changes a duplicate tab's new shell into the folder the original reported, once. */
+  function sendStartFolder(): void {
+    const folder = state.startFolder;
+    if (!folder || !connectionId) return;
+    delete state.startFolder;
+    context.stateChanged();
+    const command = remoteCdCommand(folder);
+    if (!command) {
+      view.notice(t('noticeFolderSkipped'));
+      return;
+    }
+    api.invoke('ssh:write', { connectionId, data: command }).catch(reportError);
   }
 
   function enqueuePrompt(queued: QueuedPrompt): void {
@@ -405,6 +421,7 @@ export function mountSshTab(
         target: state.target,
         cols: view.cols,
         rows: view.rows,
+        ...(state.skipForwards ? { forwards: false } : {}),
       });
       setConnectionId(result.connectionId);
       state.title = result.title;
@@ -610,6 +627,15 @@ export function mountSshTab(
       status === 'ready' && connectionId
         ? [{ kind: 'ssh', label: t('closeRiskConnected', { title: baseTitle() }) }]
         : [],
+    // A new connection to the same target, so each tab lives and ends on its own.
+    // The profile's forwards stay with the original, which holds their ports.
+    duplicate: (): Promise<Partial<SshTabState>> =>
+      Promise.resolve({
+        target: state.target,
+        title: state.title,
+        skipForwards: true,
+        ...(cwd && cwd.length <= 4096 ? { startFolder: cwd } : {}),
+      }),
   };
 }
 

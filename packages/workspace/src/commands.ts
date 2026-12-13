@@ -75,6 +75,18 @@ export function createWorkbenchCommands(controller: WorkbenchController): Comman
       },
     },
     {
+      id: 'workspace.duplicateTab',
+      titleKey: 'workspace:command.duplicateTab',
+      enabled: () => {
+        const tab = active();
+        return tab !== null && controller.canDuplicate(tab.tabId);
+      },
+      async run() {
+        const tab = active();
+        if (tab) await controller.duplicateTab(tab.tabId);
+      },
+    },
+    {
       id: 'workspace.toggleSidebar',
       titleKey: 'workspace:command.toggleSidebar',
       keybinding: 'CmdOrCtrl+B',

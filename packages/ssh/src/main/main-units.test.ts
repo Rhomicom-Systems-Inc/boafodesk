@@ -387,4 +387,31 @@ describe('PlanBuilder', () => {
     const { plan } = await builder.build({ host: 'box' }, 80, 24);
     expect(plan.hops[0]?.identityFiles).toEqual([present]);
   });
+
+  it('leaves the profile forwards out of a duplicate tab plan', async () => {
+    const withForward: SshProfile = {
+      ...profile('p1', 'Box'),
+      forwards: [
+        { type: 'local', bindHost: '127.0.0.1', bindPort: 8080, destHost: 'db', destPort: 5432 },
+      ],
+    };
+    const builder = new PlanBuilder({
+      parser: config,
+      configPath: join(root, 'no-config'),
+      context: configContext(root),
+      homedir: root,
+      defaultUser: 'me',
+      getProfile: () => Promise.resolve(withForward),
+      secrets: () => null,
+      agentFor: () => undefined,
+      exists: () => false,
+      newId: () => 'id',
+    });
+    const original = await builder.build({ profileId: 'p1' }, 80, 24);
+    expect(original.plan.forwards.map((entry) => entry.spec)).toEqual(withForward.forwards);
+    const duplicate = await builder.build({ profileId: 'p1' }, 80, 24, true, false);
+    expect(duplicate.plan.forwards).toEqual([]);
+    expect(duplicate.plan.shell).toBe(true);
+    expect(duplicate.plan.hops).toEqual(original.plan.hops);
+  });
 });

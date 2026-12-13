@@ -72,6 +72,14 @@ export interface TabInstance<State = unknown> {
    * event whether to cancel it.
    */
   contextMenu?(request: ContextMenuRequest): ContextMenuResult;
+  /**
+   * Resolves to the init for a new tab of the same kind that starts like this one: the
+   * same shell or connection, in the same folder. The workbench passes it to
+   * the kind's create() and opens the tab next to this one. Absent means the
+   * tab cannot be duplicated. Running programs, shell variables, history and
+   * scrollback are never carried over.
+   */
+  duplicate?(): Promise<unknown>;
 }
 
 /** Something a tab would lose when closed, besides unsaved changes. */

@@ -531,6 +531,32 @@ export class WorkbenchController {
     return id;
   }
 
+  /** True when the tab's kind can open a copy of it, such as a local terminal or an SSH tab. */
+  canDuplicate(tabId: string): boolean {
+    const tab = this.tabs.get(tabId);
+    return typeof tab?.instance?.duplicate === 'function' && !this.moving.has(tabId);
+  }
+
+  /**
+   * Opens a copy of a tab right after it in its group, from the init the tab
+   * gives, and returns the new tab's id. Resolves null when the tab cannot be
+   * duplicated.
+   */
+  async duplicateTab(tabId: string): Promise<string | null> {
+    const tab = this.tabs.get(tabId);
+    const instance = tab?.instance;
+    if (!tab || !instance?.duplicate || this.moving.has(tabId)) return null;
+    const init = await instance.duplicate();
+    const kind = this.config.kinds.get(tab.kindId);
+    if (!kind) throw new Error(this.t('unknownKind', { kind: tab.kindId }));
+    if (!this.api) throw new Error(this.t('notReady'));
+    const state = kind.create(init as Partial<unknown> | undefined);
+    const id = crypto.randomUUID();
+    const copy = this.createRecord(id, kind.id, this.kindTitle(kind), state, null);
+    this.addPanel(copy, undefined, false, tabId);
+    return id;
+  }
+
   /** Opens a tab from a toolbar or command, showing errors in the status bar. */
   open(kindId: string): void {
     try {
@@ -959,9 +985,12 @@ export class WorkbenchController {
     tab: OpenTab,
     split?: 'right' | 'below',
     first?: boolean,
+    after?: string,
   ): IDockviewPanel | undefined {
     const reference = split ? this.api?.activePanel : undefined;
     const firstGroup = first && !split ? this.api?.groups[0] : undefined;
+    const afterPanel = after && !split && !first ? this.api?.getPanel(after) : undefined;
+    const afterGroup = afterPanel?.group;
     const added = this.api?.addPanel<PanelParams>({
       id: tab.id,
       component: 'tab',
@@ -970,6 +999,15 @@ export class WorkbenchController {
       ...(reference ? { position: { referencePanel: reference, direction: split } } : {}),
       ...(firstGroup
         ? { position: { referenceGroup: firstGroup, direction: 'within' as const, index: 0 } }
+        : {}),
+      ...(afterPanel && afterGroup
+        ? {
+            position: {
+              referenceGroup: afterGroup,
+              direction: 'within' as const,
+              index: afterGroup.panels.indexOf(afterPanel) + 1,
+            },
+          }
         : {}),
     });
     this.syncActiveTabTitle();
