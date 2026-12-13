@@ -564,6 +564,22 @@ describe('WorkbenchController opening and saving files', () => {
     await run;
   });
 
+  it('opens a file again right after its tab closed, before the closed tab is torn down', async () => {
+    const { controller, api } = await setup({
+      session: null,
+      kind: fileKind(async () => true),
+      fileHandlers: [fileHandler],
+      handlers: files(),
+    });
+    await controller.openFile('/a.md');
+    const [first] = controller.listTabs();
+    api.getPanel(first?.tabId ?? '')?.api.close();
+    // The closed tab's teardown waits a tick, so its entry is still there.
+    await controller.openFile('/a.md');
+    expect(controller.listTabs().map((tab) => tab.title)).toEqual(['a.md']);
+    expect(controller.listTabs()[0]?.tabId).not.toBe(first?.tabId);
+  });
+
   it('opens a file chosen in the open dialog and records it', async () => {
     const { controller, invoked } = await setup({
       session: null,

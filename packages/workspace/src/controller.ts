@@ -654,6 +654,8 @@ export class WorkbenchController {
   private findTabShowing(path: string, kindId?: string): OpenTab | null {
     for (const tab of this.tabs.values()) {
       if (tab.error !== null || this.moving.has(tab.id)) continue;
+      // A closed tab keeps its entry until onPanelRemoved tears it down a tick later.
+      if (!this.api?.getPanel(tab.id)) continue;
       if (kindId !== undefined && tab.kindId !== kindId) continue;
       const handlers = this.config.fileHandlers.filter((h) => h.kindId === tab.kindId);
       if (handlers.length === 0) continue;
