@@ -5,7 +5,16 @@ vi.mock('electron', () => ({ Menu: {}, BrowserWindow: {} }));
 import type { MenuItemConstructorOptions } from 'electron';
 import { menuTemplate as buildTemplate, type MenuActions } from './menu';
 
-const noActions: MenuActions = { mergeAllWindows: () => {}, runCommand: () => {} };
+const noActions: MenuActions = {
+  mergeAllWindows: () => {},
+  runCommand: () => {},
+  recentFiles: () => [],
+  openRecent: () => {},
+  clearRecent: () => {},
+  hasWindow: () => true,
+};
+
+type Click = (item: unknown, win: { id: number } | undefined) => void;
 const menuTemplate = (platform: NodeJS.Platform, isPackaged: boolean, actions = noActions) =>
   buildTemplate(platform, isPackaged, actions);
 
@@ -27,7 +36,13 @@ describe('menuTemplate', () => {
       expect(items.some((item) => item.role === 'window' && !Array.isArray(item.submenu))).toBe(
         false,
       );
-      expect(items.some((item) => item.accelerator !== undefined)).toBe(false);
+      // Shortcut text only, never a registered key: the renderer handles the keys.
+      const withKeys = items.filter((item) => item.accelerator !== undefined);
+      if (platform === 'darwin') expect(withKeys).toEqual([]);
+      else {
+        expect(withKeys.length).toBeGreaterThan(0);
+        expect(withKeys.every((item) => item.registerAccelerator === false)).toBe(true);
+      }
     }
   });
 
@@ -81,5 +96,76 @@ describe('menuTemplate', () => {
       [3, 'settings.open'],
       [undefined, 'updater.check'],
     ]);
+  });
+
+  it.each(platforms)('runs every File menu command in the clicked window on %s', (platform) => {
+    const runCommand = vi.fn();
+    const template = menuTemplate(platform, true, { ...noActions, runCommand });
+    expect(template[platform === 'darwin' ? 1 : 0]?.role).toBe('fileMenu');
+    const items = flatten(template);
+    const ids = [
+      'new-markdown',
+      'new-code',
+      'open-file',
+      'add-project-folder',
+      'save',
+      'save-as',
+      'save-all',
+      'close-tab',
+    ];
+    for (const id of ids)
+      (items.find((item) => item.id === id)?.click as unknown as Click)({}, { id: 4 });
+    expect(runCommand.mock.calls).toEqual([
+      [4, 'workspace.newMarkdown'],
+      [4, 'workspace.newCode'],
+      [4, 'workspace.openFile'],
+      [4, 'workspace.addProjectFolder'],
+      [4, 'workspace.save'],
+      [4, 'workspace.saveAs'],
+      [4, 'workspace.saveAll'],
+      [4, 'workspace.closeTab'],
+    ]);
+  });
+
+  it('lists recently opened files and clears them', () => {
+    const openRecent = vi.fn();
+    const clearRecent = vi.fn();
+    const recentFiles = () => [
+      { id: 'b', path: '/docs/b.md', name: 'b.md' },
+      { id: 'a', path: '/docs/a.txt', name: 'a.txt' },
+    ];
+    const items = flatten(
+      menuTemplate('linux', true, { ...noActions, recentFiles, openRecent, clearRecent }),
+    );
+    const submenu = items.find((item) => item.id === 'open-recent')
+      ?.submenu as MenuItemConstructorOptions[];
+    expect(submenu.map((item) => item.label ?? item.type)).toEqual([
+      '/docs/b.md',
+      '/docs/a.txt',
+      'separator',
+      'Clear recently opened',
+    ]);
+    (submenu[1]?.click as unknown as Click)({}, { id: 2 });
+    expect(openRecent).toHaveBeenCalledWith(2, 'a');
+    (submenu[3]?.click as unknown as Click)({}, undefined);
+    expect(clearRecent).toHaveBeenCalledOnce();
+  });
+
+  it('gives macOS File menu shortcuts only while no window is open', () => {
+    const items = flatten(menuTemplate('darwin', true, { ...noActions, hasWindow: () => false }));
+    const keyed = items.filter((item) => item.accelerator !== undefined);
+    expect(keyed.map((item) => [item.id, item.accelerator])).toEqual([
+      ['new-markdown', 'CmdOrCtrl+N'],
+      ['open-file', 'CmdOrCtrl+O'],
+      ['save', 'CmdOrCtrl+S'],
+      ['save-as', 'CmdOrCtrl+Shift+S'],
+      ['close-tab', 'CmdOrCtrl+W'],
+    ]);
+    expect(keyed.some((item) => item.registerAccelerator === false)).toBe(false);
+  });
+
+  it('disables Clear when nothing was opened', () => {
+    const items = flatten(menuTemplate('darwin', true));
+    expect(items.find((item) => item.id === 'clear-recent')?.enabled).toBe(false);
   });
 });

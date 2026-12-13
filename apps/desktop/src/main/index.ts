@@ -3,13 +3,14 @@ import { app, dialog, Menu, protocol } from 'electron';
 import { LOCAL_FILE_SCHEME_PRIVILEGES } from '@boafodesk/files/main';
 import { RUNNER_SCHEME_PRIVILEGES } from '@boafodesk/speed/main';
 import { createSqlDatabase, initStorage } from '@boafodesk/storage/main';
-import { UPDATES_ENABLED_KEY } from '@boafodesk/contracts';
+import { UPDATES_ENABLED_KEY, type MenuCommandId } from '@boafodesk/contracts';
 import { createWorkspaceMain } from '@boafodesk/workspace/main';
 import { nativeShowMenu, recordingShowMenu, setupContextMenus } from './context-menu';
 import { setupNativeAppearance } from './appearance';
 import { IpcRouter } from './ipc';
-import { installMenu, menuTargetWindow } from './menu';
+import { installMenu, menuTargetWindow, type MenuActions } from './menu';
 import { mainModules } from './modules';
+import { isExistingFile, OsFileOpener, pathsFromArgv, secondInstanceDataSchema } from './os-files';
 import { MainRegistryImpl } from './registry';
 import { createFrameGuard, installSecurity, resolveRendererEntry } from './security';
 import { runSmokeTest, SMOKE_FLAG } from './smoke';
@@ -59,12 +60,76 @@ const windowIpc = registerWindowIpc(registry, windows);
 setupContextMenus(registry, windows, contextMenuShow());
 const windowSessions = setupWindowSessions(registry, windows, windowIpc, workspace);
 
+/** Files the OS asks the app to open, sent to a window once its renderer is ready. */
+const osFiles = new OsFileOpener({
+  isFile: isExistingFile,
+  readyWindow() {
+    const ready = windows.all().filter((win) => windowIpc.isReady(win.id));
+    return (ready.find((win) => win.isFocused()) ?? ready[0])?.id;
+  },
+  hasWindow: () => windows.all().length > 0,
+  openWindow: () => windowSessions.restoreWindows(),
+  deliver(windowId, paths) {
+    const recent = registry.service('recentFiles');
+    for (const path of paths) recent.notePicked(path);
+    registry.send(windowId, 'app:openFiles', { paths: [...paths] });
+    const win = windows.get(windowId);
+    if (win?.isMinimized()) win.restore();
+    win?.focus();
+  },
+  onError: (error) => console.error('[desktop] Could not open files from the OS:', error),
+});
+/** Menu commands chosen while no window was open, run once a restored window is ready. */
+let commandsForNextWindow: MenuCommandId[] = [];
+windowIpc.onReady((windowId) => {
+  const commands = commandsForNextWindow;
+  commandsForNextWindow = [];
+  for (const commandId of commands) registry.send(windowId, 'app:command', { commandId });
+  osFiles.flush();
+});
+
+let menuActions: MenuActions | null = null;
+const rebuildMenu = (): void => {
+  if (menuActions) installMenu(process.platform, app.isPackaged, menuActions);
+};
+
+/** Opens a recently opened file from the menu, or says it has gone. */
+async function openRecentFile(windowId: number | undefined, id: string): Promise<void> {
+  const recent = registry.service('recentFiles');
+  const entry = recent.list().find((file) => file.id === id);
+  const path = await recent.open(id);
+  if (path !== null) {
+    osFiles.add([path]);
+    return;
+  }
+  const target = windows.get(menuTargetWindow(windowId) ?? -1);
+  const options = {
+    type: 'warning' as const,
+    message: 'This file is no longer on disk',
+    detail: `${entry?.path ?? ''}\n\nIt was taken off the recently opened list.`,
+  };
+  await (target ? dialog.showMessageBox(target, options) : dialog.showMessageBox(options));
+}
+
+const launchPaths = process.argv.includes(SMOKE_FLAG)
+  ? []
+  : pathsFromArgv(process.argv, { defaultApp: process.defaultApp === true, cwd: process.cwd() });
+
 if (process.argv.includes(SMOKE_FLAG)) {
   void runSmokeTest();
-} else if (!app.requestSingleInstanceLock()) {
+} else if (!app.requestSingleInstanceLock({ paths: launchPaths })) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
+  osFiles.add(launchPaths);
+  app.on('will-finish-launching', () => {
+    app.on('open-file', (event, path) => {
+      event.preventDefault();
+      osFiles.add([path]);
+    });
+  });
+  app.on('second-instance', (_event, _argv, _workingDirectory, additionalData) => {
+    const data = secondInstanceDataSchema.safeParse(additionalData);
+    if (data.success) osFiles.add(data.data.paths);
     const [first] = windows.all();
     if (first) {
       if (first.isMinimized()) first.restore();
@@ -73,7 +138,8 @@ if (process.argv.includes(SMOKE_FLAG)) {
   });
 
   void app.whenReady().then(async () => {
-    installMenu(process.platform, app.isPackaged, {
+    let recentReady = false;
+    menuActions = {
       mergeAllWindows(windowId) {
         const target = menuTargetWindow(windowId);
         if (target === undefined) return;
@@ -83,11 +149,31 @@ if (process.argv.includes(SMOKE_FLAG)) {
       },
       runCommand(windowId, commandId) {
         const target = menuTargetWindow(windowId);
-        // macOS keeps running with no window: open the saved ones instead.
-        if (target === undefined) windowSessions.restoreWindows();
-        else registry.send(target, 'app:command', { commandId });
+        if (target !== undefined) {
+          registry.send(target, 'app:command', { commandId });
+          return;
+        }
+        // macOS keeps running with no window: open the saved ones, then run the command.
+        commandsForNextWindow.push(commandId);
+        windowSessions.restoreWindows();
       },
-    });
+      recentFiles: () => (recentReady ? registry.service('recentFiles').list() : []),
+      openRecent(windowId, id) {
+        openRecentFile(windowId, id).catch((error: unknown) => {
+          console.error('[desktop] Could not open a recent file:', error);
+        });
+      },
+      clearRecent: () => registry.service('recentFiles').clear(),
+      hasWindow: () => windows.all().length > 0,
+    };
+    rebuildMenu();
+    if (process.platform === 'darwin') {
+      // macOS File menu shortcuts work only while no window is open (menu.ts).
+      app.on('browser-window-created', (_event, win) => {
+        rebuildMenu();
+        win.once('closed', () => setImmediate(rebuildMenu));
+      });
+    }
     await registry.registerAll([workspace.module, ...mainModules]);
     const storage = initStorage(
       registry,
@@ -100,6 +186,17 @@ if (process.argv.includes(SMOKE_FLAG)) {
     if (!storage) return;
     registry.provide('database', createSqlDatabase(storage.db));
     await registry.ready();
+    const recent = registry.service('recentFiles');
+    recentReady = true;
+    const syncRecent = (): void => {
+      rebuildMenu();
+      // The OS list (Dock menu, jump list) follows ours, oldest added first.
+      if (process.platform === 'linux') return;
+      app.clearRecentDocuments();
+      for (const file of [...recent.list()].reverse()) app.addRecentDocument(file.path);
+    };
+    recent.onChange(syncRecent);
+    syncRecent();
     const appearance = setupNativeAppearance(registry, workspace.settings, windows);
     windows.setBackgroundColor(() => appearance.backgroundColor());
     windows.setTitleBarOverlay(() => appearance.titleBarOverlay());
@@ -107,6 +204,7 @@ if (process.argv.includes(SMOKE_FLAG)) {
       isEnabled: () => workspace.settings.get<boolean>(UPDATES_ENABLED_KEY),
     });
     windowSessions.restoreWindows();
+    osFiles.start();
     const [first] = windows.all();
     if (first) first.once('show', () => updater.start());
     else updater.start();

@@ -27,6 +27,8 @@ export interface WindowIpc {
    * window is open to take them, so they can be saved for the next start.
    */
   onOrphaned(listener: (tabs: SerializedTab[]) => void): void;
+  /** Called each time a window's renderer calls window:ready. */
+  onReady(listener: (windowId: number) => void): void;
   /**
    * Asks every other window to move its tabs into the target window and
    * close. Resolves once each has closed or MERGE_TIMEOUT_MS passed; failed
@@ -45,6 +47,7 @@ export function registerWindowIpc(registry: MainRegistry, windows: WindowManager
   const queues = new Map<number, QueuedTab[]>();
   const tracked = new WeakSet<BrowserWindow>();
   const orphanListeners = new Set<(tabs: SerializedTab[]) => void>();
+  const readyListeners = new Set<(windowId: number) => void>();
   /** window:mergeInto targets for windows whose renderer is not ready yet. */
   const pendingMerges = new Map<number, number>();
 
@@ -95,6 +98,7 @@ export function registerWindowIpc(registry: MainRegistry, windows: WindowManager
       pendingMerges.delete(windowId);
       registry.send(windowId, 'window:mergeInto', { targetWindowId: mergeTarget });
     }
+    for (const listener of readyListeners) listener(windowId);
   };
 
   const mergeOne = (win: BrowserWindow, targetWindowId: number): Promise<boolean> => {
@@ -187,6 +191,9 @@ export function registerWindowIpc(registry: MainRegistry, windows: WindowManager
     },
     onOrphaned(listener) {
       orphanListeners.add(listener);
+    },
+    onReady(listener) {
+      readyListeners.add(listener);
     },
     mergeAll,
     mergeAllAndReport,
