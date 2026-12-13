@@ -1,6 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import {
   _electron as electron,
   expect,
@@ -119,6 +120,20 @@ test('a file named on the command line opens as a tab', async () => {
     const page = await app.firstWindow();
     await expect(page.getByRole('tab', { name: /^readme\.md/ })).toBeVisible();
     await expect(page.getByRole('tab', { name: /^missing\.md/ })).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a file URL on the command line opens as a tab, as Linux file managers pass it', async () => {
+  const userData = join(dir, 'user');
+  const notes = join(dir, 'my notes.md');
+  writeFileSync(notes, '# Notes\n');
+
+  const app = await launch(userData, [pathToFileURL(notes).href]);
+  try {
+    const page = await app.firstWindow();
+    await expect(page.getByRole('tab', { name: /^my notes\.md/ })).toBeVisible();
   } finally {
     await app.close();
   }
