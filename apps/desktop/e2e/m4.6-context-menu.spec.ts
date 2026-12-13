@@ -167,6 +167,10 @@ test('copy and paste in the terminal', async () => {
   const terminal = page.locator('[data-tab-kind="terminal"] .xterm').first();
   const rows = page.locator('[data-tab-kind="terminal"] .xterm-rows').first();
   const screen = page.locator('[data-tab-kind="terminal"] .xterm-screen').first();
+  // Keys typed before the shell draws its prompt can be lost (PowerShell drops them).
+  await expect
+    .poll(async () => ((await rows.textContent()) ?? '').trim(), { timeout: 20_000 })
+    .not.toBe('');
   await terminal.click();
   await page.keyboard.type('echo kd-menu-marker');
   await page.keyboard.press('Enter');
