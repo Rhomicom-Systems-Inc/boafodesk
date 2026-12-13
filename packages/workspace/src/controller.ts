@@ -310,6 +310,9 @@ export class WorkbenchController {
       this.ipc.on('app:command', ({ commandId }) => {
         this.runCommand(commandId).catch(this.reportError);
       }),
+      this.ipc.on('app:openFiles', ({ paths }) => {
+        this.openPicked(paths).catch(this.reportError);
+      }),
       this.settings.connect((error) => console.error('[workspace] Settings:', error)),
       this.projects.connect((error) => console.error('[workspace] Projects:', error)),
     ];
@@ -578,6 +581,36 @@ export class WorkbenchController {
       return;
     }
     this.openTab(handler.kindId, handler.createInit(path, options?.location), baseName(path));
+  }
+
+  /** The file a tab shows, or null for an untitled document or a tab without a file. */
+  tabFilePath(tabId: string): string | null {
+    const tab = this.tabs.get(tabId);
+    if (!tab || tab.error !== null) return null;
+    if (tab.instance?.getPath) return tab.instance.getPath();
+    let state: unknown;
+    try {
+      state = tab.instance ? tab.instance.serialize() : tab.initialState;
+    } catch (error) {
+      console.error('[workspace] Could not read the state of a tab:', error);
+      return null;
+    }
+    for (const handler of this.config.fileHandlers) {
+      if (handler.kindId !== tab.kindId) continue;
+      const path = handler.pathOf(state);
+      if (path !== null) return path;
+    }
+    return null;
+  }
+
+  /** Shows a file in Finder or the file manager. */
+  async revealPath(path: string): Promise<void> {
+    await this.ipc.invoke('file:reveal', { path });
+  }
+
+  /** Puts a path on the clipboard. */
+  async copyPath(path: string): Promise<void> {
+    await navigator.clipboard.writeText(path);
   }
 
   private findTabShowing(path: string): OpenTab | null {
@@ -907,13 +940,75 @@ export class WorkbenchController {
   /** Asks for files and opens each one. */
   async openFromDialog(): Promise<void> {
     const { paths } = await this.ipc.invoke('dialog:openFiles', {});
-    for (const path of paths) await this.openFile(path);
+    await this.openPicked(paths);
   }
 
   /** Opens files dropped on the window. Paths come from the preload, which grants access to them. */
   async openDropped(files: readonly File[]): Promise<void> {
     const paths = await this.ipc.grantDroppedFiles(files);
-    for (const path of paths) await this.openFile(path);
+    await this.openPicked(paths);
+  }
+
+  /**
+   * Opens files the user picked (dialog, drop, the OS or Open recent) and
+   * puts each one that opened on the recently opened list. A file that
+   * cannot open is reported and the rest still open.
+   */
+  async openPicked(paths: readonly string[]): Promise<void> {
+    for (const path of paths) {
+      try {
+        await this.openFile(path);
+      } catch (error) {
+        this.reportError(error);
+        continue;
+      }
+      this.ipc.invoke('recent:opened', { path }).catch((error: unknown) => {
+        console.error('[workspace] Could not update the recently opened list:', error);
+      });
+    }
+  }
+
+  /** Lists the recently opened files in the quick pick and opens the one chosen. */
+  async pickRecent(): Promise<void> {
+    const files = await this.ipc.invoke('recent:list');
+    if (files.length === 0) {
+      this.showStatus(this.t('noRecentFiles'));
+      return;
+    }
+    const choice = await this.showQuickPick<{ id: string }>({
+      placeholder: this.t('openRecentPlaceholder'),
+      items: (query) => {
+        const needle = query.trim().toLowerCase();
+        return files
+          .filter((file) => needle === '' || file.path.toLowerCase().includes(needle))
+          .map((file) => ({ label: file.name, detail: file.path, value: { id: file.id } }));
+      },
+    });
+    if (!choice) return;
+    const { path } = await this.ipc.invoke('recent:open', { id: choice.id });
+    if (path === null) this.showStatus(this.t('recentFileGone'));
+    else await this.openPicked([path]);
+  }
+
+  /**
+   * Saves every tab with unsaved changes. An untitled tab is shown first and
+   * asks for a path. Cancel there, or a tab that fails to save, skips that
+   * tab and the rest are still saved.
+   */
+  async saveAll(): Promise<void> {
+    for (const tab of await this.collectDirtyTabs()) {
+      if (!tab.instance || (tab.instance.getPath?.() ?? null) === null) this.focusTab(tab.id);
+      const instance = tab.instance;
+      if (typeof instance?.save !== 'function') {
+        this.showStatus(this.t('cannotSaveAllTabs', { title: displayTitle(tab) }));
+        continue;
+      }
+      try {
+        await instance.save();
+      } catch (error) {
+        this.reportError(error);
+      }
+    }
   }
 
   /** A tab from a window that crashed: shown but not run until the user loads it. */
@@ -1235,6 +1330,12 @@ export class WorkbenchController {
 
   /** Shows a menu through main. */
   popupMenu: PopupMenu = (request) => this.ipc.invoke('menu:popup', request);
+
+  /** The visible sidebar view's menu, or the edit menu when the view has none. */
+  sidebarContextMenu(request: ContextMenuRequest): ContextMenuResult {
+    const instance = this.sidebarInstance?.instance;
+    return instance?.contextMenu ? instance.contextMenu(request) : 'edit';
+  }
 
   /**
    * The right-click menu for a point in a tab: the tab kind's own, or else

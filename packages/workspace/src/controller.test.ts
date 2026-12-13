@@ -6,6 +6,7 @@ import type {
   BoafodeskApi,
   CloseRisk,
   Command,
+  FileHandler,
   TabInstance,
   TabKind,
   WindowSession,
@@ -153,6 +154,8 @@ async function setup(options: {
   kind?: TabKind<{ bufferId: string }>;
   transfer?: Handler;
   commands?: readonly Command[];
+  handlers?: Record<string, Handler>;
+  fileHandlers?: readonly FileHandler[];
 }) {
   const dirty = new Set(options.dirtyBuffers ?? []);
   const { ipc, calls, emit } = fakeIpc({
@@ -168,13 +171,14 @@ async function setup(options: {
     'dialog:message': () => ({ response: options.dialogResponse ?? 0 }),
     'tab:transfer': options.transfer ?? (() => ({ windowId: 2 })),
     'window:mergeAll': () => ({ windows: 2, failed: 0 }),
+    ...options.handlers,
   });
   const kind = options.kind ?? textKind();
   const controller = new WorkbenchController(
     {
       kinds: new Map([[kind.id, kind as TabKind<unknown>]]),
       commands: new Map((options.commands ?? []).map((command) => [command.id, command])),
-      fileHandlers: [],
+      fileHandlers: options.fileHandlers ?? [],
       sidebarViews: new Map(),
       settings: new Map(),
       translate: (_namespace, key, values) => (values ? `${key} ${JSON.stringify(values)}` : key),
@@ -463,6 +467,175 @@ describe('WorkbenchController menu commands', () => {
     });
     emit('app:command', { commandId: 'settings.open' });
     await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('WorkbenchController opening and saving files', () => {
+  /** Text tabs whose buffer id is the file path, or "untitled-..." for a new document. */
+  const fileHandler: FileHandler = {
+    kindId: 'text',
+    priority: 1,
+    extensions: '*',
+    createInit: (path) => ({ bufferId: path }),
+    pathOf: (state) => {
+      const { bufferId } = state as { bufferId: string };
+      return bufferId.startsWith('/') ? bufferId : null;
+    },
+  };
+  const fileKind = (save: (bufferId: string) => Promise<boolean>) => ({
+    ...textKind(),
+    create: (init?: { bufferId: string }) => ({ bufferId: init?.bufferId ?? 'new' }),
+    render: (_host: HTMLElement, state: { bufferId: string }) => ({
+      serialize: () => state,
+      dispose: () => undefined,
+      isDirty: () => true,
+      getPath: () => (state.bufferId.startsWith('/') ? state.bufferId : null),
+      save: () => save(state.bufferId),
+    }),
+  });
+  const files = (...missing: string[]): Record<string, Handler> => ({
+    'file:stat': (request) => {
+      const { path } = request as { path: string };
+      return missing.includes(path) ? null : { isFile: true, size: 10 };
+    },
+  });
+
+  it('opens files from the OS and puts each one that opened on the recent list', async () => {
+    const { controller, emit, invoked } = await setup({
+      session: null,
+      fileHandlers: [fileHandler],
+      handlers: files('/gone.md'),
+    });
+    emit('app:openFiles', { paths: ['/a.md', '/gone.md', '/b.txt'] });
+    await vi.waitFor(() => expect(invoked('recent:opened')).toHaveLength(2));
+    expect(invoked('recent:opened').map((call) => call.request)).toEqual([
+      { path: '/a.md' },
+      { path: '/b.txt' },
+    ]);
+    expect(controller.listTabs().map((tab) => tab.title)).toEqual(['a.md', 'b.txt']);
+    expect(controller.getSnapshot().message).toMatch(/^notAFile /);
+  });
+
+  it('opens a file chosen in the open dialog and records it', async () => {
+    const { controller, invoked } = await setup({
+      session: null,
+      fileHandlers: [fileHandler],
+      handlers: { ...files(), 'dialog:openFiles': () => ({ paths: ['/notes.md'] }) },
+    });
+    await controller.openFromDialog();
+    expect(invoked('recent:opened').map((call) => call.request)).toEqual([{ path: '/notes.md' }]);
+  });
+
+  it('opens a recently opened file from the quick pick, or says it has gone', async () => {
+    const recent = [{ id: 'r1', path: '/docs/a.md', name: 'a.md' }];
+    let exists = true;
+    const { controller, invoked } = await setup({
+      session: null,
+      fileHandlers: [fileHandler],
+      handlers: {
+        ...files(),
+        'recent:list': () => recent,
+        'recent:open': () => ({ path: exists ? '/docs/a.md' : null }),
+      },
+    });
+    let done = controller.pickRecent();
+    await vi.waitFor(() => expect(controller.getSnapshot().quickPick).not.toBeNull());
+    let request = controller.getSnapshot().quickPick;
+    const items = await request?.options.items('');
+    expect(items?.map((item) => [item.label, item.detail])).toEqual([['a.md', '/docs/a.md']]);
+    expect(await request?.options.items('zzz')).toEqual([]);
+    request?.resolve(items?.[0]?.value ?? null);
+    await done;
+    expect(invoked('recent:open').map((call) => call.request)).toEqual([{ id: 'r1' }]);
+    expect(controller.listTabs().map((tab) => tab.title)).toEqual(['a.md']);
+
+    exists = false;
+    done = controller.pickRecent();
+    await vi.waitFor(() => expect(controller.getSnapshot().quickPick).not.toBeNull());
+    request = controller.getSnapshot().quickPick;
+    request?.resolve({ id: 'r1' });
+    await done;
+    expect(controller.getSnapshot().message).toBe('recentFileGone');
+  });
+
+  it('says so when nothing was opened recently', async () => {
+    const { controller } = await setup({ session: null, handlers: { 'recent:list': () => [] } });
+    await controller.pickRecent();
+    expect(controller.getSnapshot().quickPick).toBeNull();
+    expect(controller.getSnapshot().message).toBe('noRecentFiles');
+  });
+
+  it('Save all saves every changed tab, showing an untitled one first, and Cancel skips it', async () => {
+    const saved: string[] = [];
+    const activeWhenSaving: (string | undefined)[] = [];
+    const kind = fileKind(async (bufferId) => {
+      activeWhenSaving.push(controller.activeTab()?.tabId);
+      // The untitled tab's Save as dialog is cancelled.
+      if (bufferId.startsWith('untitled')) return false;
+      saved.push(bufferId);
+      return true;
+    });
+    const { controller, api } = await setup({
+      session: null,
+      kind,
+      fileHandlers: [fileHandler],
+      handlers: files(),
+    });
+    const ids = [
+      controller.openTab('text', { bufferId: '/a.md' }),
+      controller.openTab('text', { bufferId: 'untitled-1' }),
+      controller.openTab('text', { bufferId: '/b.md' }),
+    ];
+    for (const id of ids) controller.attach(id, document.createElement('div'));
+    api.getPanel(ids[0] ?? '')?.api.setActive();
+    await controller.saveAll();
+    expect(saved).toEqual(['/a.md', '/b.md']);
+    expect(activeWhenSaving[1]).toBe(ids[1]);
+  });
+
+  it('Save all reports a tab that fails to save and saves the rest', async () => {
+    const saved: string[] = [];
+    const kind = fileKind(async (bufferId) => {
+      if (bufferId === '/a.md') throw new Error('disk full');
+      saved.push(bufferId);
+      return true;
+    });
+    const { controller } = await setup({
+      session: null,
+      kind,
+      fileHandlers: [fileHandler],
+      handlers: files(),
+    });
+    const ids = [
+      controller.openTab('text', { bufferId: '/a.md' }),
+      controller.openTab('text', { bufferId: '/b.md' }),
+    ];
+    for (const id of ids) controller.attach(id, document.createElement('div'));
+    await controller.saveAll();
+    expect(saved).toEqual(['/b.md']);
+    expect(controller.getSnapshot().message).toContain('disk full');
+  });
+
+  it('knows the file a tab shows, rendered or not', async () => {
+    const { controller } = await setup({
+      session: null,
+      kind: fileKind(async () => true),
+      fileHandlers: [fileHandler],
+      handlers: files(),
+    });
+    const fileTab = controller.openTab('text', { bufferId: '/a.md' });
+    const untitled = controller.openTab('text', { bufferId: 'untitled-1' });
+    expect(controller.tabFilePath(fileTab)).toBe('/a.md');
+    expect(controller.tabFilePath(untitled)).toBeNull();
+    expect(controller.tabFilePath('missing')).toBeNull();
+    controller.attach(fileTab, document.createElement('div'));
+    expect(controller.tabFilePath(fileTab)).toBe('/a.md');
+  });
+
+  it('asks the visible sidebar view for its menu, else offers the edit menu', async () => {
+    const { controller } = await setup({ session: null });
+    const request = { target: null, x: 0, y: 0, source: 'mouse' as const, shiftKey: false };
+    expect(controller.sidebarContextMenu(request)).toBe('edit');
   });
 });
 

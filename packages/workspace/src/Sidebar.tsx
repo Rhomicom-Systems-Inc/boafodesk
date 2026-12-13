@@ -72,11 +72,12 @@ export function SidebarPanel({
     return controller.mountSidebarView(viewId, hostRef.current);
   }, [controller, viewId]);
 
-  // Text fields get the edit menu. Chromium raises it, except for Shift+F10 on macOS.
+  // The view's own menu, or the edit menu for text fields. Chromium raises
+  // the edit menu, except for Shift+F10 on macOS.
   useEffect(() => {
     if (!hostRef.current) return;
     return installContextMenu(hostRef.current, {
-      resolve: () => 'edit',
+      resolve: (request) => controller.sidebarContextMenu(request),
       popup: controller.popupMenu,
       isMac: controller.isMac,
       onError: controller.reportError,

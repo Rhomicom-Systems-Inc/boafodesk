@@ -30,6 +30,11 @@ export function createWorkbenchCommands(controller: WorkbenchController): Comman
       run: () => controller.openFromDialog(),
     },
     {
+      id: 'workspace.openRecent',
+      titleKey: 'workspace:command.openRecent',
+      run: () => controller.pickRecent(),
+    },
+    {
       id: 'workspace.addProjectFolder',
       titleKey: 'workspace:command.addProjectFolder',
       async run(services) {
@@ -53,6 +58,11 @@ export function createWorkbenchCommands(controller: WorkbenchController): Comman
       async run() {
         await active()?.instance?.saveAs?.();
       },
+    },
+    {
+      id: 'workspace.saveAll',
+      titleKey: 'workspace:command.saveAll',
+      run: () => controller.saveAll(),
     },
     {
       id: 'workspace.closeTab',
