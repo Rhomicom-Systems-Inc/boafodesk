@@ -25,6 +25,7 @@ export const rendererModule: RendererModule = {
       noSymbols: 'The active tab has no symbols',
       noMatchingSymbols: 'No matching symbols',
       symbolLine: 'Line {{line}}',
+      symbolPage: 'Page {{page}}',
       queryLabel: 'Search',
       queryPlaceholder: 'Search',
       useRegex: 'Use regular expression',

@@ -26,7 +26,8 @@ import { collectBufferIds } from './buffer-ids';
 import { ProjectsClient, SettingsClient } from './clients';
 import { createWorkbenchCommands } from './commands';
 import { isEditableTarget, type PopupMenu } from './context-menu';
-import { baseName, chooseFileHandler } from './file-handlers';
+import { FileTooLargeError } from '@boafodesk/contracts';
+import { acceptingHandlers, baseName, resolveFileHandler } from './file-handlers';
 import { createOutlineView } from './outline-view';
 import {
   displayTitle,
@@ -569,18 +570,54 @@ export class WorkbenchController {
     }
   }
 
-  async openFile(path: string, options?: { location?: TextLocation; kindId?: string }) {
+  async openFile(
+    path: string,
+    options?: { location?: TextLocation; kindId?: string; split?: 'right' | 'below' },
+  ) {
     const stat = await this.ipc.invoke('file:stat', { path });
     if (!stat || !stat.isFile) throw new Error(this.t('notAFile', { path }));
-    const handler = chooseFileHandler(this.config.fileHandlers, path, stat.size, options?.kindId);
-    if (!handler) throw new Error(this.t('noHandler', { name: baseName(path) }));
-    const existing = this.findTabShowing(path);
+    const resolved = resolveFileHandler(this.config.fileHandlers, path, stat.size, options?.kindId);
+    if (!resolved) throw new Error(this.t('noHandler', { name: baseName(path) }));
+    const { handler } = resolved;
+    if (resolved.tooLarge) {
+      throw new FileTooLargeError(
+        path,
+        handler.kindId,
+        handler.maxBytes ?? 0,
+        this.t('fileTooLarge', { name: baseName(path) }),
+      );
+    }
+    const existing =
+      this.findTabShowing(path, options?.kindId ?? handler.kindId) ??
+      (options?.kindId === undefined ? this.findTabShowing(path) : null);
     if (existing) {
       this.focusTab(existing.id);
       if (options?.location) existing.instance?.reveal?.(options.location);
       return;
     }
-    this.openTab(handler.kindId, handler.createInit(path, options?.location), baseName(path));
+    this.openTab(
+      handler.kindId,
+      handler.createInit(path, options?.location),
+      baseName(path),
+      options?.split,
+    );
+  }
+
+  /** Lets the user pick which tab kind opens a file, from those whose handler accepts it. */
+  async openFileWith(path: string): Promise<void> {
+    const stat = await this.ipc.invoke('file:stat', { path });
+    if (!stat || !stat.isFile) throw new Error(this.t('notAFile', { path }));
+    const handlers = acceptingHandlers(this.config.fileHandlers, path, stat.size);
+    if (handlers.length === 0) throw new Error(this.t('noHandler', { name: baseName(path) }));
+    const items = handlers.flatMap((handler) => {
+      const kind = this.config.kinds.get(handler.kindId);
+      return kind ? [{ label: this.kindTitle(kind), value: { kindId: handler.kindId } }] : [];
+    });
+    const choice = await this.showQuickPick<{ kindId: string }>({
+      placeholder: this.t('openWithPlaceholder', { name: baseName(path) }),
+      items: () => items,
+    });
+    if (choice) await this.openFile(path, { kindId: choice.kindId });
   }
 
   /** The file a tab shows, or null for an untitled document or a tab without a file. */
@@ -613,9 +650,10 @@ export class WorkbenchController {
     await navigator.clipboard.writeText(path);
   }
 
-  private findTabShowing(path: string): OpenTab | null {
+  private findTabShowing(path: string, kindId?: string): OpenTab | null {
     for (const tab of this.tabs.values()) {
       if (tab.error !== null || this.moving.has(tab.id)) continue;
+      if (kindId !== undefined && tab.kindId !== kindId) continue;
       const handlers = this.config.fileHandlers.filter((h) => h.kindId === tab.kindId);
       if (handlers.length === 0) continue;
       let state: unknown;
@@ -1426,6 +1464,7 @@ export class WorkbenchController {
         this.openTab(kindId, init, options?.title, options?.split, options?.first),
       whenRestored: () => this.whenRestored(),
       openFile: (path, options) => this.openFile(path, options),
+      openFileWith: (path) => this.openFileWith(path),
       activeTab: () => this.activeTab(),
       onActiveTabChange: (listener) => {
         this.activeListeners.add(listener);

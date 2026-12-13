@@ -158,6 +158,9 @@ export function createConfig(env: BuildEnv): Configuration {
       'out/**',
       'package.json',
       '!node_modules/@boafodesk/**',
+      // The renderer bundle carries pdf.js, its worker and its data files. The package itself
+      // also holds pdf.sandbox, which runs PDF scripts, and the app must never ship it.
+      '!node_modules/pdfjs-dist/**',
       '!node_modules/better-sqlite3/{deps,src}/**',
       '!node_modules/{better-sqlite3,node-pty}/build/**/{obj.target,.deps}/**',
       '!node_modules/node-pty/{deps,src,third_party,scripts,typings}/**',

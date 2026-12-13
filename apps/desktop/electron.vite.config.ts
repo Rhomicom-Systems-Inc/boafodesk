@@ -1,6 +1,9 @@
-import { resolve } from 'node:path';
+import { cpSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { basename, dirname, resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'electron-vite';
+import type { Plugin } from 'vite';
 
 // Workspace packages ship TypeScript source, so they are bundled, not externalized.
 const workspacePackages = [
@@ -18,12 +21,57 @@ const workspacePackages = [
   '@boafodesk/transfer',
   '@boafodesk/ui',
   '@boafodesk/vault',
+  '@boafodesk/viewers',
   '@boafodesk/vnc',
   '@boafodesk/workspace',
 ];
 
+/** The pdf.js data folders main serves over `viewer:pdf:asset` (packages/viewers). */
+export const PDFJS_ASSET_FOLDERS = ['cmaps', 'standard_fonts', 'wasm'] as const;
+
+/**
+ * Files never copied. QuickJS is the engine pdf.js's scripting sandbox runs
+ * PDF JavaScript in, and the app never runs a PDF's scripts.
+ */
+export function isPdfjsAssetExcluded(name: string): boolean {
+  return /quickjs|sandbox/i.test(name);
+}
+
+/** The installed pdfjs-dist package folder, as the viewers package resolves it. */
+export function pdfjsPackageDir(): string {
+  const viewers = createRequire(resolve(__dirname, '../../packages/viewers/package.json'));
+  return dirname(viewers.resolve('pdfjs-dist/package.json'));
+}
+
+/**
+ * Copies pdf.js's data folders into `target`, replacing an earlier copy. The
+ * packaged app leaves the pdfjs-dist package out (electron-builder.ts), so
+ * main reads these from the build output instead.
+ */
+export function copyPdfjsAssets(sourceDir: string, target: string): void {
+  rmSync(target, { recursive: true, force: true });
+  for (const folder of PDFJS_ASSET_FOLDERS) {
+    cpSync(resolve(sourceDir, folder), resolve(target, folder), {
+      recursive: true,
+      dereference: true,
+      filter: (source) => !isPdfjsAssetExcluded(basename(source)),
+    });
+  }
+}
+
+function pdfjsAssets(): Plugin {
+  return {
+    name: 'boafodesk-pdfjs-assets',
+    apply: 'build',
+    closeBundle() {
+      copyPdfjsAssets(pdfjsPackageDir(), resolve(__dirname, 'out/pdfjs'));
+    },
+  };
+}
+
 export default defineConfig({
   main: {
+    plugins: [pdfjsAssets()],
     build: {
       externalizeDeps: { exclude: workspacePackages },
       rollupOptions: {

@@ -4,13 +4,18 @@ import {
   type ActiveTab,
   type QuickPickOptions,
 } from '@boafodesk/contracts';
-import { goToLineCommand, parseLocation, toggleWordWrapCommand } from './commands';
+import {
+  goToLineCommand,
+  openPreviewCommand,
+  parseLocation,
+  toggleWordWrapCommand,
+} from './commands';
 
-const tab = (kindId: string, reveal = vi.fn()): ActiveTab => ({
+const tab = (kindId: string, reveal = vi.fn(), path: string | null = null): ActiveTab => ({
   tabId: 't',
   kindId,
   title: 't',
-  instance: { serialize: () => ({}), dispose: () => undefined, reveal },
+  instance: { serialize: () => ({}), dispose: () => undefined, reveal, getPath: () => path },
 });
 
 describe('parseLocation', () => {
@@ -68,5 +73,49 @@ describe('commands', () => {
       }),
     );
     expect(set).toHaveBeenLastCalledWith('code.wordWrap', true);
+  });
+});
+
+describe('openPreview command', () => {
+  it('is enabled for a saved HTML or SVG file in a code tab only', () => {
+    const enabled = (active: ActiveTab) =>
+      openPreviewCommand.enabled?.(unavailableWorkbenchServices({ activeTab: () => active }));
+    expect(enabled(tab('code', vi.fn(), '/a/index.html'))).toBe(true);
+    expect(enabled(tab('code', vi.fn(), '/a/page.HTM'))).toBe(true);
+    expect(enabled(tab('code', vi.fn(), '/a/logo.svg'))).toBe(true);
+    expect(enabled(tab('code', vi.fn(), '/a/main.ts'))).toBe(false);
+    expect(enabled(tab('code', vi.fn(), null))).toBe(false);
+    expect(enabled(tab('markdown', vi.fn(), '/a/index.html'))).toBe(false);
+  });
+
+  it('opens HTML in the preview and SVG in the image viewer, to the right', async () => {
+    const openFile = vi.fn(() => Promise.resolve());
+    const run = (path: string) =>
+      openPreviewCommand.run(
+        unavailableWorkbenchServices({
+          activeTab: () => tab('code', vi.fn(), path),
+          openFile: openFile as never,
+        }),
+      );
+    await run('/a/index.html');
+    expect(openFile).toHaveBeenLastCalledWith('/a/index.html', {
+      kindId: 'html-preview',
+      split: 'right',
+    });
+    await run('/a/logo.svg');
+    expect(openFile).toHaveBeenLastCalledWith('/a/logo.svg', { kindId: 'image', split: 'right' });
+  });
+
+  it('shows a failure in the status bar', async () => {
+    const showStatus = vi.fn();
+    await openPreviewCommand.run(
+      unavailableWorkbenchServices({
+        activeTab: () => tab('code', vi.fn(), '/a/index.html'),
+        openFile: () => Promise.reject(new Error('nope')),
+        showStatus,
+        translate: (key, values) => `${key} ${JSON.stringify(values)}`,
+      }),
+    );
+    expect(showStatus).toHaveBeenCalledWith('editor-code:previewFailed {"message":"nope"}');
   });
 });

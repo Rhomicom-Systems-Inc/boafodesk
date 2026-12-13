@@ -21,13 +21,16 @@ import {
   type IWatermarkPanelProps,
 } from 'dockview-react';
 import 'dockview-react/dist/styles/dockview.css';
-import type {
-  Command,
-  FileHandler,
-  SettingDefinition,
-  SidebarView,
-  TabKind,
-  WorkbenchServices,
+import {
+  HTML_PREVIEW_KIND_ID,
+  IMAGE_KIND_ID,
+  PDF_KIND_ID,
+  type Command,
+  type FileHandler,
+  type SettingDefinition,
+  type SidebarView,
+  type TabKind,
+  type WorkbenchServices,
 } from '@boafodesk/contracts';
 import { BRAND_LOGO_DATA_URI, type IconName } from '@boafodesk/ui/icons';
 import { CODE_KIND_ID, MARKDOWN_KIND_ID } from './commands';
@@ -108,6 +111,11 @@ function TabMenu({
             key: 'reveal',
             label: t(controller.isMac ? 'revealInFinder' : 'showInFolder'),
             run: () => void controller.revealPath(path).catch(controller.reportError),
+          },
+          {
+            key: 'open-with',
+            label: t('openWith'),
+            run: () => void controller.openFileWith(path).catch(controller.reportError),
           },
           {
             key: 'copy-path',
@@ -375,7 +383,17 @@ const dockviewTheme: DockviewTheme = { name: 'kd', className: 'kd-dockview-theme
  */
 // An SSH tab needs a target, so the toolbar offers quick connect for it.
 // Settings has its own command, which focuses an open Settings tab.
-const HIDDEN_KINDS = new Set(['text', MARKDOWN_KIND_ID, CODE_KIND_ID, 'ssh', 'settings']);
+// Viewer tabs always show a file, so they open from a file, never from New.
+const HIDDEN_KINDS = new Set([
+  'text',
+  MARKDOWN_KIND_ID,
+  CODE_KIND_ID,
+  'ssh',
+  'settings',
+  IMAGE_KIND_ID,
+  PDF_KIND_ID,
+  HTML_PREVIEW_KIND_ID,
+]);
 const NEW_COMMANDS = [
   'workspace.newMarkdown',
   'workspace.newCode',

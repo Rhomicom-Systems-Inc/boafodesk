@@ -3,7 +3,14 @@ import { app, dialog, Menu, protocol } from 'electron';
 import { LOCAL_FILE_SCHEME_PRIVILEGES } from '@boafodesk/files/main';
 import { RUNNER_SCHEME_PRIVILEGES } from '@boafodesk/speed/main';
 import { createSqlDatabase, initStorage } from '@boafodesk/storage/main';
-import { UPDATES_ENABLED_KEY, type MenuCommandId } from '@boafodesk/contracts';
+import { PREVIEW_SCHEME, UPDATES_ENABLED_KEY, type MenuCommandId } from '@boafodesk/contracts';
+import {
+  allowsPreviewNavigation,
+  forgetPreviewWindow,
+  handlePreviewRequest,
+  PREVIEW_SCHEME_PRIVILEGES,
+  reportBlockedPreviewNavigation,
+} from '@boafodesk/viewers/main';
 import { createWorkspaceMain } from '@boafodesk/workspace/main';
 import { nativeShowMenu, recordingShowMenu, setupContextMenus } from './context-menu';
 import { setupNativeAppearance } from './appearance';
@@ -35,11 +42,27 @@ const rendererEntry = resolveRendererEntry({
   isPackaged: app.isPackaged,
   indexHtmlPath: join(__dirname, '../renderer/index.html'),
 });
-installSecurity(rendererEntry);
+installSecurity(rendererEntry, {
+  allows: allowsPreviewNavigation,
+  blocked: reportBlockedPreviewNavigation,
+});
 // One call only: each call replaces the schemes of the one before.
-protocol.registerSchemesAsPrivileged([LOCAL_FILE_SCHEME_PRIVILEGES, RUNNER_SCHEME_PRIVILEGES]);
+protocol.registerSchemesAsPrivileged([
+  LOCAL_FILE_SCHEME_PRIVILEGES,
+  RUNNER_SCHEME_PRIVILEGES,
+  PREVIEW_SCHEME_PRIVILEGES,
+]);
 
 const windows = new WindowManager(rendererEntry);
+// A window's preview tokens die with its page: when it closes, reloads or crashes.
+windows.onCreated((win) => {
+  const id = win.id;
+  win.webContents.on('did-start-navigation', (details) => {
+    if (details.isMainFrame && !details.isSameDocument) forgetPreviewWindow(id);
+  });
+  win.webContents.on('render-process-gone', () => forgetPreviewWindow(id));
+  win.webContents.once('destroyed', () => forgetPreviewWindow(id));
+});
 const router = new IpcRouter(windows, createFrameGuard(rendererEntry));
 const registry = new MainRegistryImpl(router);
 
@@ -175,6 +198,7 @@ if (process.argv.includes(SMOKE_FLAG)) {
       });
     }
     await registry.registerAll([workspace.module, ...mainModules]);
+    protocol.handle(PREVIEW_SCHEME, handlePreviewRequest);
     const storage = initStorage(
       registry,
       join(app.getPath('userData'), 'boafodesk.db'),

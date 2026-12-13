@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { FileHandler } from '@boafodesk/contracts';
-import { baseName, chooseFileHandler, extensionOf } from './file-handlers';
+import {
+  acceptingHandlers,
+  baseName,
+  chooseFileHandler,
+  extensionOf,
+  resolveFileHandler,
+} from './file-handlers';
 
 function handler(
   kindId: string,
@@ -60,5 +66,46 @@ describe('chooseFileHandler', () => {
     const first = handler('first', 5, '*');
     const second = handler('second', 5, '*');
     expect(chooseFileHandler([first, second], '/x', 1)).toBe(first);
+  });
+});
+
+describe('resolveFileHandler', () => {
+  const pdf: FileHandler = { ...handler('pdf', 10, ['pdf'], 100), finalWhenTooLarge: true };
+  const preview = handler('preview', -10, ['html'], 100);
+
+  it('returns the winning handler when the file fits', () => {
+    expect(resolveFileHandler([code, pdf], '/a.pdf', 50)).toEqual({
+      handler: pdf,
+      tooLarge: false,
+    });
+  });
+
+  it('refuses a file over a final handler limit instead of falling through', () => {
+    expect(resolveFileHandler([code, pdf], '/a.pdf', 500)).toEqual({
+      handler: pdf,
+      tooLarge: true,
+    });
+  });
+
+  it('falls through when the winning handler is not final', () => {
+    expect(resolveFileHandler([code, markdown], '/a.md', 800)).toEqual({
+      handler: code,
+      tooLarge: false,
+    });
+  });
+
+  it('only checks the final rule against the handler that would win', () => {
+    expect(resolveFileHandler([code, preview], '/a.html', 500)).toEqual({
+      handler: code,
+      tooLarge: false,
+    });
+  });
+});
+
+describe('acceptingHandlers', () => {
+  it('lists one handler per kind, highest priority first, within size', () => {
+    const preview = handler('preview', -10, ['html'], 100);
+    expect(acceptingHandlers([code, preview, markdown], '/a.html', 50)).toEqual([code, preview]);
+    expect(acceptingHandlers([code, preview], '/a.html', 500)).toEqual([code]);
   });
 });

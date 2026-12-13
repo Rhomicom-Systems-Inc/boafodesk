@@ -22,6 +22,15 @@ import {
   apiTokenFindingSchema,
 } from './apiclient';
 import { appearanceStateSchema } from './appearance';
+import {
+  pdfAssetRequestSchema,
+  pdfAssetResultSchema,
+  pdfReadRequestSchema,
+  pdfReadResultSchema,
+  previewBlockedNavigationSchema,
+  previewOpenRequestSchema,
+  previewOpenResultSchema,
+} from './viewers';
 import { contextMenuItemSpecSchema } from './context-menu';
 import { eolSchema } from './document';
 import type { SettingDefinition } from './register';
@@ -1525,6 +1534,43 @@ export const invokeChannels = {
     request: z.object({ sessionId: vncSessionIdSchema, text: z.string().max(VNC_CLIPBOARD_MAX) }),
     response: z.void(),
   },
+
+  // ---- M5.9 file viewers ----
+
+  /**
+   * Reads a slice of a PDF file inside a granted path. Refuses other file
+   * types and files over PDF_VIEW_MAX_BYTES. Throws for a path not granted.
+   * Main checks the grant on the path as given and on its canonical path, so
+   * a `.pdf` link inside a granted folder cannot reach a file outside it.
+   */
+  'viewer:pdf:read': {
+    request: pdfReadRequestSchema,
+    response: pdfReadResultSchema,
+  },
+  /** A pdf.js data file shipped with the app (see pdfAssetRequestSchema). Null if there is none. */
+  'viewer:pdf:asset': {
+    request: pdfAssetRequestSchema,
+    response: pdfAssetResultSchema,
+  },
+  /**
+   * Issues a `kd-preview:` token for an HTML file inside a granted path, for
+   * one tab of the sender's window. Throws for a path not granted, checked on
+   * the given and the canonical path. Main keys tokens by (sender window,
+   * tabId), never by tabId alone, since tab ids come from the renderer and
+   * survive a move between windows. It throws past
+   * PREVIEW_TOKENS_PER_WINDOW_MAX live tokens in one window, and forgets a
+   * window's tokens when the window closes. `allowRemote` is the renderer's
+   * word; it adds no new path, since the window already loads https images.
+   */
+  'viewer:preview:open': {
+    request: previewOpenRequestSchema,
+    response: previewOpenResultSchema,
+  },
+  /** Forgets the tab's token in the sender's window. Sent when the tab closes or moves to another window. */
+  'viewer:preview:close': {
+    request: z.object({ tabId: z.string().min(1).max(128) }),
+    response: z.void(),
+  },
 } as const;
 
 /** One-way events sent from main to a renderer. */
@@ -1696,6 +1742,13 @@ export const eventChannels = {
     prompt: vncPromptSchema,
   }),
   'vnc:profilesChanged': z.object({}),
+  /**
+   * M5.9: a preview frame tried to go to a web or mail link. Sent only to the
+   * window that owns the token. Main drops URLs over 8192 characters and
+   * sends at most a few per second per tab, since a page can trigger this
+   * with a meta refresh. See previewBlockedNavigationSchema.
+   */
+  'viewer:preview:blocked': previewBlockedNavigationSchema,
 } as const;
 
 /**

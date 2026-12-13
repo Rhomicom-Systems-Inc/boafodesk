@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { deflateSync } from 'node:zlib';
 import { homedir, hostname, networkInterfaces, tmpdir, userInfo } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import {
@@ -140,6 +141,123 @@ export async function forecastFor(city: string): Promise<Day[]> {
   return days.map((day) => ({ ...day, highC: round(day.highC), lowC: round(day.lowC) }));
 }
 `;
+
+/** A small page with a style sheet, for the HTML preview scene. No scripts, no remote content. */
+const FORECAST_HTML = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Forecast</title>
+  <link rel="stylesheet" href="forecast.css">
+</head>
+<body>
+  <h1>Five-day forecast</h1>
+  <p class="city">Accra</p>
+  <table>
+    <tr><th>Day</th><th>High</th><th>Low</th></tr>
+    <tr><td>Monday</td><td>31.5 C</td><td>24 C</td></tr>
+    <tr><td>Tuesday</td><td>32 C</td><td>24.5 C</td></tr>
+    <tr><td>Wednesday</td><td>31 C</td><td>23.5 C</td></tr>
+  </table>
+  <p><a href="#notes">Notes</a></p>
+  <h2 id="notes">Notes</h2>
+  <p>Temperatures are rounded to the nearest half degree.</p>
+</body>
+</html>
+`;
+
+const FORECAST_CSS = `body { font-family: sans-serif; margin: 32px; color: #1f2933; }
+h1 { font-weight: 300; color: #1d4e5f; }
+.city { color: #52606d; margin-top: -8px; }
+table { border-collapse: collapse; }
+th, td { padding: 6px 18px; text-align: left; border-bottom: 1px solid #cbd2d9; }
+th { background: #e4f1f5; }
+`;
+
+/** Bytes of a CRC-32 table entry, for the PNG chunks below. */
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+
+function pngChunk(type: string, data: Buffer): Buffer {
+  const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+  let crc = 0xffffffff;
+  for (const byte of body) crc = (CRC_TABLE[(crc ^ byte) & 0xff] as number) ^ (crc >>> 8);
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length);
+  const check = Buffer.alloc(4);
+  check.writeUInt32BE((crc ^ 0xffffffff) >>> 0);
+  return Buffer.concat([length, body, check]);
+}
+
+/** A 480 by 300 picture: a sky gradient with a sun and rolling hills. Made here, so no photo is needed. */
+function samplePng(): Buffer {
+  const width = 480;
+  const height = 300;
+  const raw = Buffer.alloc((width * 3 + 1) * height);
+  for (let y = 0; y < height; y++) {
+    const row = y * (width * 3 + 1);
+    raw[row] = 0;
+    for (let x = 0; x < width; x++) {
+      const hill = 210 + 24 * Math.sin(x / 55) + 10 * Math.sin(x / 17);
+      const sun = (x - 360) ** 2 + (y - 80) ** 2 < 36 ** 2;
+      let pixel = [90 + y * 0.45, 150 + y * 0.3, 215 - y * 0.1];
+      if (sun) pixel = [250, 214, 98];
+      if (y > hill) pixel = [58 + (y - hill) * 0.6, 128 + (y - hill) * 0.4, 70];
+      const at = row + 1 + x * 3;
+      raw[at] = Math.round(pixel[0] ?? 0);
+      raw[at + 1] = Math.round(pixel[1] ?? 0);
+      raw[at + 2] = Math.round(pixel[2] ?? 0);
+    }
+  }
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = 2;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk('IHDR', header),
+    pngChunk('IDAT', deflateSync(raw)),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+/** A one-page PDF with standard fonts only, written by hand so it needs no library. */
+function samplePdf(): Buffer {
+  const lines = [
+    ['F2', 26, 72, 720, 'Weather API report'],
+    ['F1', 13, 72, 690, 'Forecast service, December 2026'],
+    ['F1', 12, 72, 650, 'The service answers forecast requests for the office dashboard.'],
+    ['F1', 12, 72, 632, 'Temperatures are rounded to the nearest half degree.'],
+    ['F1', 12, 72, 596, 'Requests last month: 1,204,311'],
+    ['F1', 12, 72, 578, 'Median response time: 41 ms'],
+  ] as const;
+  const content = lines
+    .map(([font, size, x, y, text]) => `BT /${font} ${size} Tf ${x} ${y} Td (${text}) Tj ET`)
+    .join('\n');
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>',
+    `<< /Length ${Buffer.byteLength(content)} >>\nstream\n${content}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>',
+  ];
+  let out = '%PDF-1.4\n';
+  const offsets: number[] = [];
+  objects.forEach((body, index) => {
+    offsets.push(Buffer.byteLength(out));
+    out += `${index + 1} 0 obj\n${body}\nendobj\n`;
+  });
+  const xref = Buffer.byteLength(out);
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets) out += `${String(offset).padStart(10, '0')} 00000 n \n`;
+  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, 'latin1');
+}
 
 const SSH_CONFIG = `Host web-prod
   HostName web1.example.com
@@ -352,6 +470,11 @@ function createSampleFiles(): void {
     join(project, 'package.json'),
     '{\n  "name": "weather-api",\n  "version": "1.2.0",\n  "scripts": { "start": "node dist/server.js" }\n}\n',
   );
+  write(join(project, 'docs', 'forecast.html'), FORECAST_HTML);
+  write(join(project, 'docs', 'forecast.css'), FORECAST_CSS);
+  mkdirSync(join(project, 'docs', 'assets'), { recursive: true });
+  writeFileSync(join(project, 'docs', 'assets', 'accra.png'), samplePng());
+  writeFileSync(join(project, 'docs', 'assets', 'weather-report.pdf'), samplePdf());
   write(join(project, 'docs', 'deploy.md'), '# Deploying\n\nCopy `dist/` to the web server.\n');
   for (const name of ['app.log', 'access.log']) write(join(sftpHome, 'logs', name), 'ok\n');
   write(join(sftpHome, 'deploy.sh'), '#!/bin/sh\n');
@@ -781,6 +904,29 @@ for (const theme of THEMES) {
         .getByLabel('URL', { exact: true })
         .evaluate((url) => url.scrollIntoView({ block: 'start' }));
       await shot(page, 'api-client');
+
+      // Image viewer, PDF viewer and HTML preview, all from the sample project.
+      await openFile(app, page, join(project, 'docs', 'assets', 'accra.png'));
+      const image = page.locator('[data-tab-kind="image"]:visible');
+      await expect(image.locator('img, canvas').first()).toBeVisible();
+      await shot(page, 'image-viewer');
+
+      await openFile(app, page, join(project, 'docs', 'assets', 'weather-report.pdf'));
+      const pdf = page.locator('[data-tab-kind="pdf"]:visible');
+      await expect(pdf.locator('canvas').first()).toBeVisible();
+      await page.waitForTimeout(500);
+      await shot(page, 'pdf-viewer');
+
+      // HTML opens in the code editor. Preview shows the page in a split to the right.
+      await openFile(app, page, join(project, 'docs', 'forecast.html'));
+      await expect(page.locator('[data-tab-kind="code"]:visible .cm-content')).toBeVisible();
+      await page.getByRole('button', { name: 'Preview', exact: true }).click();
+      const preview = page.locator('[data-tab-kind="html-preview"]:visible');
+      await expect(preview.locator('iframe')).toBeVisible();
+      await expect(
+        preview.frameLocator('iframe').getByRole('heading', { name: 'Five-day forecast' }),
+      ).toBeVisible();
+      await shot(page, 'html-preview');
 
       // Creating a master-password vault for the passwords saved above.
       await runCommand(page, 'Vault: Create master-password vault');

@@ -516,6 +516,46 @@ describe('WorkbenchController opening and saving files', () => {
     expect(controller.getSnapshot().message).toMatch(/^notAFile /);
   });
 
+  it('shows the too-large message and opens nothing for a file over a final handler limit', async () => {
+    const viewer: FileHandler = {
+      ...fileHandler,
+      priority: 5,
+      extensions: ['pdf'],
+      maxBytes: 5,
+      finalWhenTooLarge: true,
+    };
+    const { controller, invoked } = await setup({
+      session: null,
+      fileHandlers: [viewer, fileHandler],
+      handlers: files(),
+    });
+    await controller.openPicked(['/big.pdf']);
+    expect(controller.listTabs()).toHaveLength(0);
+    expect(controller.getSnapshot().message).toMatch(/^fileTooLarge /);
+    expect(invoked('recent:opened')).toHaveLength(0);
+  });
+
+  it('offers Open with for the active tab file and opens the chosen kind', async () => {
+    const { controller } = await setup({
+      session: null,
+      kind: fileKind(async () => true),
+      fileHandlers: [fileHandler],
+      handlers: files(),
+    });
+    const command = createWorkbenchCommands(controller).find((c) => c.id === 'workspace.openWith');
+    expect(command).toBeDefined();
+    expect(command?.enabled?.(controller.services)).toBe(false);
+    await controller.openFile('/a.md');
+    expect(command?.enabled?.(controller.services)).toBe(true);
+    const run = command?.run(controller.services);
+    await vi.waitFor(() => expect(controller.getSnapshot().quickPick).not.toBeNull());
+    const pick = controller.getSnapshot().quickPick;
+    const items = await pick?.options.items('');
+    expect(items?.map((item) => item.value)).toEqual([{ kindId: 'text' }]);
+    pick?.resolve(null);
+    await run;
+  });
+
   it('opens a file chosen in the open dialog and records it', async () => {
     const { controller, invoked } = await setup({
       session: null,

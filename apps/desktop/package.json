@@ -37,6 +37,7 @@
     "@boafodesk/transfer": "workspace:*",
     "@boafodesk/ui": "workspace:*",
     "@boafodesk/vault": "workspace:*",
+    "@boafodesk/viewers": "workspace:*",
     "@boafodesk/vnc": "workspace:*",
     "@boafodesk/workspace": "workspace:*",
     "@xmldom/xmldom": "catalog:",

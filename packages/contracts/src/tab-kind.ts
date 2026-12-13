@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import type { ContextMenuRequest, ContextMenuResult } from './context-menu';
-import type { DocumentSymbol, TextLocation, WorkbenchServices } from './workbench';
+import type { DocumentSymbol, RevealLocation, WorkbenchServices } from './workbench';
 
 /**
  * A tab kind is one kind of tab (markdown, code, terminal, ssh, ...). Every
@@ -55,8 +55,11 @@ export interface TabInstance<State = unknown> {
   getPath?(): string | null;
   /** Outline entries (headings, functions). Call context.symbolsChanged() when they change. */
   getSymbols?(): readonly DocumentSymbol[];
-  /** Moves the cursor to a location and scrolls it into view. */
-  reveal?(location: TextLocation): void;
+  /**
+   * Moves the cursor to a location and scrolls it into view. Text tabs get a
+   * TextLocation and paged viewers a PageLocation. A tab ignores the other kind.
+   */
+  reveal?(location: RevealLocation): void;
   /** For tabs on a remote connection (SSH). The SFTP sidebar uses it. Null while not connected. */
   remote?(): RemoteTabInfo | null;
   /**

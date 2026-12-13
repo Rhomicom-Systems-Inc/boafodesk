@@ -1,9 +1,11 @@
 import type {
   BoafodeskApi,
   QuickPickItem,
+  RevealLocation,
   TextLocation,
   WorkbenchServices,
 } from '@boafodesk/contracts';
+import { isPageLocation } from '@boafodesk/contracts';
 import { FileIndex } from './file-index';
 import { fuzzyMatch, fuzzyMatchPath, rankFuzzy } from './fuzzy';
 import { formatKeybinding, isMacPlatform } from './keybinding';
@@ -18,7 +20,7 @@ export type Choice =
   | { readonly type: 'addFolder' }
   | { readonly type: 'command'; readonly id: string }
   | { readonly type: 'file'; readonly path: string; readonly location?: TextLocation }
-  | { readonly type: 'reveal'; readonly location: TextLocation };
+  | { readonly type: 'reveal'; readonly location: RevealLocation };
 
 const tr = (services: WorkbenchServices, key: string, values?: Record<string, string | number>) =>
   services.translate(`search:${key}`, values);
@@ -137,7 +139,9 @@ function symbolItems(services: WorkbenchServices, query: string): QuickPickItem<
   if (ranked.length === 0) return [info(tr(services, 'noMatchingSymbols'))];
   return ranked.map(({ item }) => ({
     label: item.name,
-    detail: tr(services, 'symbolLine', { line: item.location.line }),
+    detail: isPageLocation(item.location)
+      ? tr(services, 'symbolPage', { page: item.location.page })
+      : tr(services, 'symbolLine', { line: item.location.line }),
     value: { type: 'reveal', location: item.location },
   }));
 }

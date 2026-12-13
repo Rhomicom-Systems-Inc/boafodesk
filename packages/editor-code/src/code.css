@@ -2,3 +2,34 @@
   padding: 12px;
   color: var(--kd-text-muted);
 }
+
+.kd-code-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 2px 8px;
+  border-bottom: 1px solid var(--kd-border);
+}
+
+.kd-code-toolbar[hidden] {
+  display: none;
+}
+
+.kd-code-toolbar button {
+  font: inherit;
+  font-size: 12px;
+  color: var(--kd-text);
+  background-color: var(--kd-button-bg);
+  border: 1px solid var(--kd-button-border);
+  border-radius: 4px;
+  padding: 1px 10px;
+  cursor: pointer;
+}
+
+.kd-code-toolbar button:hover {
+  background-color: var(--kd-button-hover-bg);
+}
+
+.kd-code-toolbar button:focus-visible {
+  outline: 2px solid var(--kd-focus-ring);
+  outline-offset: -2px;
+}
