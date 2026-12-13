@@ -278,6 +278,14 @@ describe('WorkbenchController opening tabs', () => {
     controller.openTab('text');
     expect(api.addCalls.at(-1)).not.toHaveProperty('position');
   });
+
+  it('opens a background tab as inactive, and other tabs as active', async () => {
+    const { controller, api } = await setup({ session: null });
+    controller.openTab('text', undefined, undefined, undefined, true, true);
+    expect(api.addCalls.at(-1)).toMatchObject({ inactive: true });
+    controller.openTab('text');
+    expect(api.addCalls.at(-1)).not.toHaveProperty('inactive');
+  });
 });
 
 /** A text kind whose tabs report the close risks given for their buffer. */

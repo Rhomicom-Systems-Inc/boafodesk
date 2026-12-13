@@ -12,11 +12,12 @@ export interface WorkbenchServices {
    * Opens a new tab of `kindId`. `init` goes to the kind's create(). Returns the
    * tab id. `split` opens it in a new group to the right of or below the active tab.
    * `first` puts it at the front of the window's first group instead.
+   * `background` leaves the active tab active, unless the group it opens in is empty.
    */
   openTab(
     kindId: string,
     init?: unknown,
-    options?: { title?: string; split?: 'right' | 'below'; first?: boolean },
+    options?: { title?: string; split?: 'right' | 'below'; first?: boolean; background?: boolean },
   ): string;
   /** Resolves once the window's saved tabs are restored (or restoring failed). */
   whenRestored(): Promise<void>;

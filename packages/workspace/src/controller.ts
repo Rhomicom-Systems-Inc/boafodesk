@@ -524,6 +524,7 @@ export class WorkbenchController {
     title?: string,
     split?: 'right' | 'below',
     first?: boolean,
+    background?: boolean,
   ): string {
     const kind = this.config.kinds.get(kindId);
     if (!kind) throw new Error(this.t('unknownKind', { kind: kindId }));
@@ -531,7 +532,7 @@ export class WorkbenchController {
     const state = kind.create(init as Partial<unknown> | undefined);
     const id = crypto.randomUUID();
     const tab = this.createRecord(id, kind.id, title ?? this.kindTitle(kind), state, null);
-    this.addPanel(tab, split, first);
+    this.addPanel(tab, split, first, undefined, background);
     return id;
   }
 
@@ -1119,6 +1120,7 @@ export class WorkbenchController {
     split?: 'right' | 'below',
     first?: boolean,
     after?: string,
+    background?: boolean,
   ): IDockviewPanel | undefined {
     const reference = split ? this.api?.activePanel : undefined;
     const firstGroup = first && !split ? this.api?.groups[0] : undefined;
@@ -1129,6 +1131,7 @@ export class WorkbenchController {
       component: 'tab',
       title: displayTitle(tab),
       params: { tabId: tab.id, kindId: tab.kindId, dirty: tab.dirty },
+      ...(background ? { inactive: true } : {}),
       ...(reference ? { position: { referencePanel: reference, direction: split } } : {}),
       ...(firstGroup
         ? { position: { referenceGroup: firstGroup, direction: 'within' as const, index: 0 } }
@@ -1461,7 +1464,14 @@ export class WorkbenchController {
   private createServices(): WorkbenchServices {
     return {
       openTab: (kindId, init, options) =>
-        this.openTab(kindId, init, options?.title, options?.split, options?.first),
+        this.openTab(
+          kindId,
+          init,
+          options?.title,
+          options?.split,
+          options?.first,
+          options?.background,
+        ),
       whenRestored: () => this.whenRestored(),
       openFile: (path, options) => this.openFile(path, options),
       openFileWith: (path) => this.openFileWith(path),

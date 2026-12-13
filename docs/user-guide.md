@@ -218,7 +218,7 @@ The VNC viewer shows and controls the desktop of another computer that runs a VN
   <img src="images/user-guide/speed-dashboard-light.png" alt="The speed dashboard with the last test result, the live traffic graph and the history controls.">
 </picture>
 
-- The speed dashboard opens as the first tab at startup. Turn that off under Settings, or open it later with Speed: Open speed dashboard.
+- The speed dashboard opens as the first tab at startup. If other tabs are already open, such as a file you opened the app with, it opens behind them. Turn that off under Settings, or open it later with Speed: Open speed dashboard.
 - The live graph shows your network throughput each second.
 - Run test measures download, upload, latency and jitter with the provider you choose: Cloudflare (the default), M-Lab, or your own LibreSpeed server.
 - Cloudflare and M-Lab keep the results of each test, and M-Lab publishes them with your IP address. The app tells you this before the first test with each provider. A LibreSpeed server you run yourself keeps nothing elsewhere.
