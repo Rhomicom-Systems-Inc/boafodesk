@@ -135,7 +135,12 @@ function invoke(page: Page, channel: string, request?: unknown): Promise<unknown
 }
 
 async function runCommand(page: Page, title: string): Promise<void> {
-  await page.keyboard.press(`${mod}+Shift+p`);
+  // Right after start the shortcut can arrive before the workbench listens for it.
+  const field = page.locator('.kd-quickpick-input');
+  await expect(async () => {
+    if (!(await field.isVisible())) await page.keyboard.press(`${mod}+Shift+p`);
+    await expect(field).toBeFocused({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
   await page.keyboard.type(title);
   await page.getByRole('option', { name: new RegExp(`^${title}`) }).click();
 }
