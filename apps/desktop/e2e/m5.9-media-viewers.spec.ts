@@ -603,7 +603,7 @@ test.describe('PDF speed and memory on 1,000 pages', () => {
         `PDF spike: first draw ${Math.round(firstDrawMs)} ms, renderer peak ${rendererMb} MB (idle ${Math.round(baseline.renderers / 1024)} MB), app peak ${allMb} MB (idle ${Math.round(baseline.all / 1024)} MB), ${steps} steps, ${livePages} drawn at the end`,
       );
       expect(firstDrawMs).toBeLessThan(2000);
-      expect(rendererMb - Math.round(baseline.renderers / 1024)).toBeLessThan(500);
+      expect(rendererMb).toBeLessThan(500);
       expect(livePages).toBeLessThan(40);
     } finally {
       await app.close();

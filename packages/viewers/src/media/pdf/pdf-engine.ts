@@ -98,6 +98,8 @@ export function openPdf(options: OpenPdfOptions): PdfLoad {
       standardFontDataUrl: PDF_ASSET_BASE,
       wasmUrl: PDF_ASSET_BASE,
       disableWorkerRendering: true,
+      // GPU-backed canvases keep page pixels out of the renderer's own memory.
+      enableHWA: true,
       maxImageSize: MAX_IMAGE_PIXELS,
     };
     let source: { size: number; mtimeMs: number; init: Record<string, unknown> };

@@ -53,6 +53,8 @@ const RERENDER_AFTER_ZOOM_MS = 120;
 /** Pages let go of before the document is cleaned up, and the wait for a quiet moment. */
 const CLEANUP_AFTER_RELEASES = 40;
 const DOCUMENT_CLEANUP_DELAY_MS = 250;
+/** How long a drawn page stays on screen before its text layer is built, so fast scrolling skips it. */
+const TEXT_LAYER_DELAY_MS = 150;
 const FILE_CHANGE_DEBOUNCE_MS = 300;
 const PAGE_SIZE_BATCH = 24;
 const FIND_HIGHLIGHT = 'kd-pdf-find';
@@ -82,6 +84,8 @@ interface PageView {
   readonly index: number;
   readonly el: HTMLElement;
   canvas: HTMLCanvasElement | null;
+  /** The canvas being drawn, not yet shown. Freed on release, so a cancelled draw holds no memory. */
+  pending: HTMLCanvasElement | null;
   textLayer: TextLayer | null;
   textContainer: HTMLElement | null;
   /** Kept so it can be cleaned up on release without asking the worker for it again. */
@@ -389,6 +393,7 @@ export class PdfTab implements TabInstance<PdfState> {
         index,
         el: pageEl,
         canvas: null,
+        pending: null,
         textLayer: null,
         textContainer: null,
         page: null,
@@ -762,12 +767,11 @@ export class PdfTab implements TabInstance<PdfState> {
     view.textLayer?.cancel();
     view.textLayer = null;
     view.textContainer = null;
-    if (view.canvas) {
-      // Setting the size to zero frees the canvas's memory right away.
-      view.canvas.width = 0;
-      view.canvas.height = 0;
-      view.canvas = null;
-    }
+    // Setting the size to zero frees a canvas's memory right away.
+    freeCanvas(view.pending);
+    view.pending = null;
+    freeCanvas(view.canvas);
+    view.canvas = null;
     view.el.replaceChildren();
     view.el.dataset['state'] = 'idle';
     view.live = false;
@@ -827,6 +831,8 @@ export class PdfTab implements TabInstance<PdfState> {
       );
       canvas.width = Math.max(1, Math.floor(viewport.width * ratio));
       canvas.height = Math.max(1, Math.floor(viewport.height * ratio));
+      freeCanvas(view.pending);
+      view.pending = canvas;
       const task = page.render({
         canvas,
         viewport,
@@ -839,20 +845,20 @@ export class PdfTab implements TabInstance<PdfState> {
       await task.promise;
       if (stale()) return;
       view.renderTask = null;
+      view.pending = null;
 
       const textContainer = el('div', { class: 'kd-pdf-text' });
       const links = el('div', { class: 'kd-pdf-links' });
       view.el.replaceChildren(canvas, textContainer, links);
-      if (view.canvas && view.canvas !== canvas) {
-        view.canvas.width = 0;
-        view.canvas.height = 0;
-      }
+      if (view.canvas !== canvas) freeCanvas(view.canvas);
       view.canvas = canvas;
       view.textContainer = textContainer;
       view.drawnZoom = zoom;
       view.el.dataset['state'] = 'rendered';
       view.drawing = false;
 
+      await new Promise((resolve) => setTimeout(resolve, TEXT_LAYER_DELAY_MS));
+      if (stale()) return;
       const textLayer = new lib.TextLayer({
         textContentSource: page.streamTextContent(),
         container: textContainer,
@@ -871,6 +877,8 @@ export class PdfTab implements TabInstance<PdfState> {
     } catch (error) {
       if (stale()) return;
       view.drawing = false;
+      freeCanvas(view.pending);
+      view.pending = null;
       if (error instanceof Error && error.name === 'RenderingCancelledException') return;
       view.renderTask = null;
       view.el.dataset['state'] = 'error';
@@ -1167,4 +1175,10 @@ export class PdfTab implements TabInstance<PdfState> {
     CSS.highlights.delete(FIND_HIGHLIGHT);
     CSS.highlights.delete(FIND_CURRENT);
   }
+}
+
+function freeCanvas(canvas: HTMLCanvasElement | null): void {
+  if (canvas === null) return;
+  canvas.width = 0;
+  canvas.height = 0;
 }
