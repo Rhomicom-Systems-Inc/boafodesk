@@ -1,5 +1,6 @@
 import type { Command, CommandContext, QuickPickItem, TextLocation } from '@boafodesk/contracts';
 import { CODE_KIND_ID } from './kind';
+import { openPreview, previewKindFor } from './preview';
 import { DEFAULT_SETTINGS, WORD_WRAP_KEY } from './settings';
 
 const isCodeTabActive = (context: CommandContext): boolean =>
@@ -55,5 +56,23 @@ export const toggleWordWrapCommand: Command = {
       // The setting is not registered: start from the default.
     }
     await context.settings.set(WORD_WRAP_KEY, !current);
+  },
+};
+
+/** The path of the active code tab when its file has a preview. A new, unsaved file has none. */
+function previewablePath(context: CommandContext): string | null {
+  const tab = context.activeTab();
+  if (tab?.kindId !== CODE_KIND_ID) return null;
+  const path = tab.instance?.getPath?.() ?? null;
+  return path !== null && previewKindFor(path) !== null ? path : null;
+}
+
+export const openPreviewCommand: Command = {
+  id: 'code.openPreview',
+  titleKey: 'editor-code:openPreview',
+  enabled: (context) => previewablePath(context) !== null,
+  async run(context) {
+    const path = previewablePath(context);
+    if (path !== null) await openPreview(context, path);
   },
 };

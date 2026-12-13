@@ -1,13 +1,15 @@
-import type {
-  BoafodeskApi,
-  Command,
-  ContextMenuRequest,
-  ContextMenuResult,
-  FolderEntry,
-  SidebarTranslate,
-  SidebarView,
-  SidebarViewInstance,
-  WorkbenchServices,
+import {
+  FileTooLargeError,
+  type BoafodeskApi,
+  type Command,
+  type ContextMenuItem,
+  type ContextMenuRequest,
+  type ContextMenuResult,
+  type FolderEntry,
+  type SidebarTranslate,
+  type SidebarView,
+  type SidebarViewInstance,
+  type WorkbenchServices,
 } from '@boafodesk/contracts';
 import { createIcon } from '@boafodesk/ui/icons';
 import './file-tree.css';
@@ -155,7 +157,19 @@ export class FileTree implements SidebarViewInstance {
     // Elsewhere, such as the toolbar, keep what the sidebar offered before: the edit menu.
     if (!node) return 'edit';
     this.setActive(node, false);
-    const { path, name } = node;
+    const { path, name, isDirectory } = node;
+    const openWith: ContextMenuItem[] = isDirectory
+      ? []
+      : [
+          {
+            id: 'files.openWith',
+            label: this.t('files:openWith'),
+            run: () =>
+              this.services
+                .openFileWith(path)
+                .catch((error: unknown) => this.reportOpenError(node, error)),
+          },
+        ];
     return [
       {
         id: 'files.reveal',
@@ -169,6 +183,7 @@ export class FileTree implements SidebarViewInstance {
             );
           }),
       },
+      ...openWith,
       {
         id: 'files.copyPath',
         label: this.t('files:copyPath'),
@@ -538,11 +553,16 @@ export class FileTree implements SidebarViewInstance {
       else void this.expand(node);
       return;
     }
-    this.services.openFile(node.path).catch((error: unknown) => {
-      this.services.showStatus(
-        this.t('files:openFailed', { name: node.name, message: errorText(error) }),
-      );
-    });
+    this.services.openFile(node.path).catch((error: unknown) => this.reportOpenError(node, error));
+  }
+
+  /** The too-large message already names the file, so it shows as it is. */
+  private reportOpenError(node: TreeNode, error: unknown): void {
+    this.services.showStatus(
+      error instanceof FileTooLargeError
+        ? error.message
+        : this.t('files:openFailed', { name: node.name, message: errorText(error) }),
+    );
   }
 
   private onKeyDown(event: KeyboardEvent): void {
@@ -672,6 +692,7 @@ export const fileTreeStrings = {
   removeFailed: 'Could not remove {{name}}: {{message}}',
   revealInFinder: 'Reveal in Finder',
   showInFolder: 'Show in folder',
+  openWith: 'Open with...',
   copyPath: 'Copy path',
   revealFailed: 'Could not show {{name}}: {{message}}',
   copyFailed: 'Could not copy the path of {{name}}: {{message}}',

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  FileTooLargeError,
   unavailableWorkbenchServices,
   type FolderEntry,
   type BoafodeskApi,
@@ -56,6 +57,7 @@ let folders: string[];
 let projectListeners: Array<(folders: readonly string[]) => void>;
 let services: WorkbenchServices;
 let openFile: ReturnType<typeof vi.fn>;
+let openFileWith: ReturnType<typeof vi.fn>;
 let showStatus: ReturnType<typeof vi.fn>;
 let removeProject: ReturnType<typeof vi.fn>;
 let tree: FileTree;
@@ -88,10 +90,12 @@ beforeEach(() => {
   folders = ['/p', '/q'];
   projectListeners = [];
   openFile = vi.fn(() => Promise.resolve());
+  openFileWith = vi.fn(() => Promise.resolve());
   showStatus = vi.fn();
   removeProject = vi.fn(() => Promise.resolve());
   services = unavailableWorkbenchServices({
     openFile: openFile as WorkbenchServices['openFile'],
+    openFileWith: openFileWith as WorkbenchServices['openFileWith'],
     showStatus: showStatus as WorkbenchServices['showStatus'],
     projects: {
       list: () => folders,
@@ -452,6 +456,29 @@ describe('context menu', () => {
     expect(writeText).toHaveBeenCalledWith('/q');
 
     expect(tree.contextMenu(request(host.querySelector('button')))).toBe('edit');
+  });
+
+  it('offers Open with for a file only, and reports a file that is too large as it is', async () => {
+    tree.focus();
+    press('ArrowRight');
+    await settle();
+    const menu = tree.contextMenu(request(item('/p/README.md').querySelector('.kd-files-row')));
+    if (!Array.isArray(menu)) throw new Error('Expected menu items');
+    expect(menu.map((entry) => ('label' in entry ? entry.label : entry.type))).toEqual([
+      'files:revealInFinder',
+      'files:openWith',
+      'files:copyPath',
+    ]);
+    await (menu[1] && 'run' in menu[1] ? menu[1].run?.() : undefined);
+    expect(openFileWith).toHaveBeenCalledWith('/p/README.md');
+
+    openFile.mockImplementationOnce(() =>
+      Promise.reject(new FileTooLargeError('/p/README.md', 'pdf', 10, 'Too large: README.md')),
+    );
+    item('/p/README.md').focus();
+    press('Enter');
+    await settle();
+    expect(showStatus).toHaveBeenCalledWith('Too large: README.md');
   });
 
   it('says so when the file manager cannot show the item', async () => {

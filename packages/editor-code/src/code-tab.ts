@@ -55,6 +55,7 @@ import { TextDocument, type SaveResult } from '@boafodesk/files/renderer';
 import { externalBarField, setExternalBar, type ExternalBarState } from './external-bar';
 import { BACKUP_LIMIT_CHARS, LARGE_DOCUMENT_CHARS } from './large-file';
 import { matchLanguage } from './languages';
+import { openPreview, previewKindFor } from './preview';
 import { NAMESPACE } from './translations';
 import {
   FONT_SIZE_KEY,
@@ -198,6 +199,13 @@ export function mountCode(
   root.style.flexDirection = 'column';
   root.style.minHeight = '0';
   host.append(root);
+  // The editor, the loading note or the error go here, below the toolbar.
+  const content = document.createElement('div');
+  content.style.flex = '1';
+  content.style.minHeight = '0';
+  content.style.display = 'flex';
+  content.style.flexDirection = 'column';
+  root.append(content);
 
   const untitledName = state.path === null ? `Untitled-${++untitledCounter}` : null;
   const languageCompartment = new Compartment();
@@ -227,6 +235,7 @@ export function mountCode(
         showExternalChange(change.change, change.mtimeMs, change.ownWrite === true),
       onStateChange: () => {
         updateTitle();
+        updatePreviewBar();
         void applyLanguage();
         context.stateChanged();
       },
@@ -239,6 +248,28 @@ export function mountCode(
   function updateTitle(): void {
     const path = textDoc.path;
     context.setTitle(path !== null ? baseName(path) : (untitledName ?? t('title')));
+  }
+
+  const previewBar = document.createElement('div');
+  previewBar.className = 'kd-code-toolbar';
+  previewBar.setAttribute('role', 'toolbar');
+  previewBar.setAttribute('aria-label', t('toolbarLabel'));
+  previewBar.hidden = true;
+  const previewButton = document.createElement('button');
+  previewButton.type = 'button';
+  previewButton.textContent = t('preview');
+  previewButton.title = t('previewHint');
+  previewButton.addEventListener('click', () => {
+    const path = textDoc.path;
+    if (path !== null) void openPreview(services, path);
+  });
+  previewBar.append(previewButton);
+  root.prepend(previewBar);
+
+  /** The Preview button shows for HTML and SVG files. A new file has no name yet, so it has none. */
+  function updatePreviewBar(): void {
+    const path = textDoc.path;
+    previewBar.hidden = path === null || previewKindFor(path) === null;
   }
 
   function scheduleSymbols(): void {
@@ -386,8 +417,8 @@ export function mountCode(
       ...(initialSelection ? { selection: initialSelection } : {}),
       extensions: buildExtensions(readCodeSettings(services)),
     });
-    root.textContent = '';
-    view = new EditorView({ state: editorState, parent: root });
+    content.textContent = '';
+    view = new EditorView({ state: editorState, parent: content });
     const main = view.state.selection.main;
     selection = { anchor: main.anchor, head: main.head };
     view.dom.style.flex = '1';
@@ -440,7 +471,7 @@ export function mountCode(
   }
 
   function showError(message: string): void {
-    root.textContent = '';
+    content.textContent = '';
     const error = document.createElement('div');
     error.setAttribute('role', 'alert');
     error.style.height = '100%';
@@ -450,7 +481,7 @@ export function mountCode(
     error.style.padding = '12px';
     error.style.color = 'var(--kd-danger)';
     error.textContent = message;
-    root.append(error);
+    content.append(error);
   }
 
   function setBar(bar: ExternalBarState | null): void {
@@ -587,8 +618,9 @@ export function mountCode(
   loading.className = 'kd-code-loading';
   loading.setAttribute('role', 'status');
   loading.textContent = t('loading');
-  root.append(loading);
+  content.append(loading);
   updateTitle();
+  updatePreviewBar();
 
   function dispose(): void {
     if (disposed) return;

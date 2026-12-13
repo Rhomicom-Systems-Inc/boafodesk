@@ -35,6 +35,19 @@ export function createWorkbenchCommands(controller: WorkbenchController): Comman
       run: () => controller.pickRecent(),
     },
     {
+      id: 'workspace.openWith',
+      titleKey: 'workspace:command.openWith',
+      enabled: () => {
+        const tab = active();
+        return tab !== null && controller.tabFilePath(tab.tabId) !== null;
+      },
+      async run() {
+        const tab = active();
+        const path = tab ? controller.tabFilePath(tab.tabId) : null;
+        if (path !== null) await controller.openFileWith(path);
+      },
+    },
+    {
       id: 'workspace.addProjectFolder',
       titleKey: 'workspace:command.addProjectFolder',
       async run(services) {

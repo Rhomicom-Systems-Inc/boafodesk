@@ -50,7 +50,7 @@ When you quit, the app saves every window, tab and split. On the next launch the
 - Open file (Ctrl+O) opens one or more files as tabs without a project folder. Dropping files on a window does the same.
 - Open recent lists the last 15 files you opened, newest first, with their full paths. It is also in the command palette as Open recent file. A file that is no longer on disk is taken off the list when you pick it. Clear recently opened empties the list. To stop keeping the list, turn off Remember recently opened files under Settings, Files, which also clears it. On macOS the list also shows in the Dock menu.
 - Save all saves every tab with unsaved changes. An untitled tab asks where to save it, one at a time, and Cancel skips that tab.
-- Right-click a tab, or a file or folder in the file tree, for Reveal in Finder (Show in folder on Windows and Linux) and Copy path.
+- Right-click a tab, or a file or folder in the file tree, for Reveal in Finder (Show in folder on Windows and Linux) and Copy path. Right-click a file or a tab that shows one for Open with..., which lists every kind of tab that can show it. Open with... is also in the command palette.
 - Files you open from your file manager or with the app's name on the command line open as tabs in the running window. On macOS the installer lists the app under Open With for Markdown, plain text, log, JSON, YAML, TOML, INI, CSV and XML files, and the .deb, .rpm and Flatpak packages do the same on Linux. It never becomes the default app for these types unless you choose it. The Windows installer and the AppImage register no file types, so use Open With and pick the app, or Open file.
 
 ## Command palette and search
@@ -96,6 +96,21 @@ When you quit, the app saves every window, tab and split. On the next launch the
 - Multiple cursors, column selection, syntax highlighting and Go to line (Ctrl+G on every platform).
 - Files keep their line endings (CRLF or LF) and encoding as found.
 - When another program changes an open file, the editor asks whether to reload it.
+
+## Viewing images, PDF files and HTML pages
+
+These tabs only show a file. They never change it. Open them like any other file: Open file, the file tree, dropping a file on the window, Open recent, or from your file manager.
+
+- Images (PNG, JPEG, GIF, WebP, AVIF, BMP and ICO) open in the image viewer. Fit to window and actual size switch the view, Ctrl or Cmd with + and - zooms (so does Ctrl or Cmd with the mouse wheel), and dragging pans. The status bar shows the file size and the picture's size in pixels. An animated GIF plays.
+- PDF files open in the PDF viewer. Pages load as you scroll, so large files open quickly. Go to page, zoom to fit the width or the page, find in the document and copying text all work from the keyboard. The PDF's bookmarks show in the Outline view in the sidebar. A password-protected file asks for its password, which the app does not keep. A PDF never runs its own scripts, and links to web pages open in your browser.
+- Files over 64 MB (images) or 256 MB (PDF files) are not opened. The status bar says "This file is too large to view".
+- HTML files open in the code editor. Press Preview at the top of the editor, or run Open preview from the command palette, to see the page in a split to the right. The preview reloads within a second whenever you save the file. A new file that is not saved yet has no preview button.
+- SVG files open in the code editor too, because they are text. Preview shows them in the image viewer, and the script inside an SVG never runs.
+- The HTML preview is static, and the bar at the top of the tab says so. Scripts, forms and pop-ups are off, so a page that needs JavaScript looks incomplete. Links within the page scroll to their target. A link to a web address does not open by itself. The tab shows the address with an Open in browser button, and only that button opens it.
+- A file you opened by itself, for example from Downloads, shows its own content only. Its images and style sheets load once its folder is added as a project folder. Files in a project folder load the HTML, CSS, image and font files below the file's own folder, and nothing else.
+- Images, styles and fonts from the internet are blocked. Allow remote content in the bar allows them for that file only. The preview never sends a Referer header.
+- Open with... lists the kinds of tab that can show a file. For an HTML file it lists the code editor and the preview, and for an SVG file the code editor and the image viewer.
+- Image, PDF and HTML preview tabs come back after a restart and can move to another window like other tabs.
 
 ## Terminals
 
