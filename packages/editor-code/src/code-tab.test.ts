@@ -454,3 +454,43 @@ describe('Tab escape toggle', () => {
     expect(tab.getText()).toBe('    hello\n');
   });
 });
+
+describe('preview button', () => {
+  const toolbar = () => host!.querySelector<HTMLElement>('.kd-code-toolbar');
+
+  it('shows for HTML and SVG files and opens the preview to the right', async () => {
+    const openFile = vi.fn(() => Promise.resolve());
+    const api = withFile('<p>hi</p>');
+    const { tab } = mount(api, { path: '/site/index.html' }, fakeContext({ openFile }));
+    await tab.ready;
+    expect(toolbar()?.hidden).toBe(false);
+    expect(toolbar()?.getAttribute('role')).toBe('toolbar');
+    const button = toolbar()!.querySelector('button')!;
+    expect(button.type).toBe('button');
+    button.click();
+    expect(openFile).toHaveBeenCalledWith('/site/index.html', {
+      kindId: 'html-preview',
+      split: 'right',
+    });
+  });
+
+  it('opens an SVG file in the image viewer', async () => {
+    const openFile = vi.fn(() => Promise.resolve());
+    const api = withFile('<svg/>');
+    const { tab } = mount(api, { path: '/site/logo.svg' }, fakeContext({ openFile }));
+    await tab.ready;
+    toolbar()!.querySelector('button')!.click();
+    expect(openFile).toHaveBeenCalledWith('/site/logo.svg', { kindId: 'image', split: 'right' });
+  });
+
+  it('stays hidden for other files and for a new file that is not saved yet', async () => {
+    const { tab } = mount(withFile('x'), { path: '/site/app.ts' });
+    await tab.ready;
+    expect(toolbar()?.hidden).toBe(true);
+    tab.dispose();
+    host!.remove();
+    const untitled = mount(withFile('x'), { path: null });
+    await untitled.tab.ready;
+    expect(toolbar()?.hidden).toBe(true);
+  });
+});

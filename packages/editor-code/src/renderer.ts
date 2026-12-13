@@ -1,5 +1,5 @@
 import { MAX_OPEN_FILE_BYTES, type RendererModule } from '@boafodesk/contracts';
-import { goToLineCommand, toggleWordWrapCommand } from './commands';
+import { goToLineCommand, openPreviewCommand, toggleWordWrapCommand } from './commands';
 import { CODE_KIND_ID, codeKind } from './kind';
 import { settingDefinitions } from './settings';
 import { codeStateSchema } from './state';
@@ -16,6 +16,7 @@ export const rendererModule: RendererModule = {
     registry.registerTabKind(codeKind);
     registry.registerCommand(goToLineCommand);
     registry.registerCommand(toggleWordWrapCommand);
+    registry.registerCommand(openPreviewCommand);
     registry.registerFileHandler({
       kindId: CODE_KIND_ID,
       extensions: '*',
