@@ -14,7 +14,7 @@ import {
   type TestServer,
 } from '../../../packages/ssh/src/main/test-support/ssh-server';
 import { startRfbStub, type RfbStub } from '../../../packages/vnc/src/test-support/rfb-stub';
-import { appDir } from './fixtures';
+import { appDir, noOsKeyStore, noOsKeyStoreReason } from './fixtures';
 
 /**
  * M5.6 in the built app, against the in-process RFB stub server: a direct
@@ -125,6 +125,7 @@ function windowIdOf(page: Page): Promise<number> {
 }
 
 test('direct: warns, refuses a wrong password once, enforces view-only, moves windows and keeps no plain-text password', async () => {
+  test.skip(noOsKeyStore, noOsKeyStoreReason);
   test.setTimeout(120_000);
   stub = await startRfbStub({ password: VNC_PASSWORD, width: 64, height: 48, name: 'E2E screen' });
   const { app, page } = await launch();

@@ -21,6 +21,7 @@ import {
   startTestServer,
   type TestServer,
 } from '../../../packages/ssh/src/main/test-support/ssh-server';
+import { noOsKeyStore, noOsKeyStoreReason } from './fixtures';
 
 /**
  * M2 in the built app: quick connect to an in-process SSH server, accept its
@@ -106,6 +107,7 @@ function filesUnder(dir: string): string[] {
 }
 
 test('connects, saves a password, uploads through the sidebar and stores no secret in plain text', async () => {
+  test.skip(noOsKeyStore, noOsKeyStoreReason);
   test.setTimeout(120_000);
   const { app, page } = await launch();
   try {

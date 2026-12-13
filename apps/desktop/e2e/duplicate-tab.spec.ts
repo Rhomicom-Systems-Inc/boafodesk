@@ -12,6 +12,7 @@ import {
   startTestServer,
   type TestServer,
 } from '../../../packages/ssh/src/main/test-support/ssh-server';
+import { noOsKeyStore, noOsKeyStoreReason } from './fixtures';
 
 /**
  * Duplicate tab: a local terminal copy starts in the folder the original is
@@ -117,6 +118,7 @@ test.describe('local terminal', () => {
 });
 
 test.describe('SSH', () => {
+  test.skip(noOsKeyStore, noOsKeyStoreReason);
   let server: TestServer;
 
   test.beforeEach(async () => {

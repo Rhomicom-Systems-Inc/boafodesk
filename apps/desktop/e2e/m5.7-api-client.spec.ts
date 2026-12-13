@@ -26,7 +26,7 @@ import {
   startHttpsServer,
   type MockServer,
 } from './api-mock-server';
-import { appDir } from './fixtures';
+import { appDir, noOsKeyStore, noOsKeyStoreReason } from './fixtures';
 
 /**
  * M5.7 API client in the built app, against local HTTP and HTTPS servers
@@ -332,6 +332,7 @@ test('refuses a remote $ref that redirects to an origin that is not allowed', as
 });
 
 test('a cross-origin redirect drops Authorization and a secret-backed header', async () => {
+  test.skip(noOsKeyStore, noOsKeyStoreReason);
   const secret = `e2e-token-${randomUUID()}`;
   const second = await serve(startHttpServer((_request, response) => reply(response, 200, 'ok')));
   const first = await serve(
@@ -443,6 +444,7 @@ test('a self-signed certificate fails with cert-invalid until the user trusts it
 });
 
 test('a secret sent to an echo endpoint is in no file, history entry or log in plain text', async () => {
+  test.skip(noOsKeyStore, noOsKeyStoreReason);
   test.setTimeout(90_000);
   const secret = `e2e-Secret-${randomUUID()}`;
   const echo = await serve(
