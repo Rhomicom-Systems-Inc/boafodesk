@@ -80,11 +80,23 @@ jobs:
           cat > "$RUNNER_TEMP/keyring-check.cjs" <<'JS'
           const { app, safeStorage } = require('electron');
           app.whenReady().then(() => {
-            console.log('keyring-check', safeStorage.isEncryptionAvailable(), safeStorage.getSelectedStorageBackend(), process.env.XDG_CURRENT_DESKTOP, process.env.DBUS_SESSION_BUS_ADDRESS);
+            let trip = 'n/a';
+            try { trip = safeStorage.decryptString(safeStorage.encryptString('x')) === 'x'; } catch (e) { trip = String(e); }
+            console.log('keyring-check', process.argv.slice(2).join(' '), safeStorage.isEncryptionAvailable(), safeStorage.getSelectedStorageBackend(), trip, process.env.HOME, process.env.XDG_RUNTIME_DIR);
             app.quit();
           });
           JS
-          dbus-run-session -- sh -c 'printf ci-keyring | gnome-keyring-daemon --unlock --components=secrets; xvfb-run -a pnpm --filter @boafodesk/desktop exec electron --no-sandbox "$RUNNER_TEMP/keyring-check.cjs"; xvfb-run -a pnpm --filter @boafodesk/desktop exec electron "$RUNNER_TEMP/keyring-check.cjs"; xvfb-run -a pnpm test:e2e'
+          cat > "$RUNNER_TEMP/keyring-checks.sh" <<'SH'
+          printf ci-keyring | gnome-keyring-daemon --unlock --components=secrets
+          E="pnpm --filter @boafodesk/desktop exec electron"
+          K="$RUNNER_TEMP/keyring-check.cjs"
+          xvfb-run -a $E "$K" base
+          xvfb-run -a $E "$K" --user-data-dir="$(mktemp -d)" udd
+          HOME="$(mktemp -d)" xvfb-run -a $E "$K" home
+          HOME="$(mktemp -d)" xvfb-run -a $E "$K" --user-data-dir="$(mktemp -d)" home-udd
+          xvfb-run -a pnpm test:e2e
+          SH
+          dbus-run-session -- sh "$RUNNER_TEMP/keyring-checks.sh"
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v7
