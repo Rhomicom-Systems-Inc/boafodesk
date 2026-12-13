@@ -8,7 +8,13 @@ import {
   type ElectronApplication,
   type Page,
 } from '@playwright/test';
-import { reply, startHttpServer, type MockServer } from './api-mock-server';
+import {
+  reply,
+  selfSignedCertificate,
+  startHttpServer,
+  startHttpsServer,
+  type MockServer,
+} from './api-mock-server';
 import { appDir } from './fixtures';
 
 /**
@@ -188,24 +194,33 @@ test('the preview follows a save within a second and shows the deleted file mess
   }
 });
 
-test('allowing remote content loads it without a referrer and offers a blocked redirect', async () => {
-  const file = join(dir, 'remote.html');
-  writeFileSync(
-    file,
-    `<img src="${remote.origin}/pixel.png"><meta http-equiv="refresh" content="0;url=${remote.origin}/meta-refresh">`,
+test('allowing remote content loads https images without a referrer', async () => {
+  // Allowing adds https: only, so this test needs an https server the app trusts.
+  const secure = await startHttpsServer(
+    (_request, response) => reply(response, 200, 'remote'),
+    selfSignedCertificate(dir),
   );
+  const file = join(dir, 'remote.html');
+  writeFileSync(file, `<img src="${secure.origin}/pixel.png">`);
 
   const app = await launch([file]);
   try {
+    await app.evaluate(({ app: electronApp }) => {
+      electronApp.on('certificate-error', (event, _contents, url, _error, _cert, callback) => {
+        if (!url.startsWith('https://127.0.0.1:')) return;
+        event.preventDefault();
+        callback(true);
+      });
+    });
     await countExternalOpens(app);
     const page = await readyWindow(app);
     await openPreview(page, 'remote.html');
     await page.waitForTimeout(500);
-    expect(remote.requests).toEqual([]);
+    expect(secure.requests).toEqual([]);
 
     await page.getByRole('button', { name: 'Allow remote content', exact: true }).click();
-    await expect.poll(() => remote.requests.some((r) => r.url === '/pixel.png')).toBe(true);
-    for (const request of remote.requests) {
+    await expect.poll(() => secure.requests.some((r) => r.url === '/pixel.png')).toBe(true);
+    for (const request of secure.requests) {
       expect(request.headers.referer).toBeUndefined();
       expect(request.headers.cookie).toBeUndefined();
       expect(request.headers.authorization).toBeUndefined();
@@ -213,21 +228,26 @@ test('allowing remote content loads it without a referrer and offers a blocked r
     expect(await externalOpens(app)).toEqual([]);
   } finally {
     await app.close();
+    await secure.close();
   }
 });
 
-test('a blocked meta refresh offers Open in browser and opens exactly that address on click', async () => {
+test('a blocked web link offers Open in browser and opens exactly that address on click', async () => {
+  // A meta refresh never runs in the sandboxed frame, so a clicked link is the way out.
   const file = join(dir, 'redirect.html');
   const target = 'https://example.invalid/landing';
-  writeFileSync(file, `<meta http-equiv="refresh" content="0;url=${target}"><p>Moved</p>`);
+  writeFileSync(file, `<a id="away" href="${target}">Moved</a>`);
 
   const app = await launch([file]);
   try {
     await countExternalOpens(app);
     const page = await readyWindow(app);
     await openPreview(page, 'redirect.html');
+    await previewFrame(page).locator('#away').click({ noWaitAfter: true });
     const open = page.getByRole('button', { name: 'Open in browser', exact: true });
     await expect(open).toBeVisible();
+    // The tab loads its page again in place of the error page.
+    await expect(previewFrame(page).locator('#away')).toBeVisible();
     expect(await externalOpens(app)).toEqual([]);
 
     await open.click();
@@ -262,8 +282,8 @@ test('HTML opens in the code editor, Preview splits right, and Open with lists t
     await expect(page.locator('[data-tab-kind="code"]:visible')).toBeVisible();
     await page.locator('body').focus();
     await page.keyboard.press(`${mod}+Shift+p`);
-    await page.getByRole('combobox').fill('Open with');
-    await page.keyboard.press('Enter');
+    await page.keyboard.type('Open with');
+    await page.getByRole('option', { name: /^Open with/ }).click();
     await expect(page.getByRole('option', { name: /image/i })).toBeVisible();
     await page.getByRole('option', { name: /image/i }).click();
     await expect(page.locator('[data-tab-kind="image"]:visible')).toBeVisible();
@@ -282,6 +302,8 @@ test('the preview tab survives a restart', async () => {
     const page = await readyWindow(first);
     await openPreview(page, 'restart.html');
     await expect(previewFrame(page).locator('#heading')).toHaveText('Again');
+    // Give the session write time to land before quitting.
+    await page.waitForTimeout(1500);
   } finally {
     await first.close();
   }
