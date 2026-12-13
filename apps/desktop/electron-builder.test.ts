@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  FILE_ASSOCIATIONS,
   HARDENED_ENTITLEMENTS,
+  LINUX_MIME_TYPES,
   createConfig,
   hasNotarizationCredentials,
   macSigning,
@@ -90,5 +92,45 @@ describe('createConfig', () => {
       '--talk-name=org.freedesktop.secrets',
       '--filesystem=home',
     ]);
+  });
+
+  it('associates the planned text types as an alternate handler, without script types', () => {
+    const config = createConfig({});
+    const extensions = (config.fileAssociations as typeof FILE_ASSOCIATIONS).flatMap(
+      (association) => association.ext,
+    );
+    expect(extensions).toEqual([
+      'md',
+      'markdown',
+      'txt',
+      'log',
+      'json',
+      'yaml',
+      'yml',
+      'toml',
+      'ini',
+      'conf',
+      'csv',
+      'xml',
+    ]);
+    for (const association of FILE_ASSOCIATIONS) {
+      expect(association).toMatchObject({ role: 'Editor', rank: 'Alternate' });
+      // A mimeType here would install a MIME database entry over the standard type.
+      expect(association.mimeType).toBeUndefined();
+    }
+    for (const script of ['js', 'ts', 'ps1', 'sh', 'py']) expect(extensions).not.toContain(script);
+  });
+
+  it('lists MIME types for the installed Linux packages but not the AppImage', () => {
+    const config = createConfig({});
+    expect(config.deb?.mimeTypes).toEqual(LINUX_MIME_TYPES);
+    expect(config.rpm?.mimeTypes).toEqual(LINUX_MIME_TYPES);
+    expect(config.flatpak?.mimeTypes).toEqual(LINUX_MIME_TYPES);
+    expect(config.linux?.mimeTypes).toBeUndefined();
+    expect(config.appImage?.mimeTypes).toBeUndefined();
+  });
+
+  it('keeps the Windows installer per user, so it registers no associations', () => {
+    expect(createConfig({}).nsis?.perMachine).toBe(false);
   });
 });

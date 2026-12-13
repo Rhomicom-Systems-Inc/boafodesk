@@ -4,7 +4,12 @@
 // Signing turns on only when its secrets are in the environment, so a build without them is
 // ad-hoc signed on macOS and unsigned on Windows, as before M5. This is a TypeScript file rather
 // than YAML because YAML cannot branch on environment variables.
-import type { Configuration, MacConfiguration, WindowsConfiguration } from 'electron-builder';
+import type {
+  Configuration,
+  FileAssociation,
+  MacConfiguration,
+  WindowsConfiguration,
+} from 'electron-builder';
 
 export type BuildEnv = Readonly<Record<string, string | undefined>>;
 
@@ -82,6 +87,42 @@ export function windowsSigning(env: BuildEnv): Pick<WindowsConfiguration, 'signE
   return { signExecutable: false };
 }
 
+/**
+ * Text types the app offers to open (0.8.5, decision record 0029). Script types are left out:
+ * on Windows they change what a double-click runs, and to macOS and Linux `.ts` is a video type.
+ * On macOS the app is an alternate handler and never takes over a type. NSIS writes associations
+ * only for per-machine installs, so the per-user Windows installer registers none.
+ */
+export const FILE_ASSOCIATIONS: readonly FileAssociation[] = [
+  { ext: ['md', 'markdown'], name: 'Markdown document' },
+  { ext: ['txt', 'log'], name: 'Plain text' },
+  { ext: 'json', name: 'JSON file' },
+  { ext: ['yaml', 'yml'], name: 'YAML file' },
+  { ext: 'toml', name: 'TOML file' },
+  { ext: ['ini', 'conf'], name: 'Configuration file' },
+  { ext: 'csv', name: 'CSV file' },
+  { ext: 'xml', name: 'XML file' },
+].map((association) => ({ ...association, role: 'Editor', rank: 'Alternate' }));
+
+/**
+ * The MIME types the Linux .desktop file lists for the same files. They are set on the .deb,
+ * .rpm and Flatpak only: AppImage has no install step, so it gets none. They are kept out of
+ * FILE_ASSOCIATIONS, where electron-builder would also install a MIME database entry that
+ * redefines these standard types.
+ */
+export const LINUX_MIME_TYPES: readonly string[] = [
+  'text/markdown',
+  'text/plain',
+  'text/x-log',
+  'application/json',
+  'application/yaml',
+  'application/x-yaml',
+  'application/toml',
+  'text/csv',
+  'application/xml',
+  'text/xml',
+];
+
 export function createConfig(env: BuildEnv): Configuration {
   const signing = macSigning(env);
   return {
@@ -100,6 +141,8 @@ export function createConfig(env: BuildEnv): Configuration {
       dependencies: { 'electron-updater': '6.8.11' },
       ...(signing.buildInfo ? { boafodeskBuild: signing.buildInfo } : {}),
     },
+
+    fileAssociations: [...FILE_ASSOCIATIONS],
 
     asar: true,
     asarUnpack: [
@@ -181,8 +224,8 @@ export function createConfig(env: BuildEnv): Configuration {
       ],
     },
 
-    deb: { packageName: 'boafodesk' },
-    rpm: { packageName: 'boafodesk' },
+    deb: { packageName: 'boafodesk', mimeTypes: [...LINUX_MIME_TYPES] },
+    rpm: { packageName: 'boafodesk', mimeTypes: [...LINUX_MIME_TYPES] },
 
     // A test build, not a Flathub submission. Inside the sandbox the app offers no local
     // terminals (packages/terminal) and does not update itself (updater.ts).
@@ -192,6 +235,7 @@ export function createConfig(env: BuildEnv): Configuration {
       sdk: 'org.freedesktop.Sdk',
       base: 'org.electronjs.Electron2.BaseApp',
       baseVersion: '25.08',
+      mimeTypes: [...LINUX_MIME_TYPES],
       finishArgs: [
         // Windows: Wayland, with X11 only where Wayland is missing. ipc is shared memory for X11.
         '--socket=wayland',
