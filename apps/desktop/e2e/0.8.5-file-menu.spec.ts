@@ -85,12 +85,15 @@ test('File > Open file opens files as tabs and lists them in Open recent', async
     await expect(page.getByRole('tab', { name: /^todo\.txt/ })).toBeVisible();
     await expect.poll(() => recentMenuLabels(app)).toEqual([todo, notes]);
 
-    await page.getByRole('tab', { name: /^notes\.md/ }).click();
-    await page.keyboard.press(`${mod}+w`);
-    await expect(page.getByRole('tab', { name: /^notes\.md/ })).toHaveCount(0);
+    // A plain text tab, so no editor can mark it changed and make closing ask first.
+    const todoTab = page.getByRole('tab', { name: /^todo\.txt/ });
+    await todoTab.click();
+    await expect(todoTab).toHaveAttribute('aria-selected', 'true');
+    await clickMenuItem(app, 'close-tab');
+    await expect(todoTab).toHaveCount(0);
 
-    await clickMenuItem(app, (await recentId(app, notes)) ?? 'missing');
-    await expect(page.getByRole('tab', { name: /^notes\.md/ })).toBeVisible();
+    await clickMenuItem(app, (await recentId(app, todo)) ?? 'missing');
+    await expect(todoTab).toBeVisible();
 
     await clickMenuItem(app, 'clear-recent');
     await expect.poll(() => recentMenuLabels(app)).toEqual([]);
