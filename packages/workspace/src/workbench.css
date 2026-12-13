@@ -108,6 +108,9 @@ html[data-theme='kente-night'] .kd-titlebar {
   flex: 1;
   min-width: 0;
   min-height: 0;
+  /* Dockview places tab content in absolute overlays that keep their old size
+     for a moment after a resize. Clip them, or the window gets a scrollbar. */
+  overflow: hidden;
 }
 
 .kd-activitybar {
