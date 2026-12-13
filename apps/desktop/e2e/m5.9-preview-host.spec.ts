@@ -138,13 +138,19 @@ function openPreview(page: Page, tabId: string, path: string): Promise<OpenResul
   );
 }
 
-/** Inserts an empty-sandbox iframe showing `url` and returns its frame once loaded. */
+/**
+ * Inserts an empty-sandbox iframe showing `url` and returns its frame once loaded.
+ * The frame is fixed on top of the window. Below the app it is off screen, so a
+ * click first scrolls to it, and the startup Speed dashboard taking focus can
+ * scroll back before the click lands, which then misses the frame.
+ */
 async function insertFrame(page: Page, id: string, url: string): Promise<Frame> {
   await page.evaluate(
     ([frameId, src]) => {
       const frame = document.createElement('iframe');
       frame.id = frameId;
       frame.setAttribute('sandbox', '');
+      frame.style.cssText = 'position: fixed; top: 0; left: 0; z-index: 2147483647';
       frame.src = src;
       document.body.append(frame);
     },
