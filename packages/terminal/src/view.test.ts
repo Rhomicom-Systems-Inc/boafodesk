@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { Terminal } from '@xterm/xterm';
 import type { SettingsAccess } from '@boafodesk/contracts';
 import { createTerminalView, setTerminalViewSettings, terminalContextMenu } from './view';
 
@@ -139,6 +140,46 @@ describe('createTerminalView paste confirm', () => {
     expect(menuAt(textarea)).toBeNull();
     expect(Array.isArray(menuAt(textarea, true))).toBe(true);
     view.dispose();
+  });
+
+  it('redraws every row when the terminal comes back into view', () => {
+    const shown: IntersectionObserverCallback[] = [];
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: IntersectionObserverCallback) {
+          shown.push(callback);
+        }
+        observe(): void {}
+        disconnect(): void {}
+      },
+    );
+    const refresh = vi.spyOn(Terminal.prototype, 'refresh');
+    try {
+      const { view } = mount();
+      Object.defineProperty(host, 'clientWidth', { value: 400 });
+      Object.defineProperty(host, 'clientHeight', { value: 200 });
+      // xterm.js watches the host too. The view's own observer is the last.
+      const onShown = shown.at(-1);
+      refresh.mockClear();
+
+      window.dispatchEvent(new Event('focus'));
+      expect(refresh).toHaveBeenLastCalledWith(0, view.rows - 1);
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(refresh).toHaveBeenCalledTimes(2);
+      onShown?.([{ isIntersecting: false } as IntersectionObserverEntry], {} as never);
+      expect(refresh).toHaveBeenCalledTimes(2);
+      onShown?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as never);
+      expect(refresh).toHaveBeenCalledTimes(3);
+
+      view.dispose();
+      window.dispatchEvent(new Event('focus'));
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(refresh).toHaveBeenCalledTimes(3);
+    } finally {
+      refresh.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('skips WebGL when terminal.gpuRendering is off', () => {

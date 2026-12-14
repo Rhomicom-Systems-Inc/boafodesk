@@ -299,6 +299,25 @@ export const createTerminalView: CreateTerminalView = (host, options) => {
   };
   host.addEventListener('paste', onPaste, true);
 
+  // After a tab or the window has been out of sight for a while, the GPU can
+  // drop what the terminal drew and show a stale, blurred copy until the next
+  // draw. Draw every row again when the terminal comes back into view.
+  const redraw = (): void => {
+    if (disposed || doc.visibilityState === 'hidden') return;
+    if (host.clientWidth === 0 || host.clientHeight === 0) return;
+    term.refresh(0, term.rows - 1);
+  };
+  const win = doc.defaultView;
+  doc.addEventListener('visibilitychange', redraw);
+  win?.addEventListener('focus', redraw);
+  const shownObserver =
+    typeof IntersectionObserver === 'undefined'
+      ? null
+      : new IntersectionObserver((entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) redraw();
+        });
+  shownObserver?.observe(host);
+
   const subscriptions = [
     term.onData((data) => options.onInput(data)),
     term.onResize(() => {
@@ -352,6 +371,9 @@ export const createTerminalView: CreateTerminalView = (host, options) => {
       disposed = true;
       if (resizeTimer !== null) clearTimeout(resizeTimer);
       host.removeEventListener('paste', onPaste, true);
+      doc.removeEventListener('visibilitychange', redraw);
+      win?.removeEventListener('focus', redraw);
+      shownObserver?.disconnect();
       for (const subscription of subscriptions) subscription.dispose();
       if (term.element) terminals.delete(term.element);
       term.dispose();
