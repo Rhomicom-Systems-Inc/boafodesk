@@ -85,7 +85,12 @@ function messageBoxes(app: ElectronApplication): Promise<MessageBox[]> {
 }
 
 async function openVncTab(page: Page): Promise<Locator> {
-  await page.keyboard.press(`${mod}+Shift+p`);
+  // Right after start the shortcut can arrive before the workbench listens for it.
+  const field = page.locator('.kd-quickpick-input');
+  await expect(async () => {
+    if (!(await field.isVisible())) await page.keyboard.press(`${mod}+Shift+p`);
+    await expect(field).toBeFocused({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
   await page.keyboard.type('VNC: New connection');
   await page.getByRole('option', { name: /^VNC: New connection/ }).click();
   const tab = page.locator('[data-tab-kind="vnc"]:visible');
