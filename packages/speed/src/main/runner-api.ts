@@ -9,6 +9,8 @@ export interface RunnerTestSpec {
   readonly provider: SpeedProviderId;
   /** Required for "librespeed". */
   readonly libreSpeedUrl?: string;
+  /** Look up the public IP the test used (speed.recordPublicIp). */
+  readonly recordPublicIp?: boolean;
 }
 
 /**

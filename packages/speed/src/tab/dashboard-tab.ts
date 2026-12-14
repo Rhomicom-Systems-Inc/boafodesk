@@ -135,7 +135,9 @@ class DashboardTab implements TabInstance<DashboardTabState> {
     upload: el('dd', {}),
     latency: el('dd', {}),
     jitter: el('dd', {}),
+    publicIp: el('dd', {}),
   };
+  private readonly recordIp = el('input', { type: 'checkbox' });
   private readonly rangeButtons = new Map<HistoryRange, HTMLButtonElement>();
   private readonly networkSelect = el('select', {});
   private readonly exportStatus = el('p', { class: 'kd-speed-muted', 'aria-live': 'polite' });
@@ -192,6 +194,14 @@ class DashboardTab implements TabInstance<DashboardTabState> {
       ensureConsent: (provider) => this.ensureConsent(provider),
       onUrlChanged: () => void this.refreshProviders(),
     });
+    const settings = context.services.settings;
+    this.recordIp.checked = settings.get<boolean>('speed.recordPublicIp');
+    this.recordIp.addEventListener('change', () => void this.saveRecordIp());
+    this.unsubscribe.push(
+      settings.onChange('speed.recordPublicIp', () => {
+        this.recordIp.checked = settings.get<boolean>('speed.recordPublicIp');
+      }),
+    );
     this.root.append(
       this.loadError,
       this.buildHeader(),
@@ -303,6 +313,8 @@ class DashboardTab implements TabInstance<DashboardTabState> {
     this.progress.setAttribute('aria-label', t('progressLabel'));
     const item = (label: string, value: HTMLElement): HTMLElement =>
       el('div', { class: 'kd-speed-metric' }, el('dt', {}, label), value);
+    const hintId = uniqueId('kd-speed-record-ip-hint');
+    this.recordIp.setAttribute('aria-describedby', hintId);
     return el(
       'section',
       { class: 'kd-speed-section kd-card', 'aria-label': t('testCardLabel') },
@@ -317,8 +329,26 @@ class DashboardTab implements TabInstance<DashboardTabState> {
         item(t('upload'), this.values.upload),
         item(t('latency'), this.values.latency),
         item(t('jitter'), this.values.jitter),
+        item(t('publicIp'), this.values.publicIp),
+      ),
+      el(
+        'div',
+        { class: 'kd-speed-checks' },
+        field(t('recordPublicIp'), this.recordIp),
+        el('p', { class: 'kd-speed-muted', id: hintId }, t('recordPublicIpHint')),
       ),
     );
+  }
+
+  /** The dashboard's switch for speed.recordPublicIp. */
+  private async saveRecordIp(): Promise<void> {
+    const settings = this.context.services.settings;
+    try {
+      await settings.set('speed.recordPublicIp', this.recordIp.checked);
+    } catch {
+      this.recordIp.checked = settings.get<boolean>('speed.recordPublicIp');
+      this.cardError.textContent = this.t('settingsFailed');
+    }
   }
 
   private buildLive(): HTMLElement {
@@ -660,6 +690,8 @@ class DashboardTab implements TabInstance<DashboardTabState> {
           : -1;
       this.values.jitter.textContent =
         (index >= 0 ? formatMs(this.history?.jitter[index] ?? null) : '') || none;
+      this.values.publicIp.textContent =
+        (index >= 0 ? this.history?.publicIp[index] : null) ?? none;
       return;
     }
     // No test yet in this run of the app: show the newest stored result.
@@ -676,6 +708,7 @@ class DashboardTab implements TabInstance<DashboardTabState> {
       this.values.upload.textContent = mbps(h.upload[last]);
       this.values.latency.textContent = formatMs(h.latency[last] ?? null) || none;
       this.values.jitter.textContent = formatMs(h.jitter[last] ?? null) || none;
+      this.values.publicIp.textContent = h.publicIp[last] ?? none;
     } else {
       this.cardHeading.textContent = t('testCardLabel');
       this.cardPhase.textContent = t('testIdle');

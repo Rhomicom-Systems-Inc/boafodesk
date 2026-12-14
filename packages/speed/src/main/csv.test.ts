@@ -24,6 +24,7 @@ const result = (change: Partial<SpeedResult> = {}): SpeedResult => ({
   latencyMs: 12.25,
   jitterMs: null,
   server: 'Accra',
+  publicIp: null,
   ...change,
 });
 
@@ -48,8 +49,8 @@ describe('resultsToCsv', () => {
   it('writes the header and one row per result in UTC', () => {
     const csv = resultsToCsv([result()], [network({ detectedLabel: 'Home' })]);
     expect(csv).toBe(
-      'started_at,provider,network,network_id,trigger,download_mbps,upload_mbps,latency_ms,jitter_ms,server\r\n' +
-        `2026-12-07T09:30:00.000Z,cloudflare,Home,${'a'.repeat(64)},manual,251.235,40,12.25,,Accra\r\n`,
+      'started_at,provider,network,network_id,trigger,download_mbps,upload_mbps,latency_ms,jitter_ms,server,public_ip\r\n' +
+        `2026-12-07T09:30:00.000Z,cloudflare,Home,${'a'.repeat(64)},manual,251.235,40,12.25,,Accra,\r\n`,
     );
   });
 
@@ -66,7 +67,16 @@ describe('resultsToCsv', () => {
   it('guards the user-controlled network name and server label', () => {
     const csv = resultsToCsv([result({ server: '=1+1' })], [network({ name: '@evil, "named"' })]);
     expect(csv).toContain(`"'@evil, ""named"""`);
-    expect(csv).toContain(",'=1+1\r\n");
+    expect(csv).toContain(",'=1+1,\r\n");
+  });
+
+  it('writes the public IP only when the result has one', () => {
+    const rows = resultsToCsv(
+      [result({ publicIp: '203.0.113.7' }), result({ id: 2, publicIp: '2001:db8::1' })],
+      [network()],
+    ).split('\r\n');
+    expect(rows[1]!.endsWith(',Accra,203.0.113.7')).toBe(true);
+    expect(rows[2]!.endsWith(',Accra,2001:db8::1')).toBe(true);
   });
 
   it('never carries a MAC or gateway address', () => {

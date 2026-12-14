@@ -65,6 +65,17 @@ export const dashboardOnStartupSetting: SettingDefinition<boolean> = {
   defaultValue: true,
 };
 
+/**
+ * Keeps the public IP address each test used with its result. Off by
+ * default, so scheduled tests build no IP history unless the user asks.
+ */
+export const recordPublicIpSetting: SettingDefinition<boolean> = {
+  key: 'speed.recordPublicIp',
+  titleKey: 'speed:settingRecordPublicIp',
+  schema: z.boolean(),
+  defaultValue: false,
+};
+
 export const speedSettings: readonly SettingDefinition[] = [
   providerSetting,
   libreSpeedUrlSetting,
@@ -72,4 +83,5 @@ export const speedSettings: readonly SettingDefinition[] = [
   skipOnBatterySetting,
   skipOnMeteredSetting,
   dashboardOnStartupSetting,
+  recordPublicIpSetting,
 ] as SettingDefinition[];

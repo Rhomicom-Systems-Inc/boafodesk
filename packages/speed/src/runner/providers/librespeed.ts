@@ -1,6 +1,8 @@
 import {
   abortError,
+  cleanIp,
   isAbortError,
+  PUBLIC_IP_TIMEOUT_MS,
   SafeError,
   type ProviderProgress,
   type ProviderResult,
@@ -13,7 +15,9 @@ import {
  * backend/empty.php answers small GETs (latency) and swallows POST bodies
  * (upload), backend/garbage.php?ckSize=N streams N MiB of filler (download).
  * The "cors" parameter asks the server for CORS headers, which this page needs
- * because it is not served by the LibreSpeed server.
+ * because it is not served by the LibreSpeed server. backend/getIP.php
+ * answers with the client's address, asked for only when the user records the
+ * public IP.
  */
 
 export const LIBRESPEED_MESSAGES = {
@@ -57,6 +61,8 @@ export interface LibreSpeedDeps {
   /** Fills a buffer with bytes that do not compress. */
   readonly randomBytes: (target: Uint8Array<ArrayBuffer>) => void;
   readonly timings?: Partial<LibreSpeedTimings>;
+  /** Ask the server for the client's address after the test. */
+  readonly recordPublicIp?: boolean;
 }
 
 /** The server's base URL with a trailing slash and no query or hash, or null. */
@@ -78,7 +84,7 @@ export function libreSpeedBase(raw: string): URL | null {
 /** An endpoint URL under the base, with a cache-busting value. */
 export function libreSpeedEndpoint(
   base: URL,
-  file: 'empty.php' | 'garbage.php',
+  file: 'empty.php' | 'garbage.php' | 'getIP.php',
   nonce: string,
   params: Record<string, string> = {},
 ): string {
@@ -87,6 +93,25 @@ export function libreSpeedEndpoint(
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
   url.searchParams.set('r', nonce);
   return url.href;
+}
+
+/**
+ * The address in a getIP.php answer: JSON with processedString (the address,
+ * then ISP details after " - " when the server adds them) or plain text.
+ */
+export function parseGetIp(body: string): string | null {
+  let text = body.trim();
+  if (text.startsWith('{')) {
+    try {
+      const parsed: unknown = JSON.parse(text);
+      const value = (parsed as { processedString?: unknown }).processedString;
+      if (typeof value !== 'string') return null;
+      text = value;
+    } catch {
+      return null;
+    }
+  }
+  return cleanIp(text.split(/\s/, 1)[0]);
 }
 
 /** Median of the samples, or null when there are none. */
@@ -207,6 +232,21 @@ export function createLibreSpeedProvider(
     return response;
   };
 
+  /** Best effort: older servers may lack getIP.php, and the result stands without it. */
+  const lookupIp = async (signal: AbortSignal): Promise<string | null> => {
+    try {
+      const response = await deps.fetch(libreSpeedEndpoint(base, 'getIP.php', nonce()), {
+        cache: 'no-store',
+        credentials: 'omit',
+        signal: AbortSignal.any([signal, AbortSignal.timeout(PUBLIC_IP_TIMEOUT_MS)]),
+      });
+      if (!response.ok) return null;
+      return parseGetIp((await response.text()).slice(0, 4096));
+    } catch {
+      return null;
+    }
+  };
+
   return {
     async run(onProgress: (progress: ProviderProgress) => void, signal: AbortSignal) {
       if (signal.aborted) throw abortError();
@@ -307,12 +347,15 @@ export function createLibreSpeedProvider(
       if (downloadBps === null && uploadBps === null) {
         throw new SafeError(LIBRESPEED_MESSAGES.unreachable);
       }
+      const publicIp = deps.recordPublicIp ? await lookupIp(signal) : null;
+      if (signal.aborted) throw abortError();
       const result: ProviderResult = {
         downloadBps,
         uploadBps,
         latencyMs,
         jitterMs,
         server: base.host,
+        publicIp,
       };
       return result;
     },

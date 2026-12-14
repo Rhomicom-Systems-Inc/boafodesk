@@ -6,7 +6,8 @@ import { _electron as electron, expect, test } from '@playwright/test';
 
 /**
  * M4 acceptance: a speed test against a LibreSpeed server in a container
- * reaches the result card, history and the chart.
+ * reaches the result card, history and the chart, and records the public IP
+ * the server reports when that is turned on.
  *
  * The test starts the official LibreSpeed image with Docker and skips when
  * Docker cannot run Linux containers, as on Windows CI runners. Set BOAFODESK_E2E_LIBRESPEED_URL to use a server
@@ -116,6 +117,9 @@ test('a LibreSpeed test reaches the result card, history and the chart', async (
     const provider = dashboard.getByLabel('Provider', { exact: true });
     await expect(provider.locator('option[value="librespeed"]')).toBeEnabled();
     await provider.selectOption('librespeed');
+    const publicIp = dashboard.locator('.kd-speed-metric', { hasText: 'Public IP' }).locator('dd');
+    await expect(publicIp).toHaveText('n/a');
+    await dashboard.getByLabel('Record public IP', { exact: true }).check();
     await dashboard.getByRole('button', { name: 'Run test', exact: true }).click();
 
     // The privacy notice comes first.
@@ -126,6 +130,8 @@ test('a LibreSpeed test reaches the result card, history and the chart', async (
     await expect(dashboard.getByText('Done', { exact: true })).toBeVisible({ timeout: 120_000 });
     const download = dashboard.locator('.kd-speed-metric', { hasText: 'Download' }).locator('dd');
     await expect(download).toHaveText(/^\d+(\.\d+)? [GMk]bps$/);
+    // The server reports the address it saw, here Docker's side of the port mapping.
+    await expect(publicIp).toHaveText(/^(\d{1,3}(\.\d{1,3}){3}|[0-9a-f:.]*:[0-9a-f:.]*)$/);
     await expect(history).toHaveAttribute('data-points', '1');
     const network = dashboard.getByLabel('Network', { exact: true });
     await expect(network.locator('option')).not.toHaveCount(1);

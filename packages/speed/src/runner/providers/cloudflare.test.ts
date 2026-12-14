@@ -4,8 +4,12 @@ import {
   CLOUDFLARE_FAILED,
   CLOUDFLARE_MAX_ERRORS,
   CLOUDFLARE_MEASUREMENTS,
+  CLOUDFLARE_TRACE_URL,
+  cloudflarePublicIp,
   createCloudflareProvider,
+  parseTraceIp,
   type CloudflareEngine,
+  type PublicIpLookup,
 } from './cloudflare';
 import type { ProviderProgress } from './types';
 
@@ -33,13 +37,13 @@ class FakeEngine implements CloudflareEngine {
   pause = vi.fn();
 }
 
-function setup() {
+function setup(lookupIp?: PublicIpLookup) {
   const engine = new FakeEngine();
   let config: ConfigOptions | null = null;
   const provider = createCloudflareProvider((options) => {
     config = options;
     return engine;
-  });
+  }, lookupIp);
   return { engine, provider, config: () => config };
 }
 
@@ -66,6 +70,7 @@ describe('createCloudflareProvider', () => {
       latencyMs: 11,
       jitterMs: 1.2,
       server: 'speed.cloudflare.com',
+      publicIp: null,
     });
   });
 
@@ -121,5 +126,48 @@ describe('createCloudflareProvider', () => {
     controller.abort();
     await expect(running).rejects.toMatchObject({ name: 'AbortError' });
     expect(engine.pause).toHaveBeenCalled();
+  });
+});
+
+describe('public IP', () => {
+  it('adds the looked-up address to the result', async () => {
+    const lookup = vi.fn<PublicIpLookup>(() => Promise.resolve('203.0.113.7'));
+    const { engine, provider } = setup(lookup);
+    const running = provider.run(() => {}, new AbortController().signal);
+    expect(lookup).toHaveBeenCalledTimes(1);
+    engine.onFinish(fakeResults({ download: 1e8 }));
+    await expect(running).resolves.toMatchObject({ downloadBps: 1e8, publicIp: '203.0.113.7' });
+  });
+
+  it('keeps the result when the lookup fails', async () => {
+    const { engine, provider } = setup(() => Promise.reject(new Error('offline')));
+    const running = provider.run(() => {}, new AbortController().signal);
+    engine.onFinish(fakeResults({ download: 1e8 }));
+    await expect(running).resolves.toMatchObject({ downloadBps: 1e8, publicIp: null });
+  });
+
+  it('reads the ip line of the trace page', () => {
+    expect(parseTraceIp('fl=1\nh=speed.cloudflare.com\nip=203.0.113.7\nts=1\n')).toBe(
+      '203.0.113.7',
+    );
+    expect(parseTraceIp('ip=2001:DB8::1')).toBe('2001:db8::1');
+    expect(parseTraceIp('ip=<script>')).toBeNull();
+    expect(parseTraceIp('fl=1')).toBeNull();
+  });
+
+  it('fetches the trace page without credentials and never rejects', async () => {
+    const fetchFn = vi.fn<typeof fetch>(() =>
+      Promise.resolve(new Response('ip=198.51.100.2\n', { status: 200 })),
+    );
+    const signal = new AbortController().signal;
+    await expect(cloudflarePublicIp(fetchFn, signal)).resolves.toBe('198.51.100.2');
+    expect(fetchFn).toHaveBeenCalledWith(
+      CLOUDFLARE_TRACE_URL,
+      expect.objectContaining({ cache: 'no-store', credentials: 'omit' }),
+    );
+    fetchFn.mockResolvedValueOnce(new Response('ip=198.51.100.2', { status: 503 }));
+    await expect(cloudflarePublicIp(fetchFn, signal)).resolves.toBeNull();
+    fetchFn.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await expect(cloudflarePublicIp(fetchFn, signal)).resolves.toBeNull();
   });
 });

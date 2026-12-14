@@ -151,6 +151,7 @@ export class FakeRunner implements SpeedTestRunner {
       latencyMs: 12,
       jitterMs: 1.5,
       server: 'Accra',
+      publicIp: null,
       ...result,
     });
   }

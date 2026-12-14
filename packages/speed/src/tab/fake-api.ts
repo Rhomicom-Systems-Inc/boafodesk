@@ -99,6 +99,7 @@ export class FakeSettings implements SettingsAccess {
     ['speed.skipOnBattery', true],
     ['speed.skipOnMetered', true],
     ['speed.dashboardOnStartup', true],
+    ['speed.recordPublicIp', false],
   ]);
   readonly sets: [string, unknown][] = [];
   private readonly listeners = new Map<string, Set<(value: unknown) => void>>();
@@ -147,6 +148,7 @@ export function history(count: number, start = 1_700_000_000_000, step = 3_600_0
     latencyMs: column((i) => 10 + (i % 7)),
     jitterMs: column(() => 2),
     server: column(() => null),
+    publicIp: column(() => null),
   };
 }
 

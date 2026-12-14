@@ -77,6 +77,14 @@ export const speedMigrations: readonly Migration[] = [
       `);
     },
   },
+  {
+    version: 2,
+    name: 'speed result public ip',
+    up(db) {
+      // Null for older results and whenever speed.recordPublicIp is off.
+      db.exec('ALTER TABLE speed_results ADD COLUMN public_ip TEXT');
+    },
+  },
 ];
 
 export type NewResult = Omit<SpeedResult, 'id'>;
@@ -92,6 +100,7 @@ interface ResultRow {
   latency_ms: number | null;
   jitter_ms: number | null;
   server: string | null;
+  public_ip: string | null;
 }
 
 interface NetworkRow {
@@ -117,7 +126,7 @@ export interface SeenNetwork {
 export type MergeError = 'same' | 'not-found';
 
 const RESULT_COLUMNS =
-  'id, started_at, provider, network_id, trigger, download_bps, upload_bps, latency_ms, jitter_ms, server';
+  'id, started_at, provider, network_id, trigger, download_bps, upload_bps, latency_ms, jitter_ms, server, public_ip';
 
 const toNetwork = (row: NetworkRow): SpeedNetwork => ({
   id: row.id,
@@ -140,6 +149,7 @@ const toResult = (row: ResultRow): SpeedResult => ({
   latencyMs: row.latency_ms,
   jitterMs: row.jitter_ms,
   server: row.server,
+  publicIp: row.public_ip,
 });
 
 /** Results, networks, consent and the install salt, in the app's SQLite database. */
@@ -172,7 +182,8 @@ export class SpeedStore {
     const { lastInsertRowid } = this.db
       .prepare(
         `INSERT INTO speed_results (started_at, provider, network_id, trigger, download_bps,
-           upload_bps, latency_ms, jitter_ms, server) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           upload_bps, latency_ms, jitter_ms, server, public_ip)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         result.startedAt,
@@ -184,6 +195,7 @@ export class SpeedStore {
         result.latencyMs,
         result.jitterMs,
         result.server,
+        result.publicIp,
       );
     return { id: Number(lastInsertRowid), ...result };
   }
@@ -213,6 +225,7 @@ export class SpeedStore {
       latencyMs: new Array<number | null>(rows.length),
       jitterMs: new Array<number | null>(rows.length),
       server: new Array<string | null>(rows.length),
+      publicIp: new Array<string | null>(rows.length),
     };
     rows.forEach((row, index) => {
       history.id[index] = row.id;
@@ -226,6 +239,7 @@ export class SpeedStore {
       history.latencyMs[index] = row.latency_ms;
       history.jitterMs[index] = row.jitter_ms;
       history.server[index] = row.server;
+      history.publicIp[index] = row.public_ip;
     });
     return history;
   }
