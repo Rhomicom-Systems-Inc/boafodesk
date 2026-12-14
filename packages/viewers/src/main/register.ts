@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import type { MainRegistry } from '@boafodesk/contracts';
+import { remoteContentSetting } from '../preview/settings';
 import { readPdfAsset, readPdfSlice } from './pdf';
 import { PreviewHost } from './preview-host';
 
@@ -23,6 +24,9 @@ export function registerViewerMain(
   host: PreviewHost = previewHost,
   pdfAssetRoot: string = PDF_ASSET_ROOT,
 ): void {
+  // Main checks settings:set against the settings registered here, so the
+  // setting the preview tab saves must be registered on this side too.
+  registry.registerSetting(remoteContentSetting);
   const access = registry.service('paths');
   host.attach(access, (windowId, channel, payload) => registry.send(windowId, channel, payload));
 
