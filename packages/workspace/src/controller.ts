@@ -1374,6 +1374,11 @@ export class WorkbenchController {
   /** Shows a menu through main. */
   popupMenu: PopupMenu = (request) => this.ipc.invoke('menu:popup', request);
 
+  /** Shows the application menu at a point in the window, for Windows' title bar button and F10. */
+  showAppMenu(x: number, y: number): void {
+    this.ipc.invoke('menu:showApp', { x, y }).catch(this.reportError);
+  }
+
   /** The visible sidebar view's menu, or the edit menu when the view has none. */
   sidebarContextMenu(request: ContextMenuRequest): ContextMenuResult {
     const instance = this.sidebarInstance?.instance;

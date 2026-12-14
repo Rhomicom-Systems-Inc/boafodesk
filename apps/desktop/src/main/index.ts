@@ -15,7 +15,13 @@ import { createWorkspaceMain } from '@boafodesk/workspace/main';
 import { nativeShowMenu, recordingShowMenu, setupContextMenus } from './context-menu';
 import { setupNativeAppearance } from './appearance';
 import { IpcRouter } from './ipc';
-import { installMenu, menuTargetWindow, type MenuActions } from './menu';
+import {
+  installMenu,
+  menuTargetWindow,
+  menuTemplate,
+  setupAppMenuPopup,
+  type MenuActions,
+} from './menu';
 import { mainModules } from './modules';
 import { isExistingFile, OsFileOpener, pathsFromArgv, secondInstanceDataSchema } from './os-files';
 import { MainRegistryImpl } from './registry';
@@ -80,7 +86,8 @@ const workspace = createWorkspaceMain({
   windowIds: () => windows.all().map((win) => win.id),
 });
 const windowIpc = registerWindowIpc(registry, windows);
-setupContextMenus(registry, windows, contextMenuShow());
+const showMenu = contextMenuShow();
+setupContextMenus(registry, windows, showMenu);
 const windowSessions = setupWindowSessions(registry, windows, windowIpc, workspace);
 
 /** Files the OS asks the app to open, sent to a window once its renderer is ready. */
@@ -115,6 +122,9 @@ let menuActions: MenuActions | null = null;
 const rebuildMenu = (): void => {
   if (menuActions) installMenu(process.platform, app.isPackaged, menuActions);
 };
+setupAppMenuPopup(registry, windows, showMenu, process.platform, () =>
+  menuActions ? menuTemplate(process.platform, app.isPackaged, menuActions) : null,
+);
 
 /** Opens a recently opened file from the menu, or says it has gone. */
 async function openRecentFile(windowId: number | undefined, id: string): Promise<void> {

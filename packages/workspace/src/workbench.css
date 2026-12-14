@@ -39,7 +39,39 @@ html[data-theme='kente-night'] .kd-titlebar {
 }
 
 .kd-titlebar-win {
-  padding: 0 138px 0 12px;
+  position: relative;
+  padding: 0 138px 0 58px;
+}
+
+/* Windows draws no menu bar, so this button opens the application menu. */
+.kd-titlebar-menu {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 100%;
+  padding: 0;
+  color: var(--kd-text-muted);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.kd-titlebar-menu:hover {
+  color: var(--kd-text);
+  background: var(--kd-chrome-hover-bg);
+}
+
+.kd-titlebar-menu:active {
+  background: var(--kd-chrome-active-bg);
+}
+
+.kd-titlebar-menu:focus-visible {
+  outline: 2px solid var(--kd-focus-ring);
+  outline-offset: -2px;
 }
 
 .kd-titlebar-title {

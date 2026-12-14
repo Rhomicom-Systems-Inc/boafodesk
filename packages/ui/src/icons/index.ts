@@ -14,6 +14,7 @@ export const ICON_SVG = {
   moreVertical:
     '<circle cx="8" cy="3.5" r=".75" fill="currentColor"/><circle cx="8" cy="8" r=".75" fill="currentColor"/><circle cx="8" cy="12.5" r=".75" fill="currentColor"/>',
   plus: '<path d="M8 3v10M3 8h10"/>',
+  menu: '<path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/>',
   settings:
     '<circle cx="8" cy="8" r="2.25"/><path d="M8 2.25v1.5M8 12.25v1.5M2.25 8h1.5M12.25 8h1.5M3.9 3.9l1.1 1.1M11 11l1.1 1.1M12.1 3.9 11 5M5 11l-1.1 1.1"/>',
   terminal: '<path d="M2.5 3.5h11v9h-11z"/><path d="M4.5 6.5 6.5 8 4.5 9.5M8 9.5h3"/>',

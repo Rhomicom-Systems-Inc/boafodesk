@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('electron', () => ({ Menu: {}, BrowserWindow: {} }));
 
 import type { MenuItemConstructorOptions } from 'electron';
-import { menuTemplate as buildTemplate, type MenuActions } from './menu';
+import type { MenuToShow } from './context-menu';
+import { menuTemplate as buildTemplate, setupAppMenuPopup, type MenuActions } from './menu';
+import { FakeRegistry, FakeWindows } from './window-test-fakes';
 
 const noActions: MenuActions = {
   mergeAllWindows: () => {},
@@ -167,5 +169,58 @@ describe('menuTemplate', () => {
   it('disables Clear when nothing was opened', () => {
     const items = flatten(menuTemplate('darwin', true));
     expect(items.find((item) => item.id === 'clear-recent')?.enabled).toBe(false);
+  });
+});
+
+describe('setupAppMenuPopup', () => {
+  function setup(
+    platform: NodeJS.Platform,
+    template: () => MenuItemConstructorOptions[] | null = () => menuTemplate(platform, true),
+  ) {
+    const registry = new FakeRegistry();
+    const windows = new FakeWindows();
+    const shown: MenuToShow[] = [];
+    setupAppMenuPopup(
+      registry.asRegistry(),
+      windows,
+      (menu) => {
+        shown.push(menu);
+        return Promise.resolve();
+      },
+      platform,
+      template,
+    );
+    const win = windows.create();
+    Object.assign(win.webContents, { getZoomFactor: () => 1.5 });
+    return { registry, windows, shown, win };
+  }
+
+  it('shows the application menu at the zoomed point in the sender window', async () => {
+    const { registry, shown, win } = setup('win32');
+    await registry.invoke('menu:showApp', win.id, { x: 10.2, y: 32 });
+    expect(shown).toHaveLength(1);
+    expect(shown[0]?.window).toBe(win);
+    expect(shown[0]?.contents).toBe(win.webContents);
+    expect(shown[0]?.options).toEqual({ x: 15, y: 48 });
+    const ids = flatten(shown[0]?.template ?? []).map((item) => item.id);
+    expect(ids).toContain('open-file');
+    expect(ids).toContain('save-as');
+  });
+
+  it('does nothing on macOS, where the menu is in the system menu bar', async () => {
+    const { registry, shown, win } = setup('darwin');
+    await registry.invoke('menu:showApp', win.id, { x: 0, y: 0 });
+    expect(shown).toEqual([]);
+  });
+
+  it('does nothing before the menu is ready or for a closed window', async () => {
+    const early = setup('win32', () => null);
+    await early.registry.invoke('menu:showApp', early.win.id, { x: 0, y: 0 });
+    expect(early.shown).toEqual([]);
+
+    const closed = setup('win32');
+    closed.win.close();
+    await closed.registry.invoke('menu:showApp', closed.win.id, { x: 0, y: 0 });
+    expect(closed.shown).toEqual([]);
   });
 });
