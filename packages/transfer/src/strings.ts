@@ -63,6 +63,9 @@ export const transferStrings: TranslationResources = {
   host: 'Host',
   port: 'Port',
   username: 'User name',
+  keyFile: 'Key file (optional)',
+  keyFilePlaceholder: 'Private key, such as a .pem file',
+  browseKeyFile: 'Browse',
   connect: 'Connect',
   invalidTarget: 'Enter a host name without spaces and a port from 1 to 65535.',
   plainFtpWarning:

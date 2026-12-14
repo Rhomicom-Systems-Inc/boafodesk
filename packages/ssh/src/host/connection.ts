@@ -62,6 +62,8 @@ export class Connection {
   private ended = false;
   private cancelled = false;
   private hostKeyRefused: string | null = null;
+  /** Key problems seen while authenticating, added to the failure message. */
+  private readonly authNotices: string[] = [];
 
   constructor(
     readonly id: string,
@@ -232,6 +234,7 @@ export class Connection {
     let text = describe(error);
     const stderr = this.proxy?.stderr();
     if (stderr) text += `\nProxyCommand: ${stderr}`;
+    if (this.authNotices.length > 0) text += `\n${this.authNotices.join('\n')}`;
     return text;
   }
 
@@ -246,7 +249,10 @@ export class Connection {
       },
       secretOk: (requestId) => this.host.emit({ type: 'secretOk', id: this.id, requestId }),
       readFile: (path) => readFile(path),
-      notice: (message) => this.status('authenticating', hop.label, message),
+      notice: (message) => {
+        this.authNotices.push(message);
+        this.status('authenticating', hop.label, message);
+      },
       hostKeyChecked: () => checked,
     });
 

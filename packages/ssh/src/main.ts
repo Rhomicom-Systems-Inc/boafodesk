@@ -20,6 +20,15 @@ function sharedKnownHosts(home: string): string[] {
   return files;
 }
 
+/** Shows an open dialog attached to the window. The first path, or null if cancelled. */
+async function pickPath(windowId: number, options: OpenDialogOptions): Promise<string | null> {
+  const win = BrowserWindow.fromId(windowId);
+  const result = win
+    ? await dialog.showOpenDialog(win, options)
+    : await dialog.showOpenDialog(options);
+  return result.canceled ? null : (result.filePaths[0] ?? null);
+}
+
 function registerSsh(registry: MainRegistry): void {
   // Main validates settings:set, so it needs the same definition as the renderer.
   registry.registerSetting(autoReconnectSetting);
@@ -42,14 +51,9 @@ function registerSsh(registry: MainRegistry): void {
         registry.send(win.id, 'ssh:profilesChanged', {});
       }
     },
-    async pickFolder(windowId) {
-      const win = BrowserWindow.fromId(windowId);
-      const options: OpenDialogOptions = { properties: ['openDirectory', 'createDirectory'] };
-      const result = win
-        ? await dialog.showOpenDialog(win, options)
-        : await dialog.showOpenDialog(options);
-      return result.canceled ? null : (result.filePaths[0] ?? null);
-    },
+    pickFolder: (windowId) =>
+      pickPath(windowId, { properties: ['openDirectory', 'createDirectory'] }),
+    pickKeyFile: (windowId) => pickPath(windowId, { properties: ['openFile', 'showHiddenFiles'] }),
     onWindowClosed(listener) {
       // A tab moving between windows attaches from the target window. If the
       // source window closes first, its connections wait a short time for that.

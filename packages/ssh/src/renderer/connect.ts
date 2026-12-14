@@ -33,6 +33,8 @@ export const connectSshWithoutShell: ConnectSshWithoutShell = (options) => {
     const panel = document.createElement('div');
     panel.className = 'kd-ssh kd-ssh-connect';
     let shownPromptId: string | null = null;
+    /** Key problems from main, such as an unreadable key file, shown above each prompt. */
+    const notices: string[] = [];
 
     const endConnection = (id: string): void => {
       api.invoke('ssh:disconnect', { connectionId: id }).catch((error: unknown) => {
@@ -74,7 +76,13 @@ export const connectSshWithoutShell: ConnectSshWithoutShell = (options) => {
       const form = createPromptForm(head.prompt, t, (answer) =>
         answerPrompt(head.promptId, answer),
       );
-      panel.replaceChildren(form.element);
+      const noticeLines = notices.map((text) => {
+        const line = document.createElement('p');
+        line.className = 'kd-ssh-error';
+        line.textContent = text;
+        return line;
+      });
+      panel.replaceChildren(...noticeLines, form.element);
       if (!panel.isConnected) promptHost.append(panel);
       form.focus();
     }
@@ -110,6 +118,7 @@ export const connectSshWithoutShell: ConnectSshWithoutShell = (options) => {
       }
       const status = event.payload;
       onStatus?.(status.state, status.message);
+      if (status.state === 'authenticating' && status.message) notices.push(status.message);
       switch (status.state) {
         case 'ready':
           succeed();

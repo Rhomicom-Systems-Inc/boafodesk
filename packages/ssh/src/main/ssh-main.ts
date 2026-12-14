@@ -45,6 +45,8 @@ export interface SshMainDeps {
   broadcastProfilesChanged(): void;
   /** Asks the user for a download folder, attached to the window. Null if cancelled. */
   pickFolder(windowId: number): Promise<string | null>;
+  /** Asks the user for a private key file, attached to the window. Null if cancelled. */
+  pickKeyFile(windowId: number): Promise<string | null>;
   /** Calls `listener` with the id of each window that closes. */
   onWindowClosed(listener: (windowId: number) => void): void;
   readonly detachGraceMs?: number;
@@ -351,6 +353,12 @@ export function registerSshMain(registry: MainRegistry, deps: SshMainDeps): Conn
     });
     return { transferId };
   });
+
+  // The path only goes into a connect target. Main reads the file when it
+  // connects, so the page gets no access to it.
+  registry.handle('ssh:pickKeyFile', async (_request, sender) => ({
+    path: await deps.pickKeyFile(sender.windowId),
+  }));
 
   registry.handle('sftp:cancel', (request, sender) => {
     connections.cancelTransfer(request.transferId, sender.windowId);

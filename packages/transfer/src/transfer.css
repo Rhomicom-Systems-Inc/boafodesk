@@ -30,7 +30,8 @@
 .kd-sftp-main[hidden],
 .kd-sftp-empty[hidden],
 .kd-sftp-list-status[hidden],
-.kd-sftp-notice[hidden] {
+.kd-sftp-notice[hidden],
+.kd-sftp-row[hidden] {
   display: none;
 }
 
@@ -308,6 +309,10 @@
 
 .kd-sftp-row > .kd-transfer-field:has(> .kd-transfer-port) {
   flex: 0 0 6em;
+}
+
+.kd-sftp-row > .kd-transfer-field:has(> .kd-transfer-key-file) {
+  flex: 1 1 24em;
 }
 
 .kd-transfer-form .kd-sftp-row {

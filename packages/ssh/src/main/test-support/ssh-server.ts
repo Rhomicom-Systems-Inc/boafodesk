@@ -4,8 +4,8 @@ import { join, posix } from 'node:path';
 import { Server, utils, type Attributes, type SFTPWrapper } from 'ssh2';
 
 /**
- * An in-process SSH server for tests: password and keyboard-interactive auth,
- * a shell that echoes input, direct-tcpip forwarding and a minimal SFTP
+ * An in-process SSH server for tests: password, keyboard-interactive and
+ * public key auth, a shell that echoes input, direct-tcpip forwarding and a minimal SFTP
  * subsystem backed by a local folder.
  */
 
@@ -39,6 +39,8 @@ export interface TestUser {
   readonly password?: string;
   /** Answers expected for one keyboard-interactive round, one per question. */
   readonly keyboard?: readonly string[];
+  /** Public key the user may sign in with, as an authorized_keys line. */
+  readonly publicKey?: string;
 }
 
 export interface TestServerOptions {
@@ -261,9 +263,22 @@ export async function startTestServer(options: TestServerOptions): Promise<TestS
     client.on('authentication', (ctx) => {
       authAttempts.push(ctx.method);
       const user = options.users[ctx.username];
-      const methods: ('password' | 'keyboard-interactive')[] = [];
+      const methods: ('password' | 'keyboard-interactive' | 'publickey')[] = [];
       if (user?.password !== undefined) methods.push('password');
       if (user?.keyboard !== undefined) methods.push('keyboard-interactive');
+      if (user?.publicKey !== undefined) methods.push('publickey');
+      if (ctx.method === 'publickey' && user?.publicKey !== undefined) {
+        const allowed = utils.parseKey(user.publicKey);
+        if (allowed instanceof Error || Array.isArray(allowed)) return ctx.reject(methods);
+        if (ctx.key.algo !== allowed.type || !ctx.key.data.equals(allowed.getPublicSSH())) {
+          return ctx.reject(methods);
+        }
+        // Without a signature the client only asks whether the key would do.
+        if (!ctx.signature || !ctx.blob) return ctx.accept();
+        return allowed.verify(ctx.blob, ctx.signature, ctx.hashAlgo)
+          ? ctx.accept()
+          : ctx.reject(methods);
+      }
       if (ctx.method === 'password' && user?.password !== undefined) {
         return ctx.password === user.password ? ctx.accept() : ctx.reject(methods);
       }

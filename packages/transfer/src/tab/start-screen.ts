@@ -16,6 +16,8 @@ export interface QuickConnectFields {
   readonly host: string;
   readonly port: string;
   readonly username: string;
+  /** Private key file for SFTP. Ignored for FTP. */
+  readonly keyFile?: string;
 }
 
 /** Turns the quick-connect fields into a target, or null if the host or port is not usable. */
@@ -34,7 +36,13 @@ export function quickConnectTarget(fields: QuickConnectFields): TransferTarget |
     ...(port !== undefined ? { port } : {}),
     ...(username !== '' ? { username } : {}),
   };
-  if (fields.protocol === 'sftp') return { protocol: 'sftp', target: common };
+  if (fields.protocol === 'sftp') {
+    const keyFile = fields.keyFile?.trim() ?? '';
+    return {
+      protocol: 'sftp',
+      target: { ...common, ...(keyFile !== '' ? { identityFile: keyFile } : {}) },
+    };
+  }
   return { protocol: 'ftp', target: { ...common, security: FTP_SECURITY[fields.protocol] } };
 }
 
@@ -230,14 +238,31 @@ export class StartScreen {
       spellcheck: 'false',
       maxlength: '255',
     });
+    const error = el('p', { class: 'kd-sftp-error', role: 'alert' });
+    const keyFile = el('input', {
+      type: 'text',
+      class: 'kd-sftp-input kd-transfer-key-file',
+      spellcheck: 'false',
+      maxlength: '4096',
+      placeholder: t('keyFilePlaceholder'),
+    });
+    const browseKey = button(t('browseKeyFile'), () => {
+      this.options.api.invoke('ssh:pickKeyFile', {}).then(
+        ({ path }) => {
+          if (path !== null) keyFile.value = path;
+        },
+        (pickError: unknown) => (error.textContent = errorText(pickError)),
+      );
+    });
+    const keyRow = el('div', { class: 'kd-sftp-row' }, field(t('keyFile'), keyFile), browseKey);
     const warning = el(
       'p',
       { class: 'kd-transfer-warning', role: 'note', hidden: '' },
       t('plainFtpWarning'),
     );
-    const error = el('p', { class: 'kd-sftp-error', role: 'alert' });
     const updateWarning = (): void => {
       warning.hidden = protocol.value !== 'ftp';
+      keyRow.hidden = protocol.value !== 'sftp';
     };
     protocol.addEventListener('change', updateWarning);
     const form = el(
@@ -256,6 +281,7 @@ export class StartScreen {
           t('connect'),
         ),
       ),
+      keyRow,
       warning,
       error,
     );
@@ -266,6 +292,7 @@ export class StartScreen {
         host: host.value,
         port: port.value,
         username: username.value,
+        keyFile: keyFile.value,
       });
       if (!target) {
         error.textContent = t('invalidTarget');

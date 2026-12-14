@@ -159,6 +159,7 @@ These tabs only show a file. They never change it. Open them like any other file
 - SSH: Import sessions from OpenSSH config reads `~/.ssh/config`, including `Include` and `Match`.
 - Import from other apps (in the sessions sidebar and on the New SSH session page) imports SSH sessions from FileZilla, PuTTY, MobaXterm and Tabby. On the New SSH session page, Fill from a saved session copies the settings of any saved or imported session. Saved passwords are not copied.
 - Sign-in methods: password, key file with passphrase, keyboard-interactive (for one-time codes) and the SSH agent. Jump hosts and ProxyCommand are supported.
+- Key files: OpenSSH keys, PEM keys (such as the `.pem` files cloud consoles hand out, in RSA, EC or PKCS#8 form, encrypted or not) and PuTTY version 2 RSA keys. A key file set on a session, or picked in the transfer tab's Quick connect, is tried before the SSH agent and before your default keys in `~/.ssh`. PuTTYgen saves version 3 keys by default, and those can't be read: open the key in PuTTYgen, choose Conversions > Export OpenSSH key, and use that file. If a key can't be used, the reason is shown above the password prompt.
 - The first time you connect to a host, the app shows its key fingerprint and asks you to accept it. Accepted keys go to `known_hosts`.
 - If a host's key has changed, the app refuses the connection and sends nothing to the server. The warning shows both keys and the line in `known_hosts` to remove if you trust the new key.
 - Port forwards: local, remote and dynamic (SOCKS) forwards are listed in the session's Active forwards panel, where you can add, stop and remove them.
@@ -187,7 +188,8 @@ An SSH tab can show its remote files in the sidebar (SFTP files).
 </picture>
 
 - Transfer: New transfer tab (Ctrl+Alt+T) opens a tab with a local pane and a remote pane. Drag files between them.
-- Protocols: SFTP through your saved SSH sessions, FTP, and FTPS (explicit and implicit). Plain FTP sends passwords unencrypted, and the app warns you.
+- Protocols: SFTP through your saved SSH sessions or Quick connect, FTP, and FTPS (explicit and implicit). Plain FTP sends passwords unencrypted, and the app warns you.
+- For SFTP, Quick connect has an optional Key file field. Type a path or choose Browse to sign in with a private key, such as a `.pem` file. See the key formats under [SSH](#ssh).
 - FTPS servers must present a valid certificate. If the certificate cannot be checked, the app shows it and asks.
 - Transfers wait in a queue that you can pause and resume. Partial files resume where they stopped. Failed transfers retry, and Settings controls how often and how many run in parallel per server.
 - Open a remote file in an editor tab. Saving uploads it back, and the app warns you if the remote file changed since you opened it.

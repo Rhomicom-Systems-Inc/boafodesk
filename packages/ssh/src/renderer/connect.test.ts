@@ -186,6 +186,26 @@ describe('connectSshWithoutShell', () => {
     expect(fake.listenerCount()).toBe(0);
   });
 
+  it('keeps key problems visible above the password prompt', async () => {
+    const { fake, promptHost } = setup();
+    await fake.connected();
+    fake.emit('ssh:status', {
+      connectionId: 'c1',
+      state: 'authenticating',
+      hop: 'alice@box:22',
+      message: 'Cannot read key /k.pem: ENOENT',
+    });
+    fake.emit('ssh:status', { connectionId: 'c1', state: 'authenticating', hop: 'alice@box:22' });
+    fake.emit('ssh:prompt', {
+      connectionId: 'c1',
+      promptId: 'pr1',
+      prompt: { kind: 'password', hop: 'alice@box:22', canSave: false },
+    });
+    const panel = promptHost.firstElementChild;
+    expect(panel?.firstElementChild?.textContent).toBe('Cannot read key /k.pem: ENOENT');
+    expect(panel?.querySelector('form')).not.toBeNull();
+  });
+
   it('rejects with file and line on a host key mismatch', async () => {
     const { fake, result } = setup();
     await fake.connected();
