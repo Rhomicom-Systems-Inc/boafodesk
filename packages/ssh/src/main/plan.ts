@@ -52,6 +52,8 @@ interface HopSource {
   port: number;
   username: string | undefined;
   identityFiles: string[];
+  /** True when identityFiles is a key file the user named. */
+  keyFirst: boolean;
   useAgent: boolean;
   identityAgent: string | undefined;
   profileId: string | undefined;
@@ -102,6 +104,7 @@ export class PlanBuilder {
       identityFiles: profile.identityFile
         ? [expandHome(profile.identityFile, this.deps.homedir)]
         : this.defaultIdentities(),
+      keyFirst: Boolean(profile.identityFile),
       useAgent: profile.useAgent,
       identityAgent: undefined,
       profileId: profile.id,
@@ -125,6 +128,7 @@ export class PlanBuilder {
       port: port ?? resolved?.port ?? 22,
       username: username ?? resolved?.user,
       identityFiles: files.length > 0 ? files : this.defaultIdentities(),
+      keyFirst: false,
       useAgent: true,
       identityAgent: resolved?.identityAgent,
       profileId: undefined,
@@ -165,6 +169,7 @@ export class PlanBuilder {
         ...(password !== undefined ? { password } : {}),
         ...(passphrase !== undefined ? { passphrase } : {}),
         identityFiles: source.identityFiles,
+        ...(source.keyFirst ? { keyFirst: true } : {}),
         ...(agent !== undefined ? { agent } : {}),
         canSave: source.profileId !== undefined,
       },
@@ -210,6 +215,16 @@ export class PlanBuilder {
     } else {
       const resolved = this.resolve(target.host);
       source = this.fromAlias(target.host, target.port, target.username, resolved);
+      if (target.identityFile !== undefined) {
+        // First, as with ssh -i, and not filtered by exists: a missing
+        // file the user named is reported.
+        const named = expandHome(target.identityFile, this.deps.homedir);
+        source = {
+          ...source,
+          identityFiles: [named, ...source.identityFiles.filter((path) => path !== named)],
+          keyFirst: true,
+        };
+      }
       jumps = resolved?.proxyJump ?? [];
       proxyCommand = resolved?.proxyCommand;
       keepAlive = resolved?.serverAliveInterval ?? DEFAULT_KEEPALIVE_SECONDS;

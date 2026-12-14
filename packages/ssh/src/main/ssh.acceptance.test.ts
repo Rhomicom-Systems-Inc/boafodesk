@@ -8,6 +8,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { generateKeyPairSync } from 'node:crypto';
 import { createServer, get as httpGet, type Server as HttpServer } from 'node:http';
 import { connect as netConnect, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -131,6 +132,24 @@ function fetchViaSocks(proxyPort: number, host: string, port: number): Promise<s
       resolve(text.slice(text.indexOf('\r\n\r\n') + 4));
     });
   });
+}
+
+/**
+ * A PKCS#8 Ed25519 key file ("BEGIN PRIVATE KEY", as openssl writes it) and
+ * its authorized_keys line.
+ */
+function pkcs8KeyFile(dir: string): { path: string; publicKey: string } {
+  const pair = generateKeyPairSync('ed25519');
+  const path = join(dir, 'server.pem');
+  writeFileSync(path, pair.privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 });
+  const raw = Buffer.from(pair.publicKey.export({ format: 'jwk' }).x ?? '', 'base64url');
+  const field = (bytes: Buffer): Buffer => {
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(bytes.length);
+    return Buffer.concat([length, bytes]);
+  };
+  const blob = Buffer.concat([field(Buffer.from('ssh-ed25519')), field(raw)]);
+  return { path, publicKey: `ssh-ed25519 ${blob.toString('base64')}` };
 }
 
 async function connectReady(h: Harness, profileId: string): Promise<string> {
@@ -572,6 +591,34 @@ describe('SSH acceptance', () => {
     expect(await h.invoke('sftp:realpath', { connectionId, path: '.' })).toEqual({ path: '/' });
     await h.invoke('ssh:disconnect', { connectionId }, 2);
     await h.waitFor('ssh:status', (s) => s.connectionId === connectionId && s.state === 'closed');
+  });
+
+  it('signs in with a PKCS#8 key file named in a quick connect target', async () => {
+    const key = pkcs8KeyFile(emptyFolder());
+    const target = await server({
+      users: { alice: { publicKey: key.publicKey } },
+      sftpRoot: emptyFolder(),
+    });
+    const h = harness();
+    trust(h, target);
+    const { connectionId } = await h.invoke('ssh:connect', {
+      target: { host: '127.0.0.1', port: target.port, username: 'alice', identityFile: key.path },
+      cols: 80,
+      rows: 24,
+      shell: false,
+    });
+    await h.waitFor('ssh:status', (s) => s.connectionId === connectionId && s.state === 'ready');
+    expect(target.authAttempts).toEqual(['none', 'publickey', 'publickey']);
+    expect(h.events.filter((e) => e.channel === 'ssh:prompt')).toEqual([]);
+    expect(await h.invoke('sftp:realpath', { connectionId, path: '.' })).toEqual({ path: '/' });
+  });
+
+  it('returns the picked key file path without granting the page access to it', async () => {
+    const h = harness({ keyFile: '/keys/server.pem' });
+    expect(await h.invoke('ssh:pickKeyFile', {})).toEqual({ path: '/keys/server.pem' });
+    expect(h.granted).toEqual([]);
+    const cancelled = harness();
+    expect(await cancelled.invoke('ssh:pickKeyFile', {})).toEqual({ path: null });
   });
 
   it('provides remoteHost: transfer messages both ways, labels, closed connections, targets and crashes', async () => {

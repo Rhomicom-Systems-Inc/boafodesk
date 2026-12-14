@@ -64,6 +64,8 @@ export interface HarnessOptions {
   allowed?: (path: string) => boolean;
   /** Folder the download dialog "picks". Null acts as cancel. */
   downloadFolder?: string | null;
+  /** Key file the key dialog "picks". Null acts as cancel. */
+  keyFile?: string | null;
   parser?: SshParser;
   detachGraceMs?: number;
 }
@@ -93,13 +95,17 @@ export class Harness {
   readonly provided: Partial<MainServices> = {};
   /** Requests main posted to remote-host, after schema parsing. */
   readonly posted: HostRequest[] = [];
+  /** Paths main granted the page access to. */
+  readonly granted: string[] = [];
 
   constructor(options: HarnessOptions = {}) {
     const services: Partial<MainServices> = {
       secrets: this.secrets,
       paths: {
         isAllowed: options.allowed ?? (() => true),
-        grant: () => undefined,
+        grant: (path) => {
+          this.granted.push(path);
+        },
         projectFolders: () => [],
       } satisfies PathAccess,
     };
@@ -170,6 +176,7 @@ export class Harness {
       },
       broadcastProfilesChanged: () => registry.send(1, 'ssh:profilesChanged', {}),
       pickFolder: async () => options.downloadFolder ?? null,
+      pickKeyFile: async () => options.keyFile ?? null,
       onWindowClosed: (listener) => this.closeListeners.push(listener),
       ...(options.detachGraceMs !== undefined ? { detachGraceMs: options.detachGraceMs } : {}),
       exists: () => false,

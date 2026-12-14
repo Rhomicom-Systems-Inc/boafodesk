@@ -414,4 +414,46 @@ describe('PlanBuilder', () => {
     expect(duplicate.plan.shell).toBe(true);
     expect(duplicate.plan.hops).toEqual(original.plan.hops);
   });
+
+  it('tries a quick connect key file first, even one that does not exist', async () => {
+    const home = join(root, 'home-key');
+    mkdirSync(join(home, '.ssh'), { recursive: true });
+    const present = join(home, '.ssh', 'id_ed25519');
+    writeFileSync(present, 'key');
+    const builder = new PlanBuilder({
+      parser: config,
+      configPath: join(home, '.ssh', 'config'),
+      context: configContext(home),
+      homedir: home,
+      defaultUser: 'me',
+      getProfile: () => Promise.resolve(null),
+      secrets: () => null,
+      agentFor: () => undefined,
+      exists: (path) => existsSync(path),
+      newId: () => 'id',
+    });
+    const named = await builder.build({ host: 'box', identityFile: '~/keys/server.pem' }, 80, 24);
+    expect(named.plan.hops[0]?.identityFiles).toEqual([join(home, 'keys', 'server.pem'), present]);
+    expect(named.plan.hops[0]?.keyFirst).toBe(true);
+    const plain = await builder.build({ host: 'box' }, 80, 24);
+    expect(plain.plan.hops[0]?.keyFirst).toBeUndefined();
+  });
+
+  it('marks a profile with a key file as key first', async () => {
+    const withKey: SshProfile = { ...profile('p1', 'Box'), identityFile: join(root, 'k.pem') };
+    const builder = new PlanBuilder({
+      parser: config,
+      configPath: join(root, 'no-config'),
+      context: configContext(root),
+      homedir: root,
+      defaultUser: 'me',
+      getProfile: () => Promise.resolve(withKey),
+      secrets: () => null,
+      agentFor: () => undefined,
+      exists: () => false,
+      newId: () => 'id',
+    });
+    const { plan } = await builder.build({ profileId: 'p1' }, 80, 24);
+    expect(plan.hops[0]?.keyFirst).toBe(true);
+  });
 });

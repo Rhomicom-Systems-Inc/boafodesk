@@ -296,10 +296,12 @@ export function mountSshTab(
           view.notice(t('noticeConnecting'));
           break;
         case 'authenticating':
+          // A message is a key problem, such as an unreadable key file.
           view.notice(
-            payload.hop
-              ? t('noticeAuthenticatingHop', { hop: payload.hop })
-              : t('noticeAuthenticating'),
+            payload.message ??
+              (payload.hop
+                ? t('noticeAuthenticatingHop', { hop: payload.hop })
+                : t('noticeAuthenticating')),
           );
           break;
         case 'ready':

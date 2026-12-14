@@ -734,6 +734,14 @@ export const invokeChannels = {
     }),
     response: z.object({ removed: z.number().int().nonnegative() }),
   },
+  /**
+   * Asks the user for a private key file. Returns its path only: the page
+   * gets no read access to it, and it is not added to Open recent.
+   */
+  'ssh:pickKeyFile': {
+    request: z.object({}),
+    response: z.object({ path: absPath.nullable() }),
+  },
 
   // ---- SFTP on an SSH connection (served by packages/ssh, used by packages/transfer) ----
 

@@ -80,6 +80,8 @@ export const sshTargetSchema = z.union([
     host: hostName,
     port: port.optional(),
     username: z.string().max(255).optional(),
+    /** Private key file to try first, as a profile's identityFile. */
+    identityFile: z.string().min(1).max(4096).optional(),
   }),
 ]);
 export type SshTarget = z.infer<typeof sshTargetSchema>;

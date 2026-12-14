@@ -292,10 +292,9 @@ export function mountProfileEditor(
     );
     browse.addEventListener('click', () => {
       api
-        .invoke('dialog:openFiles', {})
-        .then(({ paths }) => {
-          const [path] = paths;
-          if (!path || disposed) return;
+        .invoke('ssh:pickKeyFile', {})
+        .then(({ path }) => {
+          if (path === null || disposed) return;
           field.input.value = path;
           draft.identityFile = path;
           markDirty();

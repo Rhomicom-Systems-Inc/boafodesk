@@ -31,6 +31,11 @@ export const hopPlanSchema = z.object({
   passphrase: z.string().max(4096).optional(),
   /** Private key files to try, in order. */
   identityFiles: z.array(z.string().min(1).max(4096)).max(32),
+  /**
+   * True when the user named the key file. It is then tried before the
+   * agent, whose keys could use up the server's attempt limit first.
+   */
+  keyFirst: z.boolean().optional(),
   /** Agent socket path, Windows pipe path or "pageant". Absent: no agent. */
   agent: z.string().min(1).max(4096).optional(),
   /** True if an answered password or passphrase may be saved for this hop. */

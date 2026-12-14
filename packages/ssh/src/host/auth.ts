@@ -6,6 +6,7 @@ import {
   type ParsedKey,
   type Prompt,
 } from 'ssh2';
+import { convertPkcs8, isPkcs8, isUnsupportedPpk, Pkcs8PassphraseError } from './key-convert';
 import type { HopPlan, HostReply, Question } from './protocol';
 
 /** Tries per method that asks the user: password, passphrase, keyboard-interactive. */
@@ -29,7 +30,10 @@ export interface AuthDeps {
   hostKeyChecked(): boolean;
 }
 
-type Step = 'none' | 'agent' | 'publickey' | 'savedPassword' | 'keyboard' | 'password';
+type Step = 'none' | 'namedKey' | 'agent' | 'publickey' | 'savedPassword' | 'keyboard' | 'password';
+
+const PPK_HELP =
+  'this PuTTY key format is not supported. In PuTTYgen, choose Conversions > Export OpenSSH key and use that file.';
 
 function isEncryptedKeyError(error: Error): boolean {
   return /no passphrase|encrypted/i.test(error.message);
@@ -39,10 +43,23 @@ function describe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** Parses a private key, converting a PKCS#8 key first, which ssh2 cannot read. */
+function decodeKey(data: Buffer, passphrase?: string): ReturnType<typeof utils.parseKey> {
+  if (!isPkcs8(data)) return utils.parseKey(data, passphrase);
+  try {
+    return utils.parseKey(convertPkcs8(data, passphrase));
+  } catch (error) {
+    // Worded to match isEncryptedKeyError, so the passphrase steps run.
+    if (error instanceof Pkcs8PassphraseError) return new Error('Encrypted key needs a passphrase');
+    return error instanceof Error ? error : new Error(describe(error));
+  }
+}
+
 /**
  * Picks the next authentication method for one hop, in this order: none (to
  * learn what the server allows), agent, each identity file, a saved
- * password, keyboard-interactive, then a password typed by the user. Every
+ * password, keyboard-interactive, then a password typed by the user. A key
+ * file the user named (keyFirst) goes before the agent. Every
  * question goes to main; the answer to a keyboard-interactive round is passed
  * straight back to the server.
  */
@@ -63,6 +80,7 @@ export class HopAuthenticator {
     private readonly deps: AuthDeps,
   ) {
     this.steps = ['none'];
+    if (hop.keyFirst && hop.identityFiles.length > 0) this.steps.push('namedKey');
     if (hop.agent) this.steps.push('agent');
     if (hop.identityFiles.length > 0) this.steps.push('publickey');
     if (hop.password !== undefined) this.steps.push('savedPassword');
@@ -108,6 +126,15 @@ export class HopAuthenticator {
         case 'none':
           this.steps.shift();
           return { type: 'none', username };
+        case 'namedKey': {
+          this.steps.shift();
+          const path = this.hop.identityFiles[0];
+          if (!this.allowed(methodsLeft, 'publickey') || path === undefined) continue;
+          this.keyIndex = 1;
+          const key = await this.loadKey(path);
+          if (key) return { type: 'publickey', username, key };
+          continue;
+        }
         case 'agent':
           this.steps.shift();
           if (!this.allowed(methodsLeft, 'publickey') || !this.hop.agent) continue;
@@ -175,13 +202,17 @@ export class HopAuthenticator {
       this.deps.notice(`Cannot read key ${path}: ${describe(error)}`);
       return null;
     }
-    let parsed = utils.parseKey(data);
+    if (isUnsupportedPpk(data)) {
+      this.deps.notice(`Cannot use key ${path}: ${PPK_HELP}`);
+      return null;
+    }
+    let parsed = decodeKey(data);
     if (
       parsed instanceof Error &&
       isEncryptedKeyError(parsed) &&
       this.hop.passphrase !== undefined
     ) {
-      parsed = utils.parseKey(data, this.hop.passphrase);
+      parsed = decodeKey(data, this.hop.passphrase);
     }
     for (let attempt = 0; parsed instanceof Error && isEncryptedKeyError(parsed); attempt++) {
       if (attempt >= MAX_ATTEMPTS) {
@@ -190,7 +221,7 @@ export class HopAuthenticator {
       }
       const { requestId, reply } = await this.deps.ask({ kind: 'passphrase', keyPath: path });
       if (reply.kind !== 'secret') throw new AuthCancelled();
-      parsed = utils.parseKey(data, reply.value);
+      parsed = decodeKey(data, reply.value);
       if (!(parsed instanceof Error)) this.deps.secretOk(requestId);
     }
     if (parsed instanceof Error) {
