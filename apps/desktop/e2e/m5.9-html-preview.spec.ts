@@ -220,6 +220,20 @@ test('allowing remote content loads https images without a referrer', async () =
 
     await page.getByRole('button', { name: 'Allow remote content', exact: true }).click();
     await expect.poll(() => secure.requests.some((r) => r.url === '/pixel.png')).toBe(true);
+    // The choice is saved, so main must know the setting.
+    await expect
+      .poll(() =>
+        page.evaluate(async () => {
+          const all = await (
+            window as unknown as {
+              boafodesk: { invoke(channel: string): Promise<Record<string, unknown>> };
+            }
+          ).boafodesk.invoke('settings:getAll');
+          return all['preview.remoteContent.allowed'];
+        }),
+      )
+      .toEqual([expect.stringMatching(/remote\.html$/)]);
+    await expect(page.getByText('Could not remember the choice', { exact: false })).toHaveCount(0);
     for (const request of secure.requests) {
       expect(request.headers.referer).toBeUndefined();
       expect(request.headers.cookie).toBeUndefined();
