@@ -174,6 +174,15 @@ describe('setupAppearance', () => {
     expect(controller.backgroundColor()).toBe('#1e1f22');
   });
 
+  it('removes the vibrancy a new macOS window starts with when the theme is solid', () => {
+    const { open } = setup();
+    const start = new FakeWindow();
+    start.vibrancy = 'under-window';
+    const win = open(start);
+    expect(win.vibrancy).toBeNull();
+    expect(win.background).toBe('#1e1f22');
+  });
+
   it('turns the material on for a user transparency on a solid theme', () => {
     const { registry, settings, open, controller } = setup();
     const win = open();

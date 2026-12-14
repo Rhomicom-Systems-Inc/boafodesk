@@ -47,7 +47,13 @@ export class WindowManager {
       ...(backgroundColor ? { backgroundColor } : {}),
       ...(process.platform === 'linux' ? { icon: linuxIcon } : {}),
       // Keep the window material in background windows too, so the chosen transparency stays.
-      ...(process.platform === 'darwin' ? { visualEffectState: 'active' as const } : {}),
+      // Vibrancy must be given at creation, even when the theme is solid: only then does
+      // Chromium treat the window as see-through and clear old frames. Turned on later
+      // alone, translucent areas keep ghosts of earlier frames while an HTML preview is
+      // open. Appearance removes the material at once when it is not wanted.
+      ...(process.platform === 'darwin'
+        ? { visualEffectState: 'active' as const, vibrancy: 'under-window' as const }
+        : {}),
       webPreferences: {
         preload: join(__dirname, '../preload/index.js'),
         contextIsolation: true,
