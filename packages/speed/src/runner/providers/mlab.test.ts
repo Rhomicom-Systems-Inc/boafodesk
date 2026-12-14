@@ -102,6 +102,7 @@ describe('createMlabProvider', () => {
       latencyMs: 21.5,
       jitterMs: 3,
       server: 'Lagos, NG',
+      publicIp: null,
     });
     expect(seen[0]).toEqual({
       phase: 'download',
@@ -158,5 +159,52 @@ describe('createMlabProvider', () => {
     const running = createMlabProvider({ lib, ...options }).run(() => {}, controller.signal);
     await expect(running).rejects.toMatchObject({ name: 'AbortError' });
     expect(lib.uploadTest).not.toHaveBeenCalled();
+  });
+});
+
+describe('public IP', () => {
+  const script = (client: string | undefined): Script => ({
+    download: (cb) => {
+      cb.downloadMeasurement?.({
+        Source: 'server',
+        Data: { ConnectionInfo: { Client: client }, TCPInfo: { MinRTT: 20_000 } },
+      });
+      cb.downloadComplete?.({ LastClientMeasurement: { MeanClientMbps: 50 } });
+      return 0;
+    },
+    upload: (cb) => {
+      cb.uploadMeasurement?.({
+        Source: 'server',
+        Data: { ConnectionInfo: { Client: '[2001:db8::9]:40000' } },
+      });
+      return 0;
+    },
+  });
+
+  it('takes the address from the first server measurement when asked', async () => {
+    const { lib } = fakeLib(script('[2001:DB8::1]:51234'));
+    const result = await createMlabProvider({ lib, ...options, recordPublicIp: true }).run(
+      () => {},
+      new AbortController().signal,
+    );
+    expect(result.publicIp).toBe('2001:db8::1');
+  });
+
+  it('falls back to a later measurement when the first has no usable address', async () => {
+    const { lib } = fakeLib(script(undefined));
+    const result = await createMlabProvider({ lib, ...options, recordPublicIp: true }).run(
+      () => {},
+      new AbortController().signal,
+    );
+    expect(result.publicIp).toBe('2001:db8::9');
+  });
+
+  it('keeps no address when not asked', async () => {
+    const { lib } = fakeLib(script('203.0.113.7:51234'));
+    const result = await createMlabProvider({ lib, ...options }).run(
+      () => {},
+      new AbortController().signal,
+    );
+    expect(result.publicIp).toBeNull();
   });
 });

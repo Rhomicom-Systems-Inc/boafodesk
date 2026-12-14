@@ -27,6 +27,7 @@ interface Options {
   networks?: SpeedNetwork[];
   currentId?: string | null;
   historyCount?: number;
+  publicIps?: (string | null)[];
   current?: SpeedTestStatus | null;
   state?: Partial<DashboardTabState>;
 }
@@ -43,7 +44,10 @@ async function setup(options: Options = {}) {
   api.handle('speed:test:start', () => ({ testId: 't1' }));
   api.handle('speed:test:current', () => options.current ?? null);
   api.handle('speed:live:subscribe', () => ({ subscriptionId: 'sub1', samples: [] }));
-  api.handle('speed:history', () => history(options.historyCount ?? 3));
+  api.handle('speed:history', () => {
+    const data = history(options.historyCount ?? 3);
+    return options.publicIps ? { ...data, publicIp: options.publicIps } : data;
+  });
   api.handle('speed:export', () => ({ path: '/tmp/out.csv' }));
   api.handle('speed:scheduler:status', () => ({
     enabled: true,
@@ -182,6 +186,7 @@ describe('dashboard tab: charts and history', () => {
         latencyMs: 1,
         jitterMs: 1,
         server: null,
+        publicIp: null,
       },
     });
     await flush();
@@ -595,5 +600,52 @@ describe('dashboard tab: network panel', () => {
     choose(select(host, 'networkFilterLabel'), 'n1');
     await flush();
     expect(host.textContent).toContain('mergeNone');
+  });
+});
+
+describe('dashboard tab: public IP', () => {
+  const shown = (host: HTMLElement): string | null | undefined =>
+    [...host.querySelectorAll('dt')].find((node) => node.textContent === 'publicIp')
+      ?.nextElementSibling?.textContent;
+
+  it('shows the address of the newest stored result, or n/a', async () => {
+    const first = await setup({ publicIps: ['203.0.113.1', null, '2001:db8::1'] });
+    expect(shown(first.host)).toBe('2001:db8::1');
+    const second = await setup({ publicIps: ['203.0.113.1', null, null] });
+    expect(shown(second.host)).toBe(tabTranslate('speed:notMeasured'));
+  });
+
+  it('shows the address of a finished test by its result id', async () => {
+    const { host, api } = await setup({ publicIps: [null, '198.51.100.2', null] });
+    api.emit('speed:test', status({ phase: 'done', progress: 1, resultId: 2 }));
+    await flush();
+    expect(shown(host)).toBe('198.51.100.2');
+  });
+
+  it('saves the switch and follows changes made elsewhere', async () => {
+    const { host, settings } = await setup();
+    const box = input(host, 'recordPublicIp');
+    expect(box.checked).toBe(false);
+    const hintId = box.getAttribute('aria-describedby') ?? '';
+    expect(document.getElementById(hintId)?.textContent).toBe(
+      tabTranslate('speed:recordPublicIpHint'),
+    );
+    box.checked = true;
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+    expect(settings.sets).toContainEqual(['speed.recordPublicIp', true]);
+    await settings.set('speed.recordPublicIp', false);
+    expect(box.checked).toBe(false);
+  });
+
+  it('reverts the switch and says so when saving fails', async () => {
+    const { host, settings } = await setup();
+    settings.set = () => Promise.reject(new Error('disk full'));
+    const box = input(host, 'recordPublicIp');
+    box.checked = true;
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+    expect(box.checked).toBe(false);
+    expect(host.textContent).toContain(tabTranslate('speed:settingsFailed'));
   });
 });

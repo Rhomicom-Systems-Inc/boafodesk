@@ -139,6 +139,38 @@ describe('manual tests', () => {
     const { networks } = await h.invoke('speed:networks:list', undefined);
     expect(networks.map((network) => network.id)).toContain('unknown');
   });
+
+  it('stores no public IP while the setting is off, whatever the runner says', async () => {
+    const h = await setup();
+    await h.invoke('speed:consent', { provider: 'cloudflare' });
+    await h.invoke('speed:test:start', { provider: 'cloudflare' });
+    await flush();
+    expect(h.runner.specs[0]?.recordPublicIp).toBeUndefined();
+    h.runner.finish({ publicIp: '203.0.113.7' });
+    await flush();
+    expect(h.eventsOn('speed:result', 1)[0]?.result.publicIp).toBeNull();
+    const history = await h.invoke('speed:history', { range: '24h', networkId: null });
+    expect(history.publicIp).toEqual([null]);
+  });
+
+  it('stores a valid public IP when the setting is on', async () => {
+    const h = await setup({ 'speed.recordPublicIp': true });
+    await h.invoke('speed:consent', { provider: 'cloudflare' });
+    await h.invoke('speed:test:start', { provider: 'cloudflare' });
+    await flush();
+    expect(h.runner.specs[0]).toMatchObject({ recordPublicIp: true });
+    h.runner.finish({ publicIp: '2001:db8::1' });
+    await flush();
+    await h.invoke('speed:test:start', { provider: 'cloudflare' });
+    await flush();
+    h.runner.finish({ publicIp: '999.1.1.1' });
+    await flush();
+    const history = await h.invoke('speed:history', { range: '24h', networkId: null });
+    expect(history.publicIp).toEqual(['2001:db8::1', null]);
+    const csv = await h.invoke('speed:export', { range: '24h', networkId: null });
+    expect(csv.path).toBe('/tmp/out.csv');
+    expect(h.written.get('/tmp/out.csv')?.split('\r\n')[1]).toMatch(/,Accra,2001:db8::1$/);
+  });
 });
 
 describe('live samples', () => {
@@ -284,7 +316,7 @@ describe('export and startup', () => {
     });
     const csv = h.written.get('/tmp/out.csv') ?? '';
     expect(csv.split('\r\n')[1]).toMatch(
-      /^\d{4}-\d\d-\d\dT.*Z,cloudflare,Home,[0-9a-f]{64},manual,250,40,12,1.5,Accra$/,
+      /^\d{4}-\d\d-\d\dT.*Z,cloudflare,Home,[0-9a-f]{64},manual,250,40,12,1.5,Accra,$/,
     );
     expect(csv).not.toContain('2a:10:4f');
     h.savePath = null;

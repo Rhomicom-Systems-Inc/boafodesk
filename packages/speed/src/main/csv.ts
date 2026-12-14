@@ -11,6 +11,7 @@ export const CSV_COLUMNS = [
   'latency_ms',
   'jitter_ms',
   'server',
+  'public_ip',
 ] as const;
 
 /**
@@ -40,7 +41,8 @@ export function networkLabel(network: SpeedNetwork | undefined, networkId: strin
 /**
  * Results as CSV with a header row and CRLF line ends. Only the network's
  * hashed id and label are written: the gateway address and MAC are never
- * stored, so they cannot leak here.
+ * stored, so they cannot leak here. The public IP is there only for tests
+ * run while the user recorded it.
  */
 export function resultsToCsv(
   results: readonly SpeedResult[],
@@ -61,6 +63,7 @@ export function resultsToCsv(
         numberCell(result.latencyMs),
         numberCell(result.jitterMs),
         textCell(result.server),
+        textCell(result.publicIp),
       ].join(','),
     );
   }

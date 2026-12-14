@@ -11,6 +11,7 @@ export const speedStrings: TranslationResources = {
   settingSkipOnBattery: 'Skip scheduled tests on battery',
   settingSkipOnMetered: 'Skip scheduled tests on metered networks',
   settingDashboardOnStartup: 'Open the speed dashboard at startup',
+  settingRecordPublicIp: 'Record the public IP address of each test',
 
   // Providers
   'provider.cloudflare': 'Cloudflare',
@@ -53,6 +54,10 @@ export const speedStrings: TranslationResources = {
   upload: 'Upload',
   latency: 'Latency',
   jitter: 'Jitter',
+  publicIp: 'Public IP',
+  recordPublicIp: 'Record public IP',
+  recordPublicIpHint:
+    'Keeps the address the provider saw with each result on this computer, including scheduled tests. It shows in history exports.',
   testFailed: 'The test failed: {{message}}',
   startFailed:
     'The test could not start. Another test may be running, or the provider is not available.',

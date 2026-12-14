@@ -6,8 +6,9 @@ export interface HistoryChartData {
   readonly download: (number | null)[];
   readonly upload: (number | null)[];
   readonly latency: (number | null)[];
-  /** Jitter is not drawn but the test card reads it. */
+  /** Jitter and the public IP are not drawn but the test card reads them. */
   readonly jitter: (number | null)[];
+  readonly publicIp: readonly (string | null)[];
   readonly id: readonly number[];
 }
 
@@ -32,7 +33,7 @@ export function buildHistoryData(history: SpeedHistory): HistoryChartData {
     latency[i] = history.latencyMs[i] ?? null;
     jitter[i] = history.jitterMs[i] ?? null;
   }
-  return { x, download, upload, latency, jitter, id: history.id };
+  return { x, download, upload, latency, jitter, publicIp: history.publicIp, id: history.id };
 }
 
 export interface SeriesSummary {

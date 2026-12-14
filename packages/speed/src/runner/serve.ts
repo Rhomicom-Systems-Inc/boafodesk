@@ -1,5 +1,6 @@
 import { runnerRequestSchema, type RunnerEvent, type RunnerRequest } from './protocol';
 import {
+  cleanIp,
   cleanNumber,
   isAbortError,
   SafeError,
@@ -103,6 +104,7 @@ export function serveRunner(
         latencyMs: cleanNumber(result.latencyMs),
         jitterMs: cleanNumber(result.jitterMs),
         server: result.server === null ? null : result.server.slice(0, 256),
+        publicIp: request.recordPublicIp ? cleanIp(result.publicIp) : null,
       });
     } catch (error) {
       // Main stopped the test and is closing the page: nothing to report.

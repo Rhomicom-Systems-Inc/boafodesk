@@ -6,8 +6,10 @@ import type {
 } from '@cloudflare/speedtest';
 import {
   abortError,
+  cleanIp,
   cleanNumber,
   cleanRate,
+  PUBLIC_IP_TIMEOUT_MS,
   SafeError,
   type ProviderProgress,
   type ProviderResult,
@@ -40,9 +42,13 @@ export const CLOUDFLARE_MEASUREMENTS: MeasurementConfig[] = [
   { type: 'upload', bytes: 5e7, count: 2 },
 ];
 
+/** Cloudflare's trace page. Its "ip=" line is the address the request came from. */
+export const CLOUDFLARE_TRACE_URL = `https://${CLOUDFLARE_SERVER}/cdn-cgi/trace`;
+
 /**
  * Logging and TURN are off: results stay on this machine (decision 0012,
- * item 5), and the page asks Cloudflare for nothing but test traffic.
+ * item 5), and the page asks Cloudflare for nothing but test traffic, plus
+ * the trace page when the user records the public IP (decision 0031).
  */
 export const CLOUDFLARE_CONFIG: ConfigOptions = {
   autoStart: false,
@@ -71,14 +77,48 @@ export interface CloudflareEngine {
 
 export type CloudflareEngineFactory = (config: ConfigOptions) => CloudflareEngine;
 
+/** Looks up the public IP. Resolves null when it cannot. */
+export type PublicIpLookup = (signal: AbortSignal) => Promise<string | null>;
+
+/** The "ip=" line of a trace page, or null. */
+export function parseTraceIp(body: string): string | null {
+  const line = /^ip=(.*)$/m.exec(body);
+  return line ? cleanIp(line[1]) : null;
+}
+
+/** Reads the public IP from Cloudflare's trace page. Never rejects. */
+export async function cloudflarePublicIp(
+  fetchFn: typeof fetch,
+  signal: AbortSignal,
+): Promise<string | null> {
+  try {
+    const response = await fetchFn(CLOUDFLARE_TRACE_URL, {
+      cache: 'no-store',
+      credentials: 'omit',
+      signal: AbortSignal.any([signal, AbortSignal.timeout(PUBLIC_IP_TIMEOUT_MS)]),
+    });
+    if (!response.ok) return null;
+    return parseTraceIp((await response.text()).slice(0, 4096));
+  } catch {
+    // Best effort: the test result stands without the address.
+    return null;
+  }
+}
+
 function phaseOf(measurement: MeasurementConfig): RunnerPhase {
   return measurement.type === 'download' || measurement.type === 'upload'
     ? measurement.type
     : 'latency';
 }
 
-/** Cloudflare's speed test, run by its library. */
-export function createCloudflareProvider(createEngine: CloudflareEngineFactory): SpeedProvider {
+/**
+ * Cloudflare's speed test, run by its library. With `lookupIp`, the public IP
+ * is looked up beside the test and added to the result.
+ */
+export function createCloudflareProvider(
+  createEngine: CloudflareEngineFactory,
+  lookupIp?: PublicIpLookup,
+): SpeedProvider {
   return {
     run(onProgress: (progress: ProviderProgress) => void, signal: AbortSignal) {
       return new Promise<ProviderResult>((resolve, reject) => {
@@ -87,6 +127,9 @@ export function createCloudflareProvider(createEngine: CloudflareEngineFactory):
           return;
         }
         const engine = createEngine(CLOUDFLARE_CONFIG);
+        const publicIp = lookupIp
+          ? lookupIp(signal).catch(() => null)
+          : Promise.resolve<string | null>(null);
         let phase: RunnerPhase = 'latency';
         let step = 0;
         let errors = 0;
@@ -139,15 +182,14 @@ export function createCloudflareProvider(createEngine: CloudflareEngineFactory):
             settle({ error: new SafeError(CLOUDFLARE_FAILED) });
             return;
           }
-          settle({
-            result: {
-              downloadBps,
-              uploadBps,
-              latencyMs: cleanNumber(results.getUnloadedLatency()),
-              jitterMs: cleanNumber(results.getUnloadedJitter()),
-              server: CLOUDFLARE_SERVER,
-            },
-          });
+          const measured = {
+            downloadBps,
+            uploadBps,
+            latencyMs: cleanNumber(results.getUnloadedLatency()),
+            jitterMs: cleanNumber(results.getUnloadedJitter()),
+            server: CLOUDFLARE_SERVER,
+          };
+          void publicIp.then((ip) => settle({ result: { ...measured, publicIp: ip } }));
         };
         engine.play();
       });

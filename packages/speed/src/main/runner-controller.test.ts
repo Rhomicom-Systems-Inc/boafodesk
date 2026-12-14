@@ -19,6 +19,7 @@ const result = {
   latencyMs: 12,
   jitterMs: 1.5,
   server: 'speed.cloudflare.com',
+  publicIp: null,
 } as const;
 
 interface FakePage {
@@ -96,9 +97,26 @@ describe('createRunnerController', () => {
       latencyMs: 12,
       jitterMs: 1.5,
       server: 'speed.cloudflare.com',
+      publicIp: null,
     });
     expect(page.destroyed).toBe(1);
     expect(page.posted.some((m) => m.type === 'cancel')).toBe(false);
+  });
+
+  it('asks for the public IP only when the spec does and returns it', async () => {
+    const { runner, pages } = setup();
+    const promise = runner.run(
+      { ...spec, recordPublicIp: true },
+      () => {},
+      new AbortController().signal,
+    );
+    const page = await opened(pages);
+    page.events.message({ type: 'ready' });
+    expect(page.posted).toEqual([
+      { type: 'run', testId: 't1', provider: 'cloudflare', recordPublicIp: true },
+    ]);
+    page.events.message({ ...result, publicIp: '203.0.113.7' });
+    await expect(promise).resolves.toMatchObject({ publicIp: '203.0.113.7' });
   });
 
   it('handles ready arriving before the page handle', async () => {

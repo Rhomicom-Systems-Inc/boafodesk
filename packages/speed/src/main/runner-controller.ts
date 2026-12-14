@@ -123,6 +123,7 @@ export function createRunnerController(deps: RunnerControllerDeps): SpeedTestRun
           testId: spec.testId,
           provider: spec.provider,
           ...(spec.libreSpeedUrl !== undefined ? { libreSpeedUrl: spec.libreSpeedUrl } : {}),
+          ...(spec.recordPublicIp ? { recordPublicIp: true } : {}),
         });
       };
 
@@ -160,6 +161,7 @@ export function createRunnerController(deps: RunnerControllerDeps): SpeedTestRun
                 latencyMs: event.latencyMs,
                 jitterMs: event.jitterMs,
                 server: event.server,
+                publicIp: event.publicIp,
               },
             });
             return;

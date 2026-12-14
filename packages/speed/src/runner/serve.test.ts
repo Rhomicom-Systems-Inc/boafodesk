@@ -26,6 +26,7 @@ const result: ProviderResult = {
   latencyMs: 20,
   jitterMs: 2,
   server: 'example',
+  publicIp: null,
 };
 
 interface Controlled {
@@ -101,6 +102,29 @@ describe('serveRunner', () => {
       },
       { type: 'result', testId: 't1', ...result, server: 'x'.repeat(256) },
     ]);
+  });
+
+  it('passes the public IP on only when the run asked for it', async () => {
+    const port = new FakePort();
+    const tests = [controlled(), controlled(), controlled()];
+    let next = 0;
+    serveRunner(port, () => tests[next++]!.provider, { now: () => 0 });
+    const lastResult = () => port.sent.filter((e) => e.type === 'result').at(-1);
+
+    port.send({ type: 'run', testId: 'a', provider: 'cloudflare', recordPublicIp: true });
+    tests[0]!.finish({ ...result, publicIp: '203.0.113.7' });
+    await flush();
+    expect(lastResult()).toMatchObject({ testId: 'a', publicIp: '203.0.113.7' });
+
+    port.send({ type: 'run', testId: 'b', provider: 'cloudflare' });
+    tests[1]!.finish({ ...result, publicIp: '203.0.113.7' });
+    await flush();
+    expect(lastResult()).toMatchObject({ testId: 'b', publicIp: null });
+
+    port.send({ type: 'run', testId: 'c', provider: 'cloudflare', recordPublicIp: true });
+    tests[2]!.finish({ ...result, publicIp: 'not an address' });
+    await flush();
+    expect(lastResult()).toMatchObject({ testId: 'c', publicIp: null });
   });
 
   it('throttles progress within a phase but passes phase changes', () => {

@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import type {
   SpeedProviderId,
   SpeedResult,
@@ -13,6 +14,8 @@ export interface TestRunsDeps {
   readonly now: () => number;
   /** Required for "librespeed". */
   readonly libreSpeedUrl: () => string;
+  /** speed.recordPublicIp, read when each test starts. */
+  readonly recordPublicIp: () => boolean;
   /** Network id to store the result under, found when the test starts. */
   readonly networkId: () => Promise<string>;
   readonly save: (result: NewResult) => SpeedResult;
@@ -95,10 +98,16 @@ export class TestRuns {
       const networkId = knownNetworkId ?? (await this.deps.networkId());
       if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
       const url = this.deps.libreSpeedUrl();
+      const recordPublicIp = this.deps.recordPublicIp();
       const outcome = await this.deps
         .runner()
         .run(
-          { testId, provider, ...(provider === 'librespeed' ? { libreSpeedUrl: url } : {}) },
+          {
+            testId,
+            provider,
+            ...(provider === 'librespeed' ? { libreSpeedUrl: url } : {}),
+            ...(recordPublicIp ? { recordPublicIp: true } : {}),
+          },
           (progress: RunnerProgress) => {
             const before = this.current?.status;
             this.update(testId, {
@@ -125,6 +134,11 @@ export class TestRuns {
         latencyMs: outcome.latencyMs,
         jitterMs: outcome.jitterMs,
         server: outcome.server,
+        // The page is checked again: only a real address, and only when asked for.
+        publicIp:
+          recordPublicIp && outcome.publicIp !== null && isIP(outcome.publicIp) !== 0
+            ? outcome.publicIp
+            : null,
       });
       this.finish(testId, {
         phase: 'done',

@@ -2,6 +2,7 @@ import {
   abortError,
   cleanNumber,
   cleanRate,
+  ipFromHostPort,
   SafeError,
   type ProviderProgress,
   type ProviderResult,
@@ -16,6 +17,8 @@ const DIRECTION_SECONDS = 10;
 export interface Ndt7Measurement {
   readonly Source?: string;
   readonly Data?: {
+    /** Server measurements only, and not from every server. */
+    readonly ConnectionInfo?: { readonly Client?: string };
     readonly MeanClientMbps?: number;
     readonly ElapsedTime?: number;
     readonly TCPInfo?: {
@@ -76,6 +79,8 @@ export interface MlabOptions {
   /** URLs of the built download and upload worker scripts. */
   readonly downloadWorkerUrl: string;
   readonly uploadWorkerUrl: string;
+  /** Keep the client address the server reports, as the public IP. */
+  readonly recordPublicIp?: boolean;
 }
 
 /** "City, CC" from the locate service's answer, or the machine name. */
@@ -122,6 +127,12 @@ export function createMlabProvider(options: MlabOptions): SpeedProvider {
       let uploadBps: number | null = null;
       let latencyMs: number | null = null;
       let jitterMs: number | null = null;
+      let publicIp: string | null = null;
+      const notePublicIp = (measurement: Ndt7Measurement): void => {
+        if (options.recordPublicIp && publicIp === null) {
+          publicIp = ipFromHostPort(measurement.Data?.ConnectionInfo?.Client);
+        }
+      };
 
       // ndt7 cannot be stopped. On abort the test is dropped, and main closes
       // the page, which ends the workers.
@@ -145,6 +156,7 @@ export function createMlabProvider(options: MlabOptions): SpeedProvider {
           if (signal.aborted) return;
           const data = measurement.Data;
           if (measurement.Source === 'server') {
+            notePublicIp(measurement);
             latencyMs =
               usToMs(data?.TCPInfo?.MinRTT) ?? usToMs(data?.TCPInfo?.SmoothedRTT) ?? latencyMs;
             jitterMs = usToMs(data?.TCPInfo?.RTTVar) ?? jitterMs;
@@ -167,6 +179,7 @@ export function createMlabProvider(options: MlabOptions): SpeedProvider {
           if (signal.aborted) return;
           const data = measurement.Data;
           if (measurement.Source === 'server') {
+            notePublicIp(measurement);
             uploadBps = serverReceivedBps(data) ?? uploadBps;
             return;
           }
@@ -202,7 +215,14 @@ export function createMlabProvider(options: MlabOptions): SpeedProvider {
         signal.removeEventListener('abort', onAbort);
       }
       if (downloadBps === null && uploadBps === null) throw new SafeError(MLAB_FAILED);
-      const result: ProviderResult = { downloadBps, uploadBps, latencyMs, jitterMs, server };
+      const result: ProviderResult = {
+        downloadBps,
+        uploadBps,
+        latencyMs,
+        jitterMs,
+        server,
+        publicIp,
+      };
       return result;
     },
   };

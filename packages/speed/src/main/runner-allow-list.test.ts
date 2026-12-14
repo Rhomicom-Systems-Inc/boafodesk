@@ -28,6 +28,8 @@ describe('isRunnerUrlAllowed', () => {
     expect(isRunnerUrlAllowed(cf, 'https://speed.cloudflare.com/__up')).toBe(true);
     expect(isRunnerUrlAllowed(cf, 'http://speed.cloudflare.com/__down')).toBe(false);
     expect(isRunnerUrlAllowed(cf, 'https://speed.cloudflare.com/__results')).toBe(true);
+    expect(isRunnerUrlAllowed(cf, 'https://speed.cloudflare.com/cdn-cgi/trace')).toBe(true);
+    expect(isRunnerUrlAllowed(cf, 'https://www.cloudflare.com/cdn-cgi/trace')).toBe(false);
     expect(isRunnerUrlAllowed(cf, 'https://turn.cloudflare.com/creds')).toBe(false);
     expect(isRunnerUrlAllowed(cf, 'https://speed.cloudflare.com.evil.test/')).toBe(false);
     expect(isRunnerUrlAllowed(cf, 'https://user@speed.cloudflare.com/')).toBe(false);

@@ -1,6 +1,7 @@
-import { speedHistorySchema, speedResultSchema } from '@boafodesk/contracts';
+import { speedHistorySchema, speedResultSchema, type Migration } from '@boafodesk/contracts';
+import { applyMigrations, createSqlDatabase, openDatabase } from '@boafodesk/storage';
 import { afterEach, describe, expect, it } from 'vitest';
-import { RETENTION_MS, SpeedStore, type NewResult } from './store';
+import { RETENTION_MS, SpeedStore, speedMigrations, type NewResult } from './store';
 import { memoryDatabase } from './test-support';
 
 const HOUR = 3_600_000;
@@ -16,6 +17,7 @@ const result = (startedAt: number, networkId = 'net-a'): NewResult => ({
   latencyMs: 10,
   jitterMs: 1,
   server: 'Accra',
+  publicIp: null,
 });
 
 const seen = (id: string, at = NOW) => ({
@@ -46,6 +48,21 @@ describe('SpeedStore', () => {
     const saved = store.addResult(result(NOW - HOUR));
     expect(speedResultSchema.parse(saved)).toEqual(saved);
     expect(store.results({ range: '24h', networkId: null }, NOW)).toEqual([saved]);
+  });
+
+  it('keeps the public IP in results and history', () => {
+    const store = open();
+    const saved = store.addResult({ ...result(NOW - HOUR), publicIp: '203.0.113.7' });
+    expect(saved.publicIp).toBe('203.0.113.7');
+    store.addResult(result(NOW - 30 * 60_000));
+    expect(store.results({ range: '24h', networkId: null }, NOW).map((r) => r.publicIp)).toEqual([
+      '203.0.113.7',
+      null,
+    ]);
+    expect(store.history({ range: '24h', networkId: null }, NOW).publicIp).toEqual([
+      '203.0.113.7',
+      null,
+    ]);
   });
 
   it('filters history by range and network, oldest first', () => {
@@ -145,5 +162,30 @@ describe('SpeedStore', () => {
     store.addConsent('mlab', NOW + 1);
     expect(store.hasConsent('mlab')).toBe(true);
     expect(store.hasConsent('cloudflare')).toBe(false);
+  });
+});
+
+describe('speed migrations', () => {
+  it('adds an empty public IP to results stored before version 2', () => {
+    const storage = openDatabase(':memory:');
+    try {
+      const only = (migrations: readonly Migration[]) =>
+        new Map<string, readonly Migration[]>([['speed', migrations]]);
+      applyMigrations(storage.db, only(speedMigrations.slice(0, 1)));
+      storage.db
+        .prepare(
+          `INSERT INTO speed_results (started_at, provider, network_id, trigger, download_bps,
+             upload_bps, latency_ms, jitter_ms, server)
+           VALUES (?, 'cloudflare', 'net-a', 'manual', 1e8, 2e7, 10, 1, 'Accra')`,
+        )
+        .run(NOW - HOUR);
+      applyMigrations(storage.db, only(speedMigrations));
+      const store = new SpeedStore(createSqlDatabase(storage.db));
+      const [old] = store.results({ range: '24h', networkId: null }, NOW);
+      expect(old).toMatchObject({ server: 'Accra', publicIp: null });
+      expect(speedResultSchema.parse(old)).toEqual(old);
+    } finally {
+      storage.close();
+    }
   });
 });

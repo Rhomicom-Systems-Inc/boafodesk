@@ -56,6 +56,7 @@ export type SpeedTrigger = z.infer<typeof speedTriggerSchema>;
 
 const bitsPerSecond = z.number().nonnegative().nullable();
 const milliseconds = z.number().nonnegative().nullable();
+const publicIp = z.string().max(64).nullable();
 
 /** One finished test as stored in history. Null fields were not measured. */
 export const speedResultSchema = z.object({
@@ -72,6 +73,11 @@ export const speedResultSchema = z.object({
   jitterMs: milliseconds,
   /** Server label from the provider, e.g. a city or host name. */
   server: z.string().max(256).nullable(),
+  /**
+   * The public IP address the test used, as the provider saw it. Null when
+   * speed.recordPublicIp was off or the provider did not say.
+   */
+  publicIp: publicIp,
 });
 export type SpeedResult = z.infer<typeof speedResultSchema>;
 
@@ -168,6 +174,7 @@ export const speedHistorySchema = z.object({
   latencyMs: z.array(milliseconds),
   jitterMs: z.array(milliseconds),
   server: z.array(z.string().max(256).nullable()),
+  publicIp: z.array(publicIp),
 });
 export type SpeedHistory = z.infer<typeof speedHistorySchema>;
 

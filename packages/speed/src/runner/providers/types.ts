@@ -19,6 +19,8 @@ export interface ProviderResult {
   readonly jitterMs: number | null;
   /** A label for the server, e.g. a city or host name. */
   readonly server: string | null;
+  /** The public IP address the provider saw, or null when not looked up or not found. */
+  readonly publicIp: string | null;
 }
 
 /** One speed test provider. One instance runs one test. */
@@ -49,6 +51,36 @@ export function isAbortError(error: unknown): boolean {
     (error instanceof Error || error instanceof DOMException) &&
     (error as Error).name === 'AbortError'
   );
+}
+
+/** How long a public IP lookup may take before the test ends without it. */
+export const PUBLIC_IP_TIMEOUT_MS = 5_000;
+
+const IPV4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+const IPV6 = /^[0-9a-f:.]+$/i;
+
+/**
+ * The text as an IP address, or null when it does not look like one. A loose
+ * check for IPv6: main checks every address again with net.isIP.
+ */
+export function cleanIp(value: string | null | undefined): string | null {
+  const text = value?.trim() ?? '';
+  if (IPV4.test(text)) return text;
+  if (text.length <= 45 && text.includes(':') && IPV6.test(text)) return text.toLowerCase();
+  return null;
+}
+
+/**
+ * The address part of "host:port" or "[v6]:port", as ndt7 servers report the
+ * client. A bare address is returned as it is.
+ */
+export function ipFromHostPort(value: string | null | undefined): string | null {
+  const text = value?.trim() ?? '';
+  const bracketed = /^\[([^\]]+)\](?::\d+)?$/.exec(text);
+  if (bracketed) return cleanIp(bracketed[1]);
+  const v4WithPort = /^([\d.]+):\d+$/.exec(text);
+  if (v4WithPort) return cleanIp(v4WithPort[1]);
+  return cleanIp(text);
 }
 
 /** A non-negative finite number, or null. */

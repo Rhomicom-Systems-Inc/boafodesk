@@ -227,6 +227,7 @@ The VNC viewer shows and controls the desktop of another computer that runs a VN
 - Cloudflare and M-Lab keep the results of each test, and M-Lab publishes them with your IP address. The app tells you this before the first test with each provider. A LibreSpeed server you run yourself keeps nothing elsewhere.
 - Scheduled tests run every 60 minutes while the app is open. They are skipped on battery and on metered networks, and both rules can be changed in Settings.
 - History is kept for a year. Views cover 24 hours, 7 days, 30 days and 1 year, filtered by network, with CSV export.
+- Record public IP, on the result card, keeps the public address the provider saw with each result, including scheduled tests. It is off by default. The address stays on your computer, shows on the card and goes into CSV exports. With Cloudflare it adds one small request to the same server. Some M-Lab servers do not report the address, and then the result has none.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/user-guide/speed-history-dark.png">
@@ -388,4 +389,4 @@ The Flatpak is built in CI as a test artifact. It is not on Flathub yet.
 
 ## Privacy
 
-Boafodesk sends no usage data. The app connects to the internet only for what you ask: servers you connect to, speed tests with the provider you choose, the IEEE list when you agree to download it, remote Markdown images you allow, and update checks on GitHub Releases, which you can turn off.
+Boafodesk sends no usage data. The app connects to the internet only for what you ask: servers you connect to, speed tests with the provider you choose, the IEEE list when you agree to download it, remote Markdown images you allow, and update checks on GitHub Releases, which you can turn off. Speed test results keep your public IP address only if you turn on Record public IP.

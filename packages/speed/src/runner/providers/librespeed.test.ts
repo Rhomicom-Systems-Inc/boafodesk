@@ -6,6 +6,7 @@ import {
   libreSpeedBase,
   libreSpeedEndpoint,
   median,
+  parseGetIp,
   ThroughputMeter,
   type LibreSpeedDeps,
 } from './librespeed';
@@ -86,7 +87,7 @@ function abortable(signal: AbortSignal | null | undefined): Promise<void> {
   });
 }
 
-function fakeServer(options: { fail?: boolean } = {}) {
+function fakeServer(options: { fail?: boolean; ip?: string } = {}) {
   const urls: string[] = [];
   let uploaded = 0;
   const fakeFetch = async (
@@ -102,6 +103,11 @@ function fakeServer(options: { fail?: boolean } = {}) {
       return new Response('');
     }
     if (url.includes('garbage.php')) return new Response(new Uint8Array(64 * 1024));
+    if (url.includes('getIP.php')) {
+      return options.ip === undefined
+        ? new Response('missing', { status: 404 })
+        : new Response(options.ip);
+    }
     return new Response('');
   };
   return { fetch: fakeFetch as typeof fetch, urls, uploaded: () => uploaded };
@@ -157,6 +163,8 @@ describe('createLibreSpeedProvider', () => {
     expect(server.urls.filter((u) => u.includes('empty.php')).length).toBeGreaterThanOrEqual(4);
     expect(new Set(seen.map((p) => p.phase))).toEqual(new Set(['latency', 'download', 'upload']));
     expect(seen.at(-1)?.progress).toBe(1);
+    expect(result.publicIp).toBeNull();
+    expect(server.urls.some((u) => u.includes('getIP.php'))).toBe(false);
   });
 
   it('reports an unreachable server with a safe message', async () => {
@@ -173,5 +181,37 @@ describe('createLibreSpeedProvider', () => {
       if (p.phase === 'download') controller.abort();
     }, controller.signal);
     await expect(run).rejects.toMatchObject({ name: 'AbortError' });
+  });
+});
+
+describe('public IP', () => {
+  it('reads getIP.php answers in JSON or plain text', () => {
+    expect(parseGetIp('{"processedString":"203.0.113.7 - Example ISP","rawIspInfo":""}')).toBe(
+      '203.0.113.7',
+    );
+    expect(parseGetIp('2001:DB8::1\n')).toBe('2001:db8::1');
+    expect(parseGetIp('{"processedString":42}')).toBeNull();
+    expect(parseGetIp('{broken')).toBeNull();
+    expect(parseGetIp('<html>not found</html>')).toBeNull();
+  });
+
+  it('asks the server for the address only when asked to record it', async () => {
+    const server = fakeServer({ ip: '198.51.100.4' });
+    const result = await createLibreSpeedProvider('http://ls.local', {
+      ...deps(server),
+      recordPublicIp: true,
+    }).run(() => {}, new AbortController().signal);
+    expect(result.publicIp).toBe('198.51.100.4');
+    expect(server.urls.filter((u) => u.includes('getIP.php'))).toHaveLength(1);
+  });
+
+  it('keeps the result when the server has no getIP.php', async () => {
+    const server = fakeServer();
+    const result = await createLibreSpeedProvider('http://ls.local', {
+      ...deps(server),
+      recordPublicIp: true,
+    }).run(() => {}, new AbortController().signal);
+    expect(result.downloadBps).toBeGreaterThan(0);
+    expect(result.publicIp).toBeNull();
   });
 });
