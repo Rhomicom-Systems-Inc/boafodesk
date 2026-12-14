@@ -33,6 +33,7 @@ import {
   type WorkbenchServices,
 } from '@boafodesk/contracts';
 import { BRAND_LOGO_DATA_URI, type IconName } from '@boafodesk/ui/icons';
+import { AppMenuButton } from './AppMenuButton';
 import { CODE_KIND_ID, MARKDOWN_KIND_ID } from './commands';
 import { installContextMenu } from './context-menu';
 import { WorkbenchController, type PanelParams, type WindowInfo } from './controller';
@@ -476,6 +477,10 @@ export function Workbench({
     (event: DockviewReadyEvent) => controller.setApi(event.api),
     [controller],
   );
+  const showAppMenu = useCallback(
+    (x: number, y: number) => controller.showAppMenu(x, y),
+    [controller],
+  );
 
   // Files dropped where no tab took them open in the right tab kind.
   const onDragOver = (event: DragEvent<HTMLDivElement>): void => {
@@ -520,6 +525,9 @@ export function Workbench({
           <header
             className={`kd-titlebar ${controller.platform === 'darwin' ? 'kd-titlebar-mac' : 'kd-titlebar-win'}`}
           >
+            {controller.platform === 'win32' && (
+              <AppMenuButton label={controller.t('appMenu')} onOpen={showAppMenu} />
+            )}
             <span className="kd-titlebar-title">{windowTitle}</span>
           </header>
         )}

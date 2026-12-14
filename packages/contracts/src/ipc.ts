@@ -1430,6 +1430,20 @@ export const invokeChannels = {
     }),
     response: z.object({ id: z.string().nullable() }),
   },
+  /**
+   * Shows the application menu (File, Edit, Window, Help) at a point in the
+   * sender's window. Windows draws no menu bar under the app's own title
+   * bar, so its title bar button and F10 open the menu this way. Does
+   * nothing on macOS, where the menu is in the system menu bar.
+   */
+  'menu:showApp': {
+    request: z.object({
+      /** CSS pixels in the window, as for menu:popup. Main rounds them. */
+      x: z.number().min(0).max(100_000),
+      y: z.number().min(0).max(100_000),
+    }),
+    response: z.void(),
+  },
   /** The theme and native material main has set for the sender's window. */
   'appearance:get': {
     request: z.void(),

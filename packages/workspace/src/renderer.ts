@@ -19,6 +19,7 @@ export const rendererModule: RendererModule = {
     });
     registry.registerTranslations('workspace', 'en', {
       toolbar: 'Workbench',
+      appMenu: 'Application menu',
       newTab: 'New {{title}}',
       tabMenu: 'Tab actions',
       tabActions: 'Actions for {{title}}',

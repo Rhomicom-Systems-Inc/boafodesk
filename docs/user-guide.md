@@ -47,6 +47,7 @@ When you quit, the app saves every window, tab and split. On the next launch the
 ## Opening and saving files
 
 - The File menu holds New Markdown, New code file, Open file..., Open recent, Add project folder..., Save, Save as..., Save all and Close tab. On macOS it sits between the app menu and Edit. The toolbar has an Open file button.
+- On Windows the menus (File, Edit, Window and Help) open from the menu button at the left of the title bar, or with F10. F10 in a terminal goes to the program running there, so click the button instead.
 - Open file (Ctrl+O) opens one or more files as tabs without a project folder. Dropping files on a window does the same.
 - Open recent lists the last 15 files you opened, newest first, with their full paths. It is also in the command palette as Open recent file. A file that is no longer on disk is taken off the list when you pick it. Clear recently opened empties the list. To stop keeping the list, turn off Remember recently opened files under Settings, Files, which also clears it. On macOS the list also shows in the Dock menu.
 - Save all saves every tab with unsaved changes. An untitled tab asks where to save it, one at a time, and Cancel skips that tab.

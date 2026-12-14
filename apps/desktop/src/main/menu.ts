@@ -1,5 +1,7 @@
 import { BrowserWindow, Menu, type MenuItemConstructorOptions } from 'electron';
-import type { MenuCommandId, RecentFile } from '@boafodesk/contracts';
+import type { MainRegistry, MenuCommandId, RecentFile } from '@boafodesk/contracts';
+import type { ShowMenu } from './context-menu';
+import type { WindowManager } from './windows';
 
 /** What the menu's own items do. */
 export interface MenuActions {
@@ -186,4 +188,33 @@ export function installMenu(
 /** The window a menu item acts on: the one that has focus, else the first open one. */
 export function menuTargetWindow(windowId: number | undefined): number | undefined {
   return windowId ?? BrowserWindow.getFocusedWindow()?.id ?? BrowserWindow.getAllWindows()[0]?.id;
+}
+
+/**
+ * menu:showApp: shows the application menu at a point in the sender's
+ * window. Windows draws no menu bar under the app's own title bar, so the
+ * title bar's menu button and F10 open it this way. `template` is null
+ * until the menu is first installed. Nothing happens on macOS.
+ */
+export function setupAppMenuPopup(
+  registry: MainRegistry,
+  windows: Pick<WindowManager, 'get'>,
+  show: ShowMenu,
+  platform: NodeJS.Platform,
+  template: () => MenuItemConstructorOptions[] | null,
+): void {
+  registry.handle('menu:showApp', async (request, sender) => {
+    if (platform === 'darwin') return;
+    const win = windows.get(sender.windowId);
+    const items = template();
+    if (!win || !items) return;
+    // The page sends CSS pixels; the menu is placed in window pixels.
+    const zoom = win.webContents.getZoomFactor();
+    await show({
+      template: items,
+      contents: win.webContents,
+      window: win,
+      options: { x: Math.round(request.x * zoom), y: Math.round(request.y * zoom) },
+    });
+  });
 }
