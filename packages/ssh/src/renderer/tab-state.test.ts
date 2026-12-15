@@ -1,5 +1,29 @@
 import { describe, expect, it } from 'vitest';
+import { parseAddress, type ResolvedLink, type SavedSessionRef } from '@boafodesk/contracts';
 import { createSshTabState, profileTabStateSchema, restoreSshTabState } from './tab-state';
+
+function link(text: string, session: SavedSessionRef | null = null): ResolvedLink {
+  const parsed = parseAddress(text);
+  if (!parsed.ok) throw new Error(parsed.error);
+  return { ...parsed, text, session, tunnel: null };
+}
+
+describe('createSshTabState from an address', () => {
+  it('waits for the user when no saved session matched', () => {
+    expect(createSshTabState({ link: link('ssh://me@host:2222') })).toEqual({
+      target: { host: 'host', port: 2222, username: 'me' },
+      title: '',
+      confirm: true,
+    });
+  });
+
+  it('uses the saved session main matched', () => {
+    expect(createSshTabState({ link: link('ssh://host', { id: 'p1', name: 'Host' }) })).toEqual({
+      target: { profileId: 'p1' },
+      title: '',
+    });
+  });
+});
 
 describe('restoreSshTabState', () => {
   it('reads a profile target and fills the title', () => {

@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import type { BoafodeskApi } from './ipc';
 import type { SettingDefinition } from './register';
+import type { WorkbenchServices } from './workbench';
 
 /**
  * Addresses that open a tool (M5.10): ssh://, sftp://, ftp://, ftps://,
@@ -355,3 +357,29 @@ export const forwardLinkSchema = z.object({
   text: z.string().min(1).max(LINK_ADDRESS_MAX),
 });
 export type ForwardLink = z.infer<typeof forwardLinkSchema>;
+
+/**
+ * Resolves an address in main and opens it in its tab kind. Shows a status
+ * message when a password, query or fragment was removed, or when the address
+ * is refused. Sends nothing to the host itself: the tab decides that, and it
+ * connects at once only for a matching saved session.
+ */
+export async function openAddress(
+  services: WorkbenchServices,
+  api: Pick<BoafodeskApi, 'invoke'>,
+  request: { text: string; kind?: LinkKind; remember: boolean },
+): Promise<LinkResolution> {
+  const result = await api.invoke('link:resolve', request);
+  if (!result.ok) {
+    services.showStatus(services.translate(`workspace:links.error.${result.error}`));
+    return result;
+  }
+  const init: LinkTabInit = { link: result };
+  services.openTab(ADDRESS_FORMS[result.address.kind].tabKind, init);
+  if (result.credentialsStripped) {
+    services.showStatus(services.translate('workspace:links.passwordRemoved'));
+  } else if (result.queryDropped) {
+    services.showStatus(services.translate('workspace:links.queryRemoved'));
+  }
+  return result;
+}

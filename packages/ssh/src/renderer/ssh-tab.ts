@@ -1,5 +1,7 @@
 import {
+  openAddress,
   type ActiveForward,
+  type ForwardLink,
   type ContextMenuRequest,
   type ContextMenuResult,
   type CreateTerminalView,
@@ -29,6 +31,8 @@ import {
 import './ssh.css';
 
 export const SSH_KIND_ID = 'ssh';
+/** The SFTP sidebar view's id, registered by packages/transfer. */
+const SFTP_VIEW_ID = 'transfer.sftp';
 
 type ConnectionEvent = 'ssh:data' | 'ssh:status' | 'ssh:prompt' | 'ssh:forwards';
 
@@ -38,6 +42,7 @@ interface QueuedPrompt {
 }
 
 type Overlay =
+  | { readonly kind: 'confirm' }
   | { readonly kind: 'mismatch'; readonly mismatch: HostKeyMismatch }
   | {
       readonly kind: 'placeholder';
@@ -94,7 +99,10 @@ export function mountSshTab(
     },
     t('forwards'),
   );
-  toolbar.append(statusText, forwardsButton);
+  const filesButton = el('button', { type: 'button', class: 'kd-ssh-button' }, t('browseFiles'));
+  // The SFTP sidebar view (packages/transfer) browses this tab's own connection.
+  filesButton.addEventListener('click', () => context.services.showSidebarView(SFTP_VIEW_ID));
+  toolbar.append(statusText, forwardsButton, filesButton);
   const forwardsPanel = el('div', {
     id: forwardsId,
     class: 'kd-ssh-forwards',
@@ -172,6 +180,10 @@ export function mountSshTab(
       });
       overlayHost.append(form.element);
       focus = form.focus;
+    } else if (overlay?.kind === 'confirm') {
+      const panel = confirmPanel();
+      overlayHost.append(panel.element);
+      focus = panel.focus;
     } else if (overlay?.kind === 'placeholder') {
       const panel = placeholderPanel(overlay);
       overlayHost.append(panel.element);
@@ -210,6 +222,39 @@ export function mountSshTab(
     element.append(
       el('h2', { id: titleId, class: 'kd-ssh-panel-title' }, t('placeholderTitle')),
       body,
+      el('div', { class: 'kd-ssh-panel-buttons' }, button),
+    );
+    return { element, focus: () => button.focus() };
+  }
+
+  /** Shown for a tab opened from an address: nothing is sent before Connect. */
+  function confirmPanel() {
+    const titleId = `kd-ssh-confirm-${context.tabId}`;
+    const element = el('div', {
+      class: 'kd-ssh-panel',
+      role: 'region',
+      'aria-labelledby': titleId,
+    });
+    const button = el(
+      'button',
+      { type: 'button', class: 'kd-ssh-button kd-ssh-primary' },
+      t('confirmConnect'),
+    );
+    button.addEventListener('click', () => {
+      delete state.confirm;
+      context.stateChanged();
+      overlay = null;
+      renderOverlay();
+      connect().catch(reportError);
+    });
+    element.append(
+      el('h2', { id: titleId, class: 'kd-ssh-panel-title' }, t('confirmTitle')),
+      el(
+        'div',
+        { class: 'kd-ssh-panel-body' },
+        el('p', { class: 'kd-ssh-mono' }, hostPartOf(state)),
+        el('p', {}, t('confirmBody')),
+      ),
       el('div', { class: 'kd-ssh-panel-buttons' }, button),
     );
     return { element, focus: () => button.focus() };
@@ -502,6 +547,11 @@ export function mountSshTab(
       }
       setConnectionId(undefined);
     }
+    if (state.confirm) {
+      overlay = { kind: 'confirm' };
+      renderOverlay();
+      return;
+    }
     await connect();
   }
 
@@ -532,6 +582,7 @@ export function mountSshTab(
           'li',
           { class: 'kd-ssh-forward-item' },
           el('span', {}, `${text} ${port} (${stateText})`.replace(/ +/g, ' ')),
+          ...forwardActions(forward, text),
           stop,
         ),
       );
@@ -548,6 +599,40 @@ export function mountSshTab(
       forwardError,
     );
   }
+  /** Open in API client and Open in browser for a local forward, Copy SOCKS address for a dynamic one. */
+  function forwardActions(forward: ActiveForward, text: string): HTMLButtonElement[] {
+    if (forward.state !== 'listening' || forward.spec.type === 'remote') return [];
+    const action = (key: string, run: (link: ForwardLink) => Promise<unknown> | void) => {
+      const button = el('button', { type: 'button', class: 'kd-ssh-button' }, t(key));
+      button.setAttribute('aria-label', t(`${key}Label`, { forward: text }));
+      button.addEventListener('click', () => {
+        if (!connectionId) return;
+        // Main builds the address from its own forward table; only the ids go there.
+        api
+          .invoke('ssh:forward:link', { connectionId, forwardId: forward.forwardId })
+          .then(run)
+          .catch(reportForwardError);
+      });
+      return button;
+    };
+    if (forward.spec.type === 'dynamic') {
+      return [
+        action('forwardCopySocks', async (link) => {
+          await navigator.clipboard.writeText(link.text);
+          context.services.showStatus(t('forwardCopied', { address: link.text }));
+        }),
+      ];
+    }
+    return [
+      action('forwardOpenApi', (link) =>
+        openAddress(context.services, api, { text: link.text, remember: false }),
+      ),
+      action('forwardOpenBrowser', (link) => {
+        window.open(link.text, '_blank', 'noopener,noreferrer');
+      }),
+    ];
+  }
+
   function reportForwardError(error: unknown): void {
     forwardError.textContent = t('forwardFailed', { message: errorText(error) });
   }
@@ -636,6 +721,7 @@ export function mountSshTab(
         target: state.target,
         title: state.title,
         skipForwards: true,
+        ...(state.confirm ? { confirm: true } : {}),
         ...(cwd && cwd.length <= 4096 ? { startFolder: cwd } : {}),
       }),
   };

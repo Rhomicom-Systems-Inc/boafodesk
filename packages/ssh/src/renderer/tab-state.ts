@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { connectionIdSchema, sshTargetSchema } from '@boafodesk/contracts';
+import { connectionIdSchema, linkFromInit, sshTargetSchema } from '@boafodesk/contracts';
 import { parseQuickConnect } from './quick-connect';
 
 /** Saved state of an SSH tab. The connection id is from the run that created it. */
@@ -15,6 +15,12 @@ export const sshTabStateSchema = z.object({
   startFolder: z.string().min(1).max(4096).optional(),
   /** True for a duplicate tab: the profile's forwards stay with the original. */
   skipForwards: z.boolean().optional(),
+  /**
+   * True for a tab opened from an address that matched no saved session. The
+   * tab shows the target and connects only when the user confirms. Cleared
+   * once confirmed, and kept across restarts until then.
+   */
+  confirm: z.boolean().optional(),
 });
 export type SshTabState = z.infer<typeof sshTabStateSchema>;
 
@@ -40,8 +46,26 @@ export function restoreSshTabState(saved: unknown): SshTabState {
   return sshTabStateSchema.parse(saved);
 }
 
-/** State for a new SSH tab. A target is required. */
-export function createSshTabState(init?: Partial<SshTabState>): SshTabState {
-  if (!init?.target) throw new Error('An SSH tab needs a target');
-  return sshTabStateSchema.parse(init);
+/**
+ * State for a new SSH tab. A target is required, or an address resolved by
+ * main (`{ link }`): a matching saved session connects at once, any other
+ * address waits for the user to confirm.
+ */
+export function createSshTabState(init?: unknown): SshTabState {
+  const link = linkFromInit(init);
+  if (link) {
+    const { address, session } = link;
+    if (session) return sshTabStateSchema.parse({ target: { profileId: session.id } });
+    return sshTabStateSchema.parse({
+      target: {
+        host: address.host,
+        port: address.port,
+        ...(address.user ? { username: address.user } : {}),
+      },
+      confirm: true,
+    });
+  }
+  const parsed = sshTabStateSchema.partial().safeParse(init ?? {});
+  if (!parsed.success || !parsed.data.target) throw new Error('An SSH tab needs a target');
+  return sshTabStateSchema.parse(parsed.data);
 }

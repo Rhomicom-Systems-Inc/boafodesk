@@ -47,6 +47,11 @@ export const sshStrings: TranslationResources = {
   placeholderDetached: 'This session is no longer running. Reconnect to start a new one.',
   placeholderEnded: 'The connection ended.',
   reconnect: 'Reconnect',
+  confirmTitle: 'Connect to this host?',
+  confirmBody:
+    'This tab was opened from an address. Nothing is sent to the host until you connect.',
+  confirmConnect: 'Connect',
+  browseFiles: 'Browse files',
   closeRiskConnected: 'The SSH session {{title}} is connected',
 
   // Prompts
@@ -101,6 +106,13 @@ export const sshStrings: TranslationResources = {
   forwardAdd: 'Add forward',
   forwardStop: 'Stop',
   forwardStopLabel: 'Stop forward {{forward}}',
+  forwardOpenApi: 'Open in API client',
+  forwardOpenApiLabel: 'Open forward {{forward}} in the API client',
+  forwardOpenBrowser: 'Open in browser',
+  forwardOpenBrowserLabel: 'Open forward {{forward}} in the browser',
+  forwardCopySocks: 'Copy SOCKS address',
+  forwardCopySocksLabel: 'Copy the SOCKS address of forward {{forward}}',
+  forwardCopied: 'Copied {{address}}',
   forwardRemove: 'Remove',
   forwardRemoveLabel: 'Remove forward {{forward}}',
   forwardAnyPort: 'any',
