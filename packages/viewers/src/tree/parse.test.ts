@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { TREE_VIEW_MAX_NODES, TREE_VIEW_MAX_XML_NODES } from '@boafodesk/contracts';
 import { describe, expect, it } from 'vitest';
 import { parseJson } from './json-parse';
 import { NodeKind, nameOf, valueOf } from './tree-model';
@@ -74,6 +75,19 @@ describe('parseXml', () => {
     const result = parseXml(enc('<r><a/><a/><a/><a/><a/></r>'), 3);
     expect(result.tooLarge).toBe(true);
     expect(result.model).toBeNull();
+  });
+
+  it('counts attributes and text toward the cap, which the markup pre-count does not', () => {
+    // One tag, three attributes and one text node: five nodes with the document, one tag in the pre-count.
+    const result = parseXml(enc('<r a="1" b="2" c="3">t</r>'), 4);
+    expect(result.tooLarge).toBe(true);
+    expect(result.maxNodes).toBe(4);
+    expect(parseXml(enc('<r a="1" b="2" c="3">t</r>'), 6).model).not.toBeNull();
+  });
+
+  it('uses the XML node cap by default and reports it', () => {
+    expect(parseXml(enc('<r/>')).maxNodes).toBe(TREE_VIEW_MAX_XML_NODES);
+    expect(parseJson(enc('[]'), { allowComments: false }).maxNodes).toBe(TREE_VIEW_MAX_NODES);
   });
 
   it('decodes UTF-16 with a byte order mark', () => {

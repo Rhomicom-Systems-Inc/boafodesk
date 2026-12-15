@@ -169,7 +169,7 @@ export function parseJson(bytes: Uint8Array, options: JsonOptions): TreeParseRes
       allowEmptyContent: false,
     });
   } catch (error) {
-    if (error instanceof TooManyNodes) return { model: null, issues, tooLarge: true };
+    if (error instanceof TooManyNodes) return { model: null, issues, tooLarge: true, maxNodes };
     if (error instanceof RangeError) {
       issues.push({
         severity: 'error',
@@ -177,9 +177,9 @@ export function parseJson(bytes: Uint8Array, options: JsonOptions): TreeParseRes
         line: 0,
         column: 0,
       });
-      return { model: null, issues, tooLarge: false };
+      return { model: null, issues, tooLarge: false, maxNodes };
     }
     throw error;
   }
-  return { model: builder.build(), issues, tooLarge: false };
+  return { model: builder.build(), issues, tooLarge: false, maxNodes };
 }

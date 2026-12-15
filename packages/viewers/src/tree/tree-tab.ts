@@ -1,6 +1,5 @@
 import {
   TREE_KIND_ID,
-  TREE_VIEW_MAX_NODES,
   type BoafodeskApi,
   type TabContext,
   type TabInstance,
@@ -285,7 +284,7 @@ function mountTree(
       dropTree();
       listIssues(outcome.result.issues);
       showMessage(
-        t('tree.tooManyNodes', { limit: TREE_VIEW_MAX_NODES.toLocaleString('en-US') }),
+        t('tree.tooManyNodes', { limit: outcome.result.maxNodes.toLocaleString('en-US') }),
         true,
       );
     } else if (outcome.result.model === null) {

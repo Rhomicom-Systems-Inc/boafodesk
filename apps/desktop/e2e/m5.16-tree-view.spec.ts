@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
@@ -346,22 +346,34 @@ test('the tree has the tree role, answers the keyboard and passes axe', async ()
   }
 });
 
-test('a worker that fetches or imports from a local server: what the built app allows', async () => {
+test('the real tree worker bundle cannot reach a local server', async () => {
   const assets = join(appDir, 'out', 'renderer', 'assets');
+  expect(existsSync(assets)).toBe(true);
+  const bundle = readdirSync(assets).find((name) => /^tree-worker-.*\.js$/.test(name));
+  expect(bundle).toBeDefined();
   const probeName = `tree-probe-${Date.now()}.js`;
   const probe = join(assets, probeName);
-  expect(existsSync(assets)).toBe(true);
+  // The probe loads the built tree worker bundle, whose first module is the lockdown, and then
+  // calls what a hostile file could hope to reach. The bundle's own message handler is replaced.
   writeFileSync(
     probe,
     `const origin = ${JSON.stringify(remote.origin)};
+const load = importScripts;
+load('./${bundle}');
 const result = {};
-(async () => {
-  try { const r = await fetch(origin + '/fetch'); result.fetch = 'ok ' + r.status; }
-  catch (e) { result.fetch = 'blocked ' + e.message; }
-  try { importScripts(origin + '/import.js'); result.importScripts = 'ok'; }
-  catch (e) { result.importScripts = 'blocked ' + e.name; }
-  postMessage(result);
-})();
+const attempts = {
+  fetch: () => fetch(origin + '/fetch'),
+  importScripts: () => importScripts(origin + '/import.js'),
+  XMLHttpRequest: () => { const x = new XMLHttpRequest(); x.open('GET', origin + '/xhr'); x.send(); },
+  WebSocket: () => new WebSocket(origin.replace('http', 'ws') + '/ws'),
+  EventSource: () => new EventSource(origin + '/sse'),
+  Worker: () => new Worker(origin + '/worker.js'),
+};
+for (const [name, attempt] of Object.entries(attempts)) {
+  try { attempt(); result[name] = 'ran'; }
+  catch (e) { result[name] = 'threw'; }
+}
+postMessage(result);
 `,
   );
   const app = await launch();
@@ -376,13 +388,22 @@ const result = {};
         }),
       probeName,
     );
+    // Give a request that slipped through time to arrive before reading the server log.
+    await new Promise((done) => setTimeout(done, 500));
     const hits = remote.requests.map((request) => request.url);
     test.info().annotations.push({
       type: 'worker-network',
       description: `${JSON.stringify(outcome)}; server saw ${JSON.stringify(hits)}`,
     });
-    console.log(`worker probe: ${JSON.stringify(outcome)}; server saw ${JSON.stringify(hits)}`);
-    expect(Object.keys(outcome).length).toBeGreaterThan(0);
+    expect(outcome).toEqual({
+      fetch: 'threw',
+      importScripts: 'threw',
+      XMLHttpRequest: 'threw',
+      WebSocket: 'threw',
+      EventSource: 'threw',
+      Worker: 'threw',
+    });
+    expect(hits).toEqual([]);
   } finally {
     await app.close();
     rmSync(probe, { force: true });
@@ -394,7 +415,7 @@ test('spike: time to a usable tree and renderer memory for 50 MB files', async (
   const mb = 1024 * 1024;
   const repeat = (line: string, bytes: number): string =>
     line.repeat(Math.floor(bytes / line.length));
-  // Few nodes with long text, and as many nodes as the 2,000,000 limit allows in about 50 MB.
+  // Few nodes with long text, and as many nodes as the limits allow in about 50 MB (2,000,000 for JSON, 1,000,000 for XML).
   const files: [string, string][] = [
     [
       'sparse.json',
@@ -407,7 +428,7 @@ test('spike: time to a usable tree and renderer memory for 50 MB files', async (
     ['dense.json', `[${repeat('12345678901234567890123456,', 49 * mb)}0]`],
     [
       'dense.xml',
-      `<?xml version="1.0"?>\n<items>\n${repeat('<a b="123456789012345678901234567890123456789012345"/>\n', 49 * mb)}</items>\n`,
+      `<?xml version="1.0"?>\n<items>\n${repeat('<a b="' + '1'.repeat(98) + '"/>\n', 49 * mb)}</items>\n`,
     ],
   ];
   const report: string[] = [];

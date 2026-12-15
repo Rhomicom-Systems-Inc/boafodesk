@@ -72,6 +72,8 @@ export interface TreeParseResult {
   readonly model: TreeModel | null;
   readonly issues: readonly TreeIssue[];
   readonly tooLarge: boolean;
+  /** The node cap this parse used, for the message when `tooLarge` is set. */
+  readonly maxNodes: number;
 }
 
 /** Thrown inside a builder when the node cap is reached, so the parse stops early. */

@@ -1,5 +1,5 @@
 import { DOMParser, ParseError } from '@xmldom/xmldom';
-import { TREE_VIEW_MAX_NODES } from '@boafodesk/contracts';
+import { TREE_VIEW_MAX_XML_NODES } from '@boafodesk/contracts';
 import { decodeBytes, UnsupportedEncodingError } from './decode';
 import {
   ModelBuilder,
@@ -80,7 +80,7 @@ function countNewlines(text: string): number {
  * also replaces only the five predefined entities, so an entity declared in
  * the file is not expanded and a "billion laughs" file stays small.
  */
-export function parseXml(bytes: Uint8Array, maxNodes = TREE_VIEW_MAX_NODES): TreeParseResult {
+export function parseXml(bytes: Uint8Array, maxNodes = TREE_VIEW_MAX_XML_NODES): TreeParseResult {
   const issues: TreeIssue[] = [];
   let text: string;
   try {
@@ -99,14 +99,17 @@ export function parseXml(bytes: Uint8Array, maxNodes = TREE_VIEW_MAX_NODES): Tre
       return {
         model: null,
         tooLarge: false,
+        maxNodes,
         issues: [{ severity: 'error', message: error.message, line: 1, column: 1 }],
       };
     }
     throw error;
   }
 
-  // Each tag, comment, instruction and CDATA section is a node, so this is a lower bound.
-  if (countMarkup(text) > maxNodes) return { model: null, issues, tooLarge: true };
+  // Counts each tag, comment, instruction and CDATA section. Attributes and text nodes are
+  // not counted here, so this only under-counts a file. It rejects a huge file before the DOM
+  // is built, and the model builder enforces the exact cap.
+  if (countMarkup(text) > maxNodes) return { model: null, issues, tooLarge: true, maxNodes };
 
   let fatal = false;
   const parser = new DOMParser({
@@ -132,7 +135,7 @@ export function parseXml(bytes: Uint8Array, maxNodes = TREE_VIEW_MAX_NODES): Tre
         column: located?.columnNumber ?? 0,
       });
     }
-    return { model: null, issues, tooLarge: false };
+    return { model: null, issues, tooLarge: false, maxNodes };
   }
 
   const builder = new ModelBuilder('xml', maxNodes);
@@ -224,8 +227,8 @@ export function parseXml(bytes: Uint8Array, maxNodes = TREE_VIEW_MAX_NODES): Tre
       }
     }
   } catch (error) {
-    if (error instanceof TooManyNodes) return { model: null, issues, tooLarge: true };
+    if (error instanceof TooManyNodes) return { model: null, issues, tooLarge: true, maxNodes };
     throw error;
   }
-  return { model: builder.build(), issues, tooLarge: false };
+  return { model: builder.build(), issues, tooLarge: false, maxNodes };
 }

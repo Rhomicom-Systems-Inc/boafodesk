@@ -140,7 +140,7 @@ The tree view shows an XML or JSON file as a tree you can fold, search and jump 
 - JSON numbers show exactly as written, so 12345678901234567890 is not rounded. A key that appears twice in the same object is flagged on every occurrence.
 - Plain .json files are strict. A comment or a trailing comma is listed as an error. .jsonc files allow both.
 - XML is read with no network or file access. External entities, external DTDs and XInclude are not loaded, and declared entities are not expanded. A file that is not well formed shows its first error and the warnings before it in the error list, and each entry has a Go to source button.
-- Files over 50 MB, or with more than 2 million nodes, are not shown as a tree. The status bar says so, and the file stays in the code editor.
+- Files over 50 MB, XML files with more than 1 million nodes and JSON files with more than 2 million nodes are not shown as a tree. The status bar says so, and the file stays in the code editor.
 - For JSON files, run Format document from the command palette to fix the indentation. It changes whitespace only. XML files have no formatting command.
 - Tree tabs come back after a restart and can move to another window like other tabs.
 
