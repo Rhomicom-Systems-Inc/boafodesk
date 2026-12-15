@@ -1,4 +1,6 @@
 import {
+  BINARY_KIND_ID,
+  FileLooksBinaryError,
   type DocumentState,
   type DocumentSymbol,
   type BoafodeskApi,
@@ -426,11 +428,36 @@ function renderMarkdownTab(
   };
 
   const showError = (error: unknown) => {
+    if (error instanceof FileLooksBinaryError) {
+      showBinaryOffer(error.path);
+      return;
+    }
     const message = ownerDocument.createElement('div');
     message.className = 'kd-md-error';
     message.setAttribute('role', 'alert');
     message.textContent = t('loadFailed', { message: messageOf(error) });
     scroller.replaceChildren(message);
+  };
+
+  /** Main refused the file as binary. The tab offers the binary view and never saves. */
+  const showBinaryOffer = (path: string) => {
+    const box = ownerDocument.createElement('div');
+    box.className = 'kd-md-binary';
+    box.setAttribute('role', 'alert');
+    box.style.padding = '12px';
+    const message = ownerDocument.createElement('p');
+    message.textContent = t('looksBinary');
+    const open = ownerDocument.createElement('button');
+    open.type = 'button';
+    open.className = 'kd-btn';
+    open.textContent = t('openInBinaryView');
+    open.addEventListener('click', () => {
+      services.openFile(path, { kindId: BINARY_KIND_ID }).catch((error: unknown) => {
+        services.showStatus(t('loadFailed', { message: messageOf(error) }));
+      });
+    });
+    box.append(message, open);
+    scroller.replaceChildren(box);
   };
 
   const finishMount = () => {

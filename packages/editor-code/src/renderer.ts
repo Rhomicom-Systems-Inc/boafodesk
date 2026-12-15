@@ -30,6 +30,8 @@ export const rendererModule: RendererModule = {
       extensions: '*',
       priority: 0,
       maxBytes: MAX_OPEN_FILE_BYTES,
+      // A file that looks binary opens in the binary view instead (M5.16).
+      readsText: true,
       createInit: (path, location) => ({ path, ...(location ? { location } : {}) }),
       pathOf: (state) => {
         const parsed = codeStateSchema.safeParse(state);

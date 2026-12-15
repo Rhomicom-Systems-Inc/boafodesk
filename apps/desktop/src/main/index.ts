@@ -6,7 +6,7 @@ import { createSqlDatabase, initStorage } from '@boafodesk/storage/main';
 import { PREVIEW_SCHEME, UPDATES_ENABLED_KEY, type MenuCommandId } from '@boafodesk/contracts';
 import {
   allowsPreviewNavigation,
-  forgetPreviewWindow,
+  forgetViewerWindow,
   handlePreviewRequest,
   PREVIEW_SCHEME_PRIVILEGES,
   reportBlockedPreviewNavigation,
@@ -60,14 +60,14 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 const windows = new WindowManager(rendererEntry);
-// A window's preview tokens die with its page: when it closes, reloads or crashes.
+// A window's preview tokens and binary searches die with its page: when it closes, reloads or crashes.
 windows.onCreated((win) => {
   const id = win.id;
   win.webContents.on('did-start-navigation', (details) => {
-    if (details.isMainFrame && !details.isSameDocument) forgetPreviewWindow(id);
+    if (details.isMainFrame && !details.isSameDocument) forgetViewerWindow(id);
   });
-  win.webContents.on('render-process-gone', () => forgetPreviewWindow(id));
-  win.webContents.once('destroyed', () => forgetPreviewWindow(id));
+  win.webContents.on('render-process-gone', () => forgetViewerWindow(id));
+  win.webContents.once('destroyed', () => forgetViewerWindow(id));
 });
 const router = new IpcRouter(windows, createFrameGuard(rendererEntry));
 const registry = new MainRegistryImpl(router);

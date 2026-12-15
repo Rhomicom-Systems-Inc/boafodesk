@@ -24,6 +24,7 @@ import 'dockview-react/dist/styles/dockview.css';
 import {
   HTML_PREVIEW_KIND_ID,
   TREE_KIND_ID,
+  BINARY_KIND_ID,
   IMAGE_KIND_ID,
   PDF_KIND_ID,
   type Command,
@@ -397,6 +398,7 @@ const HIDDEN_KINDS = new Set([
   PDF_KIND_ID,
   HTML_PREVIEW_KIND_ID,
   TREE_KIND_ID,
+  BINARY_KIND_ID,
 ]);
 const NEW_COMMANDS = [
   'workspace.newMarkdown',

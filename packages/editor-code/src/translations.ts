@@ -7,6 +7,8 @@ export const enTranslations: TranslationResources = {
   editorLabel: 'Code editor',
   loading: 'Loading file',
   loadFailed: 'This file could not be opened: {{message}}',
+  looksBinary: 'This file looks binary, so it is not opened as text.',
+  openInBinaryView: 'Open in binary view',
   backupUnavailable:
     'This document is too large to back up. Unsaved changes will be lost if the app closes unexpectedly.',
   languageFailed: 'Could not load syntax highlighting for {{name}}.',

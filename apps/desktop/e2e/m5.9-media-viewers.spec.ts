@@ -254,15 +254,27 @@ test.describe('image viewer', () => {
     }
   });
 
-  test('a 70 MB image and a 300 MB PDF are refused, and no editor tab opens', async () => {
+  // From M5.16 a file over its viewer's limit opens in the binary view (record 0033, row 10).
+  test('a 70 MB image and a 300 MB PDF open in the binary view, and no editor tab opens', async () => {
     const app = await launch();
     try {
       const page = await readyWindow(app);
       await openFiles(app, [fixtures.hugePng]);
-      await expect(page.getByText(/This file is too large to view/).first()).toBeVisible();
+      await expect(
+        page.getByText(
+          /huge\.png is over the 64 MB limit of .* tabs, so it opened in the binary view/,
+        ),
+      ).toBeVisible();
+      await expect(page.getByRole('tab', { name: /^huge\.png/ })).toBeVisible();
       await openFiles(app, [fixtures.hugePdf]);
-      await expect(page.getByText(/This file is too large to view: huge\.pdf/)).toBeVisible();
-      await expect(page.getByRole('tab', { name: /^huge\./ })).toHaveCount(0);
+      await expect(
+        page.getByText(
+          /huge\.pdf is over the 256 MB limit of .* tabs, so it opened in the binary view/,
+        ),
+      ).toBeVisible();
+      await expect(page.getByRole('tab', { name: /^huge\.pdf/ })).toBeVisible();
+      await expect(page.locator('.kd-binary')).toHaveCount(2);
+      await expect(page.locator('.kd-image, .kd-pdf')).toHaveCount(0);
       await expect(page.locator('.cm-editor')).toHaveCount(0);
     } finally {
       await app.close();

@@ -556,7 +556,11 @@ export class FileTree implements SidebarViewInstance {
     this.services.openFile(node.path).catch((error: unknown) => this.reportOpenError(node, error));
   }
 
-  /** The too-large message already names the file, so it shows as it is. */
+  /**
+   * The too-large message already names the file, so it shows as it is. It
+   * only comes when no binary view is registered: from M5.16 openFile opens
+   * such a file in the binary view and says why itself.
+   */
   private reportOpenError(node: TreeNode, error: unknown): void {
     this.services.showStatus(
       error instanceof FileTooLargeError

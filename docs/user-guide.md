@@ -114,7 +114,7 @@ These tabs only show a file. They never change it. Open them like any other file
 
 - Images (PNG, JPEG, GIF, WebP, AVIF, BMP and ICO) open in the image viewer. Fit to window and actual size switch the view, Ctrl or Cmd with + and - zooms (so does Ctrl or Cmd with the mouse wheel), and dragging pans. The status bar shows the file size and the picture's size in pixels. An animated GIF plays.
 - PDF files open in the PDF viewer. Pages load as you scroll, so large files open quickly. Go to page, zoom to fit the width or the page, find in the document and copying text all work from the keyboard. The PDF's bookmarks show in the Outline view in the sidebar. A password-protected file asks for its password, which the app does not keep. A PDF never runs its own scripts, and links to web pages open in your browser.
-- Files over 64 MB (images) or 256 MB (PDF files) are not opened. The status bar says "This file is too large to view".
+- Files over 64 MB (images) or 256 MB (PDF files) open in the binary view instead, and the status bar says why (see "Binary view" below).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/user-guide/html-preview-dark.png">
@@ -143,6 +143,20 @@ The tree view shows an XML or JSON file as a tree you can fold, search and jump 
 - Files over 50 MB, or with more than 2 million nodes, are not shown as a tree. The status bar says so, and the file stays in the code editor.
 - For JSON files, run Format document from the command palette to fix the indentation. It changes whitespace only. XML files have no formatting command.
 - Tree tabs come back after a restart and can move to another window like other tabs.
+
+## Binary view
+
+The binary view shows any file as bytes. It reads the file in small pieces, so a file of several gigabytes opens as fast as a small one. It only shows the file. It has no edit mode and no Save or Save as, and Save all skips it.
+
+- A file opens in the binary view when no other tab can show it: a file whose first 8 KB hold a NUL byte, a text file over the code editor's 512 MB limit, or an image or PDF file over its viewer's limit. The status bar says why. A code or Markdown tab that finds such a file, for example after a restart, shows an Open in binary view button.
+- To open any file in it, use Open with... and pick Binary.
+- Hex mode shows each row's offset, 16 bytes in hex and the same bytes as characters. A byte that does not print shows as a dot. Text mode shows the bytes as text in the encoding you pick: UTF-8, UTF-16 LE or BE, or a single-byte encoding such as Windows-1252. Control characters show as symbols. A file that looks binary opens in Hex mode, and a large text file in Text mode.
+- Go to offset takes a whole number, such as 4096, or a hex number, such as 0x1000. Ctrl+G (Cmd+G on macOS) moves to the box.
+- Click a byte and Shift-click another to select the bytes between them, or drag across them. From the keyboard, the arrow keys, Page Up, Page Down, Home and End move the cursor, Shift with any of them selects, and Ctrl+Home and Ctrl+End go to the start and end of the file.
+- Copy as hex and Copy as text copy the selection, up to 1 MB. Ctrl+C (Cmd+C) copies it the way the current mode shows it.
+- Find searches the whole file for hex bytes, such as 4A 6F 62, or for text in the chosen encoding. Ctrl+F (Cmd+F) moves to the box, and Enter or Find next searches from the cursor to the end of the file. A long search shows how far it has read. Cancel search, or Escape in the Find box, stops it. Closing the tab stops it too.
+- When the file changes on disk, a bar offers Reload. Until you reload, the view shows the bytes that are there now, and a file that got shorter simply ends sooner.
+- Binary tabs come back after a restart at the same offset, mode and encoding, and can move to another window like other tabs.
 
 ## Terminals
 

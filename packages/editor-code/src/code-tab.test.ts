@@ -58,6 +58,25 @@ describe('code tab loading', () => {
     expect(await tab.save?.()).toBe(false);
   });
 
+  it('offers the binary view for a file main refuses as binary, and saves nothing', async () => {
+    const api = installFakeApi({
+      'file:read': () => ({ reason: 'binary', size: 10, mtimeMs: 1 }),
+    });
+    const openFile = vi.fn(() => Promise.resolve());
+    const { tab } = mount(api, { path: '/image.txt' }, fakeContext({ openFile }));
+    await tab.ready;
+    const alert = host!.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain('looksBinary');
+    const button = alert?.querySelector('button');
+    expect(button?.textContent).toBe('openInBinaryView');
+    button?.click();
+    expect(openFile).toHaveBeenCalledWith('/image.txt', { kindId: 'binary' });
+    expect(tab.isDirty?.()).toBe(false);
+    expect(await tab.save?.()).toBe(false);
+    expect(await tab.saveAs?.()).toBe(false);
+    expect(api.calls.some((call) => call.channel === 'file:write')).toBe(false);
+  });
+
   it('opens an untitled document as Untitled-N and empty', async () => {
     const api = installFakeApi();
     const { tab, ctx } = mount(api, { path: null });
