@@ -1,4 +1,4 @@
-import type { ScanHost } from '@boafodesk/contracts';
+import { ADDRESS_FORMS, type LinkKind, type ScanHost } from '@boafodesk/contracts';
 
 export type SortColumn = 'ip' | 'name' | 'mac' | 'vendor' | 'rtt' | 'ports';
 export type SortDirection = 'asc' | 'desc';
@@ -95,9 +95,19 @@ export function viewHosts(
 
 const SSH_DEFAULT_PORT = 22;
 
-/** The port to use for SSH and SFTP: an open port the scan named "ssh", else 22. */
-export function sshPort(host: ScanHost): number {
-  return host.openPorts?.find((open) => open.service === 'ssh')?.port ?? SSH_DEFAULT_PORT;
+/**
+ * The port to use for SSH and SFTP: an open port the scan named "ssh", else
+ * 22 when it is open or the ports were not scanned. Null when the scan found
+ * other ports but no SSH.
+ */
+export function sshPort(host: ScanHost): number | null {
+  const ports = host.openPorts;
+  const named = ports?.find((open) => open.service === 'ssh')?.port;
+  if (named !== undefined) return named;
+  if (ports === null || ports.some((open) => open.port === SSH_DEFAULT_PORT)) {
+    return SSH_DEFAULT_PORT;
+  }
+  return null;
 }
 
 /** The first open port in 5900-5910 (VNC displays :0 to :10), or null. */
@@ -120,4 +130,38 @@ export function webUrls(host: ScanHost): string[] {
       (web.scheme === 'https' && web.port === 443) || (web.scheme === 'http' && web.port === 80);
     return `${web.scheme}://${host.ip}${isDefault ? '' : `:${web.port}`}/`;
   });
+}
+
+/** An action of the host menu and the address it opens. */
+export interface HostLink {
+  readonly kind: LinkKind;
+  readonly text: string;
+}
+
+function linkText(kind: LinkKind, ip: string, port: number): string {
+  return `${kind}://${ip}${port === ADDRESS_FORMS[kind].defaultPort ? '' : `:${port}`}`;
+}
+
+/**
+ * The addresses the host menu offers for one host, built from its IP and
+ * never from a name: SSH and SFTP for the SSH port, FTP and FTPS for 21, VNC
+ * for 5900-5910 and the API client for the first web port.
+ */
+export function hostLinks(host: ScanHost): HostLink[] {
+  const links: HostLink[] = [];
+  const ssh = sshPort(host);
+  if (ssh !== null) {
+    links.push({ kind: 'ssh', text: linkText('ssh', host.ip, ssh) });
+    links.push({ kind: 'sftp', text: linkText('sftp', host.ip, ssh) });
+  }
+  if (host.openPorts?.some((open) => open.port === 21)) {
+    links.push({ kind: 'ftp', text: linkText('ftp', host.ip, 21) });
+    links.push({ kind: 'ftps', text: linkText('ftps', host.ip, 21) });
+  }
+  const vnc = vncPort(host);
+  if (vnc !== null) links.push({ kind: 'vnc', text: linkText('vnc', host.ip, vnc) });
+  const web = webUrls(host)[0];
+  if (web !== undefined)
+    links.push({ kind: web.startsWith('https') ? 'https' : 'http', text: web });
+  return links;
 }

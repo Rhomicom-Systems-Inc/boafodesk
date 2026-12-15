@@ -1,10 +1,12 @@
 import {
   FULL_SCAN_MAX_ADDRESSES,
+  openAddress,
   SCANNER_TAB_KIND,
   type BoafodeskApi,
   type ContextMenuItem,
   type ContextMenuRequest,
   type ContextMenuResult,
+  type LinkKind,
   type LocalSubnet,
   type OuiStatus,
   type PortProfile,
@@ -22,7 +24,7 @@ import { parsePortList } from '../shared/port-list';
 import { renderDiff } from './diff-view';
 import { showDialog } from './dialog';
 import { boafodesk, button, el, errorMessage, field, setOptions, uniqueId } from './dom';
-import { mergeHosts, sshPort, vncPort, webUrls } from './hosts';
+import { hostLinks, mergeHosts, webUrls } from './hosts';
 import { ResultsTable, type Schedule } from './results-table';
 import {
   createScannerTabState,
@@ -929,23 +931,18 @@ class ScannerTab implements TabInstance<ScannerTabState> {
     const { t } = this;
     const anyWeb = hosts.some((host) => webUrls(host).length > 0);
     const anyMac = hosts.some((host) => host.mac !== null);
-    const vnc: ContextMenuItem[] = hosts.some((host) => vncPort(host) !== null)
-      ? [{ id: 'netscan.vnc', label: t('openVnc'), run: () => this.openVnc(hosts) }]
-      : [];
+    const offered = new Set(hosts.flatMap((host) => hostLinks(host).map((link) => link.kind)));
+    const open = (id: string, labelKey: string, kinds: readonly LinkKind[]): ContextMenuItem[] =>
+      kinds.some((kind) => offered.has(kind))
+        ? [{ id, label: t(labelKey), run: () => this.openLinks(hosts, kinds) }]
+        : [];
     return [
-      {
-        id: 'netscan.ssh',
-        label: t('openSsh'),
-        enabled: hosts.length > 0,
-        run: () => this.openSsh(hosts),
-      },
-      {
-        id: 'netscan.sftp',
-        label: t('openSftp'),
-        enabled: hosts.length > 0,
-        run: () => this.openSftp(hosts),
-      },
-      ...vnc,
+      ...open('netscan.ssh', 'openSsh', ['ssh']),
+      ...open('netscan.sftp', 'openSftp', ['sftp']),
+      ...open('netscan.ftp', 'openFtp', ['ftp']),
+      ...open('netscan.ftps', 'openFtps', ['ftps']),
+      ...open('netscan.vnc', 'openVnc', ['vnc']),
+      ...open('netscan.api', 'openApi', ['http', 'https']),
       {
         id: 'netscan.browser',
         label: t('openBrowser'),
@@ -953,43 +950,46 @@ class ScannerTab implements TabInstance<ScannerTabState> {
         run: () => this.openBrowser(hosts),
       },
       { id: 'netscan.wake', label: t('wake'), enabled: anyMac, run: () => this.wake(hosts) },
+      {
+        id: 'netscan.copyAddress',
+        label: t('copyAddress'),
+        enabled: hosts.length > 0,
+        run: () => this.copyAddresses(hosts),
+      },
     ];
   }
 
-  private limited(hosts: readonly ScanHost[]): readonly ScanHost[] {
-    if (hosts.length > MAX_OPENED_TABS) {
+  private limited<T>(items: readonly T[]): readonly T[] {
+    if (items.length > MAX_OPENED_TABS) {
       this.statusLine.textContent = this.t('tooManyTabs', { count: MAX_OPENED_TABS });
     }
-    return hosts.slice(0, MAX_OPENED_TABS);
+    return items.slice(0, MAX_OPENED_TABS);
   }
 
-  private label(host: ScanHost): string {
-    return host.mdnsName ?? host.netbiosName ?? host.reverseDns ?? host.ip;
-  }
-
-  private openSsh(hosts: readonly ScanHost[]): void {
-    for (const host of this.limited(hosts)) {
-      this.context.services.openTab('ssh', {
-        target: { host: host.ip, port: sshPort(host) },
-        title: this.label(host),
-      });
+  /**
+   * Opens the address of `kinds` for each host that offers one. Main matches
+   * it to a saved session; any other address opens a tab that waits for the
+   * user before it sends anything.
+   */
+  private async openLinks(hosts: readonly ScanHost[], kinds: readonly LinkKind[]): Promise<void> {
+    const links = hosts.flatMap((host) =>
+      hostLinks(host).filter((link) => kinds.includes(link.kind)),
+    );
+    try {
+      for (const link of this.limited(links)) {
+        await openAddress(this.context.services, this.api, { text: link.text, remember: false });
+      }
+    } catch (error) {
+      this.statusLine.textContent = errorMessage(error);
     }
   }
 
-  /** Opens the VNC viewer for each host with a VNC port. The tab asks before a direct connection. */
-  private openVnc(hosts: readonly ScanHost[]): void {
-    for (const host of this.limited(hosts.filter((item) => vncPort(item) !== null))) {
-      this.context.services.openTab('vnc', {
-        target: { host: host.ip, port: vncPort(host), route: { kind: 'direct' } },
-      });
-    }
-  }
-
-  private openSftp(hosts: readonly ScanHost[]): void {
-    for (const host of this.limited(hosts)) {
-      this.context.services.openTab('transfer', {
-        target: { protocol: 'sftp', target: { host: host.ip, port: sshPort(host) } },
-      });
+  private async copyAddresses(hosts: readonly ScanHost[]): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(hosts.map((host) => host.ip).join('\n'));
+      this.statusLine.textContent = this.t('copiedAddresses', { count: hosts.length });
+    } catch (error) {
+      this.statusLine.textContent = errorMessage(error);
     }
   }
 
