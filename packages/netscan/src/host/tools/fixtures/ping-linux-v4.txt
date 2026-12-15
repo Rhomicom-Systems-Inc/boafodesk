@@ -1,0 +1,6 @@
+PING 172.30.0.5 (172.30.0.5) 56(84) bytes of data.
+64 bytes from 172.30.0.5: icmp_seq=1 ttl=64 time=0.112 ms
+
+--- 172.30.0.5 ping statistics ---
+1 packets transmitted, 1 received, 0% packet loss, time 0ms
+rtt min/avg/max/mdev = 0.112/0.112/0.112/0.000 ms

@@ -1,4 +1,4 @@
-# Containers the scanner acceptance test must find. Fixed subnet and addresses, so
+# Containers the scanner and network tools acceptance tests use. Fixed subnet and addresses, so
 # the test knows what each address should show.
 name: boafodesk-scan
 networks:
@@ -26,12 +26,19 @@ services:
     cap_add: [NET_ADMIN]
     command: sh -c "apk add --no-cache iptables >/dev/null && iptables -A INPUT -p icmp -j DROP && while true; do nc -l -p 445 </dev/null; done"
     networks: { scan: { ipv4_address: 172.30.99.13 } }
+  dns:
+    # Answers every record type the DNS tool asks for, from the zone files in dns/.
+    image: coredns/coredns:1.12.2
+    command: ['-conf', '/etc/coredns/Corefile']
+    volumes:
+      - ./dns:/etc/coredns:ro
+    networks: { scan: { ipv4_address: 172.30.99.30 } }
   runner:
     # Runs the acceptance test from inside the network, so ping, ARP and
     # Docker's DNS behave as they do on a real LAN. Started only by run.sh.
     image: node:24-bookworm
     profiles: [test]
-    depends_on: [ssh, web, quiet, noping]
+    depends_on: [ssh, web, quiet, noping, dns]
     environment:
       BOAFODESK_SCAN_ACCEPTANCE: '1'
     volumes:

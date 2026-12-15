@@ -1,0 +1,7 @@
+Envoi d’une requête 'Ping'  192.0.2.10 avec 32 octets de données :
+Réponse de 192.0.2.10 : octets=32 temps=23 ms TTL=55
+
+Statistiques Ping pour 192.0.2.10:
+    Paquets : envoyés = 1, reçus = 1, perdus = 0 (perte 0%),
+Durée approximative des boucles en millisecondes :
+    Minimum = 23ms, Maximum = 23ms, Moyenne = 23ms

@@ -1,13 +1,23 @@
 /**
- * Entry point of the scan-host utility process, which runs the probes of a
- * scan (ping, TCP connects, name queries) off the main process. Main starts
- * it with utilityProcess.fork when a scan starts and stops it when idle. It
- * talks to main over process.parentPort.
+ * Entry point of the scan-host utility process. Main starts one instance for
+ * scans and another for the network tools, so a crash in one never ends the
+ * other's work. Each runs the probes off the main process, is started with
+ * utilityProcess.fork and stopped when idle, and talks to main over
+ * process.parentPort.
  */
-import { hostRequestSchema, realProbes, ScanHostService, type HostEvent } from './host/index';
+import {
+  hostRequestSchema,
+  realProbes,
+  realToolProbes,
+  ScanHostService,
+  ToolService,
+  type HostEvent,
+  type ToolHostEvent,
+} from './host/index';
 
 const port = process.parentPort;
 const service = new ScanHostService((event: HostEvent) => port.postMessage(event), realProbes);
+const tools = new ToolService((event: ToolHostEvent) => port.postMessage(event), realToolProbes());
 
 port.on('message', (event: Electron.MessageEvent) => {
   const parsed = hostRequestSchema.safeParse(event.data);
@@ -15,7 +25,9 @@ port.on('message', (event: Electron.MessageEvent) => {
     console.error('scan-host: ignoring malformed request');
     return;
   }
-  if (parsed.data.type === 'shutdown') {
+  const request = parsed.data;
+  if (request.type === 'shutdown') {
+    tools.shutdown();
     void service
       .shutdown()
       .catch((error: unknown) =>
@@ -28,7 +40,8 @@ port.on('message', (event: Electron.MessageEvent) => {
     return;
   }
   try {
-    service.handle(parsed.data);
+    if (request.type === 'tool:start' || request.type === 'tool:cancel') tools.handle(request);
+    else service.handle(request);
   } catch (error) {
     console.error('scan-host: request failed:', error instanceof Error ? error.message : error);
   }

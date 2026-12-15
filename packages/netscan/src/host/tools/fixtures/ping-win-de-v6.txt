@@ -1,0 +1,6 @@
+Ping wird ausgeführt für 2001:db8::10 mit 32 Bytes Daten:
+Antwort von 2001:db8::10: Zeit<1ms
+
+Ping-Statistik für 2001:db8::10:
+    Pakete: Gesendet = 1, Empfangen = 1, Verloren = 0
+    (0% Verlust),

@@ -1,4 +1,4 @@
-import type { FoundHost, HostEvent, HostRequest, RunningPhase } from './protocol';
+import type { FoundHost, HostEvent, RunningPhase, ScanRequestMessage } from './protocol';
 import { runScan, type ScanProbes } from './scan-job';
 
 /** Host updates and progress are posted to main at most this often. */
@@ -33,7 +33,7 @@ export class ScanHostService {
     private readonly timers: ServiceTimers = realTimers,
   ) {}
 
-  handle(request: HostRequest): void {
+  handle(request: ScanRequestMessage): void {
     if (request.type === 'scan:start') this.start(request.scanId, request.job);
     else if (request.type === 'scan:cancel') {
       if (this.running?.scanId === request.scanId) this.running.controller.abort();
@@ -48,7 +48,10 @@ export class ScanHostService {
     await running.finished;
   }
 
-  private start(scanId: string, job: Extract<HostRequest, { type: 'scan:start' }>['job']): void {
+  private start(
+    scanId: string,
+    job: Extract<ScanRequestMessage, { type: 'scan:start' }>['job'],
+  ): void {
     if (this.running) {
       this.post({ type: 'error', message: 'A scan is already running' });
       return;
