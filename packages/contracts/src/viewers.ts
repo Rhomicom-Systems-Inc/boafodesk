@@ -147,6 +147,12 @@ export const TREE_EXTENSIONS = [...TREE_XML_EXTENSIONS, ...TREE_JSON_EXTENSIONS]
 export const TREE_VIEW_MAX_BYTES = 50 * 1024 * 1024;
 /** Past this many nodes the tree stops and says the file is too large for it. */
 export const TREE_VIEW_MAX_NODES = 2_000_000;
+/**
+ * The node limit for XML, lower than TREE_VIEW_MAX_NODES because the parser
+ * builds a whole DOM first. In the spike a dense 49 MB XML file with 1.87
+ * million nodes took the renderer to 1.5 GB, against the 1 GB mark.
+ */
+export const TREE_VIEW_MAX_XML_NODES = 1_000_000;
 
 /** Largest slice one `viewer:bytes:read` call returns. */
 export const BYTES_READ_MAX = 1024 * 1024;
