@@ -1,25 +1,38 @@
 # Boafodesk
 
-Boafodesk is an open-source desktop app for macOS, Windows 11 and Linux. It puts these tools in one window, each as a tab:
+Boafodesk is an open-source desktop workbench for macOS, Windows 11 and Linux. It puts these tools in one window, each in its own tab:
 
 - A Markdown editor that renders as you type and shows the raw syntax only where the cursor is.
 - A code and text editor with multiple cursors, a command palette and project-wide search.
 - Local terminals and SSH sessions.
-- SFTP, FTP and FTPS file transfer.
-- An internet speed dashboard that can serve as the home page.
+- SFTP, FTP and FTPS file transfer, as a sidebar on SSH tabs and as a two-pane transfer tab.
+- A VNC viewer for remote desktops that run a standard VNC server.
+- An API client that sends HTTP requests and reads OpenAPI and Swagger descriptions.
+- Viewers for images, PDF files and HTML pages.
 - An IP scanner for the local network.
+- An internet speed test, with a dashboard that can serve as the home page.
 
-All tabs come back after a restart.
+Tabs come back after a restart. Six themes ship, three of them translucent glass themes.
+
+The name comes from Akan, where "boafo" means helper.
 
 ## Status
 
-Boafodesk is pre-release. The editors (milestone M1) are done, and milestone M2 adds local terminals, SSH, the SFTP sidebar and the secrets vault. Builds are meant for testers: you can build installers yourself (see below).
+Boafodesk is in testing before 1.0. Every tool listed above is in the current release, and installers for each platform are on the [Releases page](https://github.com/Rhomicom-Systems-Inc/boafodesk/releases/latest). Releases are unsigned until 1.0 (see [Releases](#releases) below).
 
-## Planned platforms
+## What's next
+
+- Signed builds for macOS (with Apple notarization) and Windows, leading to 1.0.
+- An optional AI assistant in the editors, terminals and API client. It stays off until you turn it on and choose a provider: a cloud service with your own key, or a model running on your own machine or network.
+- After 1.0, remote assistance on the local network: one copy of Boafodesk can view another copy and, with permission, control it, with no server in between.
+
+The [development plan](docs/development-plan.md) has the details and the order of the work.
+
+## Platforms
 
 - macOS 12 and later, as a universal app for Intel and Apple silicon.
 - Windows 11, for x64 and arm64.
-- Linux, as AppImage, .deb, .rpm and Flatpak, for x64. arm64 follows once it is stable.
+- Linux, as AppImage, .deb and .rpm for x64 and arm64, and as Flatpak for x64.
 
 ## Building from source
 
