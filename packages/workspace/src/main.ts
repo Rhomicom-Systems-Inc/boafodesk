@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { MainModule } from '@boafodesk/contracts';
 import { BufferStore } from './buffer-store';
+import { RecentAddressStore, registerLinks } from './links-main';
 import { SessionStore, type LoadResult } from './session-store';
 import { SettingsFileStore, type SettingDefinitions } from './settings-store';
 import { tabSettingDefinitions } from './tab-settings';
@@ -47,6 +48,9 @@ export function createWorkspaceMain(options: WorkspaceMainOptions): WorkspaceMai
     file: join(options.userDataDir, 'settings.json'),
     definitions: options.settingDefinitions,
   });
+  const recentAddresses = new RecentAddressStore(
+    join(options.userDataDir, 'recent-addresses.json'),
+  );
   let loadResult: LoadResult | null = null;
 
   const module: MainModule = {
@@ -54,7 +58,8 @@ export function createWorkspaceMain(options: WorkspaceMainOptions): WorkspaceMai
     async register(registry) {
       // Main validates settings:set with these, so they must match the renderer's.
       for (const setting of tabSettingDefinitions) registry.registerSetting(setting);
-      await Promise.all([settings.load(), buffers.load()]);
+      registerLinks(registry, settings, recentAddresses);
+      await Promise.all([settings.load(), buffers.load(), recentAddresses.load()]);
       loadResult = await sessions.load();
       // Only trust the session file for cleanup when it was read: a missing
       // or broken file must not cost the user their unsaved text.
