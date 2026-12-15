@@ -18,6 +18,7 @@ import type { ConfigContext } from '../config';
 import type { HostEvent, HostRequest } from '../host/protocol';
 import { ConnectionManager } from './connection-manager';
 import { chooseAgent, localUser } from './environment';
+import { forwardLink } from './forward-link';
 import { KnownHostsStore } from './known-hosts';
 import type { SshParser } from './parser';
 import { PlanBuilder } from './plan';
@@ -300,6 +301,18 @@ export function registerSshMain(registry: MainRegistry, deps: SshMainDeps): Conn
   );
 
   registry.handle('ssh:forward:list', (request) => connections.listForwards(request.connectionId));
+
+  registry.handle('ssh:forward:link', (request, sender) => {
+    if (!connections.readyFor(request.connectionId, sender.windowId)) {
+      throw new UserFacingError('This SSH connection is not open in this window.');
+    }
+    const forward = connections
+      .listForwards(request.connectionId)
+      .find((item) => item.forwardId === request.forwardId);
+    const link = forward ? forwardLink(forward) : null;
+    if (!link) throw new UserFacingError('This forward has no address to open.');
+    return link;
+  });
 
   registry.handle('ssh:knownHosts:forget', async (request) => ({
     removed: await knownHosts.forget(request.host, request.port),
