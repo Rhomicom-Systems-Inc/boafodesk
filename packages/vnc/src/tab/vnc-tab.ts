@@ -160,7 +160,10 @@ class VncTab implements TabInstance<VncTabState> {
     );
 
     if (state.sessionId !== undefined) void this.attach(state.sessionId);
-    else this.showForm();
+    else if (state.connect && state.target) {
+      this.update({ connect: undefined });
+      void this.connect(state.target);
+    } else this.showForm();
   }
 
   serialize(): VncTabState {

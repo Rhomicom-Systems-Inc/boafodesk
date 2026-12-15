@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  parseAddress,
   unavailableWorkbenchServices,
+  type ResolvedLink,
+  type SavedSessionRef,
   VNC_CLIPBOARD_MAX,
   type ConnectSshWithoutShell,
   type PortPayload,
@@ -48,6 +51,16 @@ class FakeRfb extends EventTarget implements RfbLike {
   }
 }
 
+function link(
+  text: string,
+  session: SavedSessionRef | null,
+  tunnel: SavedSessionRef | null = null,
+): ResolvedLink {
+  const parsed = parseAddress(text);
+  if (!parsed.ok) throw new Error(parsed.error);
+  return { ...parsed, text, session, tunnel };
+}
+
 const sshProfile = { id: 's1', name: 'Jump', host: 'jump.example.com' };
 
 interface Fixture {
@@ -58,6 +71,8 @@ interface Fixture {
   clipboard: { text: string; written: string[] };
   sendPort(sessionId: string, port?: FakePort): FakePort;
   render(state: Partial<VncTabState>): TabInstance<VncTabState>;
+  /** Renders a new tab from a create() init, as openTab does. */
+  open(init: unknown): TabInstance<VncTabState>;
   stateChanges: number;
 }
 
@@ -83,38 +98,46 @@ function setup(options: { profiles?: VncProfile[]; ssh?: ConnectSshWithoutShell 
       return port;
     },
     render(state) {
-      const context: TabContext = {
-        tabId: 't1',
-        setTitle: (title) => fixture.titles.push(title),
-        setDirty: () => undefined,
-        symbolsChanged: () => undefined,
-        stateChanged: () => (fixture.stateChanges += 1),
-        services: unavailableWorkbenchServices(),
-        t: translate,
-      };
-      const ssh: ConnectSshWithoutShell =
-        options.ssh ??
-        ((request) => {
-          fixture.sshCalls.push(request);
-          return Promise.resolve({ connectionId: 'ssh1', title: 'Jump' });
-        });
-      const kind = createVncTabKind({
-        connectSsh: ssh,
-        api: () => api,
-        loadRfb: () => Promise.resolve(FakeRfb),
-        listenPorts: (listener) => {
-          listeners.add(listener);
-          return () => listeners.delete(listener);
-        },
-        readClipboard: (_id) => Promise.resolve(fixture.clipboard.text),
-        writeClipboard: (_id, text) => {
-          fixture.clipboard.written.push(text);
-          return Promise.resolve();
-        },
-      });
-      return kind.render(host, kind.restore(state), context);
+      return mount((kind) => kind.restore(state));
+    },
+    open(init) {
+      return mount((kind) => kind.create(init as Partial<VncTabState>));
     },
   };
+  function mount(
+    make: (kind: ReturnType<typeof createVncTabKind>) => VncTabState,
+  ): TabInstance<VncTabState> {
+    const context: TabContext = {
+      tabId: 't1',
+      setTitle: (title) => fixture.titles.push(title),
+      setDirty: () => undefined,
+      symbolsChanged: () => undefined,
+      stateChanged: () => (fixture.stateChanges += 1),
+      services: unavailableWorkbenchServices(),
+      t: translate,
+    };
+    const ssh: ConnectSshWithoutShell =
+      options.ssh ??
+      ((request) => {
+        fixture.sshCalls.push(request);
+        return Promise.resolve({ connectionId: 'ssh1', title: 'Jump' });
+      });
+    const kind = createVncTabKind({
+      connectSsh: ssh,
+      api: () => api,
+      loadRfb: () => Promise.resolve(FakeRfb),
+      listenPorts: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      readClipboard: (_id) => Promise.resolve(fixture.clipboard.text),
+      writeClipboard: (_id, text) => {
+        fixture.clipboard.written.push(text);
+        return Promise.resolve();
+      },
+    });
+    return kind.render(host, make(kind), context);
+  }
   return fixture;
 }
 
@@ -210,6 +233,37 @@ describe('connect form', () => {
     await flush();
     expect(inputByLabel(fixture.host, 'host').value).toBe('192.168.1.9');
     expect(inputByLabel(fixture.host, 'port').value).toBe('5901');
+  });
+
+  it('connects at once for an address that matched a saved connection', async () => {
+    const fixture = setup({
+      profiles: [
+        {
+          id: 'p1',
+          name: 'Office',
+          folder: '',
+          host: 'office',
+          port: 5900,
+          route: { kind: 'ssh', sshProfileId: 's1' },
+          hasPassword: true,
+        },
+      ],
+    });
+    const tab = fixture.open({ link: link('vnc://office', { id: 'p1', name: 'Office' }) });
+    await flush();
+    expect(fixture.api.requests('vnc:connect')[0]).toMatchObject({ target: { profileId: 'p1' } });
+    expect(tab.serialize().connect).toBeUndefined();
+  });
+
+  it('fills the form for any other address and sends nothing', async () => {
+    const fixture = setup();
+    fixture.open({ link: link('vnc://10.0.0.9:5901', null, { id: 's1', name: 'Jump' }) });
+    await flush();
+    expect(inputByLabel(fixture.host, 'host').value).toBe('10.0.0.9');
+    expect(inputByLabel(fixture.host, 'port').value).toBe('5901');
+    expect(fixture.host.querySelector<HTMLSelectElement>('select')!.value).toBe('ssh:s1');
+    expect(fixture.api.requests('vnc:connect')).toEqual([]);
+    expect(fixture.sshCalls).toEqual([]);
   });
 
   it('saves a profile with a password and keeps the password out of the profile', async () => {
