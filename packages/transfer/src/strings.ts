@@ -105,6 +105,10 @@ export const transferStrings: TranslationResources = {
   connectionGone: 'This connection has ended, for example because the app restarted.',
   reconnect: 'Reconnect',
   otherConnection: 'Connect somewhere else',
+  confirmTitle: 'Connect to this server?',
+  confirmBody:
+    'This tab was opened from an address. Nothing is sent to the server until you connect.',
+  confirmConnect: 'Connect',
   passwordFor: 'Password for {{server}}',
   password: 'Password',
   savePassword: 'Save the password for this site',

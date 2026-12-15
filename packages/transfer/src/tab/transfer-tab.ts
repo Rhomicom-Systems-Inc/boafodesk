@@ -90,6 +90,7 @@ class TransferTab implements TabInstance<TransferTabState> {
     this.root = el('div', { class: 'kd-sftp kd-transfer' });
     host.append(this.root);
     if (state.target && state.connectionId !== undefined) void this.attach();
+    else if (state.target && state.confirm) this.showConfirm(state.target);
     else if (state.target) this.connect(state.target, state.remoteDir);
     else this.showStart();
   }
@@ -209,6 +210,37 @@ class TransferTab implements TabInstance<TransferTabState> {
       ),
     );
     this.focusTarget = () => reconnect.focus();
+  }
+
+  /** For a tab opened from an address: shows the target and sends nothing before Connect. */
+  private showConfirm(target: TransferTarget): void {
+    this.clearScreen();
+    this.phase = 'start';
+    const connect = button(
+      this.t('confirmConnect'),
+      () => this.connect(target, this.state.remoteDir),
+      'kd-btn-primary',
+    );
+    const other = button(this.t('otherConnection'), () => this.showStart());
+    const inner = target.target;
+    const protocol =
+      target.protocol === 'sftp'
+        ? 'SFTP'
+        : 'security' in inner && inner.security !== 'none'
+          ? 'FTPS'
+          : 'FTP';
+    const port = 'host' in inner && inner.port !== undefined ? `:${inner.port}` : '';
+    this.root.append(
+      el(
+        'div',
+        { class: 'kd-transfer-placeholder', role: 'region', 'aria-label': this.t('confirmTitle') },
+        el('h2', { class: 'kd-transfer-heading' }, this.t('confirmTitle')),
+        el('p', { class: 'kd-transfer-target' }, `${protocol} ${this.targetLabel(target)}${port}`),
+        el('p', {}, this.t('confirmBody')),
+        el('div', { class: 'kd-sftp-row' }, connect, other),
+      ),
+    );
+    this.focusTarget = () => connect.focus();
   }
 
   // ---- Connecting ----
