@@ -6,17 +6,26 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  truncateSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import iconv from 'iconv-lite';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { MAX_OPEN_FILE_BYTES } from '@boafodesk/contracts';
 import { writeFileAtomic } from './atomic-write';
 import { readTextFile, statPath, writeTextFile } from './file-io';
 import { EncodingLossError } from './text-codec';
 
 let dir: string;
+
+/** readTextFile for a file the test knows is text. */
+async function readText(path: string) {
+  const read = await readTextFile(path);
+  if ('reason' in read) throw new Error('Expected text');
+  return read;
+}
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'kd-io-'));
@@ -69,7 +78,7 @@ describe('readTextFile and writeTextFile', () => {
   it('reads with encoding details and the mtime', async () => {
     const path = join(dir, 'crlf.txt');
     writeFileSync(path, '﻿a\r\nb\r\n');
-    const read = await readTextFile(path);
+    const read = await readText(path);
     expect(read).toMatchObject({ text: 'a\nb\n', encoding: 'utf-8', bom: true, eol: 'crlf' });
     expect(read.mtimeMs).toBe(statSync(path).mtimeMs);
     expect(read.size).toBe(statSync(path).size);
@@ -82,7 +91,7 @@ describe('readTextFile and writeTextFile', () => {
   it('writes back with the same BOM and line ends', async () => {
     const path = join(dir, 'crlf.txt');
     writeFileSync(path, '﻿a\r\n');
-    const read = await readTextFile(path);
+    const read = await readText(path);
     const result = await writeTextFile({
       path,
       text: read.text + 'b\n',
@@ -99,7 +108,7 @@ describe('readTextFile and writeTextFile', () => {
   it('refuses when the file changed since it was read', async () => {
     const path = join(dir, 'a.txt');
     writeFileSync(path, 'a');
-    const read = await readTextFile(path);
+    const read = await readText(path);
     const request = {
       path,
       text: 'mine',
@@ -117,7 +126,7 @@ describe('readTextFile and writeTextFile', () => {
     const path = join(dir, 'latin.txt');
     const latin = iconv.encode('Le café est très bon. Déjà vu, à côté.\n'.repeat(20), 'latin1');
     writeFileSync(path, latin);
-    const read = await readTextFile(path);
+    const read = await readText(path);
     expect(read.encoding).not.toBe('utf-8');
     await expect(
       writeTextFile({
@@ -154,5 +163,52 @@ describe('readTextFile and writeTextFile', () => {
       isDirectory: false,
     });
     expect(await statPath(join(dir, 'missing'))).toBeNull();
+  });
+});
+
+describe('binary files', () => {
+  it('says a file looks binary from a NUL byte in its first 8 KB', async () => {
+    const early = join(dir, 'early.bin');
+    writeFileSync(early, Buffer.concat([Buffer.from('text'), Buffer.from([0]), Buffer.from('x')]));
+    const late = join(dir, 'late.txt');
+    writeFileSync(late, Buffer.concat([Buffer.alloc(8 * 1024, 0x61), Buffer.from([0])]));
+    const empty = join(dir, 'empty.txt');
+    writeFileSync(empty, '');
+    expect(await statPath(early)).toMatchObject({ isFile: true, looksBinary: true });
+    expect(await statPath(late)).toMatchObject({ isFile: true, looksBinary: false });
+    expect(await statPath(empty)).toMatchObject({ isFile: true, looksBinary: false });
+    expect((await statPath(dir))?.looksBinary).toBeUndefined();
+  });
+
+  it('follows the text decoder for byte order marks', async () => {
+    const utf16 = join(dir, 'utf16.txt');
+    writeFileSync(utf16, Buffer.from('\ufeffhi', 'utf16le'));
+    const utf8 = join(dir, 'utf8.bin');
+    writeFileSync(utf8, Buffer.from([0xef, 0xbb, 0xbf, 0x61, 0x00]));
+    // The NUL sits at byte 8194, inside the 8 KB that follow a UTF-8 mark.
+    const shifted = join(dir, 'shifted.bin');
+    writeFileSync(
+      shifted,
+      Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.alloc(8191, 0x61), Buffer.from([0])]),
+    );
+    expect((await statPath(utf16))?.looksBinary).toBe(false);
+    expect((await statPath(utf8))?.looksBinary).toBe(true);
+    expect((await statPath(shifted))?.looksBinary).toBe(true);
+    expect('reason' in (await readTextFile(utf16))).toBe(false);
+  });
+
+  it('answers a read of a binary file with the binary reason, even over the text limit', async () => {
+    const path = join(dir, 'image.txt');
+    writeFileSync(path, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0]));
+    const info = statSync(path);
+    expect(await readTextFile(path)).toEqual({
+      reason: 'binary',
+      size: info.size,
+      mtimeMs: info.mtimeMs,
+    });
+    const huge = join(dir, 'huge.bin');
+    writeFileSync(huge, Buffer.from([0, 1, 2]));
+    truncateSync(huge, MAX_OPEN_FILE_BYTES + 1);
+    expect(await readTextFile(huge)).toMatchObject({ reason: 'binary' });
   });
 });
