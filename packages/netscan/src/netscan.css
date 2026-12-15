@@ -309,3 +309,119 @@
   justify-content: flex-end;
   margin-top: 12px;
 }
+
+/* Network tools tab */
+
+.kd-nettools-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--kd-netscan-border);
+}
+
+.kd-nettools-tab {
+  font: inherit;
+  color: var(--kd-netscan-muted);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+.kd-nettools-tab:hover {
+  color: var(--kd-netscan-text);
+  background: var(--kd-netscan-hover);
+}
+
+.kd-nettools-tab[aria-selected='true'] {
+  color: var(--kd-netscan-text);
+  font-weight: 600;
+  border-bottom-color: var(--kd-netscan-accent);
+}
+
+.kd-nettools-tab:focus-visible {
+  outline: 2px solid var(--kd-netscan-accent);
+  outline-offset: -2px;
+}
+
+.kd-nettools-page {
+  padding: 12px;
+  background: var(--kd-netscan-alt);
+  border: 1px solid var(--kd-netscan-border);
+  border-radius: var(--kd-radius-md, 6px);
+}
+
+.kd-nettools-results {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.kd-nettools-results:empty {
+  display: none;
+}
+
+.kd-nettools-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.kd-nettools-table th,
+.kd-nettools-table td {
+  padding: 3px 8px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--kd-netscan-border);
+  overflow-wrap: anywhere;
+}
+
+.kd-nettools-pairs th {
+  width: 200px;
+  color: var(--kd-netscan-muted);
+  font-weight: 400;
+}
+
+.kd-nettools-records {
+  margin: 0;
+  padding-left: 18px;
+  font-family: var(--kd-font-mono, monospace);
+  overflow-wrap: anywhere;
+}
+
+.kd-nettools-chart {
+  width: 100%;
+  height: 120px;
+  background: var(--kd-netscan-bg);
+  border: 1px solid var(--kd-netscan-border);
+  border-radius: 4px;
+}
+
+.kd-nettools-chart-axis {
+  stroke: var(--kd-netscan-border);
+  stroke-width: 1;
+}
+
+.kd-nettools-chart-line {
+  fill: none;
+  stroke: var(--kd-netscan-accent);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.kd-nettools-chart-dot {
+  fill: var(--kd-netscan-accent);
+}
+
+.kd-nettools-chart-lost {
+  stroke: var(--kd-netscan-danger);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.kd-nettools-stats {
+  font-variant-numeric: tabular-nums;
+}
