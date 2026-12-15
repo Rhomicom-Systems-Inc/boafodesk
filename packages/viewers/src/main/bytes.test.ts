@@ -11,7 +11,7 @@ import {
 } from '@boafodesk/contracts';
 import { PathAccessService } from '@boafodesk/files/main';
 import { readBytes } from './bytes';
-import { ByteSearches, patternBytes } from './bytes-search';
+import { ByteSearches, SEARCHES_PER_WINDOW_MAX, patternBytes } from './bytes-search';
 
 let root: string;
 let project: string;
@@ -264,6 +264,29 @@ describe('ByteSearches', () => {
     ]);
     expect(searches.size).toBe(2);
     await expect(searches.start(1, { ...request, searchId: ID_B })).rejects.toThrow(/in use/);
+  });
+
+  it('refuses more than SEARCHES_PER_WINDOW_MAX searches in one window', async () => {
+    const path = edgeFile(Buffer.from('zz'));
+    const held = heldTurns();
+    const { searches } = searchesFor({ yieldTurn: held.yieldTurn });
+    const request = {
+      path,
+      from: 0,
+      pattern: { kind: 'hex' as const, bytes: new Uint8Array([1, 2, 3]) },
+    };
+    for (let i = 0; i < SEARCHES_PER_WINDOW_MAX; i++) {
+      await searches.start(1, { ...request, tabId: `tab-${i}`, searchId: `search-${i}-aaaaaaaa` });
+    }
+    await expect(
+      searches.start(1, { ...request, tabId: 'tab-x', searchId: 'search-x-aaaaaaaa' }),
+    ).rejects.toThrow(/Too many/);
+    // Another window has its own limit.
+    await expect(
+      searches.start(2, { ...request, tabId: 'tab-x', searchId: 'search-y-aaaaaaaa' }),
+    ).resolves.toEqual({ ok: true });
+    searches.cancelWindow(1);
+    searches.cancelWindow(2);
   });
 
   it('cancels every search of a window when its page is gone', async () => {

@@ -1,3 +1,4 @@
+import { constants } from 'node:fs';
 import { open, readFile, stat } from 'node:fs/promises';
 import {
   MAX_OPEN_FILE_BYTES,
@@ -18,7 +19,8 @@ const MTIME_TOLERANCE_MS = 0.001;
  * opened.
  */
 export async function sniffBinary(path: string): Promise<boolean> {
-  const handle = await open(path, 'r');
+  // Non-blocking, so a path swapped for a named pipe after the stat cannot hang main.
+  const handle = await open(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
   try {
     const head = new Uint8Array(BINARY_SNIFF_BYTES);
     const { bytesRead } = await handle.read(head, 0, head.length, 0);

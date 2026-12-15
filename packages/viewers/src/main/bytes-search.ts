@@ -15,6 +15,11 @@ import { openGrantedFile, readFully } from './bytes';
 export const SEARCH_CHUNK_BYTES = BYTES_READ_MAX;
 /** Progress events go out at most this often. */
 export const SEARCH_PROGRESS_MS = 250;
+/**
+ * Most searches one window may run at once. A tab has one at a time, so this
+ * only stops a page that makes up tab ids from starting reads without end.
+ */
+export const SEARCHES_PER_WINDOW_MAX = 16;
 
 type SendEvent = (windowId: number, event: BinarySearchEvent) => void;
 
@@ -86,6 +91,11 @@ export class ByteSearches {
     }
     for (const [id, search] of this.running) {
       if (search.windowId === windowId && search.tabId === request.tabId) this.cancelRun(id);
+    }
+    const inWindow = [...this.running.values()].filter((s) => s.windowId === windowId).length;
+    if (inWindow >= SEARCHES_PER_WINDOW_MAX) {
+      await opened.handle.close();
+      throw new Error('Too many searches are running in this window');
     }
     const run: Running = { windowId, tabId: request.tabId, cancelled: false };
     this.running.set(request.searchId, run);
