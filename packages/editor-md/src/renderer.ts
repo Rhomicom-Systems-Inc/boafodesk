@@ -15,6 +15,8 @@ const translations = {
   untitled: 'Untitled',
   loading: 'Loading file',
   loadFailed: 'The editor could not start: {{message}}',
+  looksBinary: 'This file looks binary, so it is not opened as Markdown.',
+  openInBinaryView: 'Open in binary view',
   editorLabel: 'Markdown document',
   sourceLabel: 'Markdown source',
   mathSource: 'Formula source',
@@ -83,6 +85,8 @@ export const rendererModule: RendererModule = {
       extensions: MARKDOWN_EXTENSIONS,
       priority: 10,
       maxBytes: LARGE_FILE_BYTES,
+      // A file that looks binary opens in the binary view instead (M5.16).
+      readsText: true,
       createInit: (path, location) => ({ path, ...(location ? { location } : {}) }),
       pathOf: (state) => {
         try {

@@ -1,11 +1,12 @@
 import type { MainModule } from '@boafodesk/contracts';
-import { previewHost, registerViewerMain } from './main/register';
+import { byteSearches, previewHost, registerViewerMain } from './main/register';
 
 export { PREVIEW_SCHEME_PRIVILEGES } from './main/preview-scheme';
 
 /**
  * Main side of the file viewers (M5.9): the PDF read channels and the
- * `kd-preview:` tokens. The desktop app registers the scheme itself, with
+ * `kd-preview:` tokens. From M5.16 also the binary view's read and search
+ * channels. The desktop app registers the scheme itself, with
  * the exports below.
  */
 export const mainModule: MainModule = {
@@ -37,7 +38,11 @@ export function reportBlockedPreviewNavigation(
   previewHost.reportBlocked(windowId, frameUrl, url);
 }
 
-/** Forgets every preview token of a window, when it closes or its page reloads. */
-export function forgetPreviewWindow(windowId: number): void {
+/**
+ * Forgets every preview token of a window and stops its binary searches,
+ * when it closes, its page reloads or navigates, or its renderer crashes.
+ */
+export function forgetViewerWindow(windowId: number): void {
   previewHost.forgetWindow(windowId);
+  byteSearches()?.cancelWindow(windowId);
 }

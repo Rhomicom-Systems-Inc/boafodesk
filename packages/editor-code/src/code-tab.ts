@@ -43,7 +43,7 @@ import {
   lineNumbers,
   rectangularSelection,
 } from '@codemirror/view';
-import { documentStateSchema } from '@boafodesk/contracts';
+import { BINARY_KIND_ID, FileLooksBinaryError, documentStateSchema } from '@boafodesk/contracts';
 import type {
   BoafodeskApi,
   TabContext,
@@ -484,6 +484,35 @@ export function mountCode(
     content.append(error);
   }
 
+  /**
+   * Main refused the file as binary (a restored tab or Open with). The tab
+   * offers the binary view and never saves, since it has no text.
+   */
+  function showBinaryOffer(path: string): void {
+    content.textContent = '';
+    const box = document.createElement('div');
+    box.setAttribute('role', 'alert');
+    box.style.padding = '12px';
+    box.style.display = 'flex';
+    box.style.flexDirection = 'column';
+    box.style.alignItems = 'flex-start';
+    box.style.gap = '8px';
+    const message = document.createElement('p');
+    message.style.margin = '0';
+    message.textContent = t('looksBinary');
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'kd-btn';
+    open.textContent = t('openInBinaryView');
+    open.addEventListener('click', () => {
+      services.openFile(path, { kindId: BINARY_KIND_ID }).catch((error: unknown) => {
+        services.showStatus(t('loadFailed', { message: errorMessage(error) }));
+      });
+    });
+    box.append(message, open);
+    content.append(box);
+  }
+
   function setBar(bar: ExternalBarState | null): void {
     if (view) view.dispatch({ effects: setExternalBar.of(bar) });
     else pendingBar = bar;
@@ -611,7 +640,8 @@ export function mountCode(
     })
     .catch((error: unknown) => {
       if (disposed) return;
-      showError(t('loadFailed', { message: errorMessage(error) }));
+      if (error instanceof FileLooksBinaryError) showBinaryOffer(error.path);
+      else showError(t('loadFailed', { message: errorMessage(error) }));
     });
 
   const loading = document.createElement('div');
