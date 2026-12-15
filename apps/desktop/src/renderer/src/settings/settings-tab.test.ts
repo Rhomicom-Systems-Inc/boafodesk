@@ -223,6 +223,20 @@ describe('settings tab', () => {
     expect(render().host.textContent).not.toContain('recentFiles');
   });
 
+  it('edits the recent addresses setting and follows changes made elsewhere', async () => {
+    const { host, settings } = render({ 'ui.theme': 'classic-dark', 'links.recentEnabled': true });
+    const box = host.querySelector<HTMLInputElement>('input[type=checkbox]');
+    expect(box?.parentElement?.textContent).toBe('recentAddresses');
+    expect(box?.checked).toBe(true);
+    box?.click();
+    await Promise.resolve();
+    expect(settings.values.get('links.recentEnabled')).toBe(false);
+
+    await settings.set('links.recentEnabled', true);
+    expect(box?.checked).toBe(true);
+    expect(render().host.textContent).not.toContain('recentAddresses');
+  });
+
   it('leaves out the updates section when the setting is not registered', () => {
     const { host } = render();
     expect(host.textContent).not.toContain('updatesAuto');

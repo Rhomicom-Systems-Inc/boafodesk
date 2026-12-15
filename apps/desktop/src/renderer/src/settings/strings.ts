@@ -46,6 +46,10 @@ export const enTranslations: TranslationResources = {
   recentFiles: 'Remember recently opened files',
   recentFilesHint:
     'Lists the last 15 files you opened under File, Open recent. Turning this off clears the list.',
+  addresses: 'Connect to',
+  recentAddresses: 'Remember recent addresses',
+  recentAddressesHint:
+    'Lists the last 15 addresses you opened with Connect to, without passwords or queries. Turning this off clears the list.',
   updates: 'Updates',
   updatesAuto: 'Check for updates automatically',
   updatesHint:
