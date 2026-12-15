@@ -41,6 +41,9 @@ export const rendererModule: RendererModule = {
       noHandler: 'No tab kind can open {{name}}.',
       openWithPlaceholder: 'Open {{name}} with',
       fileTooLarge: 'This file is too large to view: {{name}}',
+      openedBinaryTooLarge:
+        '{{name}} is over the {{limit}} limit of {{kind}} tabs, so it opened in the binary view.',
+      openedBinaryContent: '{{name}} looks binary, so it opened in the binary view.',
       unknownCommand: 'Unknown command: {{id}}',
       unknownView: 'Unknown sidebar view: {{id}}',
       noTabs: 'No open tabs',
