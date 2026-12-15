@@ -47,11 +47,13 @@ async function loadOnce(hooks: Hooks): Promise<TreeLoad | null> {
     let chunk = first;
     let offset = 0;
     for (;;) {
-      if (offset + chunk.data.length > first.size) return cancelJob(job);
+      // The job takes the bytes over, so the length is read before it does.
+      const length = chunk.data.length;
+      if (offset + length > first.size) return cancelJob(job);
       job.push(chunk.data);
-      offset += chunk.data.length;
+      offset += length;
       if (offset >= first.size) break;
-      if (chunk.data.length === 0 || cancelled()) return cancelJob(job);
+      if (length === 0 || cancelled()) return cancelJob(job);
       const next = await readChunk(api, path, offset);
       if (next === 'missing' || next === 'not-file') {
         job.cancel();
