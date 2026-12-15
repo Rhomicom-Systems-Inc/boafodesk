@@ -129,6 +129,21 @@ These tabs only show a file. They never change it. Open them like any other file
 - Open with... lists the kinds of tab that can show a file. For an HTML file it lists the code editor and the preview, and for an SVG file the code editor and the image viewer.
 - Image, PDF and HTML preview tabs come back after a restart and can move to another window like other tabs.
 
+## Tree view
+
+The tree view shows an XML or JSON file as a tree you can fold, search and jump from. It never changes the file. The file always opens in the code editor first.
+
+- Press Tree at the top of the code editor, or run Open tree view from the command palette, to open the tree in a split to the right. The tree reloads within a second whenever you save the file.
+- XML files (.xml, .xsd, .xsl, .xslt, .wsdl, .rss, .atom, .plist and .svg) and JSON files (.json, .jsonc, .geojson, .webmanifest, .har) have the Tree button.
+- Arrow keys move through the rows, Right and Left open and close a node, and Home and End jump to the first and last row. Expand all and Collapse all are at the top of the tree. Each container shows how many children it has, and long lists show 500 rows at a time with a Show more row.
+- Find looks through names and values. Copy path and Copy value copy the selected row. Go to source opens the file in the code editor at that line and column.
+- JSON numbers show exactly as written, so 12345678901234567890 is not rounded. A key that appears twice in the same object is flagged on every occurrence.
+- Plain .json files are strict. A comment or a trailing comma is listed as an error. .jsonc files allow both.
+- XML is read with no network or file access. External entities, external DTDs and XInclude are not loaded, and declared entities are not expanded. A file that is not well formed shows its first error and the warnings before it in the error list, and each entry has a Go to source button.
+- Files over 50 MB, or with more than 2 million nodes, are not shown as a tree. The status bar says so, and the file stays in the code editor.
+- For JSON files, run Format document from the command palette to fix the indentation. It changes whitespace only. XML files have no formatting command.
+- Tree tabs come back after a restart and can move to another window like other tabs.
+
 ## Terminals
 
 <picture>
