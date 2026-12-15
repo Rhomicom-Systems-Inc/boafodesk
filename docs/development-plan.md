@@ -1,6 +1,6 @@
 # Boafodesk development plan
 
-Status: final draft for owner approval. Date: 2026-12-07, revised 2026-12-08. Builds on [decision record 0001](decisions/0001-product-decisions.md). The 2026-12-08 revision adds milestones M4.5, M4.6 and M6 ([decision record 0014](decisions/0014-rename-polish-and-remote-assistance.md)). M4.5 renamed the app from its working name to Boafodesk ([decision record 0015](decisions/0015-m4.5-rename.md)). The 2026-12-12 revision adds M5.6 (VNC viewer), M5.7 (API client) and screenshots in the user guide ([decision record 0024](decisions/0024-vnc-viewer-api-client-screenshots.md)). The 2026-12-13 revision adds M5.8, an opt-in AI assistant ([decision record 0028](decisions/0028-ai-assistant.md)). A second 2026-12-13 revision adds a File menu and opening files from the OS in 0.8.5, and M5.9, image, PDF and HTML viewers, both ahead of M5.8 ([decision record 0029](decisions/0029-file-menu-and-viewers.md)).
+Status: final draft for owner approval. Date: 2026-12-07, revised 2026-12-08. Builds on [decision record 0001](decisions/0001-product-decisions.md). The 2026-12-08 revision adds milestones M4.5, M4.6 and M6 ([decision record 0014](decisions/0014-rename-polish-and-remote-assistance.md)). M4.5 renamed the app from its working name to Boafodesk ([decision record 0015](decisions/0015-m4.5-rename.md)). The 2026-12-12 revision adds M5.6 (VNC viewer), M5.7 (API client) and screenshots in the user guide ([decision record 0024](decisions/0024-vnc-viewer-api-client-screenshots.md)). The 2026-12-13 revision adds M5.8, an opt-in AI assistant ([decision record 0028](decisions/0028-ai-assistant.md)). A second 2026-12-13 revision adds a File menu and opening files from the OS in 0.8.5, and M5.9, image, PDF and HTML viewers, both ahead of M5.8 ([decision record 0029](decisions/0029-file-menu-and-viewers.md)). The 2026-12-15 revision adds M5.10 (links between tools), M5.11 (network tools), M5.12 (RDP viewer), M5.13 (Telnet and serial console), M5.14 (typing into several tabs and snippets) and M5.15 (a portable Windows build) ([decision record 0032](decisions/0032-workbench-links-and-it-tools.md)).
 
 ## 1. What we are building
 
@@ -11,14 +11,15 @@ Boafodesk is one open-source (Apache-2.0) desktop app for macOS, Windows 11 and 
 - local terminals and SSH sessions,
 - SFTP, FTP and FTPS file transfer, as a sidebar on SSH tabs and as a dual-pane transfer tab,
 - an internet speed dashboard that doubles as the home page,
-- an IP scanner,
-- a VNC viewer for remote desktops that run a standard VNC server,
+- an IP scanner and network tools: ping, traceroute, DNS lookup, port check, TLS certificate details and a subnet calculator,
+- a VNC viewer for remote desktops that run a standard VNC server, and an RDP viewer for Windows desktops if its spike passes,
+- Telnet and serial console tabs for network devices and boards,
 - an OpenAPI reader and API client for testing HTTP APIs,
 - viewers for images, PDF files and HTML pages,
 - an optional AI assistant in the editors, terminals and API client, off until the user turns it on and chooses a provider: a cloud service with the user's own key, or a model running on the user's own machine or network,
 - a choice of themes, including translucent glass themes.
 
-Everything opens as a tab. All tabs come back after a restart.
+Everything opens as a tab. All tabs come back after a restart. The tools link to each other: a host found by the scanner opens in SSH, SFTP, VNC, RDP or the API client, a port forward opens in the API client, and one Connect to box takes an address and opens the right tab.
 
 The name means "helper's desk": "boafo" is Akan for helper. The app took this name in M4.5. After 1.0, M6 adds remote assistance: one copy of the app can view and, with permission, control another copy on the same local network, with no server in between.
 
@@ -44,6 +45,8 @@ Boafodesk is written from scratch. Every line of code is either ours or comes fr
 | Logo artwork | Before M4.5 | Decided 2026-12-08: the Weave Tile logo (record 0014, item 10). Vector artwork approved 2026-12-08 and stored in `docs/brand/`: `boafodesk-logo.svg` (full), `boafodesk-logo-small.svg` (32 px and below) and `boafodesk-logo-mono.svg` (one color). M4.5 builds every icon from these files |
 | Rename the GitHub repo | During M4.5 | Done 2026-12-08, ahead of M4.5: the repo is now `Rhomicom-Systems-Inc/boafodesk` and the local working folder is `boafodesk`. GitHub redirects the old URL while no new repo takes the old name [Likely]. M4.5 points the updater feed, `homepage` and release URLs at the new repo |
 | IEEE OUI list redistribution terms | M5 | Confirm. Until then the app downloads the list on first use |
+| Windows test machine for RDP | M5.12 spike | A Windows 11 Pro machine or virtual machine with Remote Desktop on, on the owner's network. CI uses a test RDP server with Network Level Authentication, chosen in the spike, and an xrdp container for TLS without it |
+| USB serial adapter | M5.13 release checks | Any USB serial adapter or a board with a serial console, for the manual check on each OS. CI uses a virtual serial pair on Linux and a mock elsewhere |
 | AI provider keys for testing | M5.8 spike and release checks | Run the cloud latency measurement and the manual check of each first-class cloud provider (OpenAI, Anthropic, Google Gemini) with the owner's own keys, or provide keys through a local environment variable. Agents never store them. CI uses recorded fixtures and needs no key |
 
 ## 4. Architecture
@@ -55,12 +58,14 @@ Boafodesk is written from scratch. Every line of code is either ours or comes fr
 | Main | Windows, menus, IPC routing, settings, session store, secrets (safeStorage is main-only [Likely]), updater, the hidden speed-test window | Owns everything that needs Electron's privileged APIs |
 | Renderer (per window) | React UI, Milkdown, CodeMirror, xterm.js, charts | Sandboxed, no Node access |
 | pty-host (utility process) | node-pty local shells | Native module, can hang on Windows ConPTY |
-| remote-host (utility process) | ssh2 sessions, port forwards, SFTP, FTP/FTPS pool, transfer queue, VNC connection bridge (M5.6) | Long-lived sockets, crypto load |
+| remote-host (utility process) | ssh2 sessions, port forwards, SFTP, FTP/FTPS pool, transfer queue, VNC connection bridge (M5.6), SSH tunnel streams for RDP (M5.12), Telnet connections (M5.13) | Long-lived sockets, crypto load |
 | api-host (utility process, M5.7) | API client requests and spec fetches through Electron `net` with its own in-memory session | Untrusted responses stay out of main and the renderer; cookies and secrets never reach a page |
 | api-spec-host (utility process, M5.7) | Parsing one spec, started per job and killed after 20 seconds | Hostile YAML or JSON can only hang or crash a process with no network and no files ([record 0026](decisions/0026-m5.7-contracts.md)) |
 | ai-host (utility process, M5.8) | AI provider requests through Electron `net` with its own in-memory session, started per request and stopped when idle | Not running while AI is off, so "no AI traffic" can be checked. Keys arrive per request from main and the vault stays in main ([record 0028](decisions/0028-ai-assistant.md)) |
+| rdp-host (utility process, M5.12) | RDP protocol, sign-in and screen decoding, started when an RDP tab opens and stopped when the last one closes | New parser and codecs fed by an untrusted server. A crash ends only RDP tabs. The password arrives per connection from main |
+| serial-host (utility process, M5.13) | Serial ports through `serialport`, started when a serial tab opens and stopped when the last one closes | Native module that can hang when a device is unplugged |
 | net-host (utility process) | Throughput sampler, scheduler | Bursty network work |
-| scan-host (utility process) | IP scanner probes (ping, TCP, names, neighbor table), started per scan and stopped when idle | Many short probes and OS commands; a crash ends only the scan ([record 0018](decisions/0018-m5-contracts.md)) |
+| scan-host (utility process) | IP scanner probes (ping, TCP, names, neighbor table) and the network tools (M5.11), started per scan or tool run and stopped when idle | Many short probes and OS commands; a crash ends only the scan ([record 0018](decisions/0018-m5-contracts.md)) |
 
 Storage (better-sqlite3) starts in main and moves to its own utility process if profiling shows main blocking. If a utility process crashes, main restarts it and the affected tabs show a reconnect state. If a renderer crashes, main reloads the window from the last saved state.
 
@@ -88,16 +93,18 @@ packages/workspace/     tab model, layout, session store, hot exit
 packages/editor-md/     Milkdown setup, plugins, export
 packages/editor-code/   CodeMirror 6, editor commands
 packages/search/        go to anything, find in files
-packages/terminal/      xterm.js UI, pty-host
+packages/terminal/      xterm.js UI, pty-host, Telnet (M5.13), groups and snippets (M5.14)
 packages/ssh/           ssh2 sessions, config and known_hosts parsing, forwarding
 packages/transfer/      SFTP and FTP clients, connection pool, queue, remote editing
 packages/vault/         safeStorage adapter, master-password vault, importers
 packages/speed/         providers, scheduler, throughput sampler
-packages/netscan/       scanner, OUI data, Wake-on-LAN
+packages/netscan/       scanner, OUI data, Wake-on-LAN, network tools tab (M5.11)
 packages/vnc/           VNC viewer tab and connection bridge (M5.6)
 packages/apiclient/     OpenAPI reader, request tabs, environments, api-host (M5.7)
 packages/viewers/       image, PDF and HTML preview tabs, the preview scheme (M5.9)
 packages/ai/            AI assistant: ai-host, provider adapters, redaction, consent (M5.8)
+packages/rdp/           RDP viewer tab and rdp-host (M5.12)
+packages/serial/        serial console tab and serial-host (M5.13)
 packages/remote/        remote assistance: pairing, screen sharing, input (M6)
 packages/storage/       SQLite schema and migrations
 packages/ui/            shared components, theme tokens and themes, i18n
@@ -149,6 +156,34 @@ docs/                   decisions, plan, user and contributor guides
 - Wake-on-LAN, saved scans with a diff view.
 - macOS 15 and later asks for Local Network permission for LAN access, which also affects SSH to LAN hosts [Likely]. The app ships the usage text and explains what to do if the user denied it.
 - Guardrails: local subnets by default, confirmation before public ranges, rate limits the user can lower but not remove.
+- From M5.10 each host's menu opens the tools that fit its open ports (section 4, "Links between tools"). From M5.11 it also opens the network tools on that host.
+
+### Links between tools (M5.10)
+
+The tools share one way to open a connection, so a result in one tool leads to the next step in another ([record 0032](decisions/0032-workbench-links-and-it-tools.md)).
+
+- Each connection tab kind registers the address forms it opens: `ssh://`, `sftp://`, `ftp://`, `ftps://`, `vnc://`, `http://` and `https://` (the API client), and later `rdp://` (M5.12) and `telnet://` (M5.13). `ftps://` means explicit TLS on port 21 unless the port is 990, which means implicit TLS. A `vnc://` address follows the VNC viewer's default of a tunnel through a saved SSH session, and the number after the colon is always a port. A missing port means the kind's default.
+- A contract in `packages/contracts` carries the parsed address: kind, host, port, user and path. Our own parser, tested against a table of hostile inputs, refuses control characters, spaces, backslashes, a percent-encoded host, a user that starts with `-`, a port outside 1 to 65535, and anything over 2,048 characters. International host names are shown in their ASCII (punycode) form.
+- Main validates the contract with zod and does the saved-session match itself. A renderer cannot name a saved session for an address. A link fills in a new tab and shows the target before anything is sent. It connects without a further click only when a saved session matches the host, port and user exactly, or, with no user given, when exactly one saved session exists for that host and port. The rule from the VNC viewer holds for every kind: a saved password is never sent to a host whose address changed.
+- Addresses are opened only from the scanner's menu, an SSH tab's forward list and Connect to. An address in a Markdown file, an HTML preview, terminal output, an API response, AI output or a launch argument never opens a connection tab.
+- Scanner: each host's menu lists Open in SSH and Open in SFTP for port 22, FTP or FTPS for 21, VNC for 5900 to 5910, the API client for 80, 443, 8080 and 8443 (a GET of `/`, sent only when the user presses Send), RDP for 3389 and Telnet for 23 once those milestones ship, Wake-on-LAN and Copy address. Scanner links carry the IP address, never a name the device announced.
+- SSH tab: a running local port forward offers Open in API client and Open in browser for `http://127.0.0.1:<port>/`. Main builds the address from its own forward table and the forward's bind address, and the renderer sends only the forward's id. A dynamic forward offers Copy SOCKS address. Open transfer tab reuses the SSH session.
+- Connect to: a command palette entry and a toolbar button take an address such as `ssh://admin@192.0.2.10:2222`, `user@host` (SSH), or a bare host (the user picks a kind). It shows the kind, the target and the saved session it will use, and lists recent addresses, with a Clear command and a setting that turns the list off. A password in the address (`user:password@`) is stripped with a message that offers the vault, because the recent list is stored in plain text. For `http://` and `https://` the list keeps scheme, host, port and path only. The query and fragment are dropped, since they often hold keys. A request opened from a link starts with no environment, no sign-in and no cookies.
+- Not in this milestone: registering the app as the OS handler for these address forms, which would let any web page start a connection.
+
+### Network tools (M5.11)
+
+A `net-tools` tab with six tools, each on its own page of the tab ([record 0032](decisions/0032-workbench-links-and-it-tools.md)). The probes run in scan-host. The subnet calculator is plain code in the renderer. Ping, traceroute, port check and TLS take IPv4 and IPv6 targets. Every answer from the network (DNS records, certificate fields, traceroute output) is untrusted text: shown as text, with control characters removed and length capped.
+
+- Ping: one host, continuous or a set count, with a chart of round-trip times, loss, and minimum, average and maximum. At most one probe a second. Same OS `ping` and exit-code rules as the scanner. Round-trip times are read from numbers only, so Windows output in any language works.
+- Traceroute: the OS command (`traceroute -n` on macOS and Linux with `LC_ALL=C`, `tracert -d` on Windows, with `-6` forms for IPv6), at most 30 hops. Only lines that begin with a hop number are read, and from them only numbers, addresses and times, because Windows localizes the text [Likely]. Names come from our own reverse DNS lookups. One trace at a time. If the command is missing, the page says which package provides it. The Flatpak build hides traceroute if the sandbox cannot run it.
+- DNS lookup: Node's `dns.Resolver`. Each query goes to one server, so the page can name it: the first system server from `dns.getServers()`, or one the user enters, which must be an IP address. A, AAAA, CNAME, MX, NS, TXT, SOA, SRV, CAA and PTR records, with the time taken. Queries time out after 5 seconds.
+- Port check: one host and up to 100 TCP ports, with connect time or the error for each.
+- TLS certificate: `tls.connect`, closed right after the handshake, which runs with verification off so an untrusted chain can still be shown. The host name goes as SNI. For an IP address no SNI is sent and a separate server name field is offered. Shows the chain, names, issuer, validity dates, days to expiry, protocol and cipher, and whether the chain is trusted, checked against the OS trust store loaded with `tls.getCACertificates('system')` (confirmed on each OS at the start of the milestone, with Node's bundled roots as the stated fallback). Nothing is sent after the handshake.
+- Subnet calculator: IPv4 and IPv6, from an address and prefix or mask to the network, broadcast (IPv4 only), host range and count, with /31 and /32 handled, and a split into smaller subnets.
+- Public targets need no confirmation, since checking a public host is what these tools are for. Range scans stay in the scanner with its rules.
+- The tab restores with its inputs, not its results. Results copy as text.
+- Not in the first version: whois, DNS over HTTPS, STARTTLS for mail protocols, continuous traceroute.
 
 ### Themes
 
@@ -169,7 +204,38 @@ A tab that shows and controls a remote desktop running a standard VNC server, su
 - Sessions start view-only, with a toggle for control. Clipboard sharing is off in both directions by default. Scale to fit and Send Ctrl+Alt+Del are in the tab's toolbar.
 - The scanner offers Open in VNC viewer for hosts with ports 5900 to 5910 open.
 - On restore the tab comes back as a placeholder with Reconnect, like SSH.
-- Not covered: RDP, which has no mature client under a permissive license.
+- RDP has its own viewer from M5.12 (section 4, "RDP viewer").
+
+### RDP viewer (M5.12)
+
+A tab that signs in to a Windows desktop, or any server that speaks RDP, and shows it like the VNC tab does ([record 0032](decisions/0032-workbench-links-and-it-tools.md)). Client only, so it needs no OS permissions and no signing.
+
+- Library: IronRDP (MIT or Apache-2.0 [Likely]), written in Rust. Its protocol crates do no input or output themselves [Likely]. The spike picks one of three designs, tried in this order. (a) The protocol crates compiled to one WebAssembly file with a small wrapper of ours, run in rdp-host, which owns the socket through Node's `net` and `tls`. One build serves every target, and the password stays out of the renderer. (b) The same crates as a native Node-API module in rdp-host. (c) IronRDP's web client in the renderer, with a gateway of ours in main or a utility process. Design (c) puts the password in the renderer during sign-in [Likely], so it is chosen only if the spike shows a way around that, and it would need `'wasm-unsafe-eval'` in the window's policy.
+- rdp-host sends screen updates to the tab over a MessagePort. For a connection through SSH, remote-host supplies the tunnel stream to rdp-host over a MessagePort, as it does for VNC.
+- Sign-in: Network Level Authentication with a user name, password and domain from the vault, sent from main to rdp-host per connection. Sign-in uses NTLM inside Network Level Authentication [Likely]. Network Level Authentication is required by default. A server that offers only TLS sign-in asks first and never gets a saved password without that confirmation. RDP's old security without TLS is refused. A saved password is not sent to a host whose address changed.
+- Server identity: the server's TLS certificate is shown on first connect and trusted on first use. A changed certificate is blocked with a warning that shows the old and new fingerprints. Windows replaces its own RDP certificate from time to time [Likely], so the user can replace the saved certificate from that warning, and the saved password is then not sent until typed again.
+- Direct connections by default, since RDP is encrypted, with an option to go through a saved SSH session.
+- The session starts in control, because it signs in to the user's own session. Clipboard text sharing is off by default. Resize uses the display control channel when the server has it and scales the picture otherwise. Send Ctrl+Alt+Del and full screen are in the toolbar.
+- On restore the tab comes back as a placeholder with Reconnect.
+- Not in the first version: sound, drive, printer and smart card redirection, RD Gateway, RemoteApp, multiple monitors, Kerberos-only domains, Microsoft Entra sign-in, Remote Credential Guard, and clipboard files or images.
+
+### Telnet and serial console (M5.13)
+
+- Telnet tab: a terminal tab over a TCP connection from remote-host, with its code in `packages/terminal/src/telnet`. Our own code handles echo, suppress go-ahead, window size and terminal type, and refuses every other option. It answers each option once per state change so a server cannot cause a reply loop, caps subnegotiation length, escapes byte 255 in both directions, and sends a fixed terminal type. Every connection shows a warning that the session is not encrypted, as plain FTP does. An option goes through a saved SSH session, as VNC does. Telnet passwords are never saved. A restored Telnet tab is a placeholder with Reconnect.
+- Serial tab: `serialport` (MIT) in serial-host. The user picks a port from a list refreshed every two seconds while the picker is open, with speed, data bits, parity, stop bits, flow control, DTR and RTS on open, and the line ending sent for Enter. A break signal and a hex view are in the toolbar. On Linux a permission error names the `dialout` group. A restored serial tab is a placeholder with Reconnect and never opens a port by itself, since a port name can point at a different device after a restart. The Flatpak build leaves serial out, as it leaves out local terminals, because device access needs a permission Flathub reviewers may refuse [Likely].
+
+### Typing into several tabs and snippets (M5.14)
+
+- Typing into several tabs: the user picks terminal tabs of any kind (local, SSH, Telnet, serial) in one window, and keys typed in the focused one go to all of them. Each key and each paste is handed to every member's own terminal, which encodes it for its own modes and its own Enter setting. The fan-out happens in the renderer through each tab's existing input path, so no new IPC can write to a terminal. Each tab in the group shows a colored band and a label naming the group. The group ends on restart and when its last other tab closes. A tab that disconnects or moves to another window leaves the group. Adding a Telnet tab warns that keys go to it unencrypted. A paste goes through the multi-line warning once for the whole group, and the warning lists the tabs. Vault actions that type a secret and AI suggestions go to the focused tab only.
+- Snippets: named commands with `{{variables}}` filled in at insert time, from the command palette or a terminal's toolbar. Kept in the user data folder, with export and import as a file. A snippet is inserted as a paste at the cursor, with no line ending added unless it is marked Run. A body or variable value with a line break goes through the multi-line paste warning. Control characters other than tab and line break are removed, including the sequence that ends a bracketed paste. Variable values are inserted as typed, with no quoting, and are never saved. An imported file is validated against a schema with size limits, and every imported snippet arrives with Run off. A Run snippet sent to a group of tabs asks first and lists them. A snippet that looks like it holds a token gets a warning. `scanForTokens` moves out of `packages/apiclient` into a shared package for this, so `packages/terminal` does not depend on the API client. Snippets cannot reference vault entries in the first version.
+
+### Portable Windows build (M5.15)
+
+- A zip for Windows x64 and arm64 with a `portable` marker file next to `Boafodesk.exe`. The marker is added to the zip in a step after packing, because the zip and the installer are packed from the same folder, and a test confirms the installer does not contain it.
+- The portable check is the first thing main does, before the single-instance lock and before any code reads the user data path. When the marker is there, main sets the user data, logs and crash dumps folders to a `data` folder beside the exe, and sets `TEMP` and `TMP` for itself and its child processes to `data\temp`. If the folder is not writable the app says so and quits.
+- It registers no file types, adds no Start menu entry, and shows an update notice with a download link instead of updating in place. M5 signs the exe inside the zip.
+- Secrets need the master-password vault, as on Linux without a key store, and `safeStorage` is never called. The OS key on Windows belongs to the Windows user [Likely], so secrets saved on one PC would not open on another. Saved terminal scrollback uses the vault key while the vault is unlocked and is not saved while it is locked. Chromium's cookie key is also tied to the Windows user, so web sign-ins do not move with the folder.
+- The user guide says Windows keeps its own record that the program ran.
 
 ### API client (M5.7)
 
@@ -509,9 +575,23 @@ Streams, each in its own worktree from `milestone/m5.9`:
 
 Acceptance: every supported image type opens from Open file, the file tree, a drop and the OS; a 70 MB PNG and a 300 MB PDF show "This file is too large to view" and do not open in the code editor; an SVG with a script opens in the code editor by default, and Open with draws it without running the script; the spike's PDF and HTML fixtures pass in the packaged app on every OS; the PDF bookmarks show in the Outline view and find in the document works; a saved change to an open HTML file shows in its preview within one second; image, PDF and HTML preview tabs come back after a restart with their zoom and page, and move between windows; axe finds no failures and zoom, page and find work from the keyboard; the license check passes with pdf.js.
 
+### M5.10: Links between tools (v0.8.x)
+
+Design in section 4, "Links between tools" ([record 0032](decisions/0032-workbench-links-and-it-tools.md)). Like M5.6 to M5.9 it needs no signing. It runs after M5.9 and before M5.11 and M5.8. M5.10 and M5.11 together are capped at two working sessions. If they run over, M5.8 starts and the rest follows it. If the signing accounts arrive first, M5 goes ahead, and any of M5.10 to M5.15 not yet started ships after 1.0 in a 1.x release, with M6's version moving up to follow them.
+
+One branch, no streams: `packages/contracts` (the address contract and parser), `packages/workspace` (Connect to, recent addresses), `packages/netscan` (host menu), `packages/ssh` (forward actions), and the handlers in each connection package.
+
+Acceptance: every address form opens its tab with the fields filled in and sends nothing before the user confirms, unless a saved session matches exactly; a saved session for host A is not used for host B on the same port; forged IPC that pairs a saved session's id with a different host sends nothing; the hostile address table is refused; `user:password@` is stripped and the password is not in the recent list, logs or session state; an `https://` address with `?api_key=` is in the recent list without its query; each scanner action opens the right kind for the open port; Open in API client from a local forward reaches a mock server through the forward; a launch with `ssh://host` as an argument, and a click on an `ssh://` link in a Markdown file, an HTML preview and terminal output, open no connection tab; the app does not register as an OS handler for any address form.
+
+### M5.11: Network tools (v0.8.x)
+
+Design in section 4, "Network tools" ([record 0032](decisions/0032-workbench-links-and-it-tools.md)). Runs after M5.10 and before M5.8. One branch: `packages/netscan` (the tab and scan-host jobs) and `packages/contracts`.
+
+Acceptance: ping, traceroute and port check give the right results against the scanner's Docker network in CI and on the in-process stubs on macOS and Windows; ping parses recorded Windows output in at least two languages; traceroute parses recorded output from each OS, including a localized Windows sample, and a missing traceroute command gives the install message; DNS lookup returns every record type from a test DNS server in a container, loaded with a zone file that holds all ten types, and from a chosen server; the TLS page reports a trusted chain for a certificate from a test root passed in by the test, reports an expired certificate and a name mismatch as such, and shows the chain of the mock server's self-signed certificate as untrusted; the subnet calculator matches a table of IPv4 and IPv6 cases; ping never sends more than one probe a second; a crash in scan-host ends only the running tool.
+
 ### M5.8: AI assistant (v0.8.x)
 
-Design in section 4, "AI assistant" ([record 0028](decisions/0028-ai-assistant.md)). Like M5.6 and M5.7 it needs no signing, so it runs while M5 waits on the owner's accounts. Version 0.9 stays reserved for M5's signed release candidate. If the accounts arrive first, M5 goes ahead and this milestone ships after 1.0 as v1.1, with M6 moving to v1.2.
+Design in section 4, "AI assistant" ([record 0028](decisions/0028-ai-assistant.md)). It runs after M5.10 and M5.11 ([record 0032](decisions/0032-workbench-links-and-it-tools.md)). Like M5.6 and M5.7 it needs no signing, so it runs while M5 waits on the owner's accounts. Version 0.9 stays reserved for M5's signed release candidate. If the accounts arrive first, M5 goes ahead and this milestone ships after 1.0 as v1.1, with M6 moving to v1.2.
 
 Opens with a spike of four to five days, each part with a pass mark:
 
@@ -546,6 +626,43 @@ Acceptance:
 - A local provider works with the network turned off, and a cloud provider fails fast with a clear message.
 - The provider key is not on disk in plain text, never reaches a renderer, and never appears in the request log or an error message.
 
+### M5.12: RDP viewer (v0.8.x)
+
+Design in section 4, "RDP viewer" ([record 0032](decisions/0032-workbench-links-and-it-tools.md)). The milestone opens with a spike of five days, which may run earlier in its own worktree, each part with a pass mark:
+
+- Design (a), the protocol crates as WebAssembly in rdp-host: builds once from a Rust wrapper we write, with the Rust toolchain added to CI, and runs on all six CI runners. Design (b), if (a) fails: builds on all six CI runners as a Node-API module (napi-rs), including the macOS universal build. Design (c) only if both fail, with proof that the password never reaches the renderer.
+- A Rust license check (cargo-deny) passes on every crate the chosen design pulls in, including the sign-in library, and `NOTICE` lists them.
+- Signs in with Network Level Authentication to the owner's Windows 11 machine and to a test RDP server in CI that supports it (IronRDP's own server crate or a container, chosen in the spike). Connects to xrdp over TLS without Network Level Authentication.
+- Shows 1920 by 1080 at a usable rate: at least 15 frames a second while a window moves on a wired local network [Guess as a pass mark].
+- The certificate check and the SSH tunnel option work in the chosen design.
+
+If no design passes, the milestone stops and the owner decides. Then: `packages/rdp`, rdp-host, vault entries for RDP sign-in, the scanner link and `rdp://` addresses, command palette entries, a user guide section.
+
+Acceptance: sign in with Network Level Authentication to the CI test server with the right password, and get a sign-in error with a wrong one; a server without Network Level Authentication gets no saved password until the user confirms; the password is not on disk in plain text and never reaches a renderer (checked by scanning every IPC and MessagePort message sent to the renderer for a seeded password); a changed server certificate is blocked, and replacing it asks for the password again; clipboard stays off until switched on; a crash in rdp-host leaves SSH and transfer tabs connected; the tab moves between windows and restores as a placeholder; the license checks pass. The release checklist adds a manual sign-in to Windows 11 from each OS.
+
+### M5.13: Telnet and serial console (v0.8.x)
+
+Design in section 4, "Telnet and serial console" ([record 0032](decisions/0032-workbench-links-and-it-tools.md)). `serialport` is a native module, so its first commit builds and loads it on every target, as M0 did for node-pty. That commit confirms a prebuild or a source build for `windows-11-arm` [Guess that one is missing], and adds the module to `asarUnpack`, the per-OS `files` filters and `x64ArchFiles`. Each stream ships in its own 0.8.x release when its acceptance passes.
+
+Streams, each in its own worktree from `milestone/m5.13`:
+
+- S1 Telnet (`packages/terminal`): the tab, option handling, the warning, the SSH tunnel option, the scanner link and `telnet://` addresses.
+- S2 serial (`packages/serial`, `apps/desktop`): serial-host, the tab, port list, settings, break and hex view, packaging.
+
+Acceptance: a Telnet session to a container on Linux and an in-process stub elsewhere shows the warning every time and refuses unknown options; a stub that floods option requests gets a bounded number of replies; byte 255 survives a round trip; on Linux a serial tab talks to a socat pair, accepts each speed setting without error, shows a clear state when the pair goes away, and reconnects; on macOS and Windows runners the native module loads in the packaged app and lists ports, and the tab is tested on `serialport`'s mock binding; a restored serial tab opens no port until Reconnect. The release checklist adds a USB serial adapter check on each OS.
+
+### M5.14: Typing into several tabs and snippets (v0.8.x)
+
+Design in section 4, "Typing into several tabs and snippets" ([record 0032](decisions/0032-workbench-links-and-it-tools.md)). No new dependency. One branch: `packages/terminal`, `packages/workspace` and the shared token check.
+
+Acceptance: keys typed in a group of three tabs reach all three terminals once each, and a tab outside the group gets nothing; a paste into a group with one tab in bracketed paste mode and one not sends each the right bytes; a multi-line paste into a group asks once and lists the tabs; a tab moved to another window gets nothing; a group is gone after a restart; an AI suggestion and a vault action insert only into the focused tab; a snippet without Run never sends a line ending; a two-line snippet without Run shows the multi-line warning; a Run snippet sent to a group asks first; an imported snippet marked Run arrives with Run off; a snippet holding an escape sequence inserts without it; a snippet holding a test token gets a warning; no variable value is on disk after use.
+
+### M5.15: Portable Windows build (v0.8.x)
+
+Design in section 4, "Portable Windows build" ([record 0032](decisions/0032-workbench-links-and-it-tools.md)). Small, one branch: `apps/desktop` and the electron-builder config. It depends on no other milestone and can run at any point.
+
+Acceptance: on a Windows CI runner the portable zip starts, creates nothing under the profile's AppData folders, and adds no file type, uninstall entry or protocol handler to the registry (a before and after comparison of those folders and of `HKCU\Software\Classes` and the uninstall key); the check lists anything still written to the system temp folder [Guess that this catches everything]; the installer does not contain the marker; in portable mode `safeStorage` is never called (unit test with a spy) and no file under `data` holds a blob encrypted by the OS key; a secret cannot be saved until the master-password vault is set up; copied to a second folder and started again, it opens the same tabs and unlocks the same vault with the password; a read-only folder gives the message and the app quits. The release checklist opens the folder on a second PC.
+
 ### M6: Remote assistance on the local network (v1.1)
 
 Design in section 4, "Remote assistance". The milestone opens with a spike and a decision record, each with a pass mark:
@@ -578,6 +695,7 @@ Native modules are built natively on each runner architecture. The macOS univers
 - From M5.6 and M5.7: a VNC server container on Linux runners and an in-process VNC protocol stub on macOS and Windows; a mock HTTP and HTTPS server with a self-signed certificate, redirects and slow responses.
 - From M5.8: a mock AI provider server that speaks the OpenAI-compatible, Anthropic and Ollama wire formats, can be slow, redirect or fail, and records every byte it receives.
 - From M5.9: PDF and HTML fixtures we create ourselves, including hostile ones (scripts, launch actions, remote loads, paths that leave the folder), and the mock HTTP server to count requests the HTML preview makes.
+- From M5.10 to M5.15: the hostile address table; a DNS server container with a zone file holding every record type; TLS fixtures (expired, wrong name, a test root); recorded ping and traceroute output from each OS, Windows in two languages; a test RDP server with Network Level Authentication and an xrdp container; a Telnet server container and a hostile Telnet stub; a socat serial pair on Linux runners and `serialport`'s mock binding elsewhere; the Windows portable folder and registry check.
 - Secrets test after every scripted session.
 - Performance: fail a build if cold start or keystroke latency regresses more than 15% against a rolling baseline. Absolute timings on shared runners are too noisy to gate on.
 
@@ -673,4 +791,10 @@ One milestone per working session. Running all of them in one session would leav
 | Secret leakage to an AI provider | Passwords, keys or tokens sent to a third party | Vault values, token patterns, private key blocks and secret-named config values redacted in main before the preview and before trimming. Files such as `.env` and SSH keys never read. Non-loopback providers refused while the vault is locked. Preview on first use. Acceptance test on the bytes a mock provider received |
 | AI cost overruns | A surprise bill from a cloud provider, mostly from inline completion | No default provider. Inline completion off until switched on. Output caps. Separate daily token budgets with a notice at 80%, counted from estimates when usage is missing. No retries for inline completion |
 | Flaky or slow local model servers | Ghost text lags, features fail, users blame the app | 3 second drop for inline completion, cancel on the next keystroke, errors that name the server URL, Test connection in Settings, latency pass marks in the spike |
+| RDP library not ready, or only its web client works | M5.12 slips, or the rule that secrets stay out of renderers would have to bend | Spike with pass marks first, designs that keep the password in rdp-host tried first, the milestone stops for the owner if none passes |
+| Address parsing | A crafted address reaches the wrong host or a saved password | Our own strict parser, the saved-session match done in main, no addresses opened from untrusted content or launch arguments, a hostile input table in tests |
+| Keys typed into the wrong machines | A command meant for one host runs on several | Groups shown with a band and label on every member, one window only, no group survives a restart, one paste warning that lists the tabs, Run snippets ask first and list the tabs |
+| Telnet sends passwords in plain text | Device passwords readable on the network | Warning on every connection, an SSH tunnel option, Telnet passwords never saved |
+| Serial native module breaks on one target | Blocked release | Built and loaded on every target from its first commit, its own utility process, left out of Flatpak |
+| Portable build leaves data on the host PC | Personal data on a shared machine | User data, logs, crash dumps and temporary files beside the exe, master-password vault required, an AppData and registry check in CI |
 | License of an AI SDK | GPL or AGPL code, or a dependency that bypasses the app's transport | No vendor SDK: plain HTTPS through the existing transport and our own stream readers, so M5.8 adds no runtime dependency. The license check stays as it is |
