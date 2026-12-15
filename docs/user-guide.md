@@ -286,6 +286,42 @@ If you chose Don't Allow, the scanner says local network access was refused. To 
 
 macOS may ask again after an update, while releases are not yet signed.
 
+## Network tools
+
+Network tools is a tab with six pages: Ping, Traceroute, DNS lookup, Port check, TLS certificate and Subnet calculator. Open it from the command palette with Network: Open Network Tools. Each use opens a new tab, so you can keep several open. In the scanner, select a host and choose Network tools to open the tab with that host's address filled in on every page.
+
+Use the arrow keys, Home and End to move between the pages. Each page has its own Start and Stop button, and the pages run independently. Pressing Enter in a field starts the run. Copy results copies the page's results as plain text. The tab remembers what you typed in each page when you close and reopen it, but not the results.
+
+Public hosts need no confirmation, since checking a public host is what these tools are for. Every answer from the network is shown as plain text.
+
+### Ping
+
+Enter a host name or IP address and choose IPv4, IPv6 or automatic. Send a set number of echoes (1 to 1,000) or keep going until you press Stop. At most one echo is sent each second. The page shows the address it used, a chart of the last 60 round-trip times with lost echoes marked, and the number sent and received, the loss as a percent, and the minimum, average and maximum times. If your computer has no ping command, the page says so.
+
+### Traceroute
+
+Lists the routers between this computer and the target, up to 30 hops, with the times of each probe. A star means a probe got no answer. Names are looked up after each address appears. Only one traceroute runs at a time. On Linux the page needs the traceroute command. If it is missing, the page tells you to install the "traceroute" package with your package manager. macOS and Windows include it. The Flatpak build hides this page when the sandbox cannot run the command.
+
+### DNS lookup
+
+Looks up one name and one record type: A, AAAA, CNAME, MX, NS, TXT, SOA, SRV, CAA or PTR. Enter an IP address to find its name. Each question goes to one server. By default that is the first server your system uses. You can enter another server as an IP address. The result shows which server answered, the time taken, a status such as "The name does not exist", and the records. A query times out after 5 seconds.
+
+### Port check
+
+Checks whether TCP ports accept a connection. Enter ports like `22, 80, 443, 8000-8010`, up to 100 at a time. The results are sorted by port and show open, closed or no answer, with the connect time, or the error code when the connection failed.
+
+### TLS certificate
+
+Connects to a port (443 by default), reads the certificate and closes the connection. Nothing is sent after the handshake. The page shows whether the certificate is trusted, whether the name matches, how many days are left before it expires, the protocol and cipher, and the whole chain with each certificate's subject, issuer, alternative names, dates, serial number and SHA-256 fingerprint. For an IP address you can enter a server name to send and check against. A host name is used as it is.
+
+The trusted answer is Boafodesk's own check against your operating system's certificate list and the roots built into the app. A web browser can give a different answer.
+
+### Subnet calculator
+
+Enter an address with a prefix (`192.168.1.10/24`), an IPv4 address with a mask (`192.168.1.10 255.255.255.0`) or an IPv6 address with a prefix (`2001:db8::1/64`). The page shows the network, the first and last usable address, the number of usable addresses, and for IPv4 the mask, wildcard mask and broadcast address. A /31 and a /32 are handled as single links and single hosts. IPv6 has no broadcast address, so its range runs from the network address to the last address. If the address has host bits set, the page shows the network and says so.
+
+To split the subnet, enter a longer prefix. The page shows how many subnets that makes and lists the first 256. This page needs no network access.
+
 ## API client
 
 The API client sends web requests and reads API descriptions (OpenAPI and Swagger). Open it from the command palette: New API request, Open API spec from file, Open API spec from URL, or Open API collection.
