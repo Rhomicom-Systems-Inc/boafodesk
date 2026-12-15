@@ -15,6 +15,9 @@
     "@boafodesk/contracts": "workspace:*",
     "@boafodesk/files": "workspace:*",
     "@boafodesk/ui": "workspace:*",
+    "@xmldom/xmldom": "catalog:",
+    "iconv-lite": "catalog:",
+    "jsonc-parser": "catalog:",
     "pdfjs-dist": "catalog:",
     "zod": "catalog:"
   },

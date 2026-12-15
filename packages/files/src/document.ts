@@ -1,4 +1,10 @@
-import type { DocumentState, EventPayload, BoafodeskApi } from '@boafodesk/contracts';
+import {
+  FileLooksBinaryError,
+  type BoafodeskApi,
+  type DocumentState,
+  type EventPayload,
+  type InvokeResponse,
+} from '@boafodesk/contracts';
 
 /** How long typing must pause before unsaved text goes to main (hot exit backup). */
 export const BUFFER_SYNC_DELAY_MS = 150;
@@ -94,7 +100,10 @@ export class TextDocument {
       text = buffer.text;
       this.setDirty(buffer.dirty);
     } else if (this.stateValue.path !== null) {
-      const file = await this.api.invoke('file:read', { path: this.stateValue.path });
+      const file = textOf(
+        await this.api.invoke('file:read', { path: this.stateValue.path }),
+        this.stateValue.path,
+      );
       text = file.text;
       this.updateState({
         encoding: file.encoding,
@@ -164,7 +173,10 @@ export class TextDocument {
   async reload(): Promise<string> {
     if (this.stateValue.path === null) throw new Error('An untitled document has no file');
     this.cancelSync();
-    const file = await this.api.invoke('file:read', { path: this.stateValue.path });
+    const file = textOf(
+      await this.api.invoke('file:read', { path: this.stateValue.path }),
+      this.stateValue.path,
+    );
     this.updateState({
       encoding: file.encoding,
       bom: file.bom,
@@ -294,4 +306,12 @@ export class TextDocument {
     this.stateValue = { ...this.stateValue, ...patch };
     this.callbacks.onStateChange(this.state);
   }
+}
+
+type FileRead = InvokeResponse<'file:read'>;
+
+/** The text of a read, or FileLooksBinaryError when main refused the file as binary. */
+function textOf(read: FileRead, path: string): Exclude<FileRead, { reason: 'binary' }> {
+  if ('reason' in read) throw new FileLooksBinaryError(path);
+  return read;
 }

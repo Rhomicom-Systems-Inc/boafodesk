@@ -26,7 +26,9 @@ export async function statPath(path: string): Promise<FileStat | null> {
   }
 }
 
-export async function readTextFile(path: string): Promise<InvokeResponse<'file:read'>> {
+export async function readTextFile(
+  path: string,
+): Promise<Exclude<InvokeResponse<'file:read'>, { reason: 'binary' }>> {
   const before = await stat(path);
   if (!before.isFile()) throw new Error('Not a file');
   if (before.size > MAX_OPEN_FILE_BYTES) throw new Error('The file is too large to open');

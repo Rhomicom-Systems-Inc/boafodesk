@@ -95,8 +95,9 @@ export function isPageLocation(location: RevealLocation): location is PageLocati
 
 /**
  * openFile() rejects with this when the handler that would open the file
- * refuses it by size and is final (FileHandler.finalWhenTooLarge). The
- * workbench shows "This file is too large to view".
+ * refuses it by size and is final (FileHandler.finalWhenTooLarge) and no
+ * binary view is registered. From M5.16 the workbench opens such a file in
+ * the binary view instead, with the reason in the status bar.
  */
 export class FileTooLargeError extends Error {
   constructor(
@@ -108,6 +109,20 @@ export class FileTooLargeError extends Error {
   ) {
     super(message);
     this.name = 'FileTooLargeError';
+  }
+}
+
+/**
+ * A text tab's load rejects with this when `file:read` answers
+ * `{ reason: 'binary' }` (M5.16), so the tab can offer Open in binary view.
+ */
+export class FileLooksBinaryError extends Error {
+  constructor(
+    readonly path: string,
+    message = 'This file looks binary, so it is not opened as text',
+  ) {
+    super(message);
+    this.name = 'FileLooksBinaryError';
   }
 }
 
@@ -161,6 +176,13 @@ export interface FileHandler {
    * reach the code editor and fail as binary).
    */
   readonly finalWhenTooLarge?: boolean;
+  /**
+   * The kind decodes the file as text to edit it (code and Markdown
+   * editors). From M5.16, when `file:stat` says a file looks binary and no
+   * tab kind was asked for, the workbench opens the binary view instead of a
+   * handler with this set.
+   */
+  readonly readsText?: boolean;
   /** State for a new tab showing `path`, passed to the kind's create(). */
   createInit(path: string, location?: TextLocation): unknown;
   /** The file a tab of this kind shows, from its serialized state, or null. */
