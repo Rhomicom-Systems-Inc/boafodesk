@@ -79,6 +79,12 @@ import {
   wakeRequestSchema,
 } from './scanner';
 import {
+  netToolEventSchema,
+  netToolJobSchema,
+  netToolRunIdSchema,
+  netToolsCapabilitiesSchema,
+} from './nettools';
+import {
   forwardLinkSchema,
   LINK_ADDRESS_MAX,
   linkKindSchema,
@@ -1235,6 +1241,30 @@ export const invokeChannels = {
     response: ouiStatusSchema,
   },
 
+  // ---- Network tools (packages/netscan, M5.11) ----
+
+  /** Which OS commands the tools found. Traceroute may be missing, or hidden in the Flatpak build. */
+  'nettools:capabilities': {
+    request: z.void(),
+    response: netToolsCapabilitiesSchema,
+  },
+  /**
+   * Starts a tool run. The renderer makes the run id. Results come as
+   * nettools:event to the sender's window only, ending with "finished".
+   * Rejects a run id in use, a port list over the limit, a second traceroute
+   * and more than NET_TOOLS_MAX_RUNS runs at once. No confirmation: checking
+   * a public host is what these tools are for.
+   */
+  'nettools:start': {
+    request: z.object({ runId: netToolRunIdSchema, job: netToolJobSchema }),
+    response: z.void(),
+  },
+  /** Stops a run this window started. Ignored for any other run. */
+  'nettools:cancel': {
+    request: z.object({ runId: netToolRunIdSchema }),
+    response: z.void(),
+  },
+
   // ---- API client (packages/apiclient, M5.7) ----
 
   /**
@@ -1789,6 +1819,11 @@ export const eventChannels = {
   /** Saved scans were added, renamed or deleted. */
   'scanner:savedChanged': z.object({}),
   'scanner:oui': ouiStatusSchema,
+
+  // ---- M5.11 ----
+
+  /** One event of a network tool run, sent only to the window that started it. */
+  'nettools:event': z.object({ runId: netToolRunIdSchema, event: netToolEventSchema }),
 
   // ---- M5.6 ----
 

@@ -12,6 +12,7 @@ export * from './apiclient';
 export * from './appearance';
 export * from './context-menu';
 export * from './scanner';
+export * from './nettools';
 export * from './vnc';
 export * from './viewers';
 export * from './links';
