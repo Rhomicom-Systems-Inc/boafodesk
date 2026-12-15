@@ -25,6 +25,7 @@ import { renderDiff } from './diff-view';
 import { showDialog } from './dialog';
 import { boafodesk, button, el, errorMessage, field, setOptions, uniqueId } from './dom';
 import { hostLinks, mergeHosts, webUrls } from './hosts';
+import { openNetTools } from './net-tools/open-command';
 import { ResultsTable, type Schedule } from './results-table';
 import {
   createScannerTabState,
@@ -951,6 +952,12 @@ class ScannerTab implements TabInstance<ScannerTabState> {
       },
       { id: 'netscan.wake', label: t('wake'), enabled: anyMac, run: () => this.wake(hosts) },
       {
+        id: 'netscan.netTools',
+        label: t('netTools'),
+        enabled: hosts.length > 0,
+        run: () => this.openNetTools(hosts),
+      },
+      {
         id: 'netscan.copyAddress',
         label: t('copyAddress'),
         enabled: hosts.length > 0,
@@ -982,6 +989,12 @@ class ScannerTab implements TabInstance<ScannerTabState> {
     } catch (error) {
       this.statusLine.textContent = errorMessage(error);
     }
+  }
+
+  /** Opens one network tools tab for the first selected host. */
+  private openNetTools(hosts: readonly ScanHost[]): void {
+    const first = hosts[0];
+    if (first) openNetTools(this.context.services, { target: first.ip });
   }
 
   private async copyAddresses(hosts: readonly ScanHost[]): Promise<void> {

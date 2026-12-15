@@ -52,6 +52,7 @@ async function setup(options: Options = {}) {
   });
   options.prepare?.(api);
   const opened: { kind: string; init: unknown; options: unknown }[] = [];
+  const focused: string[] = [];
   const titles: string[] = [];
   const stateChanges: number[] = [];
   const context: TabContext = {
@@ -65,6 +66,7 @@ async function setup(options: Options = {}) {
         opened.push({ kind, init, options: tabOptions });
         return 'new';
       },
+      focusTab: (tabId) => void focused.push(tabId),
     }),
     t: tabTranslate,
   };
@@ -78,7 +80,7 @@ async function setup(options: Options = {}) {
   const instance = kind.render(element, kind.create(options.state), context);
   mounted.push(instance);
   await flush();
-  return { api, element, instance, opened, titles, stateChanges, kind };
+  return { api, element, instance, opened, focused, titles, stateChanges, kind };
 }
 
 afterEach(() => {
@@ -500,6 +502,17 @@ describe('host actions', () => {
     await flush();
     expect(writeText).toHaveBeenCalledWith('192.168.1.9');
     vi.unstubAllGlobals();
+  });
+
+  it('opens one network tools tab for the first selected host', async () => {
+    const { element, opened, focused } = await setup({ current: done(found) });
+    clickRow(element, '192.168.1.9');
+    await flush();
+    click(element, 'netTools');
+    expect(opened).toEqual([
+      { kind: 'net-tools', init: { target: '192.168.1.9' }, options: undefined },
+    ]);
+    expect(focused).toEqual(['new']);
   });
 
   it('opens a web address through window.open and disables it without web ports', async () => {
