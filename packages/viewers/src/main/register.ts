@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { MainRegistry } from '@boafodesk/contracts';
 import { remoteContentSetting } from '../preview/settings';
+import { readBytesTemporarily } from './bytes-temp';
 import { readPdfAsset, readPdfSlice } from './pdf';
 import { PreviewHost } from './preview-host';
 
@@ -32,6 +33,7 @@ export function registerViewerMain(
 
   registry.handle('viewer:pdf:read', (request) => readPdfSlice(request, access));
   registry.handle('viewer:pdf:asset', (request) => readPdfAsset(pdfAssetRoot, request));
+  registry.handle('viewer:bytes:read', (request) => readBytesTemporarily(request, access));
   registry.handle('viewer:preview:open', (request, sender) => host.open(sender.windowId, request));
   registry.handle('viewer:preview:close', (request, sender) => {
     host.close(sender.windowId, request.tabId);
