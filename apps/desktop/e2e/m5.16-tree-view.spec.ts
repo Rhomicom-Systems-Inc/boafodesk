@@ -415,7 +415,7 @@ test('spike: time to a usable tree and renderer memory for 50 MB files', async (
   const mb = 1024 * 1024;
   const repeat = (line: string, bytes: number): string =>
     line.repeat(Math.floor(bytes / line.length));
-  // Few nodes with long text, and as many nodes as the limits allow in about 50 MB (2,000,000 for JSON, 1,000,000 for XML).
+  // Few nodes with long text, and close to the node limits in about 50 MB (about 1.9 million for JSON, 720,000 for XML).
   const files: [string, string][] = [
     [
       'sparse.json',
@@ -428,7 +428,7 @@ test('spike: time to a usable tree and renderer memory for 50 MB files', async (
     ['dense.json', `[${repeat('12345678901234567890123456,', 49 * mb)}0]`],
     [
       'dense.xml',
-      `<?xml version="1.0"?>\n<items>\n${repeat('<a b="' + '1'.repeat(98) + '"/>\n', 49 * mb)}</items>\n`,
+      `<?xml version="1.0"?>\n<items>\n${repeat('<a b="' + '1'.repeat(135) + '"/>\n', 49 * mb)}</items>\n`,
     ],
   ];
   const report: string[] = [];
