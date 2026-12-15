@@ -69,6 +69,8 @@ catalog:
   openapi-types: 12.1.3
   # File viewers (M5.9)
   pdfjs-dist: 6.5.438
+  # Tree and binary views (M5.16)
+  jsonc-parser: 3.3.1
   # Types
   '@types/node': 26.6.11
   '@types/react': 19.3.3

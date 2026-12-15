@@ -23,6 +23,11 @@ import {
 } from './apiclient';
 import { appearanceStateSchema } from './appearance';
 import {
+  binarySearchEventSchema,
+  binarySearchIdSchema,
+  binarySearchStartSchema,
+  bytesReadRequestSchema,
+  bytesReadResultSchema,
   pdfAssetRequestSchema,
   pdfAssetResultSchema,
   pdfReadRequestSchema,
@@ -147,6 +152,12 @@ export const fileStatSchema = z.object({
   mtimeMs: z.number(),
   isFile: z.boolean(),
   isDirectory: z.boolean(),
+  /**
+   * M5.16: a regular file whose first 8 KB hold a NUL byte, unless it starts
+   * with a UTF-16 byte order mark (the text decoder's rule). Main always sets
+   * it for files. Optional so older callers and test doubles stay valid.
+   */
+  looksBinary: z.boolean().optional(),
 });
 export type FileStat = z.infer<typeof fileStatSchema>;
 
@@ -414,17 +425,25 @@ export const invokeChannels = {
     request: z.object({ path: absPath }),
     response: fileStatSchema.nullable(),
   },
-  /** Reads a text file. Detects encoding and BOM, returns text with LF line endings. */
+  /**
+   * Reads a text file. Detects encoding and BOM, returns text with LF line
+   * endings. From M5.16 a file that looks binary (see FileStat.looksBinary)
+   * is not read past its first 8 KB and comes back as `{ reason: 'binary' }`
+   * instead of an error, so a text tab can offer Open in binary view.
+   */
   'file:read': {
     request: z.object({ path: absPath }),
-    response: z.object({
-      text: z.string(),
-      encoding: z.string(),
-      bom: z.boolean(),
-      eol: eolSchema,
-      mtimeMs: z.number(),
-      size: z.number(),
-    }),
+    response: z.union([
+      z.object({
+        text: z.string(),
+        encoding: z.string(),
+        bom: z.boolean(),
+        eol: eolSchema,
+        mtimeMs: z.number(),
+        size: z.number(),
+      }),
+      z.object({ reason: z.literal('binary'), mtimeMs: z.number(), size: z.number() }),
+    ]),
   },
   /**
    * Writes a text file atomically. `text` uses LF and is converted to `eol`.
@@ -1667,6 +1686,47 @@ export const invokeChannels = {
     request: z.object({ tabId: z.string().min(1).max(128) }),
     response: z.void(),
   },
+
+  // ---- M5.16 tree and binary views ----
+
+  /**
+   * Reads at most BYTES_READ_MAX bytes from an offset of any granted regular
+   * file, for the binary view and the tree's parser worker. Throws for a path
+   * not granted, checked on the path as given and on its canonical path, as
+   * viewer:pdf:read does. Main opens the file read-only for each call and
+   * closes it before answering, so no handle outlives a request. No channel
+   * writes bytes to a file (record 0033, row 13).
+   */
+  'viewer:bytes:read': {
+    request: bytesReadRequestSchema,
+    response: bytesReadResultSchema,
+  },
+  /**
+   * Starts a search of a granted regular file from `from` to its end, in
+   * 1 MB chunks that overlap by the pattern's length less one byte. Main
+   * reads the bytes read-only and does not parse them. Results come as
+   * viewer:bytes:search:event to the sender's window only. A tab has one
+   * search at a time: a new start for the same (window, tabId) cancels the
+   * earlier one. Main cancels a window's searches when its page closes,
+   * reloads, navigates or crashes. Same grant and file type checks as
+   * viewer:bytes:read. Resolves once the search is running, or with the
+   * reason it could not start.
+   */
+  'viewer:bytes:search:start': {
+    request: binarySearchStartSchema,
+    response: z.discriminatedUnion('ok', [
+      z.object({ ok: z.literal(true) }),
+      z.object({
+        ok: z.literal(false),
+        reason: z.enum(['missing', 'not-file', 'pattern-too-long']),
+      }),
+    ]),
+  },
+  /** Stops a search this window started. Ignored for any other id. Ends with a "cancelled" event. */
+  'viewer:bytes:search:cancel': {
+    request: z.object({ searchId: binarySearchIdSchema }),
+    response: z.void(),
+  },
 } as const;
 
 /** One-way events sent from main to a renderer. */
@@ -1850,6 +1910,8 @@ export const eventChannels = {
    * with a meta refresh. See previewBlockedNavigationSchema.
    */
   'viewer:preview:blocked': previewBlockedNavigationSchema,
+  /** M5.16: progress and the end of a binary search, to the window that started it. */
+  'viewer:bytes:search:event': binarySearchEventSchema,
 } as const;
 
 /**

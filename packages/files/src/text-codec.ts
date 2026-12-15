@@ -27,6 +27,24 @@ export class BinaryFileError extends Error {
 }
 
 /**
+ * How many bytes from the start of a file looksBinary needs: the sample
+ * plus a UTF-8 byte order mark, which is skipped before the sample.
+ */
+export const BINARY_SNIFF_BYTES = BINARY_SAMPLE_BYTES + UTF8_BOM.length;
+
+/**
+ * True when decodeText would refuse these bytes as binary: a NUL byte in
+ * the first 8 KB after any UTF-8 byte order mark, unless the bytes start
+ * with a UTF-16 byte order mark. Needs only the first BINARY_SNIFF_BYTES.
+ */
+export function looksBinary(bytes: Uint8Array): boolean {
+  const head = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (startsWith(head, UTF16LE_BOM) || startsWith(head, UTF16BE_BOM)) return false;
+  const body = startsWith(head, UTF8_BOM) ? head.subarray(UTF8_BOM.length) : head;
+  return body.subarray(0, BINARY_SAMPLE_BYTES).includes(0);
+}
+
+/**
  * Turns file bytes into editor text. The encoding comes from the byte order
  * mark if there is one, then UTF-8 if the bytes are valid UTF-8, then a
  * guess from a sample. Files with NUL bytes near the start are treated as
@@ -50,9 +68,7 @@ export function decodeText(bytes: Buffer): DecodedText {
     body = bytes;
     encoding = '';
   }
-  if (encoding !== 'utf-16le' && encoding !== 'utf-16be') {
-    if (body.subarray(0, BINARY_SAMPLE_BYTES).includes(0)) throw new BinaryFileError();
-  }
+  if (looksBinary(bytes)) throw new BinaryFileError();
   if (encoding === '') encoding = isUtf8(body) ? 'utf-8' : detectEncoding(body);
 
   const raw =

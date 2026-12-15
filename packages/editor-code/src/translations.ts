@@ -7,6 +7,8 @@ export const enTranslations: TranslationResources = {
   editorLabel: 'Code editor',
   loading: 'Loading file',
   loadFailed: 'This file could not be opened: {{message}}',
+  looksBinary: 'This file looks binary, so it is not opened as text.',
+  openInBinaryView: 'Open in binary view',
   backupUnavailable:
     'This document is too large to back up. Unsaved changes will be lost if the app closes unexpectedly.',
   languageFailed: 'Could not load syntax highlighting for {{name}}.',
@@ -33,6 +35,14 @@ export const enTranslations: TranslationResources = {
   previewHint: 'Show this file in a preview next to the editor',
   openPreview: 'Open preview',
   previewFailed: 'Could not open the preview: {{message}}',
+  tree: 'Tree',
+  treeHint: 'Show this file as a tree next to the editor',
+  openTree: 'Open tree view',
+  treeTooLarge:
+    'This file is too large for the tree view (over {{limit}} MB). It stays in the code editor.',
+  treeFailed: 'Could not open the tree: {{message}}',
+  formatDocument: 'Format document',
+  formatDocumentFailed: 'Could not format the document: {{message}}',
   'setting.fontSize': 'Code editor font size',
   'setting.tabSize': 'Code editor tab size',
   'setting.wordWrap': 'Code editor word wrap',

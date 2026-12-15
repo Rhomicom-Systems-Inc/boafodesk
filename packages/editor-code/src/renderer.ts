@@ -1,5 +1,11 @@
 import { MAX_OPEN_FILE_BYTES, type RendererModule } from '@boafodesk/contracts';
-import { goToLineCommand, openPreviewCommand, toggleWordWrapCommand } from './commands';
+import {
+  formatDocumentCommand,
+  goToLineCommand,
+  openPreviewCommand,
+  openTreeCommand,
+  toggleWordWrapCommand,
+} from './commands';
 import { CODE_KIND_ID, codeKind } from './kind';
 import { settingDefinitions } from './settings';
 import { codeStateSchema } from './state';
@@ -17,11 +23,15 @@ export const rendererModule: RendererModule = {
     registry.registerCommand(goToLineCommand);
     registry.registerCommand(toggleWordWrapCommand);
     registry.registerCommand(openPreviewCommand);
+    registry.registerCommand(openTreeCommand);
+    registry.registerCommand(formatDocumentCommand);
     registry.registerFileHandler({
       kindId: CODE_KIND_ID,
       extensions: '*',
       priority: 0,
       maxBytes: MAX_OPEN_FILE_BYTES,
+      // A file that looks binary opens in the binary view instead (M5.16).
+      readsText: true,
       createInit: (path, location) => ({ path, ...(location ? { location } : {}) }),
       pathOf: (state) => {
         const parsed = codeStateSchema.safeParse(state);

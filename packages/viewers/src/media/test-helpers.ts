@@ -7,6 +7,7 @@ import {
   type TabContext,
   type WorkbenchServices,
 } from '@boafodesk/contracts';
+import { treeStrings } from '../tree/strings';
 import { mediaStrings } from './strings';
 
 type Handler = (request: unknown) => unknown;
@@ -86,7 +87,7 @@ export function createFakeContext(services: Partial<WorkbenchServices> = {}): Fa
     }),
     t: (key, values) => {
       const name = key.startsWith('viewers:') ? key.slice('viewers:'.length) : null;
-      const template = name === null ? undefined : mediaStrings[name];
+      const template = name === null ? undefined : (mediaStrings[name] ?? treeStrings[name]);
       if (typeof template !== 'string') return `missing:${key}`;
       return template.replace(/\{\{(\w+)\}\}/g, (_match, token: string) =>
         String(values?.[token] ?? ''),

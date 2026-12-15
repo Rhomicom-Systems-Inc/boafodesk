@@ -156,6 +156,8 @@ async function setup(options: {
   commands?: readonly Command[];
   handlers?: Record<string, Handler>;
   fileHandlers?: readonly FileHandler[];
+  /** More tab kinds, beside `kind`. */
+  kinds?: readonly TabKind<unknown>[];
 }) {
   const dirty = new Set(options.dirtyBuffers ?? []);
   const { ipc, calls, emit } = fakeIpc({
@@ -176,7 +178,10 @@ async function setup(options: {
   const kind = options.kind ?? textKind();
   const controller = new WorkbenchController(
     {
-      kinds: new Map([[kind.id, kind as TabKind<unknown>]]),
+      kinds: new Map([
+        [kind.id, kind as TabKind<unknown>],
+        ...(options.kinds ?? []).map((extra) => [extra.id, extra] as const),
+      ]),
       commands: new Map((options.commands ?? []).map((command) => [command.id, command])),
       fileHandlers: options.fileHandlers ?? [],
       sidebarViews: new Map(),
@@ -541,6 +546,81 @@ describe('WorkbenchController opening and saving files', () => {
     expect(controller.listTabs()).toHaveLength(0);
     expect(controller.getSnapshot().message).toMatch(/^fileTooLarge /);
     expect(invoked('recent:opened')).toHaveLength(0);
+  });
+
+  describe('the binary view in place of a refusal', () => {
+    const binaryKind = { ...textKind(), id: 'binary' } as unknown as TabKind<unknown>;
+    const pdfKind = { ...textKind(), id: 'pdf' } as unknown as TabKind<unknown>;
+    const binaryHandler: FileHandler = {
+      ...fileHandler,
+      kindId: 'binary',
+      priority: -100,
+      extensions: '*',
+    };
+    const textHandler: FileHandler = { ...fileHandler, maxBytes: 100, readsText: true };
+    const pdfViewer: FileHandler = {
+      ...fileHandler,
+      kindId: 'pdf',
+      priority: 5,
+      extensions: ['pdf'],
+      maxBytes: 5,
+      finalWhenTooLarge: true,
+    };
+    const stats = (
+      entries: Record<string, { size: number; looksBinary?: boolean }>,
+    ): Record<string, Handler> => ({
+      'file:stat': (request) => {
+        const entry = entries[(request as { path: string }).path];
+        return entry ? { isFile: true, ...entry } : null;
+      },
+    });
+    const open = (entries: Record<string, { size: number; looksBinary?: boolean }>) =>
+      setup({
+        session: null,
+        kinds: [binaryKind, pdfKind],
+        fileHandlers: [pdfViewer, textHandler, binaryHandler],
+        handlers: stats(entries),
+      });
+
+    it('opens a file over a final viewer limit in the binary view and says why', async () => {
+      const { controller } = await open({ '/big.pdf': { size: 10 } });
+      await controller.openPicked(['/big.pdf']);
+      expect(controller.listTabs().map((tab) => tab.kindId)).toEqual(['binary']);
+      expect(controller.getSnapshot().message).toBe(
+        'openedBinaryTooLarge {"name":"big.pdf","limit":"5 bytes","kind":"text"}',
+      );
+    });
+
+    it('opens binary content in the binary view unless a kind was asked for', async () => {
+      const { controller } = await open({ '/image.txt': { size: 10, looksBinary: true } });
+      await controller.openFile('/image.txt');
+      expect(controller.listTabs().map((tab) => tab.kindId)).toEqual(['binary']);
+      expect(controller.getSnapshot().message).toBe('openedBinaryContent {"name":"image.txt"}');
+      await controller.openFile('/image.txt', { kindId: 'text' });
+      expect(controller.listTabs().map((tab) => tab.kindId)).toEqual(['binary', 'text']);
+    });
+
+    it('keeps a handler that does not read text for binary content', async () => {
+      const { controller } = await open({ '/doc.pdf': { size: 3, looksBinary: true } });
+      await controller.openFile('/doc.pdf');
+      expect(controller.listTabs().map((tab) => tab.kindId)).toEqual(['pdf']);
+    });
+
+    it('says why when the binary view wins because the editor refused the size', async () => {
+      const { controller } = await open({ '/huge.log': { size: 1000 } });
+      await controller.openFile('/huge.log');
+      expect(controller.listTabs().map((tab) => tab.kindId)).toEqual(['binary']);
+      expect(controller.getSnapshot().message).toBe(
+        'openedBinaryTooLarge {"name":"huge.log","limit":"100 bytes","kind":"text"}',
+      );
+    });
+
+    it('opens a text file as text and says nothing', async () => {
+      const { controller } = await open({ '/notes.txt': { size: 10, looksBinary: false } });
+      await controller.openFile('/notes.txt');
+      expect(controller.listTabs().map((tab) => tab.kindId)).toEqual(['text']);
+      expect(controller.getSnapshot().message).toBeNull();
+    });
   });
 
   it('offers Open with for the active tab file and opens the chosen kind', async () => {

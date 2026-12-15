@@ -43,7 +43,7 @@ import {
   lineNumbers,
   rectangularSelection,
 } from '@codemirror/view';
-import { documentStateSchema } from '@boafodesk/contracts';
+import { BINARY_KIND_ID, FileLooksBinaryError, documentStateSchema } from '@boafodesk/contracts';
 import type {
   BoafodeskApi,
   TabContext,
@@ -55,7 +55,9 @@ import { TextDocument, type SaveResult } from '@boafodesk/files/renderer';
 import { externalBarField, setExternalBar, type ExternalBarState } from './external-bar';
 import { BACKUP_LIMIT_CHARS, LARGE_DOCUMENT_CHARS } from './large-file';
 import { matchLanguage } from './languages';
+import { formatJsonEdits } from './format-json';
 import { openPreview, previewKindFor } from './preview';
+import { hasTreeView, openTree } from './tree';
 import { NAMESPACE } from './translations';
 import {
   FONT_SIZE_KEY,
@@ -176,6 +178,8 @@ export type CodeTabInstance = TabInstance<CodeState> &
     /** Resolves when the text has loaded (or failed to). For tests. */
     readonly ready: Promise<void>;
     readonly largeMode: boolean;
+    /** Formats a JSON document with the editor's indent size. White space only. */
+    formatDocument(): void;
   };
 
 /**
@@ -263,13 +267,38 @@ export function mountCode(
     const path = textDoc.path;
     if (path !== null) void openPreview(services, path);
   });
-  previewBar.append(previewButton);
+  const treeButton = document.createElement('button');
+  treeButton.type = 'button';
+  treeButton.textContent = t('tree');
+  treeButton.title = t('treeHint');
+  treeButton.addEventListener('click', () => {
+    const path = textDoc.path;
+    if (path !== null) void openTree(services, path, view?.state.doc.length ?? 0);
+  });
+  previewBar.append(previewButton, treeButton);
   root.prepend(previewBar);
 
-  /** The Preview button shows for HTML and SVG files. A new file has no name yet, so it has none. */
+  /**
+   * Preview shows for HTML and SVG files, Tree for XML and JSON files. A new
+   * file has no name yet, so it has neither.
+   */
   function updatePreviewBar(): void {
     const path = textDoc.path;
-    previewBar.hidden = path === null || previewKindFor(path) === null;
+    previewButton.hidden = path === null || previewKindFor(path) === null;
+    treeButton.hidden = path === null || !hasTreeView(path);
+    previewBar.hidden = previewButton.hidden && treeButton.hidden;
+  }
+
+  /** Lays out the JSON text with the editor's indent size. Only white space changes. */
+  function formatDocument(): void {
+    if (!view) return;
+    const text = view.state.doc.toString();
+    const changes = formatJsonEdits(text, view.state.tabSize).map((edit) => ({
+      from: edit.offset,
+      to: edit.offset + edit.length,
+      insert: edit.content,
+    }));
+    if (changes.length > 0) view.dispatch({ changes });
   }
 
   function scheduleSymbols(): void {
@@ -484,6 +513,35 @@ export function mountCode(
     content.append(error);
   }
 
+  /**
+   * Main refused the file as binary (a restored tab or Open with). The tab
+   * offers the binary view and never saves, since it has no text.
+   */
+  function showBinaryOffer(path: string): void {
+    content.textContent = '';
+    const box = document.createElement('div');
+    box.setAttribute('role', 'alert');
+    box.style.padding = '12px';
+    box.style.display = 'flex';
+    box.style.flexDirection = 'column';
+    box.style.alignItems = 'flex-start';
+    box.style.gap = '8px';
+    const message = document.createElement('p');
+    message.style.margin = '0';
+    message.textContent = t('looksBinary');
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'kd-btn';
+    open.textContent = t('openInBinaryView');
+    open.addEventListener('click', () => {
+      services.openFile(path, { kindId: BINARY_KIND_ID }).catch((error: unknown) => {
+        services.showStatus(t('loadFailed', { message: errorMessage(error) }));
+      });
+    });
+    box.append(message, open);
+    content.append(box);
+  }
+
   function setBar(bar: ExternalBarState | null): void {
     if (view) view.dispatch({ effects: setExternalBar.of(bar) });
     else pendingBar = bar;
@@ -611,7 +669,8 @@ export function mountCode(
     })
     .catch((error: unknown) => {
       if (disposed) return;
-      showError(t('loadFailed', { message: errorMessage(error) }));
+      if (error instanceof FileLooksBinaryError) showBinaryOffer(error.path);
+      else showError(t('loadFailed', { message: errorMessage(error) }));
     });
 
   const loading = document.createElement('div');
@@ -669,5 +728,6 @@ export function mountCode(
     getSymbols: (): readonly DocumentSymbol[] =>
       view && !largeMode ? extractSymbols(view.state) : [],
     reveal,
+    formatDocument,
   };
 }

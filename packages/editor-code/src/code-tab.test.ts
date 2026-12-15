@@ -58,6 +58,25 @@ describe('code tab loading', () => {
     expect(await tab.save?.()).toBe(false);
   });
 
+  it('offers the binary view for a file main refuses as binary, and saves nothing', async () => {
+    const api = installFakeApi({
+      'file:read': () => ({ reason: 'binary', size: 10, mtimeMs: 1 }),
+    });
+    const openFile = vi.fn(() => Promise.resolve());
+    const { tab } = mount(api, { path: '/image.txt' }, fakeContext({ openFile }));
+    await tab.ready;
+    const alert = host!.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain('looksBinary');
+    const button = alert?.querySelector('button');
+    expect(button?.textContent).toBe('openInBinaryView');
+    button?.click();
+    expect(openFile).toHaveBeenCalledWith('/image.txt', { kindId: 'binary' });
+    expect(tab.isDirty?.()).toBe(false);
+    expect(await tab.save?.()).toBe(false);
+    expect(await tab.saveAs?.()).toBe(false);
+    expect(api.calls.some((call) => call.channel === 'file:write')).toBe(false);
+  });
+
   it('opens an untitled document as Untitled-N and empty', async () => {
     const api = installFakeApi();
     const { tab, ctx } = mount(api, { path: null });
@@ -492,5 +511,60 @@ describe('preview button', () => {
     const untitled = mount(withFile('x'), { path: null });
     await untitled.tab.ready;
     expect(toolbar()?.hidden).toBe(true);
+  });
+});
+
+describe('tree button', () => {
+  const toolbar = () => host!.querySelector<HTMLElement>('.kd-code-toolbar');
+  const buttons = () => Array.from(toolbar()!.querySelectorAll('button'));
+
+  it('shows for JSON and XML files and opens the tree to the right', async () => {
+    const openFile = vi.fn(() => Promise.resolve());
+    const { tab } = mount(withFile('{}'), { path: '/site/data.json' }, fakeContext({ openFile }));
+    await tab.ready;
+    expect(toolbar()?.hidden).toBe(false);
+    const [preview, tree] = buttons();
+    expect(preview!.hidden).toBe(true);
+    expect(tree!.hidden).toBe(false);
+    tree!.click();
+    expect(openFile).toHaveBeenCalledWith('/site/data.json', { kindId: 'tree', split: 'right' });
+  });
+
+  it('shows both buttons for an SVG file', async () => {
+    const { tab } = mount(withFile('<svg/>'), { path: '/site/logo.svg' });
+    await tab.ready;
+    expect(buttons().map((button) => button.hidden)).toEqual([false, false]);
+  });
+
+  it('stays hidden for a file the tree cannot show', async () => {
+    const { tab } = mount(withFile('x'), { path: '/site/app.ts' });
+    await tab.ready;
+    expect(toolbar()?.hidden).toBe(true);
+  });
+});
+
+describe('format document', () => {
+  const tokens = (text: string) => text.replace(/\s+/g, '');
+
+  it('changes only white space and keeps comments', async () => {
+    const source = '{"a":1,\n// keep me\n"b":[1,2,{"c":null}], /* and me */ "d":"x y"}';
+    const { tab } = mount(withFile(source), { path: '/site/data.jsonc' });
+    await tab.ready;
+    tab.formatDocument();
+    const after = tab.getText();
+    expect(after).not.toBe(source);
+    expect(tokens(after)).toBe(tokens(source));
+    expect(after).toContain('// keep me');
+    expect(after).toContain('/* and me */');
+    expect(after).toContain('\n  "a": 1,');
+    expect(after).toContain('"d": "x y"');
+  });
+
+  it('is a no-op on a document that is already formatted', async () => {
+    const source = '{\n  "a": 1\n}';
+    const { tab } = mount(withFile(source), { path: '/site/data.json' });
+    await tab.ready;
+    tab.formatDocument();
+    expect(tab.getText()).toBe(source);
   });
 });

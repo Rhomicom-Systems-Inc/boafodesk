@@ -447,6 +447,25 @@ describe('markdown tab', () => {
     expect(controllerOf(instance)!.loaded).toBe(false);
   });
 
+  it('offers the binary view for a file main refuses as binary, and never saves', async () => {
+    const openFile = vi.fn(() => Promise.resolve());
+    const h = harness({ openFile });
+    h.api.handle('file:read', () => ({ reason: 'binary', size: 5, mtimeMs: 1 }));
+    const writes: unknown[] = [];
+    h.api.handle('file:write', (request) => {
+      writes.push(request);
+      return { ok: true, mtimeMs: 1, size: 0 };
+    });
+    const instance = render(h, h.kind.create({ path: '/docs/photo.md' }));
+    await waitFor(() => document.querySelector('.kd-md-binary') !== null);
+    const offer = document.querySelector('.kd-md-binary');
+    expect(offer?.textContent).toContain('looksBinary');
+    offer?.querySelector('button')?.click();
+    expect(openFile).toHaveBeenCalledWith('/docs/photo.md', { kindId: 'binary' });
+    expect(await instance.save?.()).toBe(false);
+    expect(writes).toEqual([]);
+  });
+
   it('opens files over the size limit in source mode only', async () => {
     const h = harness();
     const text = 'a'.repeat(LARGE_FILE_BYTES + 1);

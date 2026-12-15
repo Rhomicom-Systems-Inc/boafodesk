@@ -1,6 +1,8 @@
 import { join } from 'node:path';
 import type { MainRegistry } from '@boafodesk/contracts';
 import { remoteContentSetting } from '../preview/settings';
+import { readBytes } from './bytes';
+import { ByteSearches } from './bytes-search';
 import { readPdfAsset, readPdfSlice } from './pdf';
 import { PreviewHost } from './preview-host';
 
@@ -19,6 +21,13 @@ export const previewHost = new PreviewHost();
  */
 const PDF_ASSET_ROOT = join(__dirname, '../pdfjs');
 
+let searches: ByteSearches | null = null;
+
+/** The binary view's searches, once the module has registered. */
+export function byteSearches(): ByteSearches | null {
+  return searches;
+}
+
 export function registerViewerMain(
   registry: MainRegistry,
   host: PreviewHost = previewHost,
@@ -35,5 +44,18 @@ export function registerViewerMain(
   registry.handle('viewer:preview:open', (request, sender) => host.open(sender.windowId, request));
   registry.handle('viewer:preview:close', (request, sender) => {
     host.close(sender.windowId, request.tabId);
+  });
+
+  registry.handle('viewer:bytes:read', (request) => readBytes(request, access));
+  const search = new ByteSearches(
+    () => access,
+    (windowId, event) => registry.send(windowId, 'viewer:bytes:search:event', event),
+  );
+  searches = search;
+  registry.handle('viewer:bytes:search:start', (request, sender) =>
+    search.start(sender.windowId, request),
+  );
+  registry.handle('viewer:bytes:search:cancel', (request, sender) => {
+    search.cancel(sender.windowId, request.searchId);
   });
 }

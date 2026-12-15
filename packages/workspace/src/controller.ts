@@ -27,8 +27,13 @@ import { ProjectsClient, SettingsClient } from './clients';
 import { createWorkbenchCommands } from './commands';
 import { connectTo } from './connect-to';
 import { isEditableTarget, type PopupMenu } from './context-menu';
-import { FileTooLargeError } from '@boafodesk/contracts';
-import { acceptingHandlers, baseName, resolveFileHandler } from './file-handlers';
+import { BINARY_KIND_ID, FileTooLargeError } from '@boafodesk/contracts';
+import {
+  acceptingHandlers,
+  baseName,
+  chooseFileHandler,
+  resolveFileHandler,
+} from './file-handlers';
 import { createOutlineView } from './outline-view';
 import {
   displayTitle,
@@ -578,17 +583,45 @@ export class WorkbenchController {
   ) {
     const stat = await this.ipc.invoke('file:stat', { path });
     if (!stat || !stat.isFile) throw new Error(this.t('notAFile', { path }));
-    const resolved = resolveFileHandler(this.config.fileHandlers, path, stat.size, options?.kindId);
-    if (!resolved) throw new Error(this.t('noHandler', { name: baseName(path) }));
-    const { handler } = resolved;
+    const handlers = this.config.fileHandlers;
+    const name = baseName(path);
+    const resolved = resolveFileHandler(handlers, path, stat.size, options?.kindId);
+    if (!resolved) throw new Error(this.t('noHandler', { name }));
+    // From M5.16 the binary view takes a file another tab would refuse, and
+    // the status bar says why (record 0033, row 10).
+    const binary = chooseFileHandler(handlers, path, stat.size, BINARY_KIND_ID);
+    let handler = resolved.handler;
+    let reason: string | null = null;
     if (resolved.tooLarge) {
-      throw new FileTooLargeError(
+      if (!binary) {
+        throw new FileTooLargeError(
+          path,
+          handler.kindId,
+          handler.maxBytes ?? 0,
+          this.t('fileTooLarge', { name }),
+        );
+      }
+      reason = this.tooLargeReason(name, handler);
+      handler = binary;
+    } else if (
+      binary &&
+      options?.kindId === undefined &&
+      stat.looksBinary === true &&
+      handler.readsText === true
+    ) {
+      reason = this.t('openedBinaryContent', { name });
+      handler = binary;
+    } else if (options?.kindId === undefined && handler.kindId === BINARY_KIND_ID) {
+      // Every other handler refused the file by size, such as a text file
+      // over the code editor's limit.
+      const refused = chooseFileHandler(
+        handlers.filter((candidate) => candidate.kindId !== BINARY_KIND_ID),
         path,
-        handler.kindId,
-        handler.maxBytes ?? 0,
-        this.t('fileTooLarge', { name: baseName(path) }),
+        0,
       );
+      if (refused) reason = this.tooLargeReason(name, refused);
     }
+    if (reason !== null) this.showStatus(reason);
     const existing =
       this.findTabShowing(path, options?.kindId ?? handler.kindId) ??
       (options?.kindId === undefined ? this.findTabShowing(path) : null);
@@ -603,6 +636,19 @@ export class WorkbenchController {
       baseName(path),
       options?.split,
     );
+  }
+
+  /** Why a file opened in the binary view: the handler that would open it refused it by size. */
+  private tooLargeReason(name: string, refused: FileHandler): string {
+    const kind = this.config.kinds.get(refused.kindId);
+    const bytes = refused.maxBytes ?? 0;
+    const megabyte = 1024 * 1024;
+    const limit = bytes >= megabyte ? `${Math.round(bytes / megabyte)} MB` : `${bytes} bytes`;
+    return this.t('openedBinaryTooLarge', {
+      name,
+      limit,
+      kind: kind ? this.kindTitle(kind) : refused.kindId,
+    });
   }
 
   /** Lets the user pick which tab kind opens a file, from those whose handler accepts it. */
