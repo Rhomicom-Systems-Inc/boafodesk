@@ -361,6 +361,16 @@ describe('SSH acceptance', () => {
       'hello through ssh',
     );
 
+    expect(
+      await h.invoke('ssh:forward:link', { connectionId, forwardId: local.forwardId }),
+    ).toEqual({ kind: 'http', text: `http://127.0.0.1:${local.boundPort}/` });
+    await expect(
+      h.invoke('ssh:forward:link', { connectionId, forwardId: local.forwardId }, 2),
+    ).rejects.toThrow('not open in this window');
+    expect(
+      await h.invoke('ssh:forward:link', { connectionId, forwardId: dynamic.forwardId }),
+    ).toEqual({ kind: 'socks', text: `127.0.0.1:${dynamic.boundPort}` });
+
     const listed = await h.invoke('ssh:forward:list', { connectionId });
     expect(listed.map((f) => f.forwardId).sort()).toEqual(
       [local.forwardId, dynamic.forwardId].sort(),

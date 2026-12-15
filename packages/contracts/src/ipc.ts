@@ -79,6 +79,14 @@ import {
   wakeRequestSchema,
 } from './scanner';
 import {
+  forwardLinkSchema,
+  LINK_ADDRESS_MAX,
+  linkKindSchema,
+  linkResolutionSchema,
+  MAX_RECENT_ADDRESSES,
+  recentAddressSchema,
+} from './links';
+import {
   vncPromptAnswerSchema,
   vncPromptSchema,
   vncProfileSchema,
@@ -491,6 +499,31 @@ export const invokeChannels = {
     request: z.void(),
     response: z.void(),
   },
+  /**
+   * Parses an address (M5.10) and matches it to a saved session in main. The
+   * request holds only the text: the renderer never names a saved session,
+   * and extra keys are refused. `remember` adds it to the Connect to recent
+   * list (Connect to only).
+   */
+  'link:resolve': {
+    request: z
+      .object({
+        text: z.string().min(1).max(LINK_ADDRESS_MAX),
+        kind: linkKindSchema.optional(),
+        remember: z.boolean(),
+      })
+      .strict(),
+    response: linkResolutionSchema,
+  },
+  /** The Connect to recent addresses, newest first. Empty when the list is turned off. */
+  'link:recent:list': {
+    request: z.void(),
+    response: z.array(recentAddressSchema).max(MAX_RECENT_ADDRESSES),
+  },
+  'link:recent:clear': {
+    request: z.void(),
+    response: z.void(),
+  },
   /** Asks for a folder and adds it as a project folder. */
   'project:add': {
     request: z.void(),
@@ -725,6 +758,17 @@ export const invokeChannels = {
   'ssh:forward:list': {
     request: z.object({ connectionId: connectionIdSchema }),
     response: z.array(activeForwardSchema),
+  },
+  /**
+   * The address a running forward offers: http://<loopback>:<port>/ for a
+   * local forward, the SOCKS address for a dynamic one. Main builds it from
+   * its own forward table; the renderer sends only the ids.
+   */
+  'ssh:forward:link': {
+    request: z
+      .object({ connectionId: connectionIdSchema, forwardId: z.string().min(1).max(128) })
+      .strict(),
+    response: forwardLinkSchema,
   },
   /** Removes a host's entries from Boafodesk's own known_hosts file. ~/.ssh/known_hosts is never written. */
   'ssh:knownHosts:forget': {

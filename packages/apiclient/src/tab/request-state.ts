@@ -4,6 +4,7 @@ import {
   apiEnvironmentIdSchema,
   apiRequestSlugSchema,
   apiRequestTemplateSchema,
+  linkFromInit,
   type ApiRequestTemplate,
 } from '@boafodesk/contracts';
 
@@ -51,8 +52,18 @@ export const requestTabStateSchema = z.object({
 });
 export type RequestTabState = z.infer<typeof requestTabStateSchema>;
 
-export function createRequestTabState(init?: Partial<RequestTabState>): RequestTabState {
-  return requestTabStateSchema.parse({ ...init });
+/**
+ * State for a new request tab. `{ link }` is a web address resolved by main:
+ * a GET of it with no environment, no sign-in and no collection. Main already
+ * removed any user, password, query and fragment. It is sent only on Send.
+ */
+export function createRequestTabState(init?: unknown): RequestTabState {
+  const link = linkFromInit(init);
+  if (link && (link.address.kind === 'http' || link.address.kind === 'https')) {
+    return requestTabStateSchema.parse({ template: { ...emptyTemplate(), url: link.text } });
+  }
+  const source = typeof init === 'object' && init !== null && !Array.isArray(init) ? init : {};
+  return requestTabStateSchema.parse({ ...source });
 }
 
 /** Never throws: anything that is not an object gives the defaults. */

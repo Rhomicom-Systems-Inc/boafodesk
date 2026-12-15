@@ -1,4 +1,5 @@
 import {
+  linksRecentEnabledSetting,
   recentFilesEnabledSetting,
   updatesEnabledSetting,
   type Command,
@@ -26,6 +27,7 @@ export const settingsModule: RendererModule = {
     registry.registerSetting(surfaceTransparencySetting);
     registry.registerSetting(updatesEnabledSetting);
     registry.registerSetting(recentFilesEnabledSetting);
+    registry.registerSetting(linksRecentEnabledSetting);
     registry.registerTabKind(settingsKind);
     registry.registerCommand(openSettingsCommand);
     registry.registerCommand(checkForUpdatesCommand);

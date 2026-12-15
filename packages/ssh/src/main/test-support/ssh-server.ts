@@ -56,6 +56,8 @@ export interface TestServer {
   readonly port: number;
   /** SFTP channels opened so far, across all clients. */
   readonly sftpChannels: () => number;
+  /** Clients that connected so far. */
+  readonly connections: () => number;
   /** Shell channels opened so far, across all clients. */
   readonly shellChannels: () => number;
   readonly hostKey: TestHostKey;
@@ -251,8 +253,10 @@ export async function startTestServer(options: TestServerOptions): Promise<TestS
   const clients = new Set<{ end(): void }>();
   let sftpChannels = 0;
   let shellChannels = 0;
+  let connections = 0;
   const server = new Server({ hostKeys: [hostKey.privateKey] }, (client) => {
     clients.add(client);
+    connections += 1;
     // Without this, each small SFTP reply can wait about 40 ms for a delayed ACK on Linux.
     // ssh2 has setNoDelay on server connections, but its type definitions leave it out.
     (client as typeof client & { setNoDelay(noDelay: boolean): void }).setNoDelay(true);
@@ -330,6 +334,7 @@ export async function startTestServer(options: TestServerOptions): Promise<TestS
     hostKey,
     authAttempts,
     sftpChannels: () => sftpChannels,
+    connections: () => connections,
     shellChannels: () => shellChannels,
     close: () =>
       new Promise<void>((resolve) => {

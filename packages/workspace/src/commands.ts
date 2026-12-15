@@ -35,6 +35,11 @@ export function createWorkbenchCommands(controller: WorkbenchController): Comman
       run: () => controller.pickRecent(),
     },
     {
+      id: 'workspace.connectTo',
+      titleKey: 'workspace:command.connectTo',
+      run: (services) => controller.connectTo(services),
+    },
+    {
       id: 'workspace.openWith',
       titleKey: 'workspace:command.openWith',
       enabled: () => {

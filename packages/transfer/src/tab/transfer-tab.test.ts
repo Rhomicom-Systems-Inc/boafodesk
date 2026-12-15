@@ -116,6 +116,25 @@ describe('transfer tab', () => {
     expect(warning.textContent).toBe('plainFtpWarning');
   });
 
+  it('sends nothing for a tab opened from an address until Connect', async () => {
+    const fixture = setup();
+    const { api, host } = fixture;
+    api.handle('ftp:connect', () => ({ connectionId: 'f9', title: 'host' }));
+    fixture.render({
+      target: { protocol: 'ftp', target: { host: 'host', port: 21, security: 'explicit' } },
+      confirm: true,
+    });
+    await flush();
+    expect(host.textContent).toContain('FTPS host:21');
+    expect(api.calls).toEqual([]);
+    expect(fixture.sshCalls).toEqual([]);
+    buttonNamed(host, 'confirmConnect').click();
+    await flush();
+    expect(api.requests('ftp:connect')).toEqual([
+      { target: { host: 'host', port: 21, security: 'explicit' } },
+    ]);
+  });
+
   it('connects to an FTP site, answers the password prompt and shows the panes', async () => {
     const fixture = setup({ projects: ['/home/me/project'] });
     const { api, host } = fixture;

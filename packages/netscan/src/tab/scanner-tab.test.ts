@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  formatAddress,
+  parseAddress,
   unavailableWorkbenchServices,
   type SavedScan,
   type ScanDiff,
@@ -42,6 +44,12 @@ async function setup(options: Options = {}) {
     downloading: options.oui?.downloading ?? false,
     lastError: options.oui?.lastError ?? null,
   }));
+  // Main's part of link:resolve, with no saved sessions.
+  api.handle('link:resolve', ({ text, kind }) => {
+    const parsed = parseAddress(text, kind);
+    if (!parsed.ok) return parsed;
+    return { ...parsed, text: formatAddress(parsed.address), session: null, tunnel: null };
+  });
   options.prepare?.(api);
   const opened: { kind: string; init: unknown; options: unknown }[] = [];
   const titles: string[] = [];
@@ -405,23 +413,53 @@ describe('host actions', () => {
     host('192.168.1.20'),
   ];
 
-  it('opens SSH and SFTP from the IP address and the SSH port', async () => {
-    const { element, opened } = await setup({ current: done(found) });
+  /** The kind and address of each opened tab. */
+  const links = (opened: { kind: string; init: unknown }[]) =>
+    opened.map((tab) => [tab.kind, (tab.init as { link: { text: string } }).link.text]);
+
+  it('opens SSH and SFTP from the IP address and the SSH port, never the name', async () => {
+    const { element, opened, api } = await setup({ current: done(found) });
     clickRow(element, '192.168.1.9');
     await flush();
     click(element, 'openSsh');
+    await flush();
     click(element, 'openSftp');
-    expect(opened).toEqual([
-      {
-        kind: 'ssh',
-        init: { target: { host: '192.168.1.9', port: 2222 }, title: 'box.local' },
-        options: undefined,
-      },
-      {
-        kind: 'transfer',
-        init: { target: { protocol: 'sftp', target: { host: '192.168.1.9', port: 2222 } } },
-        options: undefined,
-      },
+    await flush();
+    expect(links(opened)).toEqual([
+      ['ssh', 'ssh://192.168.1.9:2222'],
+      ['transfer', 'sftp://192.168.1.9:2222'],
+    ]);
+    expect(api.requests('link:resolve')).toEqual([
+      { text: 'ssh://192.168.1.9:2222', remember: false },
+      { text: 'sftp://192.168.1.9:2222', remember: false },
+    ]);
+    expect(JSON.stringify(opened)).not.toContain('box.local');
+  });
+
+  it('opens each kind for its open port', async () => {
+    const hosts = [
+      host('192.168.1.40', {
+        openPorts: [
+          { port: 21, service: 'ftp' },
+          { port: 5902, service: null },
+          { port: 8080, service: null },
+        ],
+      }),
+    ];
+    const { element, opened } = await setup({ current: done(hosts) });
+    clickRow(element, '192.168.1.40');
+    await flush();
+    const names = [...element.querySelectorAll('button')].map((b) => b.textContent);
+    expect(names).not.toContain('openSsh');
+    for (const name of ['openFtp', 'openFtps', 'openVnc', 'openApi']) {
+      click(element, name);
+      await flush();
+    }
+    expect(links(opened)).toEqual([
+      ['transfer', 'ftp://192.168.1.40'],
+      ['transfer', 'ftps://192.168.1.40'],
+      ['vnc', 'vnc://192.168.1.40:5902'],
+      ['api-request', 'http://192.168.1.40:8080/'],
     ]);
   });
 
@@ -439,24 +477,29 @@ describe('host actions', () => {
     clickRow(element, '192.168.1.30');
     await flush();
     click(element, 'openVnc');
-    expect(opened).toEqual([
-      {
-        kind: 'vnc',
-        init: { target: { host: '192.168.1.30', port: 5901, route: { kind: 'direct' } } },
-        options: undefined,
-      },
-    ]);
+    await flush();
+    expect(links(opened)).toEqual([['vnc', 'vnc://192.168.1.30:5901']]);
   });
 
-  it('uses port 22 when no SSH port was found', async () => {
+  it('uses port 22 when the ports were not scanned', async () => {
     const { element, opened } = await setup({ current: done(found) });
     clickRow(element, '192.168.1.20');
     await flush();
     click(element, 'openSsh');
-    expect(opened[0]?.init).toEqual({
-      target: { host: '192.168.1.20', port: 22 },
-      title: '192.168.1.20',
-    });
+    await flush();
+    expect(links(opened)).toEqual([['ssh', 'ssh://192.168.1.20']]);
+  });
+
+  it('copies the IP addresses', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    const { element } = await setup({ current: done(found) });
+    clickRow(element, '192.168.1.9');
+    await flush();
+    click(element, 'copyAddress');
+    await flush();
+    expect(writeText).toHaveBeenCalledWith('192.168.1.9');
+    vi.unstubAllGlobals();
   });
 
   it('opens a web address through window.open and disables it without web ports', async () => {
@@ -487,6 +530,8 @@ describe('host actions', () => {
     key(grid(element), 'a', { ctrlKey: true });
     await flush();
     click(element, 'openSsh');
+    await flush();
+    await flush();
     expect(opened).toHaveLength(8);
     expect(element.textContent).toContain('tooManyTabs');
   });

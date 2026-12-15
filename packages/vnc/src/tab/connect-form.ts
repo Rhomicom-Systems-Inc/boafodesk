@@ -125,6 +125,7 @@ export class ConnectForm {
       if (this.editing) this.editing = vnc.find((item) => item.id === this.editing?.id) ?? null;
       this.renderList();
       this.fillRoutes();
+      this.pendingRoute = null;
     } catch (error) {
       if (!this.disposed) this.showError(errorText(error));
     }
@@ -147,9 +148,12 @@ export class ConnectForm {
     this.host.value = initial.host;
     this.port.value = String(initial.port);
     this.route.value = routeValue(initial.route);
+    this.pendingRoute = routeValue(initial.route);
   }
 
   private onProfilesLoaded: (() => void) | null = null;
+  /** The initial route, kept until the SSH sessions that list it have loaded. */
+  private pendingRoute: string | null = null;
 
   private renderList(): void {
     const { t } = this.options;
@@ -191,7 +195,7 @@ export class ConnectForm {
 
   private fillRoutes(): void {
     const { t } = this.options;
-    const current = this.route.value || 'direct';
+    const current = this.pendingRoute ?? (this.route.value || 'direct');
     this.route.replaceChildren(el('option', { value: 'direct' }, t('routeDirect')));
     for (const profile of this.sshProfiles) {
       this.route.append(

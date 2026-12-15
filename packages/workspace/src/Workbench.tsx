@@ -358,6 +358,7 @@ const COMMAND_ICONS: Readonly<Record<string, IconName>> = {
   'workspace.newMarkdown': 'markdown',
   'workspace.newCode': 'code',
   'workspace.openFile': 'folderOpen',
+  'workspace.connectTo': 'symlink',
   'ssh.quickConnect': 'sessions',
   'settings.open': 'settings',
 };
@@ -399,6 +400,7 @@ const NEW_COMMANDS = [
   'workspace.newMarkdown',
   'workspace.newCode',
   'workspace.openFile',
+  'workspace.connectTo',
   'ssh.quickConnect',
   'settings.open',
 ];

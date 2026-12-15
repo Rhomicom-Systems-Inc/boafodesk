@@ -43,6 +43,7 @@ export const PROFILES_FILE = 'vnc-profiles.json';
 /** Registers every vnc:* handler. Returns the sessions for tests. */
 export function registerVncMain(registry: MainRegistry, deps: VncMainDeps): VncSessions {
   const profiles = new VncProfileStore(join(deps.userData, PROFILES_FILE));
+  registry.provide('vncProfiles', { list: () => profiles.list() });
   const newId = deps.newId ?? randomUUID;
 
   /** The SecretStore, or null when no module provides one. */

@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   FILE_ASSOCIATIONS,
@@ -132,5 +134,25 @@ describe('createConfig', () => {
 
   it('keeps the Windows installer per user, so it registers no associations', () => {
     expect(createConfig({}).nsis?.perMachine).toBe(false);
+  });
+});
+
+describe('address links', () => {
+  it('registers no protocol handler with the OS', () => {
+    expect(createConfig({})).not.toHaveProperty('protocols');
+    expect(createConfig({ ...developerId, ...apiKey })).not.toHaveProperty('protocols');
+    const root = resolve(__dirname, '../..');
+    const sources = ['apps/desktop/src', 'packages']
+      .flatMap((dir) =>
+        readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' }).map((file) =>
+          join(root, dir, file),
+        ),
+      )
+      .filter((file) => /\.tsx?$/.test(file) && !file.includes('node_modules'));
+    expect(sources.length).toBeGreaterThan(100);
+    const handlers = sources.filter((file) =>
+      /setAsDefaultProtocolClient|'open-url'/.test(readFileSync(file, 'utf8')),
+    );
+    expect(handlers).toEqual([]);
   });
 });

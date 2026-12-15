@@ -249,6 +249,60 @@ describe('SSH tab', () => {
     expect(tab.serialize().connectionId).toBe('c2');
   });
 
+  it('sends nothing for a tab opened from an address until Connect', async () => {
+    const h = harness();
+    h.fake.handlers.set('ssh:connect', () => ({ connectionId: 'c3', title: 'me@h' }));
+    const tab = h.mount(
+      sshTabStateSchema.parse({ target: { host: 'h', port: 22, username: 'me' }, confirm: true }),
+    );
+    await flush();
+
+    expect(h.host.textContent).toContain('me@h');
+    expect(h.fake.calls).toEqual([]);
+    expect(tab.serialize().confirm).toBe(true);
+
+    const button = [...h.host.querySelectorAll('button')].find(
+      (b) => b.textContent === 'confirmConnect',
+    );
+    button?.click();
+    await flush();
+    expect(h.fake.callsTo('ssh:connect')).toHaveLength(1);
+    expect(tab.serialize().confirm).toBeUndefined();
+  });
+
+  it('asks main for a forward address and opens it in the API client', async () => {
+    const h = harness();
+    const forward = {
+      forwardId: 'f1',
+      spec: { type: 'local', bindHost: '127.0.0.1', bindPort: 0, destHost: 'db', destPort: 80 },
+      boundPort: 8080,
+      state: 'listening',
+    };
+    h.fake.handlers.set('ssh:connect', () => ({ connectionId: 'c1', title: 'h' }));
+    h.fake.handlers.set('ssh:forward:list', () => [forward]);
+    h.fake.handlers.set('ssh:forward:link', () => ({
+      kind: 'http',
+      text: 'http://127.0.0.1:8080/',
+    }));
+    h.fake.handlers.set('link:resolve', () => ({ ok: false, error: 'host' }));
+    h.mount(sshTabStateSchema.parse({ target: { host: 'h' } }));
+    await flush();
+    const click = (text: string): void =>
+      [...h.host.querySelectorAll('button')].find((b) => b.textContent === text)?.click();
+    click('forwards');
+    await flush();
+    click('forwardOpenApi');
+    await flush();
+    expect(h.fake.callsTo('ssh:forward:link')[0]?.request).toEqual({
+      connectionId: 'c1',
+      forwardId: 'f1',
+    });
+    expect(h.fake.callsTo('link:resolve')[0]?.request).toEqual({
+      text: 'http://127.0.0.1:8080/',
+      remember: false,
+    });
+  });
+
   it('stays a placeholder when its saved state is restored again', async () => {
     const first = harness();
     first.fake.handlers.set('ssh:attach', () => null);

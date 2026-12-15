@@ -12,6 +12,7 @@ import type {
 import type { TabKind } from './tab-kind';
 import type { RemoteHostAccess, SshProfileWriter, TransferSiteWriter } from './transfer';
 import type { CommandContext, FileHandler, SidebarView, WorkbenchServices } from './workbench';
+import type { VncProfile } from './vnc';
 
 /**
  * Each package registers what it contributes through its own `register()`
@@ -208,6 +209,13 @@ export interface MainServices {
   fileWrites: OwnFileWrites;
   /** Provided by packages/files (0.8.5). */
   recentFiles: RecentFilesAccess;
+  /** Provided by packages/vnc (M5.10). */
+  vncProfiles: VncProfileReader;
+}
+
+/** Reads saved VNC connections, for matching an address to one (M5.10). */
+export interface VncProfileReader {
+  list(): Promise<readonly VncProfile[]>;
 }
 
 /**

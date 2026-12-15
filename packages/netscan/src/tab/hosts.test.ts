@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { host } from './fake-api';
-import { bestName, ipToNumber, matchesFilter, sshPort, viewHosts, vncPort, webUrls } from './hosts';
+import {
+  bestName,
+  hostLinks,
+  ipToNumber,
+  matchesFilter,
+  sshPort,
+  viewHosts,
+  vncPort,
+  webUrls,
+} from './hosts';
 
 describe('hosts', () => {
   it('turns addresses into numbers that sort correctly', () => {
@@ -67,5 +76,40 @@ describe('vncPort', () => {
     expect(vncPort(host('1.1.1.1', { openPorts: [{ port: 5899, service: null }] }))).toBeNull();
     expect(vncPort(host('1.1.1.1', { openPorts: [{ port: 5911, service: null }] }))).toBeNull();
     expect(vncPort(host('1.1.1.1'))).toBeNull();
+  });
+});
+
+describe('hostLinks', () => {
+  it('offers each kind for its open port, built from the IP', () => {
+    const links = hostLinks(
+      host('192.168.1.5', {
+        mdnsName: 'box.local',
+        openPorts: [
+          { port: 21, service: 'ftp' },
+          { port: 2222, service: 'ssh' },
+          { port: 5901, service: null },
+          { port: 8080, service: null },
+          { port: 443, service: null },
+        ],
+      }),
+    );
+    expect(links).toEqual([
+      { kind: 'ssh', text: 'ssh://192.168.1.5:2222' },
+      { kind: 'sftp', text: 'sftp://192.168.1.5:2222' },
+      { kind: 'ftp', text: 'ftp://192.168.1.5' },
+      { kind: 'ftps', text: 'ftps://192.168.1.5' },
+      { kind: 'vnc', text: 'vnc://192.168.1.5:5901' },
+      { kind: 'https', text: 'https://192.168.1.5/' },
+    ]);
+  });
+
+  it('offers SSH on port 22 only when it is open or the ports were not scanned', () => {
+    expect(hostLinks(host('10.0.0.2')).map((link) => link.text)).toEqual([
+      'ssh://10.0.0.2',
+      'sftp://10.0.0.2',
+    ]);
+    expect(hostLinks(host('10.0.0.3', { openPorts: [{ port: 80, service: null }] }))).toEqual([
+      { kind: 'http', text: 'http://10.0.0.3/' },
+    ]);
   });
 });

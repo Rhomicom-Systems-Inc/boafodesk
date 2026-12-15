@@ -25,6 +25,7 @@ import { parseAccelerator, matchesChord, type KeyChord, type KeyEventLike } from
 import { collectBufferIds } from './buffer-ids';
 import { ProjectsClient, SettingsClient } from './clients';
 import { createWorkbenchCommands } from './commands';
+import { connectTo } from './connect-to';
 import { isEditableTarget, type PopupMenu } from './context-menu';
 import { FileTooLargeError } from '@boafodesk/contracts';
 import { acceptingHandlers, baseName, resolveFileHandler } from './file-handlers';
@@ -1029,6 +1030,11 @@ export class WorkbenchController {
     const { path } = await this.ipc.invoke('recent:open', { id: choice.id });
     if (path === null) this.showStatus(this.t('recentFileGone'));
     else await this.openPicked([path]);
+  }
+
+  /** Asks for an address and opens it. See connectTo. */
+  connectTo(services: WorkbenchServices): Promise<void> {
+    return connectTo(services, this.ipc);
   }
 
   /**
