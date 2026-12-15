@@ -55,7 +55,9 @@ import { TextDocument, type SaveResult } from '@boafodesk/files/renderer';
 import { externalBarField, setExternalBar, type ExternalBarState } from './external-bar';
 import { BACKUP_LIMIT_CHARS, LARGE_DOCUMENT_CHARS } from './large-file';
 import { matchLanguage } from './languages';
+import { formatJsonEdits } from './format-json';
 import { openPreview, previewKindFor } from './preview';
+import { hasTreeView, openTree } from './tree';
 import { NAMESPACE } from './translations';
 import {
   FONT_SIZE_KEY,
@@ -176,6 +178,8 @@ export type CodeTabInstance = TabInstance<CodeState> &
     /** Resolves when the text has loaded (or failed to). For tests. */
     readonly ready: Promise<void>;
     readonly largeMode: boolean;
+    /** Formats a JSON document with the editor's indent size. White space only. */
+    formatDocument(): void;
   };
 
 /**
@@ -263,13 +267,38 @@ export function mountCode(
     const path = textDoc.path;
     if (path !== null) void openPreview(services, path);
   });
-  previewBar.append(previewButton);
+  const treeButton = document.createElement('button');
+  treeButton.type = 'button';
+  treeButton.textContent = t('tree');
+  treeButton.title = t('treeHint');
+  treeButton.addEventListener('click', () => {
+    const path = textDoc.path;
+    if (path !== null) void openTree(services, path);
+  });
+  previewBar.append(previewButton, treeButton);
   root.prepend(previewBar);
 
-  /** The Preview button shows for HTML and SVG files. A new file has no name yet, so it has none. */
+  /**
+   * Preview shows for HTML and SVG files, Tree for XML and JSON files. A new
+   * file has no name yet, so it has neither.
+   */
   function updatePreviewBar(): void {
     const path = textDoc.path;
-    previewBar.hidden = path === null || previewKindFor(path) === null;
+    previewButton.hidden = path === null || previewKindFor(path) === null;
+    treeButton.hidden = path === null || !hasTreeView(path);
+    previewBar.hidden = previewButton.hidden && treeButton.hidden;
+  }
+
+  /** Lays out the JSON text with the editor's indent size. Only white space changes. */
+  function formatDocument(): void {
+    if (!view) return;
+    const text = view.state.doc.toString();
+    const changes = formatJsonEdits(text, view.state.tabSize).map((edit) => ({
+      from: edit.offset,
+      to: edit.offset + edit.length,
+      insert: edit.content,
+    }));
+    if (changes.length > 0) view.dispatch({ changes });
   }
 
   function scheduleSymbols(): void {
@@ -669,5 +698,6 @@ export function mountCode(
     getSymbols: (): readonly DocumentSymbol[] =>
       view && !largeMode ? extractSymbols(view.state) : [],
     reveal,
+    formatDocument,
   };
 }
