@@ -2,6 +2,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   API_JSON_FORMAT_MAX_CHARS,
+  parseAddress,
+  type ResolvedLink,
   type ApiError,
   type ApiRequestTemplate,
   type TabInstance,
@@ -16,7 +18,7 @@ const COLLECTION = '11111111-1111-4111-8111-111111111111';
 const SECRET = 'sk-this-is-the-secret-value-9876';
 
 interface Options {
-  state?: Partial<RequestTabState>;
+  state?: Partial<RequestTabState> | { link: ResolvedLink };
   prepare?: (api: FakeApi) => void;
   services?: Parameters<typeof makeContext>[0];
 }
@@ -32,7 +34,11 @@ async function setup(options: Options = {}) {
   const kind = createRequestTabKind({ api: () => api, createBodyView: views.factory });
   const element = document.createElement('div');
   document.body.append(element);
-  const instance = kind.render(element, kind.create(options.state), context);
+  const instance = kind.render(
+    element,
+    kind.create(options.state as Partial<RequestTabState> | undefined),
+    context,
+  );
   mounted.push(instance);
   await flush();
   return { api, element, instance, titles, stateChanges, views, kind };
@@ -61,6 +67,27 @@ afterEach(() => {
   for (const instance of mounted.splice(0)) instance.dispose();
   document.body.replaceChildren();
   vi.restoreAllMocks();
+});
+
+describe('request tab from an address', () => {
+  it('fills a GET with no environment or sign-in and sends nothing before Send', async () => {
+    const parsed = parseAddress('https://user:pw@api.example/v1?api_key=SECRET');
+    if (!parsed.ok) throw new Error(parsed.error);
+    const link: ResolvedLink = {
+      ...parsed,
+      text: 'https://api.example/v1',
+      session: null,
+      tunnel: null,
+    };
+    const { api, element, instance } = await setup({ state: { link } });
+    expect(url(element).value).toBe('https://api.example/v1');
+    const state = instance.serialize();
+    expect(state.collection).toBeNull();
+    expect(state.template.method).toBe('GET');
+    expect(state.template.auth).toEqual({ kind: 'none' });
+    expect(JSON.stringify(state)).not.toContain('SECRET');
+    expect(api.requests('api:request:send')).toEqual([]);
+  });
 });
 
 describe('helpers', () => {
