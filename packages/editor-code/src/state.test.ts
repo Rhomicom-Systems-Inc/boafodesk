@@ -71,7 +71,13 @@ describe('renderer module', () => {
   it('registers the kind, commands, settings and one file handler', () => {
     const result = register();
     expect(result.kinds).toEqual(['code']);
-    expect(result.commands).toEqual(['code.goToLine', 'code.toggleWordWrap', 'code.openPreview']);
+    expect(result.commands).toEqual([
+      'code.goToLine',
+      'code.toggleWordWrap',
+      'code.openPreview',
+      'code.openTree',
+      'code.formatDocument',
+    ]);
     expect(result.settings).toEqual(['code.fontSize', 'code.tabSize', 'code.wordWrap']);
     expect(result.handlers).toHaveLength(1);
   });

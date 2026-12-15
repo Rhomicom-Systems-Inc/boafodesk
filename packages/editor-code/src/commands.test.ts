@@ -5,8 +5,10 @@ import {
   type QuickPickOptions,
 } from '@boafodesk/contracts';
 import {
+  formatDocumentCommand,
   goToLineCommand,
   openPreviewCommand,
+  openTreeCommand,
   parseLocation,
   toggleWordWrapCommand,
 } from './commands';
@@ -117,5 +119,103 @@ describe('openPreview command', () => {
       }),
     );
     expect(showStatus).toHaveBeenCalledWith('editor-code:previewFailed {"message":"nope"}');
+  });
+});
+
+describe('openTree command', () => {
+  it('is enabled for a saved XML or JSON file in a code tab only', () => {
+    const enabled = (active: ActiveTab) =>
+      openTreeCommand.enabled?.(unavailableWorkbenchServices({ activeTab: () => active }));
+    expect(enabled(tab('code', vi.fn(), '/a/data.json'))).toBe(true);
+    expect(enabled(tab('code', vi.fn(), '/a/config.JSONC'))).toBe(true);
+    expect(enabled(tab('code', vi.fn(), '/a/feed.xml'))).toBe(true);
+    expect(enabled(tab('code', vi.fn(), '/a/logo.svg'))).toBe(true);
+    expect(enabled(tab('code', vi.fn(), '/a/main.ts'))).toBe(false);
+    expect(enabled(tab('code', vi.fn(), null))).toBe(false);
+    expect(enabled(tab('markdown', vi.fn(), '/a/data.json'))).toBe(false);
+  });
+
+  it('opens the tree to the right', async () => {
+    const openFile = vi.fn(() => Promise.resolve());
+    await openTreeCommand.run(
+      unavailableWorkbenchServices({
+        activeTab: () => tab('code', vi.fn(), '/a/data.json'),
+        openFile: openFile as never,
+      }),
+    );
+    expect(openFile).toHaveBeenCalledWith('/a/data.json', { kindId: 'tree', split: 'right' });
+  });
+
+  it('says so, and opens nothing, for a file over the tree size limit', async () => {
+    const openFile = vi.fn(() => Promise.resolve());
+    const showStatus = vi.fn();
+    const big: ActiveTab = {
+      tabId: 't',
+      kindId: 'code',
+      title: 't',
+      instance: {
+        serialize: () => ({}),
+        dispose: () => undefined,
+        getPath: () => '/a/big.json',
+        getText: () => 'x'.repeat(50 * 1024 * 1024 + 1),
+      },
+    };
+    await openTreeCommand.run(
+      unavailableWorkbenchServices({
+        activeTab: () => big,
+        openFile: openFile as never,
+        showStatus,
+        translate: (key: string, values?: Record<string, unknown>) =>
+          `${key}:${String(values?.limit)}`,
+      }),
+    );
+    expect(openFile).not.toHaveBeenCalled();
+    expect(showStatus).toHaveBeenCalledWith('editor-code:treeTooLarge:50');
+  });
+
+  it('reports a failure in the status bar', async () => {
+    const showStatus = vi.fn();
+    await openTreeCommand.run(
+      unavailableWorkbenchServices({
+        activeTab: () => tab('code', vi.fn(), '/a/data.json'),
+        openFile: (() => Promise.reject(new Error('boom'))) as never,
+        showStatus,
+        translate: (key: string, values?: Record<string, unknown>) =>
+          `${key}:${String(values?.message)}`,
+      }),
+    );
+    expect(showStatus).toHaveBeenCalledWith('editor-code:treeFailed:boom');
+  });
+});
+
+describe('formatDocument command', () => {
+  const jsonTab = (path: string | null, formatDocument?: () => void): ActiveTab => ({
+    tabId: 't',
+    kindId: 'code',
+    title: 't',
+    instance: {
+      serialize: () => ({}),
+      dispose: () => undefined,
+      getPath: () => path,
+      ...(formatDocument ? { formatDocument } : {}),
+    } as never,
+  });
+
+  it('is enabled for a saved JSON file in a code tab only', () => {
+    const enabled = (active: ActiveTab) =>
+      formatDocumentCommand.enabled?.(unavailableWorkbenchServices({ activeTab: () => active }));
+    expect(enabled(jsonTab('/a/data.json', vi.fn()))).toBe(true);
+    expect(enabled(jsonTab('/a/data.jsonc', vi.fn()))).toBe(true);
+    expect(enabled(jsonTab('/a/feed.xml', vi.fn()))).toBe(false);
+    expect(enabled(jsonTab(null, vi.fn()))).toBe(false);
+    expect(enabled(tab('markdown', vi.fn(), '/a/data.json'))).toBe(false);
+  });
+
+  it('formats the active tab', async () => {
+    const format = vi.fn();
+    await formatDocumentCommand.run(
+      unavailableWorkbenchServices({ activeTab: () => jsonTab('/a/data.json', format) }),
+    );
+    expect(format).toHaveBeenCalledOnce();
   });
 });
