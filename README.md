@@ -12,6 +12,11 @@ Boafodesk is an open-source desktop workbench for macOS, Windows 11 and Linux. I
 - An IP scanner for the local network.
 - An internet speed test, with a dashboard that can serve as the home page.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/user-guide/tabs-and-splits-dark.png">
+  <img src="docs/images/user-guide/tabs-and-splits-light.png" alt="The Boafodesk window split in two: a Markdown README rendered on the left and a TypeScript file in the code editor on the right, with the project's files in the sidebar.">
+</picture>
+
 Tabs come back after a restart. Six themes ship, three of them translucent glass themes.
 
 The name comes from Akan, where "boafo" means helper.
