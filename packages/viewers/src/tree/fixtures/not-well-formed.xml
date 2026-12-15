@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<library>
+  <book id="1">
+    <title>One</title>
+  </book>
+  <book id="2">
+    <title>Two</titel>
+  </book>
+</library>
