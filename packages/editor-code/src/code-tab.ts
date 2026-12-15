@@ -273,7 +273,7 @@ export function mountCode(
   treeButton.title = t('treeHint');
   treeButton.addEventListener('click', () => {
     const path = textDoc.path;
-    if (path !== null) void openTree(services, path);
+    if (path !== null) void openTree(services, path, view?.state.doc.length ?? 0);
   });
   previewBar.append(previewButton, treeButton);
   root.prepend(previewBar);

@@ -36,6 +36,8 @@ export const enTranslations: TranslationResources = {
   tree: 'Tree',
   treeHint: 'Show this file as a tree next to the editor',
   openTree: 'Open tree view',
+  treeTooLarge:
+    'This file is too large for the tree view (over {{limit}} MB). It stays in the code editor.',
   treeFailed: 'Could not open the tree: {{message}}',
   formatDocument: 'Format document',
   formatDocumentFailed: 'Could not format the document: {{message}}',

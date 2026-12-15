@@ -146,6 +146,33 @@ describe('openTree command', () => {
     expect(openFile).toHaveBeenCalledWith('/a/data.json', { kindId: 'tree', split: 'right' });
   });
 
+  it('says so, and opens nothing, for a file over the tree size limit', async () => {
+    const openFile = vi.fn(() => Promise.resolve());
+    const showStatus = vi.fn();
+    const big: ActiveTab = {
+      tabId: 't',
+      kindId: 'code',
+      title: 't',
+      instance: {
+        serialize: () => ({}),
+        dispose: () => undefined,
+        getPath: () => '/a/big.json',
+        getText: () => 'x'.repeat(50 * 1024 * 1024 + 1),
+      },
+    };
+    await openTreeCommand.run(
+      unavailableWorkbenchServices({
+        activeTab: () => big,
+        openFile: openFile as never,
+        showStatus,
+        translate: (key: string, values?: Record<string, unknown>) =>
+          `${key}:${String(values?.limit)}`,
+      }),
+    );
+    expect(openFile).not.toHaveBeenCalled();
+    expect(showStatus).toHaveBeenCalledWith('editor-code:treeTooLarge:50');
+  });
+
   it('reports a failure in the status bar', async () => {
     const showStatus = vi.fn();
     await openTreeCommand.run(

@@ -92,7 +92,8 @@ export const openTreeCommand: Command = {
   enabled: (context) => treePath(context) !== null,
   async run(context) {
     const path = treePath(context);
-    if (path !== null) await openTree(context, path);
+    const length = context.activeTab()?.instance?.getText?.().length ?? 0;
+    if (path !== null) await openTree(context, path, length);
   },
 };
 
