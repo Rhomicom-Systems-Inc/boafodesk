@@ -7,6 +7,8 @@ import { tcpConnect } from './tcp';
 
 export { hostEventSchema, hostRequestSchema, type HostEvent, type HostRequest } from './protocol';
 export { ScanHostService } from './service';
+export { realToolProbes, ToolService } from './tools/tool-service';
+export type { ToolHostEvent } from './protocol';
 
 let pinger: Promise<Pinger | null> | null = null;
 

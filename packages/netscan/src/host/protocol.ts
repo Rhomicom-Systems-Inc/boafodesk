@@ -1,5 +1,18 @@
 import { z } from 'zod';
-import { SCAN_MAX_ADDRESSES, scanIdSchema } from '@boafodesk/contracts';
+import {
+  addressFamilySchema,
+  dnsNameSchema,
+  dnsRecordTypeSchema,
+  hostNameSchema,
+  ipAddressSchema,
+  NET_TOOLS_MAX_PORTS,
+  netTargetSchema,
+  netToolEventSchema,
+  netToolRunIdSchema,
+  PING_MAX_COUNT,
+  SCAN_MAX_ADDRESSES,
+  scanIdSchema,
+} from '@boafodesk/contracts';
 
 /**
  * Messages between main and the scan-host utility process. Main parses the
@@ -32,12 +45,11 @@ export const scanJobSchema = z.object({
 });
 export type ScanJob = z.infer<typeof scanJobSchema>;
 
-export const hostRequestSchema = z.discriminatedUnion('type', [
+export const scanRequestMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('scan:start'), scanId: scanIdSchema, job: scanJobSchema }),
   z.object({ type: z.literal('scan:cancel'), scanId: scanIdSchema }),
   z.object({ type: z.literal('shutdown') }),
 ]);
-export type HostRequest = z.infer<typeof hostRequestSchema>;
 
 /** What scan-host found about one host. Main adds the vendor and service names. */
 export const foundHostSchema = z.object({
@@ -85,3 +97,58 @@ export const hostEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('error'), message: z.string().max(1024) }),
 ]);
 export type HostEvent = z.infer<typeof hostEventSchema>;
+
+// ---- Network tools (M5.11) ----
+
+/**
+ * A tool job as main hands it to scan-host: the renderer's job after main
+ * checked it, with the port list already parsed. Main runs tools in a
+ * scan-host instance of their own, never the one running a scan.
+ */
+export const hostToolJobSchema = z.discriminatedUnion('tool', [
+  z.object({
+    tool: z.literal('ping'),
+    target: netTargetSchema,
+    family: addressFamilySchema,
+    count: z.number().int().min(1).max(PING_MAX_COUNT).nullable(),
+  }),
+  z.object({ tool: z.literal('traceroute'), target: netTargetSchema, family: addressFamilySchema }),
+  z.object({
+    tool: z.literal('dns'),
+    name: dnsNameSchema,
+    type: dnsRecordTypeSchema,
+    server: ipAddressSchema.nullable(),
+  }),
+  z.object({
+    tool: z.literal('ports'),
+    target: netTargetSchema,
+    family: addressFamilySchema,
+    ports: z.array(port).min(1).max(NET_TOOLS_MAX_PORTS),
+  }),
+  z.object({
+    tool: z.literal('tls'),
+    target: netTargetSchema,
+    family: addressFamilySchema,
+    port,
+    serverName: hostNameSchema.nullable(),
+  }),
+]);
+export type HostToolJob = z.infer<typeof hostToolJobSchema>;
+
+export const toolRequestSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('tool:start'), runId: netToolRunIdSchema, job: hostToolJobSchema }),
+  z.object({ type: z.literal('tool:cancel'), runId: netToolRunIdSchema }),
+]);
+export type ToolRequest = z.infer<typeof toolRequestSchema>;
+
+export const toolHostEventSchema = z.object({
+  type: z.literal('tool:event'),
+  runId: netToolRunIdSchema,
+  event: netToolEventSchema,
+});
+export type ToolHostEvent = z.infer<typeof toolHostEventSchema>;
+
+/** Every message main sends to scan-host. */
+export const hostRequestSchema = z.union([scanRequestMessageSchema, toolRequestSchema]);
+export type HostRequest = z.infer<typeof hostRequestSchema>;
+export type ScanRequestMessage = z.infer<typeof scanRequestMessageSchema>;
