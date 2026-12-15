@@ -100,3 +100,12 @@
   visibility: hidden;
   white-space: pre;
 }
+
+/* The scaled scroll bar of a large file would have a thumb too small to grab. */
+.kd-binary-viewport::-webkit-scrollbar {
+  width: 12px;
+}
+
+.kd-binary-viewport::-webkit-scrollbar-thumb {
+  min-height: 32px;
+}
