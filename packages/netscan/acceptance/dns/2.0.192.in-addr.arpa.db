@@ -1,0 +1,5 @@
+$ORIGIN 2.0.192.in-addr.arpa.
+$TTL 300
+@       IN SOA  ns1.example.test. admin.example.test. 2026121501 3600 600 86400 300
+@       IN NS   ns1.example.test.
+1       IN PTR  example.test.

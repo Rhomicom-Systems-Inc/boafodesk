@@ -1,0 +1,6 @@
+example.test {
+    file /etc/coredns/example.test.db
+}
+2.0.192.in-addr.arpa {
+    file /etc/coredns/2.0.192.in-addr.arpa.db
+}
