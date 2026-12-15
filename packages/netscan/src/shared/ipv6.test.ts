@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalAddress, formatIpv6, ipv6PrefixMask, parseIpv6 } from './ipv6';
+import { addressInWord, canonicalAddress, formatIpv6, ipv6PrefixMask, parseIpv6 } from './ipv6';
 
 describe('parseIpv6 and formatIpv6', () => {
   it.each([
@@ -46,5 +46,24 @@ describe('parseIpv6 and formatIpv6', () => {
     expect(canonicalAddress('10.0.0.1')).toEqual({ address: '10.0.0.1', family: 4 });
     expect(canonicalAddress('2001:DB8::0:1')).toEqual({ address: '2001:db8::1', family: 6 });
     expect(canonicalAddress('example.com')).toBeNull();
+  });
+});
+
+describe('addressInWord', () => {
+  it('reads addresses wrapped in punctuation from command output', () => {
+    expect(addressInWord('(192.0.2.1)')?.address).toBe('192.0.2.1');
+    expect(addressInWord('[2001:db8::1]')?.address).toBe('2001:db8::1');
+    expect(addressInWord('::1:')?.address).toBe('::1');
+    expect(addressInWord('::1,')?.address).toBe('::1');
+    expect(addressInWord('2001:db8::')?.address).toBe('2001:db8::');
+    expect(addressInWord('2001:db8:::')?.address).toBe('2001:db8::');
+    expect(addressInWord('fe80::1%en0')?.address).toBe('fe80::1');
+    expect(addressInWord('192.0.2.1:')?.address).toBe('192.0.2.1');
+  });
+
+  it('ignores words that are not addresses', () => {
+    expect(addressInWord('ms')).toBeNull();
+    expect(addressInWord('*')).toBeNull();
+    expect(addressInWord('TTL=64')).toBeNull();
   });
 });

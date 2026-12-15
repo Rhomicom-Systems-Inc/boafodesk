@@ -62,8 +62,8 @@ export function registerNetToolsMain(registry: MainRegistry, deps: NetToolsMainD
   let stopped = false;
 
   const cancelWindow = (windowId: number): void => {
+    // The start history stays, so a reload does not reset the rate limit.
     for (const [runId, run] of runs) if (run.windowId === windowId) host?.cancel(runId);
-    starts.delete(windowId);
   };
   deps.onWindowGone(cancelWindow);
 
@@ -81,6 +81,8 @@ export function registerNetToolsMain(registry: MainRegistry, deps: NetToolsMainD
     if (job.tool === 'traceroute' && [...runs.values()].some((run) => run.tool === 'traceroute')) {
       throw new UserFacingError('A trace is already running. Only one runs at a time.');
     }
+    const open = deps.windowIds();
+    for (const id of starts.keys()) if (!open.includes(id)) starts.delete(id);
     const at = now();
     const recent = (starts.get(windowId) ?? []).filter((time) => at - time < MINUTE_MS);
     if (recent.length >= MAX_STARTS_PER_MINUTE) {

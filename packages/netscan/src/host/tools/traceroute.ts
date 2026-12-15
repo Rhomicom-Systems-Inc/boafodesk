@@ -1,7 +1,7 @@
 import { win32 } from 'node:path';
 import { TRACEROUTE_MAX_HOPS, type TracerouteHop } from '@boafodesk/contracts';
 import { windowsSystem32 } from '../../shared/command';
-import { canonicalAddress } from '../../shared/ipv6';
+import { addressInWord } from '../../shared/ipv6';
 import type { StreamRunner } from '../../shared/stream-command';
 import type { ResolvedTarget } from './resolve';
 
@@ -76,7 +76,7 @@ export class TracerouteParser {
     if (!hop) return null;
     for (const word of rest.trim().split(/\s+/)) {
       const token = word.replace(/^[[(]+|[\]),:]+$/g, '');
-      const address = canonicalAddress(token);
+      const address = addressInWord(word);
       if (address) {
         if (!hop.addresses.includes(address.address) && hop.addresses.length < MAX_PER_HOP) {
           hop.addresses.push(address.address);
@@ -95,7 +95,7 @@ export class TracerouteParser {
 
   private startsWithAddress(text: string): boolean {
     const first = text.trim().split(/\s+/)[0] ?? '';
-    return canonicalAddress(first.replace(/^[[(]+|[\]),:]+$/g, '')) !== null;
+    return addressInWord(first) !== null;
   }
 }
 

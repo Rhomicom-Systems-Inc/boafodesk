@@ -1,5 +1,5 @@
 import { win32 } from 'node:path';
-import { canonicalAddress } from '../../shared/ipv6';
+import { addressInWord } from '../../shared/ipv6';
 import { windowsSystem32, type CommandRunner } from '../../shared/command';
 import { pingCandidates, PING_TIMEOUT_MS } from '../ping';
 import type { ResolvedTarget } from './resolve';
@@ -49,11 +49,7 @@ const RTT = /[=<]\s*(\d+(?:\.\d+)?)\s*ms/i;
 
 /** True when a word of the line is the target address, compared by value. */
 function namesAddress(line: string, address: string): boolean {
-  for (const word of line.split(/[\s,]+/)) {
-    const token = word.replace(/^[[(]+|[\]):]+$/g, '').replace(/%.*$/, '');
-    if (canonicalAddress(token)?.address === address) return true;
-  }
-  return false;
+  return line.split(/[\s,]+/).some((word) => addressInWord(word)?.address === address);
 }
 
 /**
@@ -114,7 +110,7 @@ export async function runPing(
     const output = await deps.run(deps.ping, args, { timeoutMs: COMMAND_LIMIT_MS, signal });
     const reply = parseReply(deps.platform, target, output.code, output.stdout);
     const rtt = reply === 'none' ? null : (reply ?? now() - started);
-    report(seq, rtt === null ? null : Math.round(rtt * 100) / 100);
+    report(seq, rtt === null ? null : Math.round(rtt * 1000) / 1000);
     if (count !== null && seq >= count) break;
     const rest = PING_INTERVAL_MS - (now() - started);
     if (rest > 0) await wait(rest, signal);

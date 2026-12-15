@@ -80,3 +80,19 @@ export function canonicalAddress(text: string): { address: string; family: 4 | 6
   if (v6 !== null) return { address: formatIpv6(v6), family: 6 };
   return null;
 }
+
+/**
+ * The address in one word of command output, or null. Brackets, parentheses,
+ * trailing commas and a zone are dropped. A trailing colon ("Reply from ::1:")
+ * is dropped only when the word does not parse with it, so "2001:db8::" keeps its "::".
+ */
+export function addressInWord(word: string): { address: string; family: 4 | 6 } | null {
+  const parse = (text: string): { address: string; family: 4 | 6 } | null =>
+    canonicalAddress(
+      text
+        .replace(/^[[(]+/, '')
+        .replace(/[\]),]+$/, '')
+        .replace(/%[^%]*$/, ''),
+    );
+  return parse(word) ?? (word.endsWith(':') ? parse(word.slice(0, -1)) : null);
+}

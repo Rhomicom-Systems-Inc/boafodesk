@@ -86,8 +86,11 @@ async function query(
       );
     case 'CAA':
       return (await resolver.resolveCaa(name)).map((record) => {
+        // Node gives { critical, <tag>: value } and, in newer versions, type: 'CAA'.
         const critical = Number(record['critical'] ?? 0);
-        const [tag, value] = Object.entries(record).find(([key]) => key !== 'critical') ?? ['', ''];
+        const [tag, value] = Object.entries(record).find(
+          ([key]) => key !== 'critical' && key !== 'type',
+        ) ?? ['', ''];
         return `${critical} ${clean(tag, 32)} "${clean(value, 1024)}"`;
       });
     case 'PTR':

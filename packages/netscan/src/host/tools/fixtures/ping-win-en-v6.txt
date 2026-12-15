@@ -1,0 +1,7 @@
+Pinging 2001:db8::10 with 32 bytes of data:
+Reply from 2001:db8::10: time=3ms
+
+Ping statistics for 2001:db8::10:
+    Packets: Sent = 1, Received = 1, Lost = 0 (0% loss),
+Approximate round trip times in milli-seconds:
+    Minimum = 3ms, Maximum = 3ms, Average = 3ms

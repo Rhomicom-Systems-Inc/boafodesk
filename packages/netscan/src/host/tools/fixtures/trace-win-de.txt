@@ -1,0 +1,7 @@
+Routenverfolgung zu 198.51.100.7 über maximal 30 Hops
+
+  1    <1 ms    <1 ms    <1 ms  192.168.1.1
+  2     *        *        *     Zeitüberschreitung der Anforderung.
+  3    15 ms    14 ms    16 ms  198.51.100.7
+
+Ablaufverfolgung beendet.
