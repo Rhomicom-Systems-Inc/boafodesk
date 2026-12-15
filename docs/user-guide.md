@@ -341,6 +341,29 @@ Try it opens a request tab filled in from an operation and the server you choose
 - No importing from other API tools.
 - Spec tabs do not reload on their own after a restart. Press Reload.
 
+## Connect to and links between tools
+
+Connect to (in the command palette and on the toolbar) opens a connection from an address you type. These forms work:
+
+- `ssh://user@host:port` or `user@host` opens an SSH tab.
+- `sftp://user@host/folder`, `ftp://host` and `ftps://host` open a transfer tab. `ftps://` uses explicit TLS, except on port 990, which uses implicit TLS.
+- `vnc://host:5901` opens the VNC viewer.
+- `http://host/path` and `https://host/path` open a request in the API client.
+- A bare host name or IP address shows one item for each kind, and you pick one.
+
+Before you pick an item, the list shows the kind, the address and the saved session it will use. If exactly one saved session matches the host, port and user name, the tab connects with that session. Otherwise the tab is filled in and waits until you choose Connect, and nothing is sent to the server before that. When a VNC address has no saved VNC session and exactly one saved SSH session points at the same host, the VNC tab is filled in to connect through that SSH session.
+
+Addresses are checked strictly. An address with spaces, control or hidden characters, a backslash, a percent-encoded host name, a user name that starts with `-`, a bad port or more than 2,048 characters is refused. International host names are converted to their ASCII form. A password in an address (`user:password@host`) is removed, and you're asked for it when you connect. For web addresses, the part after `?` or `#` is removed, since it often holds keys. A request opened from an address starts with no environment, collection or sign-in.
+
+Connect to keeps the last 15 addresses you opened with it, without passwords or queries. Clear recent addresses is at the end of the list when the box is empty. Settings > Connect to > Remember recent addresses turns the list off and clears it.
+
+Other places that open addresses:
+
+- The IP scanner's host menu offers Open SSH and Open SFTP when port 22 (or a port that answers as SSH) is open or ports were not scanned, Open FTP and Open FTPS for port 21, Open in VNC viewer for ports 5900 to 5910, and Open in API client for ports 80, 443, 8080 and 8443. Copy address copies the IP address. Every address is built from the IP address, never from a name a device reports about itself.
+- In an SSH tab's Active forwards panel, a running local forward has Open in API client and Open in browser, and a dynamic forward has Copy SOCKS address. The address comes from the forward's own local port. Browse files on the SSH tab's toolbar shows the same connection's files in the SFTP files sidebar.
+
+Links in Markdown files, HTML previews, terminal output and API responses never open a connection tab, and neither does an address passed to the app when it starts. Boafodesk does not register itself with the operating system for `ssh://` or other connection links.
+
 ## Themes
 
 Settings (Ctrl+,) has a theme picker with previews. Six themes ship: Classic Dark (the default), Classic Light, Kente Night, Dusk Glass, Frost Glass and Emerald Glass.
