@@ -101,7 +101,16 @@
   white-space: pre;
 }
 
-/* The scaled scroll bar of a large file would have a thumb too small to grab. */
+/*
+ * The scaled scroll bar of a large file would have a thumb too small to grab.
+ * Chromium ignores the ::-webkit-scrollbar rules below while scrollbar-width or
+ * scrollbar-color is set, and the theme sets both on every element.
+ */
+.kd-binary-viewport {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+
 .kd-binary-viewport::-webkit-scrollbar {
   width: 12px;
 }
