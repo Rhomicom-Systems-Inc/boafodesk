@@ -320,10 +320,13 @@ export class BinaryTab implements TabInstance<BinaryState> {
 
   layout(): void {
     if (this.disposed) return;
+    // A view showing the last row keeps showing it when its height changes.
+    const atEnd = this.size !== null && this.top >= this.maxTop();
     this.measure();
     if (this.size === null) return;
     if (this.mode() === 'hex') {
-      this.top = Math.min(this.top, hexMaxTop(this.size, this.visibleRows));
+      const maxTop = hexMaxTop(this.size, this.visibleRows);
+      this.top = atEnd ? maxTop : Math.min(this.top, maxTop);
     }
     this.syncScrollBar();
     this.render();

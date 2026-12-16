@@ -316,18 +316,28 @@ test('a 4 GB file opens fast, reaches its last row, and finds patterns across ch
     await expect(rows(page).first()).toHaveText('00000000');
 
     // Dragging the scroll bar's thumb to the bottom reaches the last row too.
-    const box = (await view(page).locator('.kd-binary-viewport').boundingBox())!;
+    // The drag ends inside the window: a CI screen can be smaller than it.
+    const viewport = view(page).locator('.kd-binary-viewport');
+    await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(0);
+    const box = (await viewport.boundingBox())!;
     const x = box.x + box.width - 5;
     await page.mouse.move(x, box.y + 8);
     await page.mouse.down();
     await page.mouse.move(x, box.y + box.height / 2, { steps: 5 });
-    await page.mouse.move(x, box.y + box.height + 200, { steps: 5 });
+    await page.mouse.move(x, box.y + box.height - 2, { steps: 5 });
     await page.mouse.up();
     await expect(rows(page).last()).toHaveText(lastRow);
+    // The wheel scrolls back only with the pointer over the rows.
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     for (let i = 0; i < 20; i += 1) await page.mouse.wheel(0, -400);
+    await expect(rows(page).first()).not.toHaveText(lastRow);
     await view(page).locator('.kd-binary-viewport').focus();
     await page.keyboard.press(`${mod}+Home`);
     await expect(rows(page).first()).toHaveText('00000000');
+    // Measures what the view holds on to, not garbage that has not been collected yet.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('HeapProfiler.collectGarbage');
+    await page.waitForTimeout(500);
     const memoryMb = await rendererMemoryMb(app);
 
     // Hex, then UTF-16 text, each across a 1 MB chunk edge.

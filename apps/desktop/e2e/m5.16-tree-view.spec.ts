@@ -61,7 +61,9 @@ const codeTab = (page: Page) => page.locator('[data-tab-kind="code"]:visible');
 async function openTree(page: Page, name: string): Promise<void> {
   await expect(page.getByRole('tab', { name: new RegExp(`^${name}`) })).toBeVisible();
   await expect(codeTab(page).locator('.cm-content')).toBeVisible();
-  await page.getByRole('button', { name: 'Tree', exact: true }).click();
+  const treeButton = codeTab(page).getByRole('button', { name: 'Tree', exact: true });
+  await expect(treeButton).toBeVisible();
+  await treeButton.click();
   await expect(treeTab(page)).toBeVisible();
 }
 
@@ -233,9 +235,14 @@ test('hostile XML builds no request, reads no file and expands no entity in the 
     await expect(page.getByRole('tab', { name: new RegExp(`^${names.at(-1)}`) })).toBeVisible();
     const shown: Record<string, string> = {};
     for (const name of names) {
-      await page.getByRole('tab', { name: new RegExp(`^${name.replace('.', '\\.')}`) }).click();
+      const tab = page.getByRole('tab', { name: new RegExp(`^${name.replace('.', '\\.')}`) });
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
       await expect(codeTab(page).locator('.cm-content')).toBeVisible();
-      await page.getByRole('button', { name: 'Tree', exact: true }).click();
+      // Scoped to the shown code tab: every open code tab has its own Tree button.
+      const treeButton = codeTab(page).getByRole('button', { name: 'Tree', exact: true });
+      await expect(treeButton).toBeVisible();
+      await treeButton.click();
       const tree = page.getByRole('region', { name: `Tree view of ${name}` });
       await expect(tree).toBeVisible();
       await expect(tree.locator('.kd-tree-message:not([hidden])'))
@@ -247,6 +254,10 @@ test('hostile XML builds no request, reads no file and expands no entity in the 
       const expandAll = tree.getByRole('button', { name: 'Expand all' });
       if (await expandAll.isEnabled()) await expandAll.click();
       shown[name] = (await tree.textContent()) ?? '';
+      // Each tree opens in a split to the right. Closing it keeps the code
+      // tab wide enough for its toolbar in a small window, as on CI.
+      await runCommand(page, 'Close tab');
+      await expect(tree).toHaveCount(0);
     }
     // Declared entities are not expanded, so no tab holds the expanded text.
     for (const [name, text] of Object.entries(shown)) {
@@ -309,6 +320,8 @@ test('a 60 MB JSON file opens in the code editor and the tree says it is too lar
     await expect(page.getByRole('tab', { name: /^big\.json/ })).toBeVisible();
     await expect(codeTab(page)).toBeVisible();
     await expect(page.locator('[data-tab-kind="tree"]')).toHaveCount(0);
+    // The size check counts the loaded text, so wait for the editor first.
+    await expect(codeTab(page).locator('.cm-content')).toBeVisible({ timeout: 30_000 });
     await page.getByRole('button', { name: 'Tree', exact: true }).click();
     // The tree is not offered a file over its limit: the status bar says why, and no tree tab opens.
     await expect(page.getByText(/too large for the tree view/)).toBeVisible();

@@ -150,7 +150,9 @@ test('ssh:// links in launch arguments, a Markdown file and terminal output open
   const link = `ssh://tester@127.0.0.1:${server.port}`;
   const notes = join(root, 'links.md');
   writeFileSync(notes, `# Links\n\nConnect with [this server](${link}) or ${link} here.\n`);
-  const { app, page } = await launch([link, notes]);
+  // The link goes last: on Windows, Electron refuses to start when any
+  // argument follows a URL.
+  const { app, page } = await launch([notes, link]);
   try {
     const markdown = page.locator('[data-tab-kind="markdown"]');
     await expect(markdown.getByRole('heading', { name: 'Links' })).toBeVisible();
