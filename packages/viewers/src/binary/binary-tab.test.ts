@@ -193,6 +193,29 @@ describe('BinaryTab', () => {
     expect(host.querySelector('.kd-binary-note')?.textContent).toContain('whole number');
   });
 
+  it('keeps the last row in view when the view gets shorter at the end of the file', async () => {
+    const { host, instance } = await open({ size: 100_000, mtimeMs: 1, looksBinary: true });
+    const view = viewport(host);
+    let height = 100;
+    Object.defineProperty(view, 'clientHeight', { configurable: true, get: () => height });
+    instance.layout();
+    const input = host.querySelector<HTMLInputElement>('.kd-binary-offset-input')!;
+    input.value = '999999999';
+    key(input, 'Enter');
+    await vi.waitFor(() => expect(instance.topOffset()).toBe(100_000 - 5 * 16));
+    // A note above the rows takes one row of height away.
+    height = 80;
+    instance.layout();
+    expect(instance.topOffset()).toBe(100_000 - 4 * 16);
+    await vi.waitFor(() => expect(rowTexts(host).at(-1)).toMatch(/^00018690/));
+    // Away from the end, the top stays where it is.
+    key(view, 'Home', { ctrlKey: true });
+    await vi.waitFor(() => expect(instance.topOffset()).toBe(0));
+    height = 100;
+    instance.layout();
+    expect(instance.topOffset()).toBe(0);
+  });
+
   it('selects with the keyboard and copies the selection as hex or text', async () => {
     const { host, instance, clipboard } = await open({
       size: 64,
