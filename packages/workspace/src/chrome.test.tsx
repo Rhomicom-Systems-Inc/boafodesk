@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BoafodeskApi, SidebarView } from '@boafodesk/contracts';
 import { PopupMenu } from './PopupMenu';
 import { ActivityBar } from './Sidebar';
+import { ControllerContext, TabHeader } from './Workbench';
 import { WorkbenchController } from './controller';
 
 (globalThis as Record<string, unknown>)['IS_REACT_ACT_ENVIRONMENT'] = true;
@@ -117,5 +118,52 @@ describe('PopupMenu shortcuts', () => {
     expect(shortcut?.textContent).toBe('Del');
     expect(shortcut?.getAttribute('aria-hidden')).toBe('true');
     expect(items[1]?.querySelector('.kd-menu-shortcut')).toBeNull();
+  });
+});
+
+describe('TabHeader click focus', () => {
+  it('re-focuses an active tab when its header is clicked, without firing for action or close buttons', () => {
+    const controller = new WorkbenchController(
+      {
+        kinds: new Map(),
+        commands: new Map(),
+        fileHandlers: [],
+        sidebarViews: new Map(),
+        settings: new Map(),
+        translate: (ns, key) => `${ns}:${key}`,
+      },
+      fakeIpc(),
+    );
+    const focusActiveTab = vi
+      .spyOn(controller, 'focusActiveTab')
+      .mockImplementation(() => undefined);
+    const requestClose = vi
+      .spyOn(controller, 'requestClose')
+      .mockImplementation(() => Promise.resolve());
+    const api = {
+      isActive: true,
+      onDidTitleChange: () => ({ dispose: () => undefined }),
+      title: 'Terminal',
+    };
+    const host = mount(
+      <ControllerContext.Provider value={controller}>
+        <TabHeader
+          api={api as never}
+          containerApi={{} as never}
+          tabLocation={'header' as never}
+          params={{ tabId: 'term-1', kindId: 'terminal' }}
+        />
+      </ControllerContext.Provider>,
+    );
+
+    const header = host.querySelector<HTMLElement>('.kd-tab')!;
+    header.click();
+    expect(focusActiveTab).toHaveBeenCalledTimes(1);
+    expect(focusActiveTab).toHaveBeenCalledWith('term-1');
+
+    host.querySelector<HTMLElement>('.kd-tab-actions-btn')!.click();
+    host.querySelector<HTMLElement>('.kd-tab-close-btn')!.click();
+    expect(focusActiveTab).toHaveBeenCalledTimes(1);
+    expect(requestClose).toHaveBeenCalledWith('term-1');
   });
 });

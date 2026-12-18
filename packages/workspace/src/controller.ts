@@ -156,6 +156,8 @@ export class WorkbenchController {
   private restored = false;
   private readonly restoredWaiters: Array<() => void> = [];
   private sessionTimer: ReturnType<typeof setTimeout> | null = null;
+  private focusToken = 0;
+  private focusFrame: number | null = null;
   private lastDirtyCount = 0;
   private lastSidebarView: string | null = null;
   private sidebarInstance: { viewId: string; instance: SidebarViewInstance } | null = null;
@@ -328,6 +330,7 @@ export class WorkbenchController {
     this.connected = true;
     this.maybeRestore();
     return () => {
+      this.cancelPendingFocus();
       window.removeEventListener('pagehide', onPageHide);
       for (const off of offs) off();
     };
@@ -337,7 +340,8 @@ export class WorkbenchController {
     this.api = api;
     api.onDidRemovePanel((panel) => this.onPanelRemoved(panel.id));
     api.onDidActivePanelChange(({ panel }) => {
-      if (panel) this.tabs.get(panel.id)?.instance?.focus?.();
+      if (panel) this.focusWhenVisible(panel.id);
+      else this.cancelPendingFocus();
       this.syncActiveTabTitle();
       const active = this.activeTab();
       for (const listener of [...this.activeListeners]) listener(active);
@@ -739,7 +743,58 @@ export class WorkbenchController {
     const panel = this.api?.getPanel(tabId);
     if (!panel) return;
     panel.api.setActive();
-    this.tabs.get(tabId)?.instance?.focus?.();
+    this.focusWhenVisible(tabId);
+  }
+
+  /** Focuses an already-active tab when its tab header is clicked. */
+  focusActiveTab(tabId: string): void {
+    if (this.api?.activePanel?.id !== tabId) return;
+    this.focusWhenVisible(tabId);
+  }
+
+  private cancelPendingFocus(): void {
+    this.focusToken += 1;
+    if (this.focusFrame !== null) {
+      window.cancelAnimationFrame?.(this.focusFrame);
+      this.focusFrame = null;
+    }
+  }
+
+  private focusWhenVisible(tabId: string): void {
+    const token = ++this.focusToken;
+    if (this.focusFrame !== null) {
+      window.cancelAnimationFrame?.(this.focusFrame);
+      this.focusFrame = null;
+    }
+    const attempt = (remainingFrames: number): void => {
+      if (token !== this.focusToken) return;
+      if (this.api?.activePanel?.id !== tabId) return;
+      const tab = this.tabs.get(tabId);
+      if (!tab) return;
+      if (
+        typeof document !== 'undefined' &&
+        document.querySelector('[aria-modal="true"], .kd-quickpick, .kd-menu') !== null
+      ) {
+        return;
+      }
+      const visibility =
+        typeof window !== 'undefined' && typeof window.getComputedStyle === 'function'
+          ? window.getComputedStyle(tab.host).visibility
+          : '';
+      if (visibility === 'hidden') {
+        if (remainingFrames > 0 && typeof window.requestAnimationFrame === 'function') {
+          this.focusFrame = window.requestAnimationFrame(() => {
+            this.focusFrame = null;
+            attempt(remainingFrames - 1);
+          });
+        }
+        return;
+      }
+      const active = typeof document !== 'undefined' ? document.activeElement : null;
+      if (active !== null && tab.host.contains(active)) return;
+      tab.instance?.focus?.();
+    };
+    attempt(4);
   }
 
   /** Mounts a tab's host into its panel. Renders the tab the first time. */
@@ -749,9 +804,8 @@ export class WorkbenchController {
     container.append(tab.host);
     if (!tab.instance && tab.error === null) {
       this.renderTab(tab);
-      // The panel became active before it had an instance to focus.
-      if (this.api?.activePanel?.id === tabId) this.tabs.get(tabId)?.instance?.focus?.();
     }
+    if (this.api?.activePanel?.id === tabId) this.focusWhenVisible(tabId);
     return () => {
       if (tab.host.parentElement === container) container.removeChild(tab.host);
     };

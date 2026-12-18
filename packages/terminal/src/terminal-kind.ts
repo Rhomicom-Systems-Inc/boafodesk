@@ -91,6 +91,9 @@ function mountTerminal(host: HTMLElement, initial: TerminalState, context: TabCo
     context.stateChanged();
     view.notice(context.t('exited', { code: payload.exitCode }));
   });
+  const offActiveTab = context.services.onActiveTabChange((active) => {
+    if (!disposed && active?.tabId === context.tabId) view.redraw();
+  });
 
   const observer = new ResizeObserver(() => {
     try {
@@ -157,6 +160,7 @@ function mountTerminal(host: HTMLElement, initial: TerminalState, context: TabCo
     observer.disconnect();
     offData();
     offExit();
+    offActiveTab();
     view.dispose();
   };
 

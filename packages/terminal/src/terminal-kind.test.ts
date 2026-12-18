@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { unavailableWorkbenchServices } from '@boafodesk/contracts';
+import { Terminal } from '@xterm/xterm';
 import { terminalKind } from './terminal-kind';
 import { setTerminalViewSettings } from './view';
 
@@ -120,6 +121,7 @@ describe('terminalKind duplicate', () => {
       },
     );
     const calls: { channel: string; request: unknown }[] = [];
+    const activeListeners = new Set<(tab: { tabId: string } | null) => void>();
     (window as unknown as { boafodesk: unknown }).boafodesk = {
       invoke: (channel: string, request: unknown) => {
         calls.push({ channel, request });
@@ -137,6 +139,10 @@ describe('terminalKind duplicate', () => {
       symbolsChanged: () => undefined,
       stateChanged: () => undefined,
       services: unavailableWorkbenchServices({
+        onActiveTabChange: (listener) => {
+          activeListeners.add(listener as (tab: { tabId: string } | null) => void);
+          return () => activeListeners.delete(listener as (tab: { tabId: string } | null) => void);
+        },
         settings: {
           get: () => undefined as never,
           set: () => Promise.resolve(),
@@ -145,7 +151,14 @@ describe('terminalKind duplicate', () => {
       }),
       t: (key) => key,
     });
-    return { instance, calls };
+    return {
+      instance,
+      calls,
+      host,
+      emitActiveTab: (tabId: string) => {
+        for (const listener of activeListeners) listener({ tabId });
+      },
+    };
   }
 
   type Handler = (request: unknown) => unknown;
@@ -201,5 +214,27 @@ describe('terminalKind duplicate', () => {
     await expect(instance.duplicate?.()).resolves.toEqual({});
     expect(calls.some((c) => c.channel === 'pty:cwd')).toBe(false);
     instance.dispose();
+  });
+
+  it('redraws when its tab becomes active and stops after dispose', async () => {
+    const refresh = vi.spyOn(Terminal.prototype, 'refresh');
+    try {
+      const { instance, host, emitActiveTab } = mount(terminalKind.create(), live);
+      Object.defineProperty(host, 'clientWidth', { value: 400 });
+      Object.defineProperty(host, 'clientHeight', { value: 200 });
+      refresh.mockClear();
+
+      emitActiveTab('other-tab');
+      expect(refresh).not.toHaveBeenCalled();
+
+      emitActiveTab('t1');
+      expect(refresh).toHaveBeenCalledTimes(1);
+
+      instance.dispose();
+      emitActiveTab('t1');
+      expect(refresh).toHaveBeenCalledTimes(1);
+    } finally {
+      refresh.mockRestore();
+    }
   });
 });

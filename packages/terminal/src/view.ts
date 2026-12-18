@@ -302,12 +302,34 @@ export const createTerminalView: CreateTerminalView = (host, options) => {
   // After a tab or the window has been out of sight for a while, the GPU can
   // drop what the terminal drew and show a stale, blurred copy until the next
   // draw. Draw every row again when the terminal comes back into view.
-  const redraw = (): void => {
+  const win = doc.defaultView;
+  let redrawFrame: number | null = null;
+  const cancelRedraw = (): void => {
+    if (redrawFrame !== null) {
+      win?.cancelAnimationFrame?.(redrawFrame);
+      redrawFrame = null;
+    }
+  };
+  const tryRedraw = (remainingFrames: number): void => {
     if (disposed || doc.visibilityState === 'hidden') return;
-    if (host.clientWidth === 0 || host.clientHeight === 0) return;
+    if (host.clientWidth === 0 || host.clientHeight === 0 || term.rows <= 0) return;
+    if (win?.getComputedStyle?.(host)?.visibility === 'hidden') {
+      if (
+        redrawFrame === null &&
+        remainingFrames > 0 &&
+        typeof win.requestAnimationFrame === 'function'
+      ) {
+        redrawFrame = win.requestAnimationFrame(() => {
+          redrawFrame = null;
+          tryRedraw(remainingFrames - 1);
+        });
+      }
+      return;
+    }
+    cancelRedraw();
     term.refresh(0, term.rows - 1);
   };
-  const win = doc.defaultView;
+  const redraw = (): void => tryRedraw(4);
   doc.addEventListener('visibilitychange', redraw);
   win?.addEventListener('focus', redraw);
   const shownObserver =
@@ -363,12 +385,17 @@ export const createTerminalView: CreateTerminalView = (host, options) => {
     write: (data) => term.write(data),
     notice: (text) => term.write(`\r\n\x1b[2m[${text}]\x1b[0m\r\n`),
     fit: refit,
-    focus: () => term.focus(),
+    redraw,
+    focus: () => {
+      term.focus();
+      redraw();
+    },
     clear: () => term.clear(),
     dispose: () => {
       if (disposed) return;
       dismissPaste?.();
       disposed = true;
+      cancelRedraw();
       if (resizeTimer !== null) clearTimeout(resizeTimer);
       host.removeEventListener('paste', onPaste, true);
       doc.removeEventListener('visibilitychange', redraw);

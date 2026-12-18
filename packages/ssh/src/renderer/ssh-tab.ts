@@ -404,7 +404,11 @@ export function mountSshTab(
   }
 
   // ---- Events from main ----
-  const subscriptions: (() => void)[] = [];
+  const subscriptions: (() => void)[] = [
+    context.services.onActiveTabChange((active) => {
+      if (!disposed && active?.tabId === context.tabId) view.redraw();
+    }),
+  ];
 
   function listen<C extends ConnectionEvent>(
     channel: C,

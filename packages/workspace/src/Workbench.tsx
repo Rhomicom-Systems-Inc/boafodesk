@@ -49,7 +49,7 @@ import { DEFAULT_TABS_MAX_ROWS, TABS_MAX_ROWS_KEY, TABS_WRAP_KEY } from './tab-s
 import type { Translate } from './translate';
 import './workbench.css';
 
-const ControllerContext = createContext<WorkbenchController | null>(null);
+export const ControllerContext = createContext<WorkbenchController | null>(null);
 
 function useController(): WorkbenchController {
   const controller = useContext(ControllerContext);
@@ -176,7 +176,7 @@ function TabMenu({
   return <PopupMenu anchor={anchor} label={t('tabMenu')} items={items} onDone={onDone} />;
 }
 
-function TabHeader({ api, params }: IDockviewPanelHeaderProps<PanelParams>) {
+export function TabHeader({ api, params }: IDockviewPanelHeaderProps<PanelParams>) {
   const controller = useController();
   const { t } = controller;
   // Read through a store so a title set while the tab mounts is not missed.
@@ -235,6 +235,15 @@ function TabHeader({ api, params }: IDockviewPanelHeaderProps<PanelParams>) {
       ref={rootRef}
       className="kd-tab"
       data-menu-open={menuAnchor ? 'true' : undefined}
+      onClick={(event) => {
+        if (event.button !== 0 || event.defaultPrevented || menuAnchor !== null || !api.isActive) {
+          return;
+        }
+        if (event.target instanceof Element && event.target.closest('.kd-tab-button, .kd-menu')) {
+          return;
+        }
+        controller.focusActiveTab(params.tabId);
+      }}
       onContextMenu={(event) => {
         event.preventDefault();
         setMenuAnchor(actionsRef.current);
@@ -255,6 +264,7 @@ function TabHeader({ api, params }: IDockviewPanelHeaderProps<PanelParams>) {
         onPointerDown={stop}
         onMouseDown={stop}
         onClick={(event) => {
+          event.stopPropagation();
           const icon = event.currentTarget;
           setMenuAnchor((open) => (open ? null : icon));
         }}
@@ -267,7 +277,10 @@ function TabHeader({ api, params }: IDockviewPanelHeaderProps<PanelParams>) {
         title={t('closeTabNamed', { title })}
         onPointerDown={stop}
         onMouseDown={stop}
-        onClick={close}
+        onClick={(event) => {
+          event.stopPropagation();
+          close();
+        }}
       >
         <SvgIcon name="close" size={12} />
       </span>
