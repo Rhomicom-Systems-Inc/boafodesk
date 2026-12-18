@@ -21,17 +21,21 @@ import { createVncTabKind, type RfbLike } from './vnc-tab';
 class FakeRfb extends EventTarget implements RfbLike {
   static instances: FakeRfb[] = [];
   viewOnly = false;
+  showDotCursor = false;
   scaleViewport = false;
   resizeSession = true;
   disconnected = false;
   readonly pasted: string[] = [];
   ctrlAltDels = 0;
+  readonly canvas: HTMLCanvasElement;
   constructor(
     readonly target: HTMLElement,
     readonly channel: RfbChannel,
     readonly options?: object,
   ) {
     super();
+    this.canvas = document.createElement('canvas');
+    target.append(this.canvas);
     FakeRfb.instances.push(this);
   }
   disconnect(): void {
@@ -70,6 +74,7 @@ interface Fixture {
   sshCalls: Parameters<ConnectSshWithoutShell>[0][];
   clipboard: { text: string; written: string[] };
   sendPort(sessionId: string, port?: FakePort): FakePort;
+  emitActiveTab(tabId: string): void;
   render(state: Partial<VncTabState>): TabInstance<VncTabState>;
   /** Renders a new tab from a create() init, as openTab does. */
   open(init: unknown): TabInstance<VncTabState>;
@@ -86,6 +91,7 @@ function setup(options: { profiles?: VncProfile[]; ssh?: ConnectSshWithoutShell 
   const host = document.createElement('div');
   document.body.append(host);
   const listeners = new Set<(payload: PortPayload<'vnc:port'>, port: MessagePort) => void>();
+  const activeTabListeners = new Set<(active: { tabId: string } | null) => void>();
   const fixture: Fixture = {
     api,
     host,
@@ -96,6 +102,9 @@ function setup(options: { profiles?: VncProfile[]; ssh?: ConnectSshWithoutShell 
     sendPort(sessionId, port = new FakePort()) {
       for (const listener of listeners) listener({ sessionId }, port.asPort());
       return port;
+    },
+    emitActiveTab(tabId) {
+      for (const listener of activeTabListeners) listener({ tabId });
     },
     render(state) {
       return mount((kind) => kind.restore(state));
@@ -113,7 +122,13 @@ function setup(options: { profiles?: VncProfile[]; ssh?: ConnectSshWithoutShell 
       setDirty: () => undefined,
       symbolsChanged: () => undefined,
       stateChanged: () => (fixture.stateChanges += 1),
-      services: unavailableWorkbenchServices(),
+      services: unavailableWorkbenchServices({
+        onActiveTabChange: (listener) => {
+          activeTabListeners.add(listener as (active: { tabId: string } | null) => void);
+          return () =>
+            activeTabListeners.delete(listener as (active: { tabId: string } | null) => void);
+        },
+      }),
       t: translate,
     };
     const ssh: ConnectSshWithoutShell =
@@ -851,6 +866,77 @@ describe('clipboard', () => {
     // The default reader fails in jsdom (no clipboard), which must not throw.
     await flush();
     expect(() => window.dispatchEvent(new Event('focus'))).not.toThrow();
+  });
+
+  it('syncs showDotCursor and kd-vnc-view-only across view-only, control, rollback, attach and tab deactivation', async () => {
+    const fixture = setup();
+    let resolveOptions: (() => void) | null = null;
+    let rejectNext = false;
+    fixture.api.handle('vnc:options', () => {
+      if (rejectNext) return Promise.reject(new Error('denied'));
+      return new Promise<void>((resolve) => {
+        resolveOptions = resolve;
+      });
+    });
+
+    const { rfb } = await readyTab(fixture);
+    const screen = fixture.host.querySelector<HTMLElement>('.kd-vnc-screen')!;
+    const canvas = screen.querySelector('canvas')!;
+    let mouseLeaves = 0;
+    canvas.addEventListener('mouseleave', () => {
+      mouseLeaves += 1;
+    });
+
+    // Starts view-only: dot cursor off, view-only class present, click focuses screen.
+    expect(rfb.showDotCursor).toBe(false);
+    expect(screen.classList.contains('kd-vnc-view-only')).toBe(true);
+    let rfbFocused = 0;
+    rfb.focus = () => {
+      rfbFocused += 1;
+    };
+    screen.click();
+    expect(rfbFocused).toBe(1);
+
+    // Enabling control flips showDotCursor on and drops kd-vnc-view-only after main confirms.
+    buttonNamed(fixture.host, 'controlToggle').click();
+    resolveOptions!();
+    await flush();
+    expect(rfb.showDotCursor).toBe(true);
+    expect(screen.classList.contains('kd-vnc-view-only')).toBe(false);
+
+    // Switching back to view-only applies immediately and dispatches mouseleave on the canvas.
+    const leavesBefore = mouseLeaves;
+    rejectNext = true;
+    buttonNamed(fixture.host, 'controlToggle').click();
+    expect(rfb.showDotCursor).toBe(false);
+    expect(screen.classList.contains('kd-vnc-view-only')).toBe(true);
+    expect(mouseLeaves).toBe(leavesBefore + 1);
+
+    // On rollback failure, control mode and showDotCursor are restored.
+    await flush();
+    expect(rfb.showDotCursor).toBe(true);
+    expect(screen.classList.contains('kd-vnc-view-only')).toBe(false);
+
+    // Deactivating the tab dispatches mouseleave so a touch fallback canvas never lingers.
+    fixture.emitActiveTab('other-tab');
+    expect(mouseLeaves).toBe(leavesBefore + 2);
+  });
+
+  it('syncs cursor mode when attaching to an active control-mode session', async () => {
+    const fixture = setup();
+    fixture.api.handle('vnc:attach', () => ({
+      state: 'ready',
+      options: { viewOnly: false, clipboardToServer: false },
+      pendingPrompt: null,
+    }));
+    fixture.render({ sessionId: 'v-attached' });
+    await flush();
+    fixture.sendPort('v-attached');
+    await flush();
+    const rfb = FakeRfb.instances[FakeRfb.instances.length - 1]!;
+    const screen = fixture.host.querySelector<HTMLElement>('.kd-vnc-screen')!;
+    expect(rfb.showDotCursor).toBe(true);
+    expect(screen.classList.contains('kd-vnc-view-only')).toBe(false);
   });
 });
 

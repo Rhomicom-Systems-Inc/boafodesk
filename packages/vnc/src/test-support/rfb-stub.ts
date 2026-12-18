@@ -88,6 +88,15 @@ export interface RfbStub {
   ): void;
   /** Sends ServerCutText (Latin-1) to every signed-in client. */
   sendCutText(text: string): void;
+  /** Sends a RichCursor (-239) pseudo-encoding update to every signed-in client. */
+  sendCursorUpdate(
+    width: number,
+    height: number,
+    hotX: number,
+    hotY: number,
+    pixels?: Uint8Array,
+    mask?: Uint8Array,
+  ): void;
   /** Changes the password for later sign-ins. */
   setPassword(password: string | null): void;
   /** Drops every client connection. */
@@ -349,6 +358,31 @@ export async function startRfbStub(options: RfbStubOptions): Promise<RfbStub> {
       const head = Buffer.from([3, 0, 0, 0, 0, 0, 0, 0]);
       head.writeUInt32BE(body.length, 4);
       broadcast(Buffer.concat([head, body]));
+    },
+    sendCursorUpdate(width, height, hotX, hotY, pixels, mask) {
+      const head = Buffer.alloc(16);
+      head[0] = 0;
+      head.writeUInt16BE(1, 2);
+      head.writeUInt16BE(hotX, 4);
+      head.writeUInt16BE(hotY, 6);
+      head.writeUInt16BE(width, 8);
+      head.writeUInt16BE(height, 10);
+      head.writeInt32BE(-239, 12);
+      const pixelLength = width * height * 4;
+      const maskLength = Math.ceil(width / 8) * height;
+      if (pixels !== undefined && pixels.length !== pixelLength) {
+        throw new Error(`Expected ${pixelLength} bytes of pixels, got ${pixels.length}`);
+      }
+      if (mask !== undefined && mask.length !== maskLength) {
+        throw new Error(`Expected ${maskLength} bytes of mask, got ${mask.length}`);
+      }
+      broadcast(
+        Buffer.concat([
+          head,
+          pixels ?? Buffer.alloc(pixelLength, 0xff),
+          mask ?? Buffer.alloc(maskLength, 0xff),
+        ]),
+      );
     },
     setPassword(value) {
       password = value;
