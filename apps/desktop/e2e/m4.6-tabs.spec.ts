@@ -440,3 +440,45 @@ test('merging three windows keeps a terminal and an unsaved tab, and survives a 
     await app.close();
   }
 });
+
+test('clicking a terminal tab header focuses and sharpens the terminal immediately without clicking inside it', async () => {
+  test.setTimeout(120_000);
+  const { app, page } = await launch();
+  try {
+    await page.getByRole('button', { name: 'New Terminal' }).click();
+    const xterm = page.locator('[data-tab-kind="terminal"] .xterm');
+    const helper = page.locator('[data-tab-kind="terminal"] .xterm-helper-textarea');
+    await expect(xterm).toBeVisible();
+    await expect.poll(() => terminalText(page), { timeout: 20_000 }).not.toBe('');
+
+    // Switch away to a text tab so the terminal panel sits hidden behind Dockview's overlay.
+    await addTextTabs(app, page, ['Note']);
+    await expect(helper).not.toBeFocused();
+
+    // Switch back via the tab header alone (without clicking inside .xterm) and type immediately.
+    await terminalTab(page).click();
+    await expect(helper).toBeFocused();
+    await expect(xterm).toHaveClass(/\bfocus\b/);
+    await page.keyboard.type('echo tab-click-$((3*7))');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => terminalText(page), { timeout: 20_000 }).toContain('tab-click-21');
+
+    // Move focus out to a workbench control, then click the already-active terminal tab header.
+    const filesButton = page.getByRole('button', { name: 'Files' }).first();
+    await filesButton.focus();
+    await expect(filesButton).toBeFocused();
+    await expect(helper).not.toBeFocused();
+    await terminalTab(page).click();
+    await expect(helper).toBeFocused();
+    await expect(xterm).toHaveClass(/\bfocus\b/);
+
+    // Focusing [role="tab"] directly and pressing Shift+F10 still opens the tab menu.
+    const tab = terminalTab(page);
+    await tab.focus();
+    await page.keyboard.press('Shift+F10');
+    await expect(page.getByRole('menu', { name: 'Tab actions' })).toBeVisible();
+    await page.keyboard.press('Escape');
+  } finally {
+    await app.close();
+  }
+});

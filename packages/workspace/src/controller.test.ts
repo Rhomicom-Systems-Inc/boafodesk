@@ -966,3 +966,85 @@ describe('WorkbenchController duplicating tabs', () => {
     expect(api.panels.map((panel) => panel.id)).toHaveLength(2);
   });
 });
+
+describe('WorkbenchController deferred visibility focus', () => {
+  it('focuses synchronously when visible, defers while hidden, cancels stale frames, and focuses split re-attach', async () => {
+    const focused: string[] = [];
+    let visibilityByHost = 'visible';
+    const focusableKind = (): TabKind<{ bufferId: string }> => ({
+      ...textKind(),
+      create: (init) => ({ bufferId: init?.bufferId ?? 'x' }),
+      render: (_host, state) => ({
+        serialize: () => state,
+        dispose: () => undefined,
+        focus: () => {
+          focused.push(state.bufferId);
+        },
+      }),
+    });
+    const getComputedStyleSpy = vi
+      .spyOn(window, 'getComputedStyle')
+      .mockImplementation(() => ({ visibility: visibilityByHost }) as CSSStyleDeclaration);
+    const frames: FrameRequestCallback[] = [];
+    const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      frames.push(cb);
+      return frames.length;
+    });
+    const cafSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => undefined);
+
+    try {
+      const { controller, api } = await setup({
+        session: session('b1', 'b2'),
+        kind: focusableKind(),
+      });
+      render(controller, 'tab-b1', 'tab-b2');
+      focused.length = 0;
+
+      // Synchronous focus when host is visible.
+      api.getPanel('tab-b1')?.api.setActive();
+      expect(focused).toEqual(['b1']);
+      expect(frames).toHaveLength(0);
+
+      // Re-attaching an already-rendered active tab into a split host re-focuses it.
+      const splitContainer = document.createElement('div');
+      document.body.append(splitContainer);
+      controller.attach('tab-b1', splitContainer);
+      expect(focused).toEqual(['b1', 'b1']);
+
+      // When hidden during tab switch, defers via rAF until visible.
+      focused.length = 0;
+      visibilityByHost = 'hidden';
+      api.getPanel('tab-b2')?.api.setActive();
+      expect(focused).toEqual([]);
+      expect(frames).toHaveLength(1);
+      visibilityByHost = 'visible';
+      frames.shift()!(16);
+      expect(focused).toEqual(['b2']);
+
+      // Switching away cancels the prior pending focus token; quickpick open blocks focus.
+      focused.length = 0;
+      visibilityByHost = 'hidden';
+      api.getPanel('tab-b1')?.api.setActive();
+      const staleFrame = frames.shift()!;
+      api.getPanel('tab-b2')?.api.setActive();
+      staleFrame(16);
+      expect(focused).toEqual([]);
+      visibilityByHost = 'visible';
+      const menu = document.createElement('div');
+      menu.className = 'kd-quickpick';
+      document.body.append(menu);
+      frames.shift()!(32);
+      expect(focused).toEqual([]);
+      menu.remove();
+
+      controller.focusActiveTab('tab-b2');
+      expect(focused).toEqual(['b2']);
+      expect(cafSpy).toBeDefined();
+    } finally {
+      rafSpy.mockRestore();
+      cafSpy.mockRestore();
+      getComputedStyleSpy.mockRestore();
+      document.body.replaceChildren();
+    }
+  });
+});

@@ -22,6 +22,8 @@ export interface TerminalView {
   notice(text: string): void;
   /** Fits the view to its host element. Safe to call while hidden. */
   fit(): void;
+  /** Redraws every row once the view is visible, retrying across hidden animation frames. */
+  redraw(): void;
   focus(): void;
   clear(): void;
   dispose(): void;

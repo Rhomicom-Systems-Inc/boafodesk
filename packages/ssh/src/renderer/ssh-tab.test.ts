@@ -50,8 +50,13 @@ interface Harness {
   fake: FakeApi;
   host: HTMLElement;
   options: TerminalViewOptions;
-  view: TerminalView & { write: ReturnType<typeof vi.fn>; notice: ReturnType<typeof vi.fn> };
+  view: TerminalView & {
+    write: ReturnType<typeof vi.fn>;
+    notice: ReturnType<typeof vi.fn>;
+    redraw: ReturnType<typeof vi.fn>;
+  };
   titles: string[];
+  emitActiveTab(tabId: string): void;
   mount(state: SshTabState, settings?: Record<string, unknown>): ReturnType<typeof mountSshTab>;
 }
 
@@ -66,17 +71,27 @@ function harness(): Harness {
   const host = document.createElement('div');
   document.body.append(host);
   const titles: string[] = [];
+  const activeListeners = new Set<(tab: { tabId: string } | null) => void>();
   const view = {
     cols: 100,
     rows: 30,
     write: vi.fn(),
     notice: vi.fn(),
     fit: vi.fn(),
+    redraw: vi.fn(),
     focus: vi.fn(),
     clear: vi.fn(),
     dispose: vi.fn(),
   };
-  const result = { fake, host, titles, view } as unknown as Harness;
+  const result = {
+    fake,
+    host,
+    titles,
+    view,
+    emitActiveTab(tabId: string) {
+      for (const listener of activeListeners) listener({ tabId });
+    },
+  } as unknown as Harness;
   result.mount = (state, settings = {}) => {
     const context: TabContext = {
       tabId: 'tab1',
@@ -85,6 +100,10 @@ function harness(): Harness {
       symbolsChanged: () => undefined,
       stateChanged: () => undefined,
       services: unavailableWorkbenchServices({
+        onActiveTabChange: (listener) => {
+          activeListeners.add(listener as (tab: { tabId: string } | null) => void);
+          return () => activeListeners.delete(listener as (tab: { tabId: string } | null) => void);
+        },
         settings: {
           get: <T>(key: string) => settings[key] as T,
           set: () => Promise.resolve(),
@@ -510,5 +529,20 @@ describe('SSH tab duplicate', () => {
     expect(h.fake.callsTo('ssh:write')).toEqual([]);
     expect(h.view.notice).toHaveBeenCalledWith('noticeFolderSkipped');
     expect(tab.serialize()).not.toHaveProperty('startFolder');
+  });
+
+  it('redraws the terminal view when its tab activates even behind an overlay and unsubscribes on dispose', async () => {
+    const h = harness();
+    h.fake.handlers.set('ssh:connect', () => ({ connectionId: 'c4', title: 'me@box' }));
+    const tab = h.mount(sshTabStateSchema.parse({ target: { host: 'box' }, confirm: true }));
+    await flush();
+    expect(h.view.redraw).not.toHaveBeenCalled();
+    h.emitActiveTab('other');
+    expect(h.view.redraw).not.toHaveBeenCalled();
+    h.emitActiveTab('tab1');
+    expect(h.view.redraw).toHaveBeenCalledTimes(1);
+    tab.dispose();
+    h.emitActiveTab('tab1');
+    expect(h.view.redraw).toHaveBeenCalledTimes(1);
   });
 });
