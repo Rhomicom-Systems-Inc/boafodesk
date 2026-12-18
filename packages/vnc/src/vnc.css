@@ -147,3 +147,11 @@
   outline: 2px solid var(--kd-focus-ring);
   outline-offset: -2px;
 }
+
+.kd-vnc-screen.kd-vnc-view-only {
+  cursor: default;
+}
+
+.kd-vnc-screen.kd-vnc-view-only canvas {
+  pointer-events: none;
+}

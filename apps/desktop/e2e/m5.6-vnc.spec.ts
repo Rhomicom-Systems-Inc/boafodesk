@@ -274,3 +274,87 @@ test('ssh: connects through a tunnel without a warning and keeps the SSH connect
     await app.close();
   }
 });
+
+test('shows the OS cursor in view-only mode and the 11x11 fallback dot or server cursor in control mode', async () => {
+  test.setTimeout(120_000);
+  stub = await startRfbStub({ width: 64, height: 48, name: 'Cursor screen' });
+  const { app, page } = await launch();
+  try {
+    const tab = await openVncTab(page);
+    await fillTarget(tab, stub.port, 'Direct (not encrypted)');
+    await tab.getByRole('button', { name: 'Connect', exact: true }).click();
+    await expect.poll(async () => (await messageBoxes(app)).length).toBe(1);
+    await expect(tab.getByText('Connected to Cursor screen')).toBeVisible({ timeout: 20_000 });
+    await stub.waitFor(() => stub.messages.some((m) => m.kind === 'FramebufferUpdateRequest'));
+
+    const screen = tab.locator('.kd-vnc-screen');
+    const canvas = tab.locator('.kd-vnc-screen canvas');
+    await expect(canvas).toBeVisible();
+    await expect(screen).toHaveClass(/\bkd-vnc-view-only\b/);
+    await expect.poll(() => screen.evaluate((el) => getComputedStyle(el).cursor)).toBe('default');
+    await expect
+      .poll(() => canvas.evaluate((el) => getComputedStyle(el).pointerEvents))
+      .toBe('none');
+
+    const control = tab.getByRole('button', { name: 'Control the remote desktop' });
+    await control.click();
+    await expect(control).toHaveAttribute('aria-pressed', 'true');
+    await expect(screen).not.toHaveClass(/\bkd-vnc-view-only\b/);
+    await expect
+      .poll(() => canvas.evaluate((el) => getComputedStyle(el).pointerEvents))
+      .toBe('auto');
+
+    const readCursorState = () =>
+      page.evaluate(() => {
+        const inner = document.querySelector<HTMLCanvasElement>('.kd-vnc-screen canvas');
+        const fallback = document.querySelector<HTMLCanvasElement>('body > canvas');
+        return {
+          cssCursor: inner?.style.cursor ?? '',
+          fallbackWidth: fallback?.width ?? 0,
+          fallbackHeight: fallback?.height ?? 0,
+          fallbackVisible: fallback ? getComputedStyle(fallback).visibility === 'visible' : false,
+        };
+      });
+
+    let dotState = await readCursorState();
+    await expect
+      .poll(async () => {
+        dotState = await readCursorState();
+        return (
+          dotState.cssCursor.includes('url("data:image/png;base64,') ||
+          (dotState.fallbackWidth === 11 && dotState.fallbackHeight === 11)
+        );
+      })
+      .toBe(true);
+
+    // Push a 4x4 opaque server cursor (-239) and verify the cursor updates from the 11x11 dot.
+    stub.sendCursorUpdate(4, 4, 1, 1);
+    await expect
+      .poll(async () => {
+        const next = await readCursorState();
+        return (
+          (next.cssCursor.includes('url("data:image/png;base64,') &&
+            next.cssCursor !== dotState.cssCursor) ||
+          (next.fallbackWidth === 4 && next.fallbackHeight === 4)
+        );
+      })
+      .toBe(true);
+
+    // Returning to view-only restores the local default cursor and hides any fallback canvas.
+    await control.click();
+    await expect(control).toHaveAttribute('aria-pressed', 'false');
+    await expect(screen).toHaveClass(/\bkd-vnc-view-only\b/);
+    await expect.poll(() => screen.evaluate((el) => getComputedStyle(el).cursor)).toBe('default');
+    await expect
+      .poll(() => canvas.evaluate((el) => getComputedStyle(el).pointerEvents))
+      .toBe('none');
+    await expect.poll(async () => (await readCursorState()).fallbackVisible).toBe(false);
+
+    await tab.getByRole('button', { name: 'Disconnect' }).click();
+    await expect
+      .poll(() => page.evaluate(() => document.querySelectorAll('body > canvas').length))
+      .toBe(0);
+  } finally {
+    await app.close();
+  }
+});

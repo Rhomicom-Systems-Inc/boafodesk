@@ -17,6 +17,7 @@ import {
 } from '@boafodesk/contracts';
 import type { RfbChannel, RfbOptions } from '@novnc/novnc';
 import { ConnectForm } from './connect-form';
+import { upgradeDotCursor } from './cursor';
 import { button, el, errorText, setPressed, toggleButton } from './dom';
 import { PortChannel } from './port-channel';
 import { showPasswordPrompt } from './prompt-form';
@@ -36,6 +37,7 @@ export const VNC_KIND_ID = 'vnc';
 /** The part of noVNC's RFB class the tab uses. Tests pass a fake. */
 export interface RfbLike extends EventTarget {
   viewOnly: boolean;
+  showDotCursor: boolean;
   scaleViewport: boolean;
   resizeSession: boolean;
   disconnect(): void;
@@ -64,7 +66,9 @@ export interface VncTabDeps {
 }
 
 const defaultLoadRfb = async (): Promise<RfbConstructor> =>
-  guardFramebufferSize((await import('@novnc/novnc')).default as unknown as RfbConstructor);
+  upgradeDotCursor(
+    guardFramebufferSize((await import('@novnc/novnc')).default as unknown as RfbConstructor),
+  );
 
 export function createVncTabKind(deps: VncTabDeps): TabKind<VncTabState> {
   return {
@@ -155,6 +159,9 @@ class VncTab implements TabInstance<VncTabState> {
         this.route(payload.sessionId, () => this.onPrompt(payload)),
       ),
       listen((payload, port) => this.onPort(payload.sessionId, port)),
+      this.context.services.onActiveTabChange((active) => {
+        if (active?.tabId !== this.context.tabId) this.hideFallbackCursor();
+      }),
       () => window.removeEventListener('focus', onFocus),
       () => this.root.removeEventListener('focusin', onFocus),
     );
@@ -495,6 +502,9 @@ class VncTab implements TabInstance<VncTabState> {
       role: 'application',
       'aria-label': t('screenLabel'),
     });
+    screen.addEventListener('click', () => {
+      if (this.options.viewOnly) this.focus();
+    });
 
     const control = toggleButton(
       t('controlToggle'),
@@ -562,6 +572,21 @@ class VncTab implements TabInstance<VncTabState> {
     setPressed(view.receiveClipboard, this.receiveClipboard);
     for (const node of view.all) node.disabled = !this.ready;
     view.ctrlAltDel.disabled = !this.ready || this.options.viewOnly;
+    this.syncCursorMode();
+  }
+
+  private hideFallbackCursor(): void {
+    const canvas = this.view?.screen.querySelector('canvas');
+    canvas?.dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }));
+  }
+
+  private syncCursorMode(): void {
+    const view = this.view;
+    if (!view) return;
+    const viewOnly = this.options.viewOnly;
+    view.screen.classList.toggle('kd-vnc-view-only', viewOnly);
+    if (this.rfb) this.rfb.showDotCursor = !viewOnly;
+    if (viewOnly) this.hideFallbackCursor();
   }
 
   private applyState(state: EventPayload<'vnc:status'>['state']): void {
@@ -615,7 +640,14 @@ class VncTab implements TabInstance<VncTabState> {
     if (sessionId === null) return;
     const options = { ...this.options, ...next };
     // Turning control off takes effect at once. Turning it on waits for main to enforce it.
-    if (options.viewOnly && this.rfb) this.rfb.viewOnly = true;
+    if (options.viewOnly) {
+      if (this.rfb) {
+        this.rfb.viewOnly = true;
+        this.rfb.showDotCursor = false;
+      }
+      this.view?.screen.classList.add('kd-vnc-view-only');
+      this.hideFallbackCursor();
+    }
     try {
       await this.api.invoke('vnc:options', { sessionId, options });
     } catch (error) {
@@ -675,6 +707,7 @@ class VncTab implements TabInstance<VncTabState> {
 
   private teardownRfb(): void {
     this.portSeq += 1;
+    this.hideFallbackCursor();
     const rfb = this.rfb;
     this.rfb = null;
     this.lastSent = '';
@@ -704,6 +737,7 @@ class VncTab implements TabInstance<VncTabState> {
     // The bridge plays a server that needs no sign-in, so no credentials go to noVNC.
     const rfb = new Rfb(view.screen, channel, { shared: true });
     rfb.viewOnly = this.options.viewOnly;
+    rfb.showDotCursor = !this.options.viewOnly;
     rfb.scaleViewport = this.state.scaleToFit;
     rfb.resizeSession = false;
     rfb.addEventListener('clipboard', (event) => {
