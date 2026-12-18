@@ -65,7 +65,7 @@
   caret-color: var(--kd-md-accent);
 }
 
-.kd-markdown .ProseMirror:focus-visible {
+.kd-markdown .kd-md-scroller:has(.ProseMirror:focus-visible) {
   outline: 2px solid var(--kd-focus-ring);
   outline-offset: -2px;
 }

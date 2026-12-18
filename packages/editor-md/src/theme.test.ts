@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { unavailableWorkbenchServices } from '@boafodesk/contracts';
 import { describe, expect, it } from 'vitest';
 import { MemoryApi } from './memory-api';
@@ -62,5 +65,14 @@ describe('useMarkdownTheme', () => {
     pending.get('late')!('p { color: blue }');
     await flush();
     expect(style()).toBeNull();
+  });
+});
+
+describe('markdown focus border styles', () => {
+  it('outlines .kd-md-scroller around live mode instead of the inner .ProseMirror column', () => {
+    const cssPath = join(dirname(fileURLToPath(import.meta.url)), 'styles', 'markdown.css');
+    const css = readFileSync(cssPath, 'utf8');
+    expect(css).toContain('.kd-markdown .kd-md-scroller:has(.ProseMirror:focus-visible)');
+    expect(css).not.toContain('.kd-markdown .ProseMirror:focus-visible');
   });
 });
