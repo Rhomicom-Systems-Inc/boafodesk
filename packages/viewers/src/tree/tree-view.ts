@@ -142,6 +142,19 @@ export class TreeView {
       }
     }
     this.rebuildRows();
+    if (this.rows.length > 0 && !this.hasSelection) this.select(0, false);
+  }
+
+  /** Selects the tree row enclosing `target` if it is a real node row, returning its node id or -1. */
+  selectRowFromTarget(target: EventTarget | null): number {
+    const rowElement =
+      target instanceof Element ? target.closest<HTMLElement>('.kd-tree-row') : null;
+    const index = rowElement ? Number(rowElement.dataset.row) : -1;
+    if (!Number.isInteger(index) || index < 0 || index >= this.rows.length) return -1;
+    const entry = this.rows[index]!;
+    if (isMoreRow(entry)) return -1;
+    this.select(index);
+    return entry;
   }
 
   // ---- Rows ----

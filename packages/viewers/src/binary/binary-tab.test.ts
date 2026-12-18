@@ -267,6 +267,47 @@ describe('BinaryTab', () => {
     expect(clipboard).toEqual([]);
   });
 
+  it('copies on a DOM copy event and uses clipboard:writeText IPC by default', async () => {
+    const fake = createFakeApi({
+      'clipboard:writeText': () => undefined,
+      'file:stat': () => ({
+        size: 16,
+        mtimeMs: 1,
+        isFile: true,
+        isDirectory: false,
+        looksBinary: true,
+      }),
+      'viewer:bytes:read': (request) => {
+        const { offset, length } = request as { offset: number; length: number };
+        const data = new Uint8Array(Math.min(16, length));
+        for (let i = 0; i < data.length; i += 1) data[i] = 0x41 + offset + i;
+        return { ok: true, data, size: 16, mtimeMs: 1 };
+      },
+      'viewer:bytes:search:start': () => ({ ok: true }),
+      'viewer:bytes:search:cancel': () => undefined,
+    });
+    const kind = createBinaryTabKind({ api: () => fake.api, newId: () => 's-1' });
+    const tab = createFakeContext();
+    const host = document.createElement('div');
+    document.body.append(host);
+    const instance = kind.render(host, kind.create({ path: PATH }), {
+      ...tab.context,
+      t: translate,
+    }) as BinaryTab;
+    await vi.waitFor(() => expect(host.querySelector('.kd-binary-row')).not.toBeNull());
+    const view = viewport(host);
+    view.focus();
+    key(view, 'ArrowRight');
+    key(view, 'ArrowRight', { shiftKey: true });
+    await vi.waitFor(() => expect(instance.selectedRange()).toEqual({ start: 1, end: 3 }));
+    view.dispatchEvent(new Event('copy', { bubbles: true, cancelable: true }));
+    await vi.waitFor(() =>
+      expect(fake.calls.filter((c) => c.channel === 'clipboard:writeText')).toEqual([
+        { channel: 'clipboard:writeText', request: { text: '42 43' } },
+      ]),
+    );
+  });
+
   it('scrolls by rows with the wheel and saves the top offset', async () => {
     const { host, instance, tab } = await open({ size: 10_000, mtimeMs: 1, looksBinary: true });
     vi.useFakeTimers();

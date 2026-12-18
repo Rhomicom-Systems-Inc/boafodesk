@@ -440,8 +440,6 @@ describe('context menu', () => {
     await settle();
     const invoke = vi.fn(() => Promise.resolve());
     api.invoke = invoke as unknown as BoafodeskApi['invoke'];
-    const writeText = vi.fn(() => Promise.resolve());
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
 
     const menu = tree.contextMenu(request(item('/q').querySelector('.kd-files-row')));
     if (!Array.isArray(menu)) throw new Error('Expected menu items');
@@ -453,7 +451,7 @@ describe('context menu', () => {
     await (menu[0] && 'run' in menu[0] ? menu[0].run?.() : undefined);
     expect(invoke).toHaveBeenCalledWith('file:reveal', { path: '/q' });
     await (menu[1] && 'run' in menu[1] ? menu[1].run?.() : undefined);
-    expect(writeText).toHaveBeenCalledWith('/q');
+    expect(invoke).toHaveBeenCalledWith('clipboard:writeText', { text: '/q' });
 
     expect(tree.contextMenu(request(host.querySelector('button')))).toBe('edit');
   });

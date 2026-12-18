@@ -139,34 +139,99 @@ function jsonValueText(model: TreeModel, root: number): CopiedValue {
     : { text, truncated: false };
 }
 
-/** All the text inside an element, in order, without the markup. */
-function xmlTextContent(model: TreeModel, element: number): CopiedValue {
-  const parts: string[] = [];
+function escapeXmlText(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function escapeXmlAttr(text: string): string {
+  return escapeXmlText(text).replace(/"/g, '&quot;');
+}
+
+interface XmlWorkItem {
+  readonly node: number;
+  readonly depth: number;
+  readonly indent: boolean;
+}
+
+/** An XML element subtree as serialized markup, bounded by `COPY_LIMIT`. Built with a stack. */
+function xmlElementText(model: TreeModel, element: number): CopiedValue {
+  const out: string[] = [];
   let length = 0;
-  const end = subtreeEnd(model, element);
-  for (let node = element + 1; node < end && length <= COPY_LIMIT; node += 1) {
+  const work: (XmlWorkItem | string)[] = [{ node: element, depth: 0, indent: false }];
+  const emit = (piece: string): void => {
+    out.push(piece);
+    length += piece.length;
+  };
+  while (work.length > 0 && length <= COPY_LIMIT) {
+    const item = work.pop()!;
+    if (typeof item === 'string') {
+      emit(item);
+      continue;
+    }
+    const { node, depth, indent } = item;
+    const prefix = indent ? `\n${'  '.repeat(depth)}` : '';
     const kind = model.kind[node];
-    if (kind === NodeKind.Text || kind === NodeKind.CData) {
-      const piece = valueOf(model, node);
-      parts.push(piece);
-      length += piece.length;
+    if (kind === NodeKind.Element) {
+      const tag = nameOf(model, node);
+      let open = `${prefix}<${tag}`;
+      const children: number[] = [];
+      for (let child = model.firstChild[node]!; child >= 0; child = model.nextSibling[child]!) {
+        if (model.kind[child] === NodeKind.Attribute) {
+          open += ` ${nameOf(model, child)}="${escapeXmlAttr(valueOf(model, child))}"`;
+        } else {
+          children.push(child);
+        }
+      }
+      if (children.length === 0) {
+        emit(`${open}/>`);
+        continue;
+      }
+      emit(`${open}>`);
+      const singleText =
+        children.length === 1 &&
+        (model.kind[children[0]!] === NodeKind.Text || model.kind[children[0]!] === NodeKind.CData);
+      work.push(singleText ? `</${tag}>` : `\n${'  '.repeat(depth)}</${tag}>`);
+      if (singleText) {
+        work.push({ node: children[0]!, depth: depth + 1, indent: false });
+      } else {
+        for (let i = children.length - 1; i >= 0; i -= 1) {
+          work.push({ node: children[i]!, depth: depth + 1, indent: true });
+        }
+      }
+    } else if (kind === NodeKind.Text) {
+      emit(`${prefix}${escapeXmlText(valueOf(model, node))}`);
+    } else if (kind === NodeKind.CData) {
+      const safe = valueOf(model, node).replace(/\]\]>/g, ']]]]><![CDATA[>');
+      emit(`${prefix}<![CDATA[${safe}]]>`);
+    } else if (kind === NodeKind.Comment) {
+      emit(`${prefix}<!--${valueOf(model, node)}-->`);
+    } else if (kind === NodeKind.Instruction) {
+      const data = valueOf(model, node);
+      emit(`${prefix}<?${nameOf(model, node)}${data ? ` ${data}` : ''}?>`);
+    } else if (kind === NodeKind.Doctype) {
+      const summary = valueOf(model, node);
+      emit(`${prefix}<!DOCTYPE ${nameOf(model, node)}${summary ? ` ${summary}` : ''}>`);
     }
   }
-  const text = parts.join('\n');
+  const text = out.join('');
   return text.length > COPY_LIMIT
     ? { text: text.slice(0, COPY_LIMIT), truncated: true }
     : { text, truncated: false };
 }
 
 /**
- * What Copy value puts on the clipboard: a JSON value as JSON text, the text
- * inside an XML element, otherwise the node's own value as written.
+ * What Copy value puts on the clipboard: a JSON value as JSON text, an XML
+ * element as serialized XML markup, otherwise the node's own value as written,
+ * truncated at `COPY_LIMIT`.
  */
 export function copyValue(model: TreeModel, node: number): CopiedValue {
   const kind = model.kind[node];
   if (kind === NodeKind.Object || kind === NodeKind.Array) return jsonValueText(model, node);
-  if (kind === NodeKind.Element) return xmlTextContent(model, node);
-  return { text: valueOf(model, node), truncated: false };
+  if (kind === NodeKind.Element) return xmlElementText(model, node);
+  const text = valueOf(model, node);
+  return text.length > COPY_LIMIT
+    ? { text: text.slice(0, COPY_LIMIT), truncated: true }
+    : { text, truncated: false };
 }
 
 function childAt(model: TreeModel, parent: number, position: number): number {

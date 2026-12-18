@@ -67,7 +67,7 @@ const SAVE_MS = 400;
 
 export interface BinaryTabDeps {
   readonly api?: () => BoafodeskApi;
-  /** Writes text to the clipboard. Defaults to the browser clipboard. */
+  /** Writes text to the clipboard. Defaults to the write-only clipboard IPC channel. */
   readonly writeClipboard?: (text: string) => Promise<void>;
   /** Makes search ids. Defaults to crypto.randomUUID. */
   readonly newId?: () => string;
@@ -263,6 +263,11 @@ export class BinaryTab implements TabInstance<BinaryState> {
 
     this.root.addEventListener('keydown', (event) => this.onRootKeyDown(event));
     this.viewport.addEventListener('keydown', (event) => this.onViewKeyDown(event));
+    this.viewport.addEventListener('copy', (event) => {
+      if (this.selection === null) return;
+      event.preventDefault();
+      void this.copy(this.mode());
+    });
     this.viewport.addEventListener('scroll', () => this.onScroll());
     this.viewport.addEventListener('wheel', (event) => this.onWheel(event), { passive: false });
     this.viewport.addEventListener('focus', () => this.render());
@@ -1047,7 +1052,8 @@ export class BinaryTab implements TabInstance<BinaryState> {
           ? Array.from(data, hexByte).join(' ')
           : new TextDecoder(this.state.encoding).decode(data);
       const write =
-        this.deps.writeClipboard ?? ((value: string) => navigator.clipboard.writeText(value));
+        this.deps.writeClipboard ??
+        ((value: string) => this.api.invoke('clipboard:writeText', { text: value }));
       await write(text);
       this.showNote(this.t('viewers:binary.copied', { count: data.length }));
     } catch (error) {

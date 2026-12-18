@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -197,4 +197,102 @@ test('copy and paste in the terminal', async () => {
   await page.keyboard.press('Enter');
   // Once as typed and once as the output.
   await expect(rows).toContainText(/kd-pasted[\s\S]*kd-pasted/, { timeout: 20_000 });
+});
+
+test('XML tree selects row 0 on open and copies path and serialized XML via toolbar, context menu and shortcut', async () => {
+  const xmlPath = join(userData, 'sample.xml');
+  await writeFile(xmlPath, '<root id="1"><item code="a">hello</item></root>', 'utf8');
+  const xmlApp = await electron.launch({
+    args: ['.', `--user-data-dir=${join(userData, 'xml')}`, xmlPath],
+    cwd: appDir,
+    env: { ...process.env, BOAFODESK_E2E: '1' },
+  });
+  try {
+    const xmlPage = await xmlApp.firstWindow();
+    await xmlPage.waitForLoadState('domcontentloaded');
+    const codeTab = xmlPage.locator('[data-tab-kind="code"]:visible');
+    await expect(codeTab.locator('.cm-content')).toBeVisible();
+    await codeTab.getByRole('button', { name: 'Tree', exact: true }).click();
+    const treePane = xmlPage.locator('[data-tab-kind="tree"]:visible');
+    await expect(treePane).toBeVisible();
+
+    const firstRow = treePane.locator('[role="treeitem"]').first();
+    await expect(firstRow).toHaveAttribute('aria-selected', 'true');
+
+    const copyPathBtn = treePane.getByRole('button', { name: 'Copy path' });
+    const copyValueBtn = treePane.getByRole('button', { name: 'Copy value' });
+    await expect(copyPathBtn).toBeEnabled();
+    await expect(copyValueBtn).toBeEnabled();
+
+    const readXmlClipboard = () => xmlApp.evaluate(({ clipboard }) => clipboard.readText());
+    await copyPathBtn.click();
+    await expect.poll(readXmlClipboard).toBe('/root');
+
+    await copyValueBtn.click();
+    await expect
+      .poll(readXmlClipboard)
+      .toBe('<root id="1">\n  <item code="a">hello</item>\n</root>');
+
+    const itemRow = treePane
+      .locator('[role="treeitem"]')
+      .filter({ has: xmlPage.locator('.kd-tree-tag', { hasText: /^item$/ }) })
+      .first();
+    await itemRow.click({ button: 'right' });
+    let items: MenuEntry[] = [];
+    await expect
+      .poll(async () => {
+        const opened = await xmlApp.evaluate(() =>
+          (globalThis as unknown as { boafodeskE2eMenus: MenuDriver }).boafodeskE2eMenus.open(),
+        );
+        if (opened === null) return false;
+        items = opened;
+        return true;
+      })
+      .toBe(true);
+    expect(items.map((entry) => entry.id).filter(Boolean)).toEqual([
+      'tree.copyPath',
+      'tree.copyValue',
+      'tree.goToSource',
+      'tree.expandAll',
+      'tree.collapseAll',
+    ]);
+    await expect
+      .poll(() =>
+        xmlApp.evaluate(() =>
+          (globalThis as unknown as { boafodeskE2eMenus: MenuDriver }).boafodeskE2eMenus.choose(
+            'tree.copyPath',
+          ),
+        ),
+      )
+      .toBe(true);
+    await expect.poll(readXmlClipboard).toBe('/root/item');
+
+    await itemRow.click({ button: 'right' });
+    await expect
+      .poll(async () => {
+        const opened = await xmlApp.evaluate(() =>
+          (globalThis as unknown as { boafodeskE2eMenus: MenuDriver }).boafodeskE2eMenus.open(),
+        );
+        return opened !== null;
+      })
+      .toBe(true);
+    await expect
+      .poll(() =>
+        xmlApp.evaluate(() =>
+          (globalThis as unknown as { boafodeskE2eMenus: MenuDriver }).boafodeskE2eMenus.choose(
+            'tree.copyValue',
+          ),
+        ),
+      )
+      .toBe(true);
+    await expect.poll(readXmlClipboard).toBe('<item code="a">hello</item>');
+
+    await xmlApp.evaluate(({ clipboard }) => clipboard.writeText('reset'));
+    const treeEl = treePane.locator('[role="tree"]');
+    await treeEl.focus();
+    await xmlPage.keyboard.press(`${mod}+c`);
+    await expect.poll(readXmlClipboard).toBe('<item code="a">hello</item>');
+  } finally {
+    await xmlApp.close();
+  }
 });

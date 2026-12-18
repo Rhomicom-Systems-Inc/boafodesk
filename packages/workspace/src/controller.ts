@@ -695,7 +695,7 @@ export class WorkbenchController {
 
   /** Puts a path on the clipboard. */
   async copyPath(path: string): Promise<void> {
-    await navigator.clipboard.writeText(path);
+    await this.ipc.invoke('clipboard:writeText', { text: path });
   }
 
   private findTabShowing(path: string, kindId?: string): OpenTab | null {

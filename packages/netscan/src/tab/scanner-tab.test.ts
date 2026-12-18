@@ -493,15 +493,12 @@ describe('host actions', () => {
   });
 
   it('copies the IP addresses', async () => {
-    const writeText = vi.fn(() => Promise.resolve());
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
-    const { element } = await setup({ current: done(found) });
+    const { api, element } = await setup({ current: done(found) });
     clickRow(element, '192.168.1.9');
     await flush();
     click(element, 'copyAddress');
     await flush();
-    expect(writeText).toHaveBeenCalledWith('192.168.1.9');
-    vi.unstubAllGlobals();
+    expect(api.requests('clipboard:writeText')).toEqual([{ text: '192.168.1.9' }]);
   });
 
   it('opens one network tools tab for the first selected host', async () => {

@@ -35,8 +35,9 @@ function inProcessJob(size: number): TreeParseJob {
   };
 }
 
-function setup(path: string, files: { text: string }) {
+function setup(path: string, files: { text: string }, showStatus = vi.fn()) {
   const fake = createFakeApi({
+    'clipboard:writeText': () => undefined,
     'viewer:bytes:read': (request) => {
       const { offset, length } = request as { offset: number; length: number };
       const all = enc(files.text);
@@ -49,7 +50,7 @@ function setup(path: string, files: { text: string }) {
     },
   });
   const openFile = vi.fn().mockResolvedValue(undefined);
-  const ctx = createFakeContext({ openFile });
+  const ctx = createFakeContext({ openFile, showStatus });
   const kind = createTreeTabKind({ api: () => fake.api, createJob: inProcessJob });
   const host = document.createElement('div');
   document.body.append(host);
@@ -155,7 +156,7 @@ describe('tree tab', () => {
     const view = first.instance.view!;
     view.expandAll();
     const inner = view.selectedNode;
-    expect(inner).toBe(-1);
+    expect(inner).toBe(1);
     const state = first.instance.serialize();
     expect(state.expanded).toContain('$.outer.inner');
     expect(state.expanded).toContain('$.other[0]');
@@ -182,5 +183,97 @@ describe('tree tab', () => {
   it('rejects saved state without a path', () => {
     const kind = createTreeTabKind();
     expect(() => kind.restore!({ expanded: [] })).toThrow();
+  });
+
+  it('selects row 0 on XML open, copies via toolbar, shortcut, DOM copy and contextMenu', async () => {
+    const showStatus = vi.fn();
+    const { fake, host, instance } = setup(
+      '/data/doc.xml',
+      { text: '<root id="x"><item>hi</item></root>' },
+      showStatus,
+    );
+    await instance.ready;
+    expect(instance.view?.selectedNode).toBe(1);
+
+    const copyPathBtn = Array.from(host.querySelectorAll('button')).find(
+      (b) => b.textContent === 'Copy path',
+    )!;
+    const copyValueBtn = Array.from(host.querySelectorAll('button')).find(
+      (b) => b.textContent === 'Copy value',
+    )!;
+    expect(copyPathBtn.disabled).toBe(false);
+    expect(copyValueBtn.disabled).toBe(false);
+
+    copyPathBtn.click();
+    await vi.waitFor(() =>
+      expect(fake.calls.filter((c) => c.channel === 'clipboard:writeText')).toHaveLength(1),
+    );
+    expect(fake.calls.filter((c) => c.channel === 'clipboard:writeText')[0]?.request).toEqual({
+      text: '/root',
+    });
+
+    copyValueBtn.click();
+    await vi.waitFor(() =>
+      expect(fake.calls.filter((c) => c.channel === 'clipboard:writeText')).toHaveLength(2),
+    );
+    expect(fake.calls.filter((c) => c.channel === 'clipboard:writeText')[1]?.request).toEqual({
+      text: '<root id="x">\n  <item>hi</item>\n</root>',
+    });
+
+    const treeEl = host.querySelector<HTMLElement>('[role="tree"]')!;
+    treeEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true }));
+    await vi.waitFor(() =>
+      expect(fake.calls.filter((c) => c.channel === 'clipboard:writeText')).toHaveLength(3),
+    );
+
+    const copyEvent = new Event('copy', { bubbles: true, cancelable: true });
+    treeEl.dispatchEvent(copyEvent);
+    expect(copyEvent.defaultPrevented).toBe(true);
+    await vi.waitFor(() =>
+      expect(fake.calls.filter((c) => c.channel === 'clipboard:writeText')).toHaveLength(4),
+    );
+
+    const findInput = host.querySelector<HTMLInputElement>('.kd-tree-find')!;
+    const inputCopy = new Event('copy', { bubbles: true, cancelable: true });
+    findInput.dispatchEvent(inputCopy);
+    expect(inputCopy.defaultPrevented).toBe(false);
+
+    expect(
+      instance.contextMenu!({
+        target: findInput,
+        x: 0,
+        y: 0,
+        source: 'mouse',
+        shiftKey: false,
+      }),
+    ).toBe('edit');
+
+    const rowEls = host.querySelectorAll<HTMLElement>('.kd-tree-row');
+    const lastRow = rowEls[rowEls.length - 1]!;
+    const items = instance.contextMenu!({
+      target: lastRow,
+      x: 10,
+      y: 10,
+      source: 'mouse',
+      shiftKey: false,
+    });
+    if (!Array.isArray(items)) throw new Error('Expected contextMenu array');
+    expect(items.map((item) => ('id' in item ? item.id : item.type))).toEqual([
+      'tree.copyPath',
+      'tree.copyValue',
+      'tree.goToSource',
+      'separator',
+      'tree.expandAll',
+      'tree.collapseAll',
+    ]);
+    const copyPathItem = items.find((i) => 'id' in i && i.id === 'tree.copyPath');
+    if (copyPathItem && 'run' in copyPathItem) copyPathItem.run?.();
+    await vi.waitFor(() =>
+      expect(fake.calls.filter((c) => c.channel === 'clipboard:writeText')).toHaveLength(5),
+    );
+    expect(fake.calls.filter((c) => c.channel === 'clipboard:writeText')[4]?.request).toEqual({
+      text: '/root/item',
+    });
+    expect(showStatus).toHaveBeenCalled();
   });
 });

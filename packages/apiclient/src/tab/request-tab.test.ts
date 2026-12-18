@@ -528,6 +528,9 @@ describe('copy as curl and save', () => {
     buttonByText(element, 'copyCurl').click();
     await flush();
     expect(api.requests('api:curl')[0]?.scope).toEqual({ kind: 'scratch', tabId: 'tab1' });
+    expect(api.requests('clipboard:writeText')).toEqual([
+      { text: "curl 'https://x.example' -H 'A: <secret:t>'" },
+    ]);
     expect(element.querySelector<HTMLTextAreaElement>('textarea[readonly]')?.value).toContain(
       '<secret:t>',
     );

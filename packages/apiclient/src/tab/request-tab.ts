@@ -782,7 +782,7 @@ class RequestTab implements TabInstance<RequestTabState> {
       this.curlBox.value = result.text;
       this.curlBox.select();
       try {
-        await navigator.clipboard.writeText(result.text);
+        await this.api.invoke('clipboard:writeText', { text: result.text });
         this.actionStatus.textContent = t('curlCopied');
       } catch {
         this.actionStatus.textContent = t('curlSelectToCopy');
