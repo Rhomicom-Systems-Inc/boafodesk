@@ -274,3 +274,102 @@ test('an outside edit to an open file shows the reload prompt', async () => {
     await app.close();
   }
 });
+
+test('live mode focus border spans the full pane like source mode across scroll and widths', async () => {
+  test.setTimeout(60_000);
+  const longDoc = Array.from({ length: 40 }, (_, i) => `Paragraph ${i + 1} with sample text.`).join(
+    '\n\n',
+  );
+  const mdPath = join(dir, 'focus-border.md');
+  writeFileSync(mdPath, longDoc);
+  const app = await launch(join(dir, 'user'));
+  try {
+    const page = await app.firstWindow();
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.waitForLoadState('domcontentloaded');
+    await expect(page.getByRole('button', { name: 'New Markdown tab' })).toBeVisible();
+
+    await openFile(app, page, mdPath);
+    const mdTab = page.locator('[data-tab-kind="markdown"]:visible');
+    const scroller = mdTab.locator('.kd-md-scroller');
+    const prose = mdTab.locator('.ProseMirror');
+    await expect(prose).toBeVisible();
+    await prose.click();
+
+    const liveFocus = await mdTab.evaluate((tab) => {
+      const s = tab.querySelector('.kd-md-scroller')!;
+      const p = tab.querySelector('.ProseMirror')!;
+      const ss = getComputedStyle(s);
+      const ps = getComputedStyle(p);
+      const sRect = s.getBoundingClientRect();
+      return {
+        scrollerOutlineStyle: ss.outlineStyle,
+        scrollerOutlineWidth: ss.outlineWidth,
+        scrollerOutlineColor: ss.outlineColor,
+        scrollerWidth: sRect.width,
+        scrollerTop: sRect.top,
+        scrollerHeight: sRect.height,
+        proseOutlineStyle: ps.outlineStyle,
+      };
+    });
+    expect(liveFocus.scrollerOutlineStyle).toBe('solid');
+    expect(liveFocus.scrollerOutlineWidth).toBe('2px');
+    expect(liveFocus.scrollerWidth).toBeGreaterThan(900);
+    expect(liveFocus.proseOutlineStyle).toBe('none');
+
+    // Toggle to source mode and verify matching full-pane outline dimensions and style.
+    await page.keyboard.press(`${mod}+/`);
+    const cmFocused = mdTab.locator('.cm-editor.cm-focused');
+    await expect(cmFocused).toBeVisible();
+    const sourceFocus = await cmFocused.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      const rect = el.getBoundingClientRect();
+      return {
+        outlineStyle: cs.outlineStyle,
+        outlineWidth: cs.outlineWidth,
+        outlineColor: cs.outlineColor,
+        width: rect.width,
+      };
+    });
+    expect(sourceFocus.outlineStyle).toBe(liveFocus.scrollerOutlineStyle);
+    expect(sourceFocus.outlineWidth).toBe(liveFocus.scrollerOutlineWidth);
+    expect(sourceFocus.outlineColor).toBe(liveFocus.scrollerOutlineColor);
+    expect(Math.abs(sourceFocus.width - liveFocus.scrollerWidth)).toBeLessThanOrEqual(2);
+
+    // Toggle back to live mode, scroll, and click empty margin to focus end.
+    await page.keyboard.press(`${mod}+/`);
+    await expect(prose).toBeVisible();
+    const scrollInfo = await scroller.evaluate((el) => {
+      el.scrollTop = 120;
+      const rect = el.getBoundingClientRect();
+      return { x: rect.left + rect.width - 20, y: rect.top + 80 };
+    });
+    await page.mouse.click(scrollInfo.x, scrollInfo.y);
+    const afterMarginClick = await scroller.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      const rect = el.getBoundingClientRect();
+      return {
+        outlineStyle: cs.outlineStyle,
+        outlineWidth: cs.outlineWidth,
+        top: rect.top,
+        height: rect.height,
+        scrollTop: el.scrollTop,
+      };
+    });
+    expect(afterMarginClick.outlineStyle).toBe('solid');
+    expect(afterMarginClick.outlineWidth).toBe('2px');
+    expect(afterMarginClick.top).toBe(liveFocus.scrollerTop);
+    expect(afterMarginClick.height).toBe(liveFocus.scrollerHeight);
+
+    // Narrow pane (< 820 px) still shows the 2 px outline on .kd-md-scroller.
+    await page.setViewportSize({ width: 640, height: 720 });
+    await prose.click();
+    const narrowStyle = await scroller.evaluate((el) => ({
+      outlineStyle: getComputedStyle(el).outlineStyle,
+      outlineWidth: getComputedStyle(el).outlineWidth,
+    }));
+    expect(narrowStyle).toEqual({ outlineStyle: 'solid', outlineWidth: '2px' });
+  } finally {
+    await app.close();
+  }
+});
