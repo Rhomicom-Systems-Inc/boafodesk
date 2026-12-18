@@ -98,7 +98,7 @@ export abstract class Page implements PageView {
     const text = this.resultsText();
     if (text === '') return;
     try {
-      await navigator.clipboard.writeText(text);
+      await this.api.invoke('clipboard:writeText', { text });
       this.statusLine.textContent = this.t('nt.copied');
     } catch (error) {
       this.errorLine.textContent = this.t('nt.copyFailed', { message: errorMessage(error) });

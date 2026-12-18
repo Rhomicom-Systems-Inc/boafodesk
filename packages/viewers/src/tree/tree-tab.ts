@@ -1,6 +1,9 @@
 import {
   TREE_KIND_ID,
   type BoafodeskApi,
+  type ContextMenuItem,
+  type ContextMenuRequest,
+  type ContextMenuResult,
   type TabContext,
   type TabInstance,
   type TabKind,
@@ -363,7 +366,7 @@ function mountTree(
 
   async function copyText(text: string, done: string): Promise<void> {
     try {
-      await navigator.clipboard.writeText(text);
+      await api().invoke('clipboard:writeText', { text });
       services.showStatus(done);
     } catch (error) {
       services.showStatus(t('tree.copyFailed', { message: errorText(error) }));
@@ -445,6 +448,79 @@ function mountTree(
     }
   });
 
+  root.addEventListener('copy', (event) => {
+    if (view === null || model === null) return;
+    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+      return;
+    }
+    if ((window.getSelection()?.toString() ?? '') !== '') return;
+    const node = view.selectedNode;
+    if (node <= 0) return;
+    const copied = copyValue(model, node);
+    event.preventDefault();
+    event.clipboardData?.setData('text/plain', copied.text);
+    void copyText(
+      copied.text,
+      copied.truncated
+        ? t('tree.copiedValueTruncated', { count: COPY_LIMIT.toLocaleString('en-US') })
+        : t('tree.copiedValue'),
+    );
+  });
+
+  function contextMenu(request: ContextMenuRequest): ContextMenuResult {
+    if (
+      request.target instanceof HTMLInputElement ||
+      request.target instanceof HTMLTextAreaElement
+    ) {
+      return 'edit';
+    }
+    if (
+      request.target instanceof Element &&
+      request.target.closest('.kd-tree-issues') !== null &&
+      (window.getSelection()?.toString() ?? '') !== ''
+    ) {
+      return 'edit';
+    }
+    if (view === null) return null;
+    if (request.source === 'mouse') view.selectRowFromTarget(request.target);
+    const node = view.selectedNode;
+    const hasSelection = node > 0;
+    const hasLocation = hasSelection && (model?.line[node] ?? 0) > 0;
+    const items: ContextMenuItem[] = [
+      {
+        id: 'tree.copyPath',
+        label: t('tree.copyPath'),
+        enabled: hasSelection,
+        run: () => void copyPath(),
+      },
+      {
+        id: 'tree.copyValue',
+        label: t('tree.copyValue'),
+        enabled: hasSelection,
+        accelerator: 'CmdOrCtrl+C',
+        run: () => void copyValueOfSelection(),
+      },
+      {
+        id: 'tree.goToSource',
+        label: t('tree.goToSource'),
+        enabled: hasLocation,
+        run: () => openSource(node),
+      },
+      { type: 'separator' },
+      {
+        id: 'tree.expandAll',
+        label: t('tree.expandAll'),
+        run: () => view?.expandAll(),
+      },
+      {
+        id: 'tree.collapseAll',
+        label: t('tree.collapseAll'),
+        run: () => view?.collapseAll(),
+      },
+    ];
+    return items;
+  }
+
   function dispose(): void {
     if (disposed) return;
     disposed = true;
@@ -467,6 +543,7 @@ function mountTree(
     close: dispose,
     focus: () => (view ? view.element.focus() : root.focus()),
     layout: () => undefined,
+    contextMenu,
     getPath: () => path,
   };
 }

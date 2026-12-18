@@ -136,6 +136,9 @@ const sessionId = z.string().min(1).max(128);
 const absPath = z.string().min(1).max(4096);
 const searchId = z.string().min(1).max(128);
 
+/** Longest text a renderer may ask main to write on the clipboard, in characters. */
+export const CLIPBOARD_WRITE_MAX = 4 * 1024 * 1024;
+
 export const serializedTabSchema = z.object({
   id: tabId,
   kind: z.string().min(1).max(64),
@@ -1725,6 +1728,14 @@ export const invokeChannels = {
   /** Stops a search this window started. Ignored for any other id. Ends with a "cancelled" event. */
   'viewer:bytes:search:cancel': {
     request: z.object({ searchId: binarySearchIdSchema }),
+    response: z.void(),
+  },
+
+  // ---- Clipboard (write-only; record 0038) ----
+
+  /** Writes plain text to the system clipboard. Reading remains off-limits to renderers. */
+  'clipboard:writeText': {
+    request: z.object({ text: z.string().max(CLIPBOARD_WRITE_MAX) }),
     response: z.void(),
   },
 } as const;

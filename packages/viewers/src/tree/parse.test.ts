@@ -4,7 +4,7 @@ import { TREE_VIEW_MAX_NODES, TREE_VIEW_MAX_XML_NODES } from '@boafodesk/contrac
 import { describe, expect, it } from 'vitest';
 import { parseJson } from './json-parse';
 import { NodeKind, nameOf, valueOf } from './tree-model';
-import { copyValue, pathOf, resolvePath } from './tree-paths';
+import { COPY_LIMIT, copyValue, pathOf, resolvePath } from './tree-paths';
 import { parseXml } from './xml-parse';
 
 const FIXTURES = join(__dirname, 'fixtures');
@@ -215,5 +215,52 @@ describe('parseJson', () => {
     const copied = copyValue(model, resolvePath(model, '$.a'));
     expect(copied.text).toContain('12345678901234567890');
     expect(copied.truncated).toBe(false);
+  });
+
+  it('copies an XML element as serialized markup with escaping and truncates leaves over COPY_LIMIT', () => {
+    const xml = [
+      '<root id="a&amp;&quot;b&quot;">',
+      '  <empty attr="1"/>',
+      '  <inline>x &lt; y &amp; z</inline>',
+      '  <![CDATA[a < b]]>',
+      '  <!-- note -->',
+      '  <?pi arg="1"?>',
+      '</root>',
+    ].join('\n');
+    const model = parseXml(enc(xml)).model!;
+    const rootCopy = copyValue(model, find(model, '/root'));
+    expect(rootCopy.truncated).toBe(false);
+    expect(rootCopy.text).toBe(
+      [
+        '<root id="a&amp;&quot;b&quot;">',
+        '  <empty attr="1"/>',
+        '  <inline>x &lt; y &amp; z</inline>',
+        '  <![CDATA[a < b]]>',
+        '  <!-- note -->',
+        '  <?pi arg="1"?>',
+        '</root>',
+      ].join('\n'),
+    );
+    expect(copyValue(model, find(model, '/root/@id'))).toEqual({
+      text: 'a&"b"',
+      truncated: false,
+    });
+    expect(copyValue(model, find(model, '/root/inline/text()'))).toEqual({
+      text: 'x < y & z',
+      truncated: false,
+    });
+    expect(copyValue(model, find(model, '/root/text()[1]'))).toEqual({
+      text: 'a < b',
+      truncated: false,
+    });
+
+    const huge = `<big>${'a'.repeat(COPY_LIMIT + 50)}</big>`;
+    const hugeModel = parseXml(enc(huge)).model!;
+    const leafCopy = copyValue(hugeModel, find(hugeModel, '/big/text()'));
+    expect(leafCopy.truncated).toBe(true);
+    expect(leafCopy.text).toHaveLength(COPY_LIMIT);
+    const elemCopy = copyValue(hugeModel, find(hugeModel, '/big'));
+    expect(elemCopy.truncated).toBe(true);
+    expect(elemCopy.text).toHaveLength(COPY_LIMIT);
   });
 });

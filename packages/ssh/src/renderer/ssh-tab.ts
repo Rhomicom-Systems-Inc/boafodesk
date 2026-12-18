@@ -618,7 +618,7 @@ export function mountSshTab(
     if (forward.spec.type === 'dynamic') {
       return [
         action('forwardCopySocks', async (link) => {
-          await navigator.clipboard.writeText(link.text);
+          await api.invoke('clipboard:writeText', { text: link.text });
           context.services.showStatus(t('forwardCopied', { address: link.text }));
         }),
       ];

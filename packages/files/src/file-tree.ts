@@ -188,7 +188,7 @@ export class FileTree implements SidebarViewInstance {
         id: 'files.copyPath',
         label: this.t('files:copyPath'),
         run: () =>
-          navigator.clipboard.writeText(path).catch((error: unknown) => {
+          this.api.invoke('clipboard:writeText', { text: path }).catch((error: unknown) => {
             this.services.showStatus(
               this.t('files:copyFailed', { name, message: errorText(error) }),
             );

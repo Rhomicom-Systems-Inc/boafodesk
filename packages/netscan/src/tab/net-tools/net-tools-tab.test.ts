@@ -344,8 +344,6 @@ describe('ping', () => {
   });
 
   it('copies the results as text, and disables Copy with none', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     const { api, element } = await setup();
     const ping = page(element, 'ping');
     expect(buttonByText(ping, 'nt.copy').disabled).toBe(true);
@@ -355,8 +353,9 @@ describe('ping', () => {
     expect(buttonByText(ping, 'nt.copy').disabled).toBe(false);
     buttonByText(ping, 'nt.copy').click();
     await flush();
-    expect(writeText).toHaveBeenCalledTimes(1);
-    expect(writeText.mock.calls[0]![0]).toContain('"sent":1');
+    const copies = api.requests('clipboard:writeText');
+    expect(copies).toHaveLength(1);
+    expect(copies[0]?.text).toContain('"sent":1');
   });
 });
 
@@ -620,9 +619,7 @@ describe('subnet calculator', () => {
   });
 
   it('copies the results as text', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    const { element } = await setup();
+    const { api, element } = await setup();
     const root = page(element, 'subnet');
     expect(buttonByText(root, 'nt.copy').disabled).toBe(true);
     type(controlByLabel(root, 'nt.subnet.input'), '2001:db8::1/64');
@@ -630,7 +627,7 @@ describe('subnet calculator', () => {
     expect(buttonByText(root, 'nt.copy').disabled).toBe(false);
     buttonByText(root, 'nt.copy').click();
     await flush();
-    expect(writeText.mock.calls[0]![0]).toContain('2001:db8::/64');
+    expect(api.requests('clipboard:writeText')[0]?.text).toContain('2001:db8::/64');
   });
 });
 

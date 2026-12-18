@@ -999,7 +999,9 @@ class ScannerTab implements TabInstance<ScannerTabState> {
 
   private async copyAddresses(hosts: readonly ScanHost[]): Promise<void> {
     try {
-      await navigator.clipboard.writeText(hosts.map((host) => host.ip).join('\n'));
+      await this.api.invoke('clipboard:writeText', {
+        text: hosts.map((host) => host.ip).join('\n'),
+      });
       this.statusLine.textContent = this.t('copiedAddresses', { count: hosts.length });
     } catch (error) {
       this.statusLine.textContent = errorMessage(error);

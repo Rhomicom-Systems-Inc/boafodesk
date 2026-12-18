@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { app, dialog, Menu, protocol } from 'electron';
+import { app, clipboard, dialog, Menu, protocol } from 'electron';
 import { LOCAL_FILE_SCHEME_PRIVILEGES } from '@boafodesk/files/main';
 import { RUNNER_SCHEME_PRIVILEGES } from '@boafodesk/speed/main';
 import { createSqlDatabase, initStorage } from '@boafodesk/storage/main';
@@ -12,6 +12,7 @@ import {
   reportBlockedPreviewNavigation,
 } from '@boafodesk/viewers/main';
 import { createWorkspaceMain } from '@boafodesk/workspace/main';
+import { registerClipboardIpc } from './clipboard-ipc';
 import { nativeShowMenu, recordingShowMenu, setupContextMenus } from './context-menu';
 import { setupNativeAppearance } from './appearance';
 import { IpcRouter } from './ipc';
@@ -86,6 +87,7 @@ const workspace = createWorkspaceMain({
   windowIds: () => windows.all().map((win) => win.id),
 });
 const windowIpc = registerWindowIpc(registry, windows);
+registerClipboardIpc(registry, clipboard);
 const showMenu = contextMenuShow();
 setupContextMenus(registry, windows, showMenu);
 const windowSessions = setupWindowSessions(registry, windows, windowIpc, workspace);

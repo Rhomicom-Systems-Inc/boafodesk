@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parseJson } from './json-parse';
 import { CHILD_PAGE, TreeView } from './tree-view';
 
@@ -86,5 +86,19 @@ describe('TreeView', () => {
     expect(tree.selectedNode).toBe(4);
     expect(model.count).toBe(5);
     expect(tree.expandedNodes().sort()).toEqual(ids);
+  });
+
+  it('selects row 0 in openFirstLevel without focusing and selects clicked rows from targets', () => {
+    const { tree } = view('{"a":{"b":1},"c":2}');
+    const focusSpy = vi.spyOn(tree.element, 'focus');
+    tree.openFirstLevel();
+    expect(tree.selectedNode).toBe(1);
+    expect(focusSpy).not.toHaveBeenCalled();
+
+    const rows = tree.element.querySelectorAll('.kd-tree-row');
+    expect(rows.length).toBeGreaterThan(1);
+    const picked = tree.selectRowFromTarget(rows[1]!.firstElementChild);
+    expect(picked).toBeGreaterThan(1);
+    expect(tree.selectedNode).toBe(picked);
   });
 });
