@@ -9,7 +9,9 @@ Boafodesk is an open-source desktop workbench for macOS, Windows 11 and Linux. I
 - A VNC viewer for remote desktops that run a standard VNC server.
 - An API client that sends HTTP requests and reads OpenAPI and Swagger descriptions.
 - Viewers for images, PDF files and HTML pages.
-- An IP scanner for the local network.
+- An IP scanner for the local network and network tools (ping, traceroute, DNS lookup, TCP port check, TLS certificate inspector and IPv4/IPv6 subnet calculator).
+- An XML and JSON tree view and a read-only binary (hex and text) view for binary or multi-gigabyte files.
+- A Connect to address box and links between tools, so a scanner host or SSH port forward opens straight into the matching tab.
 - An internet speed test, with a dashboard that can serve as the home page.
 
 <img src="docs/images/readme/dusk-glass.png" alt="The Boafodesk window in the translucent Dusk Glass theme, split in two: a Markdown README rendered on the left and a terminal in the sample project on the right, with code tabs and the project's files in the sidebar.">
@@ -24,8 +26,12 @@ Boafodesk is in testing before 1.0. Every tool listed above is in the current re
 
 ## What's next
 
+- A portable Windows build (no installer, all data kept beside the app).
+- Typing into several terminal or SSH tabs at once, and a snippet library.
+- An RDP viewer for Windows remote desktops.
 - Signed builds for macOS (with Apple notarization) and Windows, leading to 1.0.
 - An optional AI assistant in the editors, terminals and API client. It stays off until you turn it on and choose a provider: a cloud service with your own key, or a model running on your own machine or network.
+- Telnet and serial console tabs.
 - After 1.0, remote assistance on the local network: one copy of Boafodesk can view another copy and, with permission, control it, with no server in between.
 
 The [development plan](docs/development-plan.md) has the details and the order of the work.
@@ -75,6 +81,7 @@ Releases before 1.0 are unsigned. macOS blocks the first launch, and Windows sho
 ## Documentation
 
 - [User guide](docs/user-guide.md): every feature, with shortcuts.
+- [Import formats](docs/import-formats.md): supported session import formats and their rules.
 - [Installing unsigned releases](docs/install-unsigned.md): first launch and checking a download.
 - [Development plan](docs/development-plan.md): scope, architecture and milestones.
 - [Contributing](CONTRIBUTING.md): setup, scripts, code layout, tests and the rules for changes.

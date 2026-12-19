@@ -1,6 +1,6 @@
 # Installing unsigned releases
 
-Releases before 1.0 are unsigned. Your operating system shows a warning the first time you open the app. The warning does not mean the app contains malware. It means the operating system cannot confirm who built the app. Signing arrives with version 1.0.
+Releases before 1.0 are unsigned. Your operating system shows a warning the first time you open the app. The warning does not mean the app contains malware. It means the operating system cannot confirm who built the app. Signed builds start with the 0.9 release candidate, ahead of 1.0.
 
 Check each download against the SHA256SUMS file published with the release before you run it. See [Check the download](#check-the-download).
 
@@ -24,13 +24,13 @@ Windows SmartScreen shows the message "Windows protected your PC".
 1. Select More info.
 2. Select Run anyway.
 
-Updates install automatically after this.
+Updates download and install automatically in place on Windows after this. Linux AppImage also updates in place, .deb and .rpm notify only, macOS downloads manually until signed, and Flatpak does not check.
 
 ## Linux
 
 Linux does not show a signing warning.
 
-- AppImage: make the file executable, then run it.
+- AppImage: make the file executable, then run it. AppImage checks for updates and installs them in place.
 
   ```sh
   chmod +x <file>.AppImage
@@ -53,7 +53,7 @@ Linux does not show a signing warning.
 
   ```sh
   flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-  flatpak install --user ./<file>.flatpak
+  flatpak install --user --bundle ./<file>.flatpak
   ```
 
 ## Check the download

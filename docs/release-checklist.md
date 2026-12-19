@@ -6,11 +6,11 @@ Signing keys and passwords live only in GitHub Actions secrets. Never put them i
 
 ## 1. Before the tag
 
-- [ ] `main` is green in CI: the Check, End-to-end, Package, Hardened runtime signing and Flatpak jobs.
+- [ ] `main` is green in CI: the Check, End-to-end, Scanner acceptance (Docker network), Package, Hardened runtime signing and Flatpak jobs.
 - [ ] Bump `version` in `apps/desktop/package.json`. That is the only place the version lives. The Release workflow fails if the tag does not match it.
 - [ ] Commit the bump with `git commit -s` and merge it through a pull request.
 - [ ] Write the release notes: new features, fixes, anything users must do. Do not name or compare with other apps.
-- [ ] If the UI changed since the last release, run `pnpm docs:screenshots` on macOS, review the image diff in the pull request, and commit the new images. Read [user-guide.md](user-guide.md) for anything the screenshots now contradict.
+- [ ] If the UI changed since the last release, run `pnpm docs:screenshots` on macOS, review the image diff in the pull request, and commit the new images. If window chrome changed, also re-capture `docs/images/readme/dusk-glass.png` on macOS so the translucent material shows the current layout. Read [user-guide.md](user-guide.md) for anything the screenshots now contradict.
 
 ## 2. Tag and let CI build
 
@@ -47,7 +47,7 @@ Add these under Settings, Secrets and variables, Actions in the GitHub repositor
 Notes:
 
 - Create the API key in App Store Connect under Users and Access, Integrations, App Store Connect API, with the Developer role. Download the .p8 once. Apple does not let you download it again.
-- `APPLE_TEAM_ID` is also written into the packaged app. The app uses it to check its own signature before it turns on in-place updates (section 6).
+- `APPLE_TEAM_ID` is also written into the packaged app. The app uses it to check its own signature before it turns on in-place updates (section 9).
 - The workflow writes the .p8 text to a file in the runner's temporary folder and passes its path to electron-builder as `APPLE_API_KEY`. The runner deletes the folder when the job ends.
 - electron-builder can also notarize with an Apple ID (`APPLE_ID` and `APPLE_APP_SPECIFIC_PASSWORD`). The config accepts that for local builds, but the Release workflow uses the API key only.
 
@@ -96,9 +96,9 @@ CI runs `--smoke-test` on every build. Before publishing, also install each arti
 - [ ] Linux AppImage: `chmod +x` and run.
 - [ ] Linux .deb: `sudo apt install ./<file>.deb`, then launch from the menu.
 - [ ] Linux .rpm: `sudo dnf install ./<file>.rpm`, then launch from the menu.
-- [ ] Flatpak: `flatpak install --user <file>.flatpak`, then `flatpak run com.rhomicom.boafodesk`. A terminal tab shows the "not available in the Flatpak build" message. An SSH tab connects.
+- [ ] Flatpak: `flatpak install --user --bundle <file>.flatpak`, then `flatpak run com.rhomicom.boafodesk`. A terminal tab shows the "not available in the Flatpak build" message. An SSH tab connects.
 
-On each OS, open a Markdown tab, a code tab, a terminal (not in the Flatpak), an SSH session, a transfer tab, the speed dashboard and a scanner tab, quit and relaunch, and check that the tabs come back.
+On each OS, open a Markdown tab, a code tab, a terminal (not in the Flatpak), an SSH session, a transfer tab, a VNC viewer tab, an API spec tab, an API request tab, image/PDF/HTML viewers, an XML/JSON tree view, a binary view, the speed dashboard, a scanner tab and a Network tools tab, quit and relaunch, and check that the tabs come back.
 
 ## 6. SHA256SUMS
 
@@ -107,7 +107,7 @@ On each OS, open a Markdown tab, a code tab, a terminal (not in the Flatpak), an
 
 ## 7. Manual checks
 
-- [ ] The app reports the new version. On macOS, use About Boafodesk in the app menu. On Windows and Linux, check the installed programs list or the package manager.
+- [ ] The app reports the new version. Check Settings > About on any OS (and About Boafodesk in the app menu on macOS, or installed programs / package manager on Windows and Linux).
 - [ ] An update check against the previous release reports the new version (section 9 covers the signed update test).
 - [ ] Saved SSH passwords still unlock after the update.
 - [ ] Opening files from the OS (from 0.8.5). macOS: open a .md file with Open With, Boafodesk, both with the app running and with it quit, and drop one on the Dock icon. The file opens as a tab, and the app is not the default for .md unless it was before. Linux .deb and .rpm: the app is listed under Open With for a .md and a .txt file. Windows: the per-user installer registers no file types. Check that double-clicking a .txt, .md and .json file still opens the same app as before installing.
@@ -137,7 +137,7 @@ The first signed build is 0.9, a release candidate, so the update to 1.0 is test
 3. On each OS, install 0.9 from the release. Check the signature (macOS: `spctl --assess`, Windows: the file's Digital Signatures tab).
 4. Use the app: open tabs of every kind, change settings, save an SSH password, save a scan.
 5. Bump to `1.0.0`, tag and build. Publish it.
-6. On each 0.9 install, restart the app and wait for the update notice. The first check runs shortly after startup. On macOS and Windows the update must download and install in place. On .deb and .rpm a notice appears.
+6. On each 0.9 install, restart the app and wait for the update notice. The first check runs shortly after startup. On macOS, Windows and Linux AppImage the update must download and install in place. On .deb and .rpm a notice appears.
 7. After the restart, confirm the version is 1.0.0 and that settings, tabs, saved sessions, saved passwords and saved scans all survived.
 
 ## 10. Flathub (owner)

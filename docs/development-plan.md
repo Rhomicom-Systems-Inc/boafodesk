@@ -1,6 +1,6 @@
 # Boafodesk development plan
 
-Status: final draft for owner approval. Date: 2026-12-07, revised 2026-12-08. Builds on [decision record 0001](decisions/0001-product-decisions.md). The 2026-12-08 revision adds milestones M4.5, M4.6 and M6 ([decision record 0014](decisions/0014-rename-polish-and-remote-assistance.md)). M4.5 renamed the app from its working name to Boafodesk ([decision record 0015](decisions/0015-m4.5-rename.md)). The 2026-12-12 revision adds M5.6 (VNC viewer), M5.7 (API client) and screenshots in the user guide ([decision record 0024](decisions/0024-vnc-viewer-api-client-screenshots.md)). The 2026-12-13 revision adds M5.8, an opt-in AI assistant ([decision record 0028](decisions/0028-ai-assistant.md)). A second 2026-12-13 revision adds a File menu and opening files from the OS in 0.8.5, and M5.9, image, PDF and HTML viewers, both ahead of M5.8 ([decision record 0029](decisions/0029-file-menu-and-viewers.md)). The 2026-12-15 revision adds M5.10 (links between tools), M5.11 (network tools), M5.12 (RDP viewer), M5.13 (Telnet and serial console), M5.14 (typing into several tabs and snippets) and M5.15 (a portable Windows build) ([decision record 0032](decisions/0032-workbench-links-and-it-tools.md)). A second 2026-12-15 revision adds M5.16, a tree view for XML and JSON and a binary view for any file, ahead of M5.8 ([decision record 0033](decisions/0033-tree-and-binary-views.md)). A third 2026-12-15 revision runs M5.15, M5.14 and M5.12 after M5.16 and before M5.8, with M5.13 after M5.8 ([decision record 0037](decisions/0037-milestone-order-after-m5.16.md)).
+Status: final draft for owner approval. Date: 2026-12-07, revised 2026-12-08. Builds on [decision record 0001](decisions/0001-product-decisions.md). The 2026-12-08 revision adds milestones M4.5, M4.6 and M6 ([decision record 0014](decisions/0014-rename-polish-and-remote-assistance.md)). M4.5 renamed the app from its working name to Boafodesk ([decision record 0015](decisions/0015-m4.5-rename.md)). The 2026-12-12 revision adds M5.6 (VNC viewer), M5.7 (API client) and screenshots in the user guide ([decision record 0024](decisions/0024-vnc-viewer-api-client-screenshots.md)). The 2026-12-13 revision adds M5.8, an opt-in AI assistant ([decision record 0028](decisions/0028-ai-assistant.md)). A second 2026-12-13 revision adds a File menu and opening files from the OS in 0.8.5, and M5.9, image, PDF and HTML viewers, both ahead of M5.8 ([decision record 0029](decisions/0029-file-menu-and-viewers.md)). The 2026-12-15 revision adds M5.10 (links between tools), M5.11 (network tools), M5.12 (RDP viewer), M5.13 (Telnet and serial console), M5.14 (typing into several tabs and snippets) and M5.15 (a portable Windows build) ([decision record 0032](decisions/0032-workbench-links-and-it-tools.md)). A second 2026-12-15 revision adds M5.16, a tree view for XML and JSON and a binary view for any file, ahead of M5.8 ([decision record 0033](decisions/0033-tree-and-binary-views.md)). A third 2026-12-15 revision runs M5.15, M5.14 and M5.12 after M5.16 and before M5.8, with M5.13 after M5.8 ([decision record 0037](decisions/0037-milestone-order-after-m5.16.md)). A 2026-12-19 revision removes the horizontal top launcher toolbar and moves those actions into `File > New`, the Activity Bar bottom utility rail and a `+` button in each tab group header ([decision record 0039](decisions/0039-move-new-toolbar-to-file-menu.md)).
 
 ## 1. What we are building
 
@@ -75,7 +75,7 @@ Live state that must survive moving a tab between windows (pty sessions, SSH con
 
 Tabs and splits use dockview. Each window is an independent BrowserWindow with its own dockview layout. Moving a tab to another window serializes its view state, hands it to main, and recreates it in the target window, reattaching to the live session by id. dockview's built-in popouts are not used: they are child windows of one layout and need a same-origin URL that `file:` pages cannot provide [Verified by review]. M0 includes a spike that proves this design.
 
-Every tab kind (markdown, code, terminal, ssh, sftp-browser, transfer, dashboard, scanner, settings, from M5.6 and M5.7 vnc, api-spec and api-request, and from M5.9 image, pdf and html-preview) implements one interface from `packages/contracts`: create, render, serialize, restore, dispose. Each package registers its kinds, commands, settings and translation namespace through its own `register()` entry, so no two agents edit a shared registry file. This interface is the future plugin seam (decision 34).
+Every tab kind (markdown, code, terminal, ssh, ssh-profile, transfer, dashboard, scanner, net-tools, settings, vnc, api-spec, api-request, image, pdf, html-preview, tree and binary) implements one interface from `packages/contracts`: create, render, serialize, restore, dispose. Each package registers its kinds, commands, settings and translation namespace through its own `register()` entry, so no two agents edit a shared registry file. This interface is the future plugin seam (decision 34).
 
 From M4.6:
 
@@ -92,6 +92,7 @@ packages/contracts/     IPC types, zod schemas, tab-kind interface
 packages/workspace/     tab model, layout, session store, hot exit
 packages/editor-md/     Milkdown setup, plugins, export
 packages/editor-code/   CodeMirror 6, editor commands
+packages/files/         file reading and writing, file tree, recent files, reveal/copy path, binary detection
 packages/search/        go to anything, find in files
 packages/terminal/      xterm.js UI, pty-host, Telnet (M5.13), groups and snippets (M5.14)
 packages/ssh/           ssh2 sessions, config and known_hosts parsing, forwarding
@@ -448,9 +449,38 @@ One copy of the app shares its screen with another copy on the same local networ
 
 M0 ships nothing to users. Every later milestone ends with a tagged release that installs and runs on all targets in section 6, with its acceptance checks passing in CI.
 
+### Current status (as of `v0.8.13`, 2026-12-19)
+
+| Milestone | Status | Release / note |
+|-----------|--------|----------------|
+| M0 Foundation | Shipped | Foundation (no user release) |
+| M1 Editor workbench | Shipped | `v0.1` |
+| M2 Terminals, SSH, vault, SFTP sidebar | Shipped | `v0.2` |
+| M3 File transfer | Shipped | `v0.3` |
+| M4 Speed dashboard | Shipped | `v0.4` |
+| M4.5 Rename to Boafodesk | Shipped | `v0.5` |
+| M4.6 Polish and themes | Shipped | `v0.6` |
+| M5 IP scanner (unsigned) | Shipped | `v0.7.0` |
+| M5.5 UI polish | Shipped | `v0.7.1` to `v0.7.4` |
+| M5.6 VNC viewer | Shipped | `v0.8.0` to `v0.8.1` |
+| M5.7 API client | Shipped | `v0.8.2` to `v0.8.4` |
+| 0.8.5 File menu and opening from OS | Shipped | `v0.8.5` to `v0.8.6` |
+| M5.9 File viewers (image, PDF, HTML) | Shipped | `v0.8.7` to `v0.8.10` |
+| M5.10 Links between tools | Shipped | `v0.8.11` |
+| M5.11 Network tools | Shipped | `v0.8.11` |
+| M5.16 Tree and binary views | Shipped | `v0.8.11` |
+| `v0.8.12` / `v0.8.13` polish and `File > New` | Shipped | `v0.8.12` to `v0.8.13` ([record 0039](decisions/0039-move-new-toolbar-to-file-menu.md)) |
+| M5.15 Portable Windows build | Pending | Next (per [record 0037](decisions/0037-milestone-order-after-m5.16.md)) |
+| M5.14 Multi-tab typing and snippets | Pending | After M5.15 |
+| M5.12 RDP viewer | Pending | After M5.14 |
+| M5.8 Opt-in AI assistant | Pending | After M5.12 |
+| M5.13 Telnet and serial console | Pending | After M5.8 |
+| M5 Signing, notarization and 1.0 | Pending | Pre-1.0 signed `0.9` RC, then `1.0.0` |
+| M6 LAN remote assistance | Pending | After `1.0` |
+
 ### Unsigned until M5
 
-Releases v0.1 to v0.6 ship unsigned, to keep costs at zero until the product is ready for wider use. What that means for users:
+Releases v0.1 through v0.8.13 ship unsigned, to keep costs at zero until the product is ready for wider use. What that means for users:
 
 - macOS: the first launch is blocked. The user opens System Settings, Privacy and Security, and chooses Open Anyway [Likely]. Updates come as a notice with a download link.
 - Windows: SmartScreen shows "Windows protected your PC". The user chooses More info, then Run anyway. Auto-update works.
@@ -715,7 +745,7 @@ Acceptance: on the macOS and Windows CI runners two packaged copies connect over
 |----|---------|---------------|
 | macOS 12+ | .dmg, universal | x64 and arm64 in one app |
 | Windows 11 | NSIS installer | x64, arm64 |
-| Linux | AppImage, .deb, .rpm, Flatpak | x64; arm64 built in CI, published once stable |
+| Linux | AppImage, .deb, .rpm, Flatpak | x64 and arm64 built and uploaded in `release.yml`; Flatpak x64 only |
 
 Native modules are built natively on each runner architecture. The macOS universal app merges the x64 and arm64 builds. node-pty on Windows needs Spectre-mitigated build libraries and requires Windows 10 1809 or later [Verified by review], which a Windows 11 target meets.
 
@@ -735,9 +765,9 @@ Native modules are built natively on each runner architecture. The macOS univers
 
 ### User guide screenshots
 
-A docs task that can run before M5.6 ([record 0024](decisions/0024-vnc-viewer-api-client-screenshots.md)). It extends the existing `pnpm visual:capture` script.
+A standalone Playwright docs suite (`apps/desktop/e2e/docs/playwright.config.ts`) introduced alongside [record 0024](decisions/0024-vnc-viewer-api-client-screenshots.md).
 
-- `pnpm docs:screenshots` drives the built app with Playwright through one scene per user guide section: tabs and splits, command palette, Markdown, code, terminal, SSH host key prompt, SFTP sidebar, transfer, speed dashboard, scanner, settings and themes, vault. Dialogs and panels are captured as element crops.
+- `pnpm docs:screenshots` drives the built app with Playwright through one scene per user guide section: tabs and splits, tab menu, New menu, command palette, Markdown, code, image viewer, PDF viewer, HTML preview, tree view, binary view, terminal, SSH host key prompt, SFTP sidebar, transfer, VNC viewer, speed dashboard and history, scanner, network tools, API client, Connect to, settings and themes, and vault. Dialogs and panels are captured as element crops.
 - Every scene is captured in Classic Light and Classic Dark, at 1280 by 800. The guide shows the version that matches the reader's light or dark setting where the viewer supports it (an HTML `picture` element with a `prefers-color-scheme` source), with Classic Light as the fallback.
 - Fixed sample data: a fresh user-data folder, a fixture project, the end-to-end SSH and FTP test servers, seeded speed history, a saved scan with documentation addresses (192.0.2.0/24) and example.com names, a terminal prompt set through the environment, and fake vault entries.
 - Before each capture the script scans the page text for the machine's username, hostname, home folder and IP addresses, and fails if any appear.

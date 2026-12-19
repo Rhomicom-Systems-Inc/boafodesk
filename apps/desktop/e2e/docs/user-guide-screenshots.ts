@@ -174,6 +174,38 @@ th, td { padding: 6px 18px; text-align: left; border-bottom: 1px solid #cbd2d9; 
 th { background: #e4f1f5; }
 `;
 
+const ENDPOINTS_JSON = JSON.stringify(
+  {
+    service: 'weather-api',
+    version: '1.2.0',
+    baseUrl: 'https://forecast.example.com',
+    endpoints: [
+      { method: 'GET', path: '/health', summary: 'Service status', auth: false },
+      { method: 'GET', path: '/forecast/{city}', summary: 'Five-day forecast', auth: true },
+      { method: 'GET', path: '/stations', summary: 'Reporting stations', auth: true },
+    ],
+    rounding: { mode: 'half-degree', unit: 'celsius' },
+  },
+  null,
+  2,
+);
+
+/** Small synthetic binary telemetry sample with ASCII header and NUL bytes so it opens in Hex mode. */
+function sampleBinary(): Buffer {
+  const header = Buffer.from('BOAF\x00\x01\x00\x00WEATHER-API-LOG\x00', 'latin1');
+  const records = Buffer.alloc(16 * 14);
+  for (let row = 0; row < 14; row++) {
+    const offset = row * 16;
+    records.writeUInt32BE(0x675b2000 + row * 300, offset);
+    records.writeUInt16BE(240 + (row % 8) * 10, offset + 4);
+    records.writeUInt16BE(180 + (row % 5) * 8, offset + 6);
+    records[offset + 8] = 0x01;
+    records[offset + 9] = row;
+    records.write('ACCRA\x00', offset + 10, 'ascii');
+  }
+  return Buffer.concat([header, records]);
+}
+
 /** Bytes of a CRC-32 table entry, for the PNG chunks below. */
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
   let c = n;
@@ -472,7 +504,9 @@ function createSampleFiles(): void {
   );
   write(join(project, 'docs', 'forecast.html'), FORECAST_HTML);
   write(join(project, 'docs', 'forecast.css'), FORECAST_CSS);
+  write(join(project, 'docs', 'endpoints.json'), `${ENDPOINTS_JSON}\n`);
   mkdirSync(join(project, 'docs', 'assets'), { recursive: true });
+  writeFileSync(join(project, 'docs', 'telemetry.bin'), sampleBinary());
   writeFileSync(join(project, 'docs', 'assets', 'accra.png'), samplePng());
   writeFileSync(join(project, 'docs', 'assets', 'weather-report.pdf'), samplePdf());
   write(join(project, 'docs', 'deploy.md'), '# Deploying\n\nCopy `dist/` to the web server.\n');
@@ -751,6 +785,13 @@ for (const theme of THEMES) {
       await openFile(app, page, join(project, 'src', 'forecast.ts'));
       await shot(page, 'tabs-and-splits');
 
+      // In-window New menu from the Activity Bar utility rail.
+      await toolbarButton(page, 'New').click();
+      await expect(page.getByRole('menu', { name: 'New tab' })).toBeVisible();
+      await shot(page, 'new-menu');
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('menu', { name: 'New tab' })).toHaveCount(0);
+
       // Command palette.
       await page.keyboard.press(`${mod}+Shift+p`);
       await page.keyboard.type('split');
@@ -812,6 +853,10 @@ for (const theme of THEMES) {
       await expect(sftp.getByRole('option', { name: /^notes\.txt,/ })).toBeVisible();
       await shot(page, 'sftp-sidebar');
 
+      // Collapse the SFTP sidebar so later scenes do not show its empty placeholder.
+      await page.getByRole('button', { name: 'SFTP files', exact: true }).click();
+      await expect(sftp).toHaveCount(0);
+
       // Close the left group so the remaining tabs get the full width.
       await page.getByRole('tab', { name: /Speed/ }).click({ button: 'right' });
       await page.getByRole('menuitem', { name: 'Close all', exact: true }).click();
@@ -856,6 +901,26 @@ for (const theme of THEMES) {
       await expect(scanner.getByText('lab-desktop.local')).toBeVisible();
       await shot(page, 'scanner');
 
+      // Network tools on the offline Subnet calculator page.
+      await openFromNewMenu(page, 'Network tools');
+      const netTools = page.locator('[data-tab-kind="net-tools"]:visible');
+      await netTools.getByRole('tab', { name: 'Subnet calculator' }).click();
+      await netTools.getByLabel('Address and prefix or mask').fill('192.0.2.10/24');
+      await netTools.getByRole('button', { name: 'Calculate', exact: true }).click();
+      await expect(netTools.getByRole('cell', { name: '255.255.255.0' })).toBeVisible();
+      await shot(page, 'network-tools');
+      await page.getByRole('tab', { name: /^Network Tools/i }).click({ button: 'right' });
+      await page.getByRole('menuitem', { name: 'Close', exact: true }).click();
+
+      // Connect to picker matching an imported SSH session (no network call).
+      await toolbarButton(page, 'Connect to...').click();
+      const connectPicker = page.getByRole('combobox', { name: /Type an address/ });
+      await expect(connectPicker).toBeFocused();
+      await connectPicker.fill('lab-desktop.example.com');
+      await expect(page.getByRole('option', { name: /lab-desktop/ }).first()).toBeVisible();
+      await shot(page, 'connect-to');
+      await page.keyboard.press('Escape');
+      await expect(connectPicker).toHaveCount(0);
 
       // Theme picker in Settings.
       await toolbarButton(page, 'Open settings').click();
@@ -935,6 +1000,37 @@ for (const theme of THEMES) {
         preview.frameLocator('iframe').getByRole('heading', { name: 'Five-day forecast' }),
       ).toBeVisible();
       await shot(page, 'html-preview');
+
+      // Close the HTML split before opening the tree view split.
+      while ((await page.getByRole('tab', { name: /forecast\.html/ }).count()) > 0) {
+        await page.getByRole('tab', { name: /forecast\.html/ }).first().click({ button: 'right' });
+        await page.getByRole('menuitem', { name: 'Close', exact: true }).click();
+      }
+      await expect(page.getByRole('tab', { name: /forecast\.html/ })).toHaveCount(0);
+
+      // JSON tree view split beside the code editor.
+      await openFile(app, page, join(project, 'docs', 'endpoints.json'));
+      const jsonCode = page.locator('[data-tab-kind="code"]:visible');
+      await expect(jsonCode.locator('.cm-content')).toBeVisible();
+      await jsonCode.getByRole('button', { name: 'Tree', exact: true }).click();
+      const tree = page.locator('[data-tab-kind="tree"]:visible');
+      await expect(tree.getByRole('treeitem').first()).toBeVisible();
+      await shot(page, 'tree-view');
+      while ((await page.getByRole('tab', { name: /endpoints\.json/ }).count()) > 0) {
+        await page.getByRole('tab', { name: /endpoints\.json/ }).first().click({ button: 'right' });
+        await page.getByRole('menuitem', { name: 'Close', exact: true }).click();
+      }
+      await expect(page.getByRole('tab', { name: /endpoints\.json/ })).toHaveCount(0);
+
+      // Read-only binary view in Hex mode.
+      await openFile(app, page, join(project, 'docs', 'telemetry.bin'));
+      const binary = page.locator('[data-tab-kind="binary"]:visible');
+      await expect(
+        binary.getByRole('group', { name: 'Bytes of telemetry.bin' }),
+      ).toContainText('424F4146');
+      await shot(page, 'binary-view');
+      await page.getByRole('tab', { name: /telemetry\.bin/ }).click({ button: 'right' });
+      await page.getByRole('menuitem', { name: 'Close', exact: true }).click();
 
       // Creating a master-password vault for the passwords saved above.
       await runCommand(page, 'Vault: Create master-password vault');
