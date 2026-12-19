@@ -27,7 +27,7 @@ export const enTranslations: TranslationResources = {
   transparencyThemeDefault: 'Theme default',
   transparencyReset: 'Use theme default',
   transparencyHint:
-    'Lets the desktop show through the toolbar, sidebars and tab strip. Text stays solid.',
+    'Lets the desktop show through the title bar, activity bar, sidebars and tab strip. Text stays solid.',
   surfaceTransparency: 'Content transparency',
   surfaceTransparencyDefault: 'Half of background',
   surfaceTransparencyReset: 'Use default',

@@ -22,11 +22,6 @@ import {
 } from 'dockview-react';
 import 'dockview-react/dist/styles/dockview.css';
 import {
-  HTML_PREVIEW_KIND_ID,
-  TREE_KIND_ID,
-  BINARY_KIND_ID,
-  IMAGE_KIND_ID,
-  PDF_KIND_ID,
   type Command,
   type FileHandler,
   type SettingDefinition,
@@ -34,11 +29,11 @@ import {
   type TabKind,
   type WorkbenchServices,
 } from '@boafodesk/contracts';
-import { BRAND_LOGO_DATA_URI, type IconName } from '@boafodesk/ui/icons';
+import { BRAND_LOGO_DATA_URI } from '@boafodesk/ui/icons';
 import { AppMenuButton } from './AppMenuButton';
-import { CODE_KIND_ID, MARKDOWN_KIND_ID } from './commands';
 import { installContextMenu } from './context-menu';
 import { WorkbenchController, type PanelParams, type WindowInfo } from './controller';
+import { buildNewMenuItems } from './new-menu';
 import { PopupMenu, type PopupMenuItem } from './PopupMenu';
 import { QuickPick } from './QuickPick';
 import { ActivityBar, SidebarPanel } from './Sidebar';
@@ -201,6 +196,8 @@ export function TabHeader({ api, params }: IDockviewPanelHeaderProps<PanelParams
   // close icons are mouse-only and the tab itself takes the keyboard:
   // Delete closes it, Shift+F10 or the context menu key opens its menu.
   useEffect(() => {
+    const overflow = rootRef.current?.closest<HTMLElement>('.dv-tabs-overflow-container');
+    if (overflow && !overflow.hasAttribute('tabindex')) overflow.tabIndex = 0;
     const tab = rootRef.current?.closest<HTMLElement>('[role="tab"]');
     if (!tab) return;
     tab.setAttribute('aria-keyshortcuts', 'Delete Shift+F10');
@@ -311,7 +308,7 @@ function AllTabsButton({ panels, activePanel }: IDockviewHeaderActionsProps) {
       <button
         ref={buttonRef}
         type="button"
-        className="kd-all-tabs"
+        className="kd-tabbar-action kd-all-tabs"
         aria-label={t('allTabs')}
         title={t('allTabs')}
         aria-haspopup="menu"
@@ -334,6 +331,54 @@ function AllTabsButton({ panels, activePanel }: IDockviewHeaderActionsProps) {
         />
       )}
     </>
+  );
+}
+
+/** Right-side tab bar header actions: a `+` menu to open new tabs and the All tabs button. */
+function TabBarActions(props: IDockviewHeaderActionsProps) {
+  const controller = useController();
+  const { t } = controller;
+  const [newAnchor, setNewAnchor] = useState<HTMLElement | null>(null);
+  const newButtonRef = useRef<HTMLButtonElement>(null);
+  const onNewDone = useCallback((returnFocus: boolean) => {
+    setNewAnchor(null);
+    if (returnFocus) newButtonRef.current?.focus();
+  }, []);
+  const newItems = buildNewMenuItems(controller, () => props.group.api.setActive());
+
+  return (
+    <div className="kd-tabbar-actions">
+      {newItems.length > 0 && (
+        <>
+          <button
+            ref={newButtonRef}
+            type="button"
+            className="kd-tabbar-action kd-new-tab-button"
+            aria-label={t('newTabMenu')}
+            title={t('newTabMenu')}
+            aria-haspopup="menu"
+            aria-expanded={newAnchor !== null}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              const button = event.currentTarget;
+              setNewAnchor((open) => (open ? null : button));
+            }}
+          >
+            <SvgIcon name="plus" size={14} />
+          </button>
+          {newAnchor && (
+            <PopupMenu
+              anchor={newAnchor}
+              label={t('newMenuLabel')}
+              items={newItems}
+              align="end"
+              onDone={onNewDone}
+            />
+          )}
+        </>
+      )}
+      <AllTabsButton {...props} />
+    </div>
   );
 }
 
@@ -369,22 +414,6 @@ function Watermark(_props: IWatermarkPanelProps) {
   );
 }
 
-const COMMAND_ICONS: Readonly<Record<string, IconName>> = {
-  'workspace.newMarkdown': 'markdown',
-  'workspace.newCode': 'code',
-  'workspace.openFile': 'folderOpen',
-  'workspace.connectTo': 'symlink',
-  'ssh.quickConnect': 'sessions',
-  'settings.open': 'settings',
-};
-
-const KIND_ICONS: Readonly<Record<string, IconName>> = {
-  terminal: 'terminal',
-  transfer: 'sftp',
-  dashboard: 'speed',
-  scanner: 'netscan',
-};
-
 function isLeftStatusItem(id: string): boolean {
   return id.startsWith('editor-') || id.startsWith('terminal.');
 }
@@ -393,34 +422,6 @@ const components = { tab: TabPanel };
 
 /** Colors come from the --kd-* tokens, so one theme object serves every app theme. */
 const dockviewTheme: DockviewTheme = { name: 'kd', className: 'kd-dockview-theme' };
-
-/**
- * Kinds without a generic New button: 'text' only serves tab moves and
- * tests, and Markdown and code tabs have their own commands.
- */
-// An SSH tab needs a target, so the toolbar offers quick connect for it.
-// Settings has its own command, which focuses an open Settings tab.
-// Viewer tabs always show a file, so they open from a file, never from New.
-const HIDDEN_KINDS = new Set([
-  'text',
-  MARKDOWN_KIND_ID,
-  CODE_KIND_ID,
-  'ssh',
-  'settings',
-  IMAGE_KIND_ID,
-  PDF_KIND_ID,
-  HTML_PREVIEW_KIND_ID,
-  TREE_KIND_ID,
-  BINARY_KIND_ID,
-]);
-const NEW_COMMANDS = [
-  'workspace.newMarkdown',
-  'workspace.newCode',
-  'workspace.openFile',
-  'workspace.connectTo',
-  'ssh.quickConnect',
-  'settings.open',
-];
 
 const emptyCommands: ReadonlyMap<string, Command> = new Map();
 const emptyViews: ReadonlyMap<string, SidebarView> = new Map();
@@ -438,7 +439,7 @@ export interface WorkbenchProps {
   readonly translate: Translate;
   /** Extra content for the right side of the status bar. */
   readonly status?: ReactNode;
-  /** Shown above the toolbar, such as a notice. */
+  /** Shown above the main body, such as a notice. */
   readonly banner?: ReactNode;
   /** Name of the app, as the page's level-one heading for assistive technology. */
   readonly heading: string;
@@ -447,7 +448,7 @@ export interface WorkbenchProps {
 }
 
 /**
- * One window's workbench: toolbar, activity bar and sidebar, the dockview
+ * One window's workbench: activity bar and sidebar, the dockview
  * tab area, the status bar and the quick pick.
  */
 export function Workbench({
@@ -515,10 +516,6 @@ export function Workbench({
     controller.openDropped(files).catch(controller.reportError);
   };
 
-  const newCommands = NEW_COMMANDS.map((id) => controller.commands.get(id)).filter(
-    (command): command is Command => command !== undefined && controller.isEnabled(command),
-  );
-  const newKinds = [...kinds.values()].filter((kind) => !HIDDEN_KINDS.has(kind.id));
   const focusMode = state.distractionFree;
   const tabsWrap = useSetting(controller, TABS_WRAP_KEY, true);
   const tabsMaxRows = useSetting(controller, TABS_MAX_ROWS_KEY, DEFAULT_TABS_MAX_ROWS);
@@ -552,44 +549,6 @@ export function Workbench({
         )}
         {!focusMode && <div className="kd-kente-band" aria-hidden="true" />}
         {banner}
-        {!focusMode && (
-          <div className="kd-toolbar" role="toolbar" aria-label={controller.t('toolbar')}>
-            {newCommands.map((command) => (
-              <button
-                key={command.id}
-                type="button"
-                className="kd-toolbar-button"
-                onClick={() => void controller.runCommand(command.id).catch(controller.reportError)}
-              >
-                <SvgIcon
-                  name={COMMAND_ICONS[command.id] ?? 'plus'}
-                  size={14}
-                  className="kd-toolbar-icon"
-                />
-                <span className="kd-toolbar-label">
-                  {controller.translateKey(command.titleKey)}
-                </span>
-              </button>
-            ))}
-            {newKinds.map((kind) => (
-              <button
-                key={kind.id}
-                type="button"
-                className="kd-toolbar-button"
-                onClick={() => controller.open(kind.id)}
-              >
-                <SvgIcon
-                  name={KIND_ICONS[kind.id] ?? 'plus'}
-                  size={14}
-                  className="kd-toolbar-icon"
-                />
-                <span className="kd-toolbar-label">
-                  {controller.t('newTab', { title: controller.kindTitle(kind) })}
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
         <div className="kd-body">
           {!focusMode && <ActivityBar controller={controller} state={state} />}
           {!focusMode && state.sidebarView !== null && (
@@ -604,7 +563,7 @@ export function Workbench({
               theme={dockviewTheme}
               components={components}
               defaultTabComponent={TabHeader}
-              rightHeaderActionsComponent={AllTabsButton}
+              rightHeaderActionsComponent={TabBarActions}
               watermarkComponent={Watermark}
               defaultRenderer="always"
               disableFloatingGroups

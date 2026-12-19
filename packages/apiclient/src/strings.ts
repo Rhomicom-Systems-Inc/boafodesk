@@ -3,6 +3,7 @@ import type { TranslationResources } from '@boafodesk/contracts';
 export const apiclientStrings: TranslationResources = {
   // Palette commands and tab titles
   newRequest: 'API: New request',
+  newSpec: 'API: New spec',
   openSpecFile: 'API: Open API spec from file',
   openSpecUrl: 'API: Open API spec from URL',
   openCollection: 'API: Open API collection',

@@ -57,4 +57,20 @@ export const test = base.extend<AppFixtures>({
   },
 });
 
+/** Returns a button inside the Activity Bar's vertical Workbench toolbar. */
+export function workbenchAction(page: Page, name: string) {
+  return page
+    .getByRole('toolbar', { name: 'Workbench' })
+    .getByRole('button', { name, exact: true });
+}
+
+/** Opens the Activity Bar "New" menu and clicks the named item. */
+export async function openFromNewMenu(page: Page, itemName: string): Promise<void> {
+  await workbenchAction(page, 'New').click();
+  await page
+    .getByRole('menu', { name: 'New tab' })
+    .getByRole('menuitem', { name: itemName, exact: true })
+    .click();
+}
+
 export { expect };

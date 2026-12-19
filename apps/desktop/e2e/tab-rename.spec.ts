@@ -8,6 +8,7 @@ import {
   type ElectronApplication,
   type Page,
 } from '@playwright/test';
+import { openFromNewMenu } from './fixtures';
 
 /**
  * Renaming a terminal tab: the name wins over titles the shell sets, comes
@@ -50,7 +51,7 @@ test('a renamed terminal tab keeps its name over shell titles and across a resta
   test.setTimeout(120_000);
   let { app, page } = await launch();
   try {
-    await page.getByRole('button', { name: 'New Terminal' }).click();
+    await openFromNewMenu(page, 'Terminal');
     await expect(page.locator('[data-tab-kind="terminal"] .xterm')).toBeVisible();
 
     await terminalTab(page).click({ button: 'right' });

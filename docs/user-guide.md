@@ -46,7 +46,8 @@ When you quit, the app saves every window, tab and split. On the next launch the
 
 ## Opening and saving files
 
-- The File menu holds New Markdown, New code file, Open file..., Open recent, Add project folder..., Save, Save as..., Save all and Close tab. On macOS it sits between the app menu and Edit. The toolbar has an Open file button.
+- The File menu holds a New submenu (Markdown, Code file, Terminal, SSH session, Transfer, VNC connection, API request, API spec, Speed dashboard, IP Scanner and Network tools), Open file..., Open recent, Add project folder..., Connect to..., SSH quick connect..., Save, Save as..., Save all and Close tab. On macOS it sits between the app menu and Edit.
+- Inside the window, the bottom of the left Activity Bar holds quick-action icon buttons for New (which opens the same grouped menu), Open file, Connect to... and Open settings. Each tab group header also has a + (New tab) button next to All tabs.
 - On Windows the menus (File, Edit, Window and Help) open from the menu button at the left of the title bar, or with F10. F10 in a terminal goes to the program running there, so click the button instead.
 - Open file (Ctrl+O) opens one or more files as tabs without a project folder. Dropping files on a window does the same.
 - Open recent lists the last 15 files you opened, newest first, with their full paths. It is also in the command palette as Open recent file. A file that is no longer on disk is taken off the list when you pick it. Clear recently opened empties the list. To stop keeping the list, turn off Remember recently opened files under Settings, Files, which also clears it. On macOS the list also shows in the Dock menu.
@@ -186,7 +187,7 @@ The binary view shows any file as bytes. It reads the file in small pieces, so a
 - SSH: Quick connect (Ctrl+Alt+K) connects to `user@host:port`.
 - SSH: Show sessions (Ctrl+Alt+S) opens the saved sessions tree. SSH: New session creates one.
 - SSH: Import sessions from OpenSSH config reads `~/.ssh/config`, including `Include` and `Match`.
-- Import from other apps (in the sessions sidebar and on the New SSH session page) imports SSH sessions from FileZilla, PuTTY, MobaXterm and Tabby. On the New SSH session page, Fill from a saved session copies the settings of any saved or imported session. Saved passwords are not copied.
+- Import from other apps (in the sessions sidebar and on the SSH session page) imports SSH sessions from FileZilla, PuTTY, MobaXterm and Tabby. On the SSH session page, Fill from a saved session copies the settings of any saved or imported session. Saved passwords are not copied.
 - Sign-in methods: password, key file with passphrase, keyboard-interactive (for one-time codes) and the SSH agent. Jump hosts and ProxyCommand are supported.
 - Key files: OpenSSH keys, PEM keys (such as the `.pem` files cloud consoles hand out, in RSA, EC or PKCS#8 form, encrypted or not) and PuTTY version 2 RSA keys. A key file set on a session, or picked in the transfer tab's Quick connect, is tried before the SSH agent and before your default keys in `~/.ssh`. PuTTYgen saves version 3 keys by default, and those can't be read: open the key in PuTTYgen, choose Conversions > Export OpenSSH key, and use that file. If a key can't be used, the reason is shown above the password prompt.
 - The first time you connect to a host, the app shows its key fingerprint and asks you to accept it. Accepted keys go to `known_hosts`.
@@ -353,7 +354,7 @@ To split the subnet, enter a longer prefix. The page shows how many subnets that
 
 ## API client
 
-The API client sends web requests and reads API descriptions (OpenAPI and Swagger). Open it from the command palette: New API request, Open API spec from file, Open API spec from URL, or Open API collection.
+The API client sends web requests and reads API descriptions (OpenAPI and Swagger). Open it from File > New, the New (+) menu, or the command palette: New request, New spec, Open API spec from file, Open API spec from URL, or Open API collection.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/user-guide/api-client-dark.png">
@@ -408,7 +409,7 @@ Try it opens a request tab filled in from an operation and the server you choose
 
 ## Connect to and links between tools
 
-Connect to (in the command palette and on the toolbar) opens a connection from an address you type. These forms work:
+Connect to (in File, the Activity Bar, and the command palette) opens a connection from an address you type. These forms work:
 
 - `ssh://user@host:port` or `user@host` opens an SSH tab.
 - `sftp://user@host/folder`, `ftp://host` and `ftps://host` open a transfer tab. `ftps://` uses explicit TLS, except on port 990, which uses implicit TLS.
@@ -439,7 +440,7 @@ Settings (Ctrl+,) has a theme picker with previews. Six themes ship: Classic Dar
 </picture>
 
 - Glass themes use the system's translucent window material on macOS and on Windows 11.
-- Settings has two transparency sliders. Background transparency lets the desktop show through the toolbar, sidebars and tab strip. Content transparency does the same for editors, terminals and pages inside tabs. Text stays solid with both. By default, content transparency is half of the background setting. Choose Use default to go back to that.
+- Settings has two transparency sliders. Background transparency lets the desktop show through the title bar, activity bar, sidebars and tab strip. Content transparency does the same for editors, terminals and pages inside tabs. Text stays solid with both. By default, content transparency is half of the background setting. Choose Use default to go back to that.
 - A terminal opened while content transparency is off stays solid until you open it again.
 - On Linux, on older Windows versions, or when the system's reduce transparency or high contrast setting is on, glass themes show a solid background. Settings tells you why.
 - Themes and transparency switch without a restart or reopening a window.

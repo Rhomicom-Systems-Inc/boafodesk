@@ -169,3 +169,34 @@ test('File > Save all writes every changed file', async () => {
     await app.close();
   }
 });
+
+test('File > New submenu items and Connect to open the expected tabs and picker', async () => {
+  const userData = join(dir, 'user');
+  const app = await launch(userData);
+  try {
+    const page = await readyWindow(app);
+    await clickMenuItem(app, 'new-markdown');
+    await expect(page.locator('[data-tab-kind="markdown"]:visible')).toBeVisible();
+
+    await clickMenuItem(app, 'new-code');
+    await expect(page.locator('[data-tab-kind="code"]:visible .cm-content')).toBeVisible();
+
+    await clickMenuItem(app, 'new-terminal');
+    await expect(page.locator('[data-tab-kind="terminal"]:visible .xterm')).toBeVisible();
+
+    await clickMenuItem(app, 'new-api-request');
+    await expect(page.locator('[data-tab-kind="api-request"]:visible')).toBeVisible();
+
+    await clickMenuItem(app, 'new-scanner');
+    await expect(page.locator('[data-tab-kind="scanner"]:visible')).toBeVisible();
+
+    await clickMenuItem(app, 'connect-to');
+    await expect(
+      page.getByRole('combobox', {
+        name: 'Type an address, such as ssh://user@host or a host name',
+      }),
+    ).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});

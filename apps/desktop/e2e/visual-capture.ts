@@ -51,14 +51,22 @@ async function main(): Promise<void> {
     await page.waitForLoadState('domcontentloaded');
     await page.setViewportSize({ width: 1280, height: 800 });
 
-    const toolbar = page.getByRole('toolbar');
+    const toolbar = page.getByRole('toolbar', { name: 'Workbench' });
     await toolbar.getByRole('button', { name: 'Open settings', exact: true }).waitFor();
 
     // Build a representative multi-tab workspace: Speed (startup), Markdown, IP Scanner, Settings.
     await page.locator('[data-tab-kind="dashboard"]').first().waitFor();
-    await toolbar.getByRole('button', { name: 'New Markdown tab', exact: true }).click();
+    await toolbar.getByRole('button', { name: 'New', exact: true }).click();
+    await page
+      .getByRole('menu', { name: 'New tab' })
+      .getByRole('menuitem', { name: 'Markdown', exact: true })
+      .click();
     await page.locator('[data-tab-kind="markdown"]:visible').waitFor();
-    await toolbar.getByRole('button', { name: 'New IP Scanner', exact: true }).click();
+    await toolbar.getByRole('button', { name: 'New', exact: true }).click();
+    await page
+      .getByRole('menu', { name: 'New tab' })
+      .getByRole('menuitem', { name: 'IP Scanner', exact: true })
+      .click();
     await page.locator('[data-tab-kind="scanner"]:visible').waitFor();
     await toolbar.getByRole('button', { name: 'Open settings', exact: true }).click();
     const settings = page.locator('[data-tab-kind="settings"]:visible');

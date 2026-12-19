@@ -13,7 +13,7 @@ import {
   startTestServer,
   type TestServer,
 } from '../../../packages/ssh/src/main/test-support/ssh-server';
-import { wcagTags } from './fixtures';
+import { openFromNewMenu, wcagTags } from './fixtures';
 
 /**
  * M4.6 tabs and windows in the built app: a wrapping tab strip with an All
@@ -257,7 +257,7 @@ test('a terminal keeps its output and gets one resize per row change', async () 
   test.setTimeout(120_000);
   const { app, page } = await launch();
   try {
-    await page.getByRole('button', { name: 'New Terminal' }).click();
+    await openFromNewMenu(page, 'Terminal');
     await expect(page.locator('[data-tab-kind="terminal"] .xterm')).toBeVisible();
     await runInTerminal(page, 'echo marker-$((6*7))');
     await expect.poll(() => terminalText(page), { timeout: 20_000 }).toContain('marker-42');
@@ -316,7 +316,7 @@ test.describe('bulk close', () => {
       await makeDirty(page, 'Draft two', 'second unsaved text');
 
       // Quick connect opens the SSH tab at the end of the strip.
-      await page.getByRole('button', { name: 'SSH: Quick connect' }).click();
+      await openFromNewMenu(page, 'SSH quick connect...');
       await page.keyboard.type(`tester@127.0.0.1:${server.port}`);
       await expect(page.getByText(`Connect to tester@127.0.0.1:${server.port}`)).toBeVisible();
       await page.keyboard.press('Enter');
@@ -373,7 +373,7 @@ test('merging three windows keeps a terminal and an unsaved tab, and survives a 
     await invoke(page, 'window:create', {});
     const second = await secondPromise;
     await second.waitForLoadState('domcontentloaded');
-    await second.getByRole('button', { name: 'New Terminal' }).click();
+    await openFromNewMenu(second, 'Terminal');
     await expect(second.locator('[data-tab-kind="terminal"] .xterm')).toBeVisible();
     await runInTerminal(second, 'echo merge-$((5*5))');
     await expect.poll(() => terminalText(second), { timeout: 20_000 }).toContain('merge-25');
@@ -445,7 +445,7 @@ test('clicking a terminal tab header focuses and sharpens the terminal immediate
   test.setTimeout(120_000);
   const { app, page } = await launch();
   try {
-    await page.getByRole('button', { name: 'New Terminal' }).click();
+    await openFromNewMenu(page, 'Terminal');
     const xterm = page.locator('[data-tab-kind="terminal"] .xterm');
     const helper = page.locator('[data-tab-kind="terminal"] .xterm-helper-textarea');
     await expect(xterm).toBeVisible();
@@ -478,6 +478,83 @@ test('clicking a terminal tab header focuses and sharpens the terminal immediate
     await page.keyboard.press('Shift+F10');
     await expect(page.getByRole('menu', { name: 'Tab actions' })).toBeVisible();
     await page.keyboard.press('Escape');
+  } finally {
+    await app.close();
+  }
+});
+
+test('overflow tabs dropdown renders an opaque/frosted menu surface with right-aligned rows', async () => {
+  test.setTimeout(120_000);
+  const { app, page } = await launch();
+  try {
+    await invoke(page, 'settings:set', { key: 'workspace.tabs.wrap', value: false });
+    await invoke(page, 'settings:set', { key: 'ui.theme', value: 'dusk-glass' });
+    await invoke(page, 'settings:set', { key: 'ui.transparency', value: 50 });
+    await page.setViewportSize({ width: 900, height: 640 });
+
+    const titles = Array.from({ length: 14 }, (_, i) => `Overflow Tab ${i + 1}`);
+    await addTextTabs(app, page, titles);
+    await expect(dockTabs(page)).toHaveCount(15);
+
+    const trigger = page.locator('.dv-tabs-overflow-dropdown-default').first();
+    await expect(trigger).toBeVisible();
+    await trigger.click();
+
+    const dropdown = page.locator('.dv-tabs-overflow-container').first();
+    await expect(dropdown).toBeVisible();
+
+    const metrics = await dropdown.evaluate((el) => {
+      const parseAlpha = (value: string): number => {
+        const slash = value.match(/\/\s*([\d.]+)(%?)\s*\)/);
+        if (slash) {
+          const num = Number.parseFloat(slash[1]!);
+          return slash[2] === '%' ? num / 100 : num;
+        }
+        const rgba = value.match(/^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\s*\)$/);
+        if (rgba) return Number.parseFloat(rgba[1]!);
+        if (/^rgb\(/.test(value)) return 1;
+        if (value === 'transparent') return 0;
+        return 0;
+      };
+      const style = getComputedStyle(el);
+      const closeRights = [...el.querySelectorAll<HTMLElement>('.kd-tab-close-btn')].map((btn) =>
+        Math.round(btn.getBoundingClientRect().right),
+      );
+      return {
+        bgAlpha: parseAlpha(style.backgroundColor),
+        borderAlpha: parseAlpha(style.borderTopColor),
+        borderWidth: style.borderTopWidth,
+        boxShadow: style.boxShadow,
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+        closeRights,
+      };
+    });
+
+    expect(metrics.bgAlpha).toBeGreaterThanOrEqual(0.85);
+    expect(metrics.borderAlpha).toBeGreaterThan(0);
+    expect(metrics.borderWidth).toBe('1px');
+    expect(metrics.boxShadow).not.toBe('none');
+    expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+    expect(metrics.closeRights.length).toBeGreaterThan(0);
+    const maxRight = Math.max(...metrics.closeRights);
+    const minRight = Math.min(...metrics.closeRights);
+    expect(maxRight - minRight).toBeLessThanOrEqual(2);
+
+    // Run deterministic WCAG 2.1 AA check on the open dropdown in solid classic-dark.
+    await app.evaluate(({ BrowserWindow }) => {
+      const [win] = BrowserWindow.getAllWindows();
+      win?.webContents.send('appearance:changed', {
+        themeId: 'classic-dark',
+        glass: false,
+        highContrast: false,
+        reducedTransparency: false,
+      });
+    });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'classic-dark');
+    await expect(page.locator('html')).toHaveAttribute('data-glass', 'off');
+    const axe = await new AxeBuilder({ page }).withTags(wcagTags).setLegacyMode(true).analyze();
+    expect(axe.violations).toEqual([]);
   } finally {
     await app.close();
   }

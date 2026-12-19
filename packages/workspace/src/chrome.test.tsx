@@ -2,11 +2,12 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { BoafodeskApi, SidebarView } from '@boafodesk/contracts';
+import type { BoafodeskApi, Command, SidebarView, TabKind } from '@boafodesk/contracts';
 import { PopupMenu } from './PopupMenu';
 import { ActivityBar } from './Sidebar';
 import { ControllerContext, TabHeader } from './Workbench';
 import { WorkbenchController } from './controller';
+import { buildNewMenuItems } from './new-menu';
 
 (globalThis as Record<string, unknown>)['IS_REACT_ACT_ENVIRONMENT'] = true;
 
@@ -74,7 +75,11 @@ describe('ActivityBar icons', () => {
     );
 
     const host = mount(<ActivityBar controller={controller} state={controller.getSnapshot()} />);
-    const buttons = [...host.querySelectorAll<HTMLButtonElement>('button.kd-activity-button')];
+    const buttons = [
+      ...host.querySelectorAll<HTMLButtonElement>(
+        '.kd-activitybar-views button.kd-activity-button',
+      ),
+    ];
     expect(buttons).toHaveLength(5);
     expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
       'files:files',
@@ -87,6 +92,193 @@ describe('ActivityBar icons', () => {
     for (const button of buttons) {
       expect(button.querySelector('svg')).not.toBeNull();
     }
+    // No commands or openable kinds are registered, so no empty toolbar is rendered.
+    expect(host.querySelector('.kd-activitybar-actions')).toBeNull();
+  });
+
+  it('renders bottom vertical utility rail with roving tabindex and toggles the New menu', () => {
+    const run = vi.fn();
+    const commands = new Map<string, Command>([
+      [
+        'workspace.newMarkdown',
+        {
+          id: 'workspace.newMarkdown',
+          titleKey: 'workspace:command.newMarkdown',
+          keybinding: 'CmdOrCtrl+N',
+          run,
+        },
+      ],
+      [
+        'workspace.openFile',
+        {
+          id: 'workspace.openFile',
+          titleKey: 'workspace:command.openFile',
+          keybinding: 'CmdOrCtrl+O',
+          run,
+        },
+      ],
+      [
+        'workspace.connectTo',
+        { id: 'workspace.connectTo', titleKey: 'workspace:command.connectTo', run },
+      ],
+      [
+        'settings.open',
+        { id: 'settings.open', titleKey: 'settings:open', keybinding: 'CmdOrCtrl+,', run },
+      ],
+    ]);
+    const controller = new WorkbenchController(
+      {
+        kinds: new Map(),
+        commands,
+        fileHandlers: [],
+        sidebarViews: new Map(),
+        settings: new Map(),
+        translate: (ns, key) => `${ns}:${key}`,
+      },
+      fakeIpc(),
+    );
+
+    const host = mount(<ActivityBar controller={controller} state={controller.getSnapshot()} />);
+    const toolbar = host.querySelector<HTMLElement>('[role="toolbar"]')!;
+    expect(toolbar.getAttribute('aria-orientation')).toBe('vertical');
+    expect(toolbar.getAttribute('aria-label')).toBe('workspace:toolbar');
+
+    const buttons = [...toolbar.querySelectorAll<HTMLButtonElement>('button')];
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'workspace:newMenu',
+      'workspace:command.openFile',
+      'workspace:command.connectTo',
+      'settings:open',
+    ]);
+    expect(buttons.map((b) => b.tabIndex)).toEqual([0, -1, -1, -1]);
+
+    // Roving keyboard navigation: ArrowDown, End, Home, ArrowUp.
+    act(() => {
+      buttons[0]?.focus();
+      toolbar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    });
+    expect(document.activeElement).toBe(buttons[1]);
+    expect(buttons.map((b) => b.tabIndex)).toEqual([-1, 0, -1, -1]);
+
+    act(() => {
+      toolbar.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    });
+    expect(document.activeElement).toBe(buttons[3]);
+
+    act(() => {
+      toolbar.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+    });
+    expect(document.activeElement).toBe(buttons[0]);
+
+    act(() => {
+      toolbar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    });
+    expect(document.activeElement).toBe(buttons[3]);
+
+    // Clicking New opens the menu; pointerdown on the anchor itself does not close-and-reopen it.
+    act(() => {
+      buttons[0]?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      buttons[0]?.click();
+    });
+    expect(document.body.querySelector('[role="menu"]')).not.toBeNull();
+    act(() => {
+      buttons[0]?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      buttons[0]?.click();
+    });
+    expect(document.body.querySelector('[role="menu"]')).toBeNull();
+  });
+});
+
+describe('PopupMenu placement and resize', () => {
+  it('clamps right-end placement inside a 640x480 viewport and closes on resize', () => {
+    const originalHeight = window.innerHeight;
+    Object.defineProperty(window, 'innerHeight', { value: 480, configurable: true });
+    try {
+      const anchor = document.createElement('button');
+      anchor.getBoundingClientRect = () =>
+        ({ top: 305, bottom: 337, left: 5, right: 37, width: 32, height: 32 }) as DOMRect;
+      document.body.append(anchor);
+      const onDone = vi.fn();
+      mount(
+        <PopupMenu
+          anchor={anchor}
+          label="New tab"
+          placement="right-end"
+          items={[{ key: 'a', label: 'A', run: vi.fn() }]}
+          onDone={onDone}
+        />,
+      );
+      const menu = document.body.querySelector<HTMLElement>('[role="menu"]')!;
+      expect(menu.style.left).toBe('41px');
+      expect(Number.parseFloat(menu.style.bottom)).toBe(72);
+      expect(Number.parseFloat(menu.style.maxHeight)).toBe(400);
+
+      act(() => {
+        window.dispatchEvent(new Event('resize'));
+      });
+      expect(onDone).toHaveBeenCalledWith(false);
+    } finally {
+      Object.defineProperty(window, 'innerHeight', { value: originalHeight, configurable: true });
+    }
+  });
+});
+
+describe('buildNewMenuItems', () => {
+  it('groups commands with separators, formats shortcuts, and appends unknown tab kinds', () => {
+    const run = vi.fn();
+    const commands = new Map<string, Command>([
+      [
+        'workspace.newMarkdown',
+        {
+          id: 'workspace.newMarkdown',
+          titleKey: 'workspace:command.newMarkdown',
+          keybinding: 'CmdOrCtrl+N',
+          run,
+        },
+      ],
+      [
+        'terminal.new',
+        { id: 'terminal.new', titleKey: 'terminal:newTerminal', keybinding: 'Ctrl+Shift+`', run },
+      ],
+      ['speed.openDashboard', { id: 'speed.openDashboard', titleKey: 'speed:openDashboard', run }],
+    ]);
+    const customKind = {
+      id: 'custom-plugin',
+      titleKey: 'custom:title',
+      render: () => ({ serialize: () => ({}), dispose: () => undefined }),
+    } as unknown as TabKind<unknown>;
+    const controller = new WorkbenchController(
+      {
+        kinds: new Map([['custom-plugin', customKind]]),
+        commands,
+        fileHandlers: [],
+        sidebarViews: new Map(),
+        settings: new Map(),
+        translate: (ns, key, values) =>
+          values?.['title'] ? `${ns}:${key}:${String(values['title'])}` : `${ns}:${key}`,
+      },
+      fakeIpc('darwin'),
+    );
+    const onBeforeRun = vi.fn();
+    const items = buildNewMenuItems(controller, onBeforeRun);
+    expect(items.map((item) => ('separator' in item ? '---' : item.key))).toEqual([
+      'workspace.newMarkdown',
+      '---',
+      'terminal.new',
+      '---',
+      'speed.openDashboard',
+      '---',
+      'kind:custom-plugin',
+    ]);
+    const mdItem = items[0];
+    if (!mdItem || 'separator' in mdItem) throw new Error('Expected markdown item');
+    expect(mdItem.shortcut).toBe('⌘N');
+    const termItem = items[2];
+    if (!termItem || 'separator' in termItem) throw new Error('Expected terminal item');
+    expect(termItem.shortcut).toBe('⌃⇧`');
+    expect(onBeforeRun).not.toHaveBeenCalled();
+    mdItem.run();
+    expect(onBeforeRun).toHaveBeenCalledOnce();
   });
 });
 

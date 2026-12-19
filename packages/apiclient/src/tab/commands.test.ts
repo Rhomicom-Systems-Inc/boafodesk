@@ -16,10 +16,11 @@ function run(id: string, api = new FakeApi()) {
 }
 
 describe('commands', () => {
-  it('has the four palette commands with translated titles', () => {
+  it('has the five palette commands with translated titles', () => {
     const commands = createCommands(() => new FakeApi());
     expect(commands.map((c) => c.id)).toEqual([
       'apiclient.newRequest',
+      'apiclient.newSpec',
       'apiclient.openSpecFile',
       'apiclient.openSpecUrl',
       'apiclient.openCollection',
@@ -32,6 +33,10 @@ describe('commands', () => {
     await request.done;
     expect(request.openTab).toHaveBeenCalledWith(API_REQUEST_TAB_KIND);
     expect(request.focusTab).toHaveBeenCalledWith('tab9');
+    const spec = run('apiclient.newSpec');
+    await spec.done;
+    expect(spec.openTab).toHaveBeenCalledWith(API_SPEC_TAB_KIND);
+    expect(spec.focusTab).toHaveBeenCalledWith('tab9');
     const file = run('apiclient.openSpecFile');
     await file.done;
     expect(file.openTab).toHaveBeenCalledWith(API_SPEC_TAB_KIND, { start: 'file' });

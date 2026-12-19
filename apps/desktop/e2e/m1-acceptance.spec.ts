@@ -110,7 +110,7 @@ test('a 50 MB log shows its first lines in under 3 seconds', async () => {
   try {
     const page = await app.firstWindow();
     await page.waitForLoadState('domcontentloaded');
-    await expect(page.getByRole('button', { name: 'New Markdown tab' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'New', exact: true })).toBeVisible();
     await answerOpenDialog(app, path);
     await page.locator('body').focus();
     const started = Date.now();
@@ -141,7 +141,7 @@ test('unsaved edits in 3 tabs across 2 windows come back byte for byte', async (
   try {
     const first = await app.firstWindow();
     await first.waitForLoadState('domcontentloaded');
-    await expect(first.getByRole('button', { name: 'New Markdown tab' })).toBeVisible();
+    await expect(first.getByRole('button', { name: 'New', exact: true })).toBeVisible();
 
     await openFile(app, first, join(dir, 'notes.md'));
     await expect(tabNamed(first, 'notes.md')).toHaveAttribute('aria-selected', 'true');
@@ -172,7 +172,7 @@ test('unsaved edits in 3 tabs across 2 windows come back byte for byte', async (
     );
     const second = await secondPromise;
     await second.waitForLoadState('domcontentloaded');
-    await expect(second.getByRole('button', { name: 'New Markdown tab' })).toBeVisible();
+    await expect(second.getByRole('button', { name: 'New', exact: true })).toBeVisible();
     await openFile(app, second, join(dir, 'server.log'));
     await expect(tabNamed(second, 'server.log')).toHaveAttribute('aria-selected', 'true');
     await editAtEnd(second, '[data-tab-kind="code"]', 'stopped with ünïcode ✓');
@@ -248,7 +248,7 @@ test('an outside edit to an open file shows the reload prompt', async () => {
   try {
     const page = await app.firstWindow();
     await page.waitForLoadState('domcontentloaded');
-    await expect(page.getByRole('button', { name: 'New Markdown tab' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'New', exact: true })).toBeVisible();
 
     await openFile(app, page, codePath);
     await expect(page.locator('[data-tab-kind="code"] .cm-content')).toContainText('"a": 1');
@@ -287,7 +287,7 @@ test('live mode focus border spans the full pane like source mode across scroll 
     const page = await app.firstWindow();
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.waitForLoadState('domcontentloaded');
-    await expect(page.getByRole('button', { name: 'New Markdown tab' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'New', exact: true })).toBeVisible();
 
     await openFile(app, page, mdPath);
     const mdTab = page.locator('[data-tab-kind="markdown"]:visible');

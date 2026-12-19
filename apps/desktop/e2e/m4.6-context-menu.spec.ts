@@ -9,7 +9,7 @@ import {
   type Locator,
   type Page,
 } from '@playwright/test';
-import { appDir } from './fixtures';
+import { appDir, openFromNewMenu, workbenchAction } from './fixtures';
 
 /**
  * Right-click copy and paste in the Markdown editor, the code editor, a text
@@ -50,7 +50,7 @@ test.beforeEach(async () => {
   });
   page = await app.firstWindow();
   await page.waitForLoadState('domcontentloaded');
-  await expect(page.getByRole('button', { name: 'New Markdown tab' })).toBeVisible();
+  await expect(workbenchAction(page, 'New')).toBeVisible();
 });
 
 test.afterEach(async () => {
@@ -95,7 +95,7 @@ function roles(items: MenuEntry[]): string[] {
 }
 
 test('copy and paste in the Markdown editor', async () => {
-  await page.getByRole('button', { name: 'New Markdown tab' }).click();
+  await openFromNewMenu(page, 'Markdown');
   const editor = page.locator('[data-tab-kind="markdown"] .ProseMirror').first();
   await editor.click();
   await page.keyboard.type('alpha beta');
@@ -115,7 +115,7 @@ test('copy and paste in the Markdown editor', async () => {
 });
 
 test('copy and paste in the code editor', async () => {
-  await page.getByRole('button', { name: 'New code tab' }).click();
+  await openFromNewMenu(page, 'Code file');
   const content = page.locator('[data-tab-kind="code"] .cm-content').first();
   await content.click();
   await page.keyboard.type('const answer = 42;');
@@ -163,7 +163,7 @@ test('copy and paste in the terminal', async () => {
     ).boafodesk.invoke('settings:set', { key: 'terminal.gpuRendering', value: false }),
   );
   await page.reload();
-  await page.getByRole('button', { name: 'New Terminal' }).click();
+  await openFromNewMenu(page, 'Terminal');
   const terminal = page.locator('[data-tab-kind="terminal"] .xterm').first();
   const rows = page.locator('[data-tab-kind="terminal"] .xterm-rows').first();
   const screen = page.locator('[data-tab-kind="terminal"] .xterm-screen').first();

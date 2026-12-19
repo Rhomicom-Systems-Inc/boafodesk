@@ -28,7 +28,10 @@ export interface MenuActions {
  */
 const FILE_SHORTCUTS: Partial<Record<MenuCommandId, string>> = {
   'workspace.newMarkdown': 'CmdOrCtrl+N',
+  'terminal.new': 'Ctrl+Shift+`',
+  'transfer.newTab': 'CmdOrCtrl+Alt+T',
   'workspace.openFile': 'CmdOrCtrl+O',
+  'ssh.quickConnect': 'CmdOrCtrl+Alt+K',
   'workspace.save': 'CmdOrCtrl+S',
   'workspace.saveAs': 'CmdOrCtrl+Shift+S',
   'workspace.closeTab': 'CmdOrCtrl+W',
@@ -95,9 +98,28 @@ export function menuTemplate(
       },
     ],
   };
+  const newSubmenu: MenuItemConstructorOptions = {
+    id: 'new',
+    label: 'New',
+    submenu: [
+      fileCommand('new-markdown', 'Markdown', 'workspace.newMarkdown'),
+      fileCommand('new-code', mac ? 'Code File' : 'Code file', 'workspace.newCode'),
+      { type: 'separator' },
+      fileCommand('new-terminal', 'Terminal', 'terminal.new'),
+      fileCommand('new-ssh-profile', mac ? 'SSH Session' : 'SSH session', 'ssh.newProfile'),
+      fileCommand('new-transfer', 'Transfer', 'transfer.newTab'),
+      fileCommand('new-vnc', mac ? 'VNC Connection' : 'VNC connection', 'vnc.newTab'),
+      { type: 'separator' },
+      fileCommand('new-api-request', mac ? 'API Request' : 'API request', 'apiclient.newRequest'),
+      fileCommand('new-api-spec', mac ? 'API Spec' : 'API spec', 'apiclient.newSpec'),
+      { type: 'separator' },
+      fileCommand('new-speed', mac ? 'Speed Dashboard' : 'Speed dashboard', 'speed.openDashboard'),
+      fileCommand('new-scanner', 'IP Scanner', 'netscan.open'),
+      fileCommand('new-net-tools', mac ? 'Network Tools' : 'Network tools', 'netscan.openNetTools'),
+    ],
+  };
   const fileItems: MenuItemConstructorOptions[] = [
-    fileCommand('new-markdown', 'New Markdown', 'workspace.newMarkdown'),
-    fileCommand('new-code', mac ? 'New Code File' : 'New code file', 'workspace.newCode'),
+    newSubmenu,
     { type: 'separator' },
     fileCommand('open-file', mac ? 'Open File…' : 'Open file...', 'workspace.openFile'),
     openRecent,
@@ -105,6 +127,13 @@ export function menuTemplate(
       'add-project-folder',
       mac ? 'Add Project Folder…' : 'Add project folder...',
       'workspace.addProjectFolder',
+    ),
+    { type: 'separator' },
+    fileCommand('connect-to', mac ? 'Connect To…' : 'Connect to...', 'workspace.connectTo'),
+    fileCommand(
+      'ssh-quick-connect',
+      mac ? 'SSH Quick Connect…' : 'SSH quick connect...',
+      'ssh.quickConnect',
     ),
     { type: 'separator' },
     fileCommand('save', 'Save', 'workspace.save'),

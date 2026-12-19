@@ -275,6 +275,17 @@ export const MENU_COMMAND_IDS = [
   'workspace.saveAs',
   'workspace.saveAll',
   'workspace.closeTab',
+  'workspace.connectTo',
+  'terminal.new',
+  'ssh.newProfile',
+  'ssh.quickConnect',
+  'transfer.newTab',
+  'vnc.newTab',
+  'apiclient.newRequest',
+  'apiclient.newSpec',
+  'speed.openDashboard',
+  'netscan.open',
+  'netscan.openNetTools',
 ] as const;
 export type MenuCommandId = (typeof MENU_COMMAND_IDS)[number];
 

@@ -14,7 +14,7 @@ import {
   type TestServer,
 } from '../../../packages/ssh/src/main/test-support/ssh-server';
 import { startRfbStub, type RfbStub } from '../../../packages/vnc/src/test-support/rfb-stub';
-import { appDir, noOsKeyStore, noOsKeyStoreReason } from './fixtures';
+import { appDir, noOsKeyStore, noOsKeyStoreReason, openFromNewMenu } from './fixtures';
 
 /**
  * M5.6 in the built app, against the in-process RFB stub server: a direct
@@ -225,7 +225,7 @@ test('ssh: connects through a tunnel without a warning and keeps the SSH connect
   const { app, page } = await launch();
   try {
     // A saved SSH session to route through.
-    await page.getByRole('button', { name: 'New SSH session' }).click();
+    await openFromNewMenu(page, 'SSH session');
     const editor = page.locator('[data-tab-kind="ssh-profile"]');
     await editor.getByLabel('Name', { exact: true }).fill('Jump host');
     await editor.getByLabel('Host', { exact: true }).fill('127.0.0.1');

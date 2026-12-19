@@ -17,6 +17,13 @@ export function createCommands(api: () => BoafodeskApi = boafodesk): Command[] {
       },
     },
     {
+      id: 'apiclient.newSpec',
+      titleKey: 'apiclient:newSpec',
+      run(services) {
+        services.focusTab(services.openTab(API_SPEC_TAB_KIND));
+      },
+    },
+    {
       id: 'apiclient.openSpecFile',
       titleKey: 'apiclient:openSpecFile',
       run(services) {

@@ -139,3 +139,54 @@ export function matchesAccelerator(
   const chord = parseAccelerator(accelerator, isMac);
   return chord !== null && matchesChord(event, chord);
 }
+
+const codeToSymbol: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(punctuationCodes).map(([symbol, code]) => [code, symbol]),
+);
+
+const namedKeyLabels: Readonly<Record<string, string>> = {
+  Delete: 'Del',
+  Escape: 'Esc',
+  ' ': 'Space',
+  ArrowUp: 'Up',
+  ArrowDown: 'Down',
+  ArrowLeft: 'Left',
+  ArrowRight: 'Right',
+};
+
+function formatKeyLabel(chord: KeyChord): string {
+  if (chord.code !== undefined) {
+    if (chord.code.startsWith('Key')) return chord.code.slice(3);
+    if (chord.code.startsWith('Digit')) return chord.code.slice(5);
+    return codeToSymbol[chord.code] ?? chord.code;
+  }
+  const key = chord.key ?? '';
+  return namedKeyLabels[key] ?? key;
+}
+
+/**
+ * Formats an Electron accelerator for display (for example `⌘N` or `⌃⇧\`` on
+ * macOS, `Ctrl+N` or `Ctrl+Shift+\`` elsewhere). Returns the input unchanged
+ * if `parseAccelerator` cannot parse it.
+ */
+export function formatAccelerator(accelerator: string, isMac: boolean): string {
+  const chord = parseAccelerator(accelerator, isMac);
+  if (!chord) return accelerator;
+  const key = formatKeyLabel(chord);
+  if (isMac) {
+    // Apple modifier order: control, option, shift, command.
+    let prefix = '';
+    if (chord.ctrl) prefix += '⌃';
+    if (chord.alt) prefix += '⌥';
+    if (chord.shift) prefix += '⇧';
+    if (chord.meta) prefix += '⌘';
+    return prefix + key;
+  }
+  const parts: string[] = [];
+  if (chord.ctrl) parts.push('Ctrl');
+  if (chord.alt) parts.push('Alt');
+  if (chord.shift) parts.push('Shift');
+  if (chord.meta) parts.push('Meta');
+  parts.push(key);
+  return parts.join('+');
+}
