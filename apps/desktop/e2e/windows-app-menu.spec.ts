@@ -43,7 +43,7 @@ test.beforeEach(async () => {
     env: { ...process.env, BOAFODESK_E2E: '1' },
   });
   page = await app.firstWindow();
-  await expect(page.getByRole('button', { name: 'New Markdown tab' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New', exact: true })).toBeVisible();
 });
 
 test.afterEach(async () => {
@@ -79,7 +79,16 @@ test('the title bar button opens the application menu, and its items run', async
 
   await page.getByRole('button', { name: 'Application menu' }).click();
   const ids = await openMenuIds();
-  expect(ids).toEqual(expect.arrayContaining(['open-file', 'save', 'save-as', 'close-tab']));
+  expect(ids).toEqual(
+    expect.arrayContaining([
+      'new-terminal',
+      'open-file',
+      'connect-to',
+      'save',
+      'save-as',
+      'close-tab',
+    ]),
+  );
 
   const chosen = await app.evaluate(() =>
     (globalThis as unknown as { boafodeskE2eMenus: MenuDriver }).boafodeskE2eMenus.choose(

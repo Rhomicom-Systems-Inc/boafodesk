@@ -103,13 +103,42 @@ describe('menuTemplate', () => {
   it.each(platforms)('runs every File menu command in the clicked window on %s', (platform) => {
     const runCommand = vi.fn();
     const template = menuTemplate(platform, true, { ...noActions, runCommand });
-    expect(template[platform === 'darwin' ? 1 : 0]?.role).toBe('fileMenu');
+    const fileMenu = template[platform === 'darwin' ? 1 : 0];
+    expect(fileMenu?.role).toBe('fileMenu');
+    const fileSubmenu = fileMenu?.submenu as MenuItemConstructorOptions[];
+    const newItem = fileSubmenu.find((item) => item.id === 'new');
+    expect(newItem?.label).toBe('New');
+    const newSubmenu = newItem?.submenu as MenuItemConstructorOptions[];
+    expect(newSubmenu.filter((item) => item.type !== 'separator').map((item) => item.id)).toEqual([
+      'new-markdown',
+      'new-code',
+      'new-terminal',
+      'new-ssh-profile',
+      'new-transfer',
+      'new-vnc',
+      'new-api-request',
+      'new-api-spec',
+      'new-speed',
+      'new-scanner',
+      'new-net-tools',
+    ]);
     const items = flatten(template);
     const ids = [
       'new-markdown',
       'new-code',
+      'new-terminal',
+      'new-ssh-profile',
+      'new-transfer',
+      'new-vnc',
+      'new-api-request',
+      'new-api-spec',
+      'new-speed',
+      'new-scanner',
+      'new-net-tools',
       'open-file',
       'add-project-folder',
+      'connect-to',
+      'ssh-quick-connect',
       'save',
       'save-as',
       'save-all',
@@ -120,8 +149,19 @@ describe('menuTemplate', () => {
     expect(runCommand.mock.calls).toEqual([
       [4, 'workspace.newMarkdown'],
       [4, 'workspace.newCode'],
+      [4, 'terminal.new'],
+      [4, 'ssh.newProfile'],
+      [4, 'transfer.newTab'],
+      [4, 'vnc.newTab'],
+      [4, 'apiclient.newRequest'],
+      [4, 'apiclient.newSpec'],
+      [4, 'speed.openDashboard'],
+      [4, 'netscan.open'],
+      [4, 'netscan.openNetTools'],
       [4, 'workspace.openFile'],
       [4, 'workspace.addProjectFolder'],
+      [4, 'workspace.connectTo'],
+      [4, 'ssh.quickConnect'],
       [4, 'workspace.save'],
       [4, 'workspace.saveAs'],
       [4, 'workspace.saveAll'],
@@ -154,16 +194,26 @@ describe('menuTemplate', () => {
   });
 
   it('gives macOS File menu shortcuts only while no window is open', () => {
-    const items = flatten(menuTemplate('darwin', true, { ...noActions, hasWindow: () => false }));
-    const keyed = items.filter((item) => item.accelerator !== undefined);
+    const closedItems = flatten(
+      menuTemplate('darwin', true, { ...noActions, hasWindow: () => false }),
+    );
+    const keyed = closedItems.filter((item) => item.accelerator !== undefined);
     expect(keyed.map((item) => [item.id, item.accelerator])).toEqual([
       ['new-markdown', 'CmdOrCtrl+N'],
+      ['new-terminal', 'Ctrl+Shift+`'],
+      ['new-transfer', 'CmdOrCtrl+Alt+T'],
       ['open-file', 'CmdOrCtrl+O'],
+      ['ssh-quick-connect', 'CmdOrCtrl+Alt+K'],
       ['save', 'CmdOrCtrl+S'],
       ['save-as', 'CmdOrCtrl+Shift+S'],
       ['close-tab', 'CmdOrCtrl+W'],
     ]);
     expect(keyed.some((item) => item.registerAccelerator === false)).toBe(false);
+
+    const openItems = flatten(
+      menuTemplate('darwin', true, { ...noActions, hasWindow: () => true }),
+    );
+    expect(openItems.filter((item) => item.accelerator !== undefined)).toEqual([]);
   });
 
   it('disables Clear when nothing was opened', () => {

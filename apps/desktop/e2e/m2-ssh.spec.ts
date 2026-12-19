@@ -21,7 +21,7 @@ import {
   startTestServer,
   type TestServer,
 } from '../../../packages/ssh/src/main/test-support/ssh-server';
-import { noOsKeyStore, noOsKeyStoreReason } from './fixtures';
+import { noOsKeyStore, noOsKeyStoreReason, openFromNewMenu } from './fixtures';
 
 /**
  * M2 in the built app: quick connect to an in-process SSH server, accept its
@@ -83,7 +83,7 @@ function sshText(page: Page): Promise<string> {
 
 /** Saves a session through the editor tab. A saved session may keep its password. */
 async function createSession(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'New SSH session' }).click();
+  await openFromNewMenu(page, 'SSH session');
   const editor = page.locator('[data-tab-kind="ssh-profile"]');
   await editor.getByLabel('Name', { exact: true }).fill('E2E server');
   await editor.getByLabel('Host', { exact: true }).fill('127.0.0.1');

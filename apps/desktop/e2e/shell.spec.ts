@@ -1,6 +1,6 @@
 import { realpath } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, wcagTags } from './fixtures';
+import { expect, openFromNewMenu, test, wcagTags, workbenchAction } from './fixtures';
 
 test.describe('app shell', () => {
   test('shows the app info', async ({ electronApp, page }) => {
@@ -11,6 +11,7 @@ test.describe('app shell', () => {
     }));
 
     await expect(page.getByRole('heading', { level: 1, name: 'Boafodesk' })).toBeVisible();
+    await expect(page.locator('.kd-toolbar')).toHaveCount(0);
     await expect(page.getByRole('toolbar', { name: 'Workbench' })).toBeVisible();
     await expect(page.getByRole('contentinfo')).toBeVisible();
     await expect(page.getByRole('contentinfo')).not.toContainText(`${info.platform}/${info.arch}`);
@@ -158,5 +159,62 @@ test.describe('app shell', () => {
 
     expect(results.passes.length).toBeGreaterThan(0);
     expect(results.violations).toEqual([]);
+  });
+
+  test('New menus in the Activity Bar and Tab Bar open tabs, toggle cleanly, and fit at 640x480', async ({
+    page,
+  }) => {
+    await expect(page.getByRole('tab').first()).toBeVisible();
+    await page.setViewportSize({ width: 640, height: 480 });
+
+    // Activity Bar New menu opens, fits in 640x480, passes axe, toggles closed, and opens a tab.
+    const activityNew = workbenchAction(page, 'New');
+    await activityNew.click();
+    const activityMenu = page.getByRole('menu', { name: 'New tab' });
+    await expect(activityMenu).toBeVisible();
+    const activityBox = await activityMenu.boundingBox();
+    expect(activityBox).not.toBeNull();
+    expect(activityBox!.x).toBeGreaterThanOrEqual(0);
+    expect(activityBox!.y).toBeGreaterThanOrEqual(0);
+    expect(activityBox!.x + activityBox!.width).toBeLessThanOrEqual(640);
+    expect(activityBox!.y + activityBox!.height).toBeLessThanOrEqual(480);
+
+    const activityAxe = await new AxeBuilder({ page })
+      .withTags(wcagTags)
+      .setLegacyMode(true)
+      .analyze();
+    expect(activityAxe.violations).toEqual([]);
+
+    // Clicking the trigger while open closes the menu instead of reopening it.
+    await activityNew.click();
+    await expect(activityMenu).toHaveCount(0);
+
+    await openFromNewMenu(page, 'Markdown');
+    await expect(page.locator('[data-tab-kind="markdown"]:visible')).toBeVisible();
+
+    // Tab Bar "+" menu opens, fits in 640x480, passes axe, toggles closed, and opens a tab.
+    const tabBarNew = page.getByRole('button', { name: 'New tab', exact: true });
+    await tabBarNew.click();
+    const tabBarMenu = page.getByRole('menu', { name: 'New tab' });
+    await expect(tabBarMenu).toBeVisible();
+    const tabBarBox = await tabBarMenu.boundingBox();
+    expect(tabBarBox).not.toBeNull();
+    expect(tabBarBox!.x).toBeGreaterThanOrEqual(0);
+    expect(tabBarBox!.y).toBeGreaterThanOrEqual(0);
+    expect(tabBarBox!.x + tabBarBox!.width).toBeLessThanOrEqual(640);
+    expect(tabBarBox!.y + tabBarBox!.height).toBeLessThanOrEqual(480);
+
+    const tabBarAxe = await new AxeBuilder({ page })
+      .withTags(wcagTags)
+      .setLegacyMode(true)
+      .analyze();
+    expect(tabBarAxe.violations).toEqual([]);
+
+    await tabBarNew.click();
+    await expect(tabBarMenu).toHaveCount(0);
+
+    await tabBarNew.click();
+    await tabBarMenu.getByRole('menuitem', { name: 'Code file', exact: true }).click();
+    await expect(page.locator('[data-tab-kind="code"]:visible .cm-content')).toBeVisible();
   });
 });

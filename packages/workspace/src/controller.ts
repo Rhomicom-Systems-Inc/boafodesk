@@ -572,7 +572,7 @@ export class WorkbenchController {
     return id;
   }
 
-  /** Opens a tab from a toolbar or command, showing errors in the status bar. */
+  /** Opens a tab from a menu or command, showing errors in the status bar. */
   open(kindId: string): void {
     try {
       this.openTab(kindId);

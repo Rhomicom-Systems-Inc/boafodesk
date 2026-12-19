@@ -13,6 +13,7 @@ import {
   type TestServer,
 } from '../../../packages/ssh/src/main/test-support/ssh-server';
 import { reply, startHttpServer, type MockServer } from './api-mock-server';
+import { openFromNewMenu } from './fixtures';
 
 /**
  * M5.10 in the built app: Connect to fills an SSH tab that sends nothing
@@ -162,7 +163,7 @@ test('ssh:// links in launch arguments, a Markdown file and terminal output open
     await anchor.click({ modifiers: [mod] });
 
     if (process.platform !== 'win32') {
-      await page.getByRole('button', { name: 'New Terminal' }).click();
+      await openFromNewMenu(page, 'Terminal');
       const terminal = page.locator('[data-tab-kind="terminal"]:visible .xterm');
       await expect(terminal).toBeVisible();
       await terminal.click();

@@ -9,6 +9,7 @@ import {
   type ElectronApplication,
   type Page,
 } from '@playwright/test';
+import { openFromNewMenu } from './fixtures';
 
 /**
  * M0 multi-window spike: a terminal tab and an unsaved text tab move between
@@ -140,7 +141,7 @@ test('terminal and unsaved text tabs move between windows without losing state',
     const firstId = await windowIdOf(first);
 
     // Terminal: capture the shell PID and some output.
-    await first.getByRole('button', { name: 'New Terminal' }).click();
+    await openFromNewMenu(first, 'Terminal');
     await expect(first.locator('[data-tab-kind="terminal"] .xterm')).toBeVisible();
     await runInTerminal(first, `echo pid-${PID}`);
     const [, pid] = await waitForOutput(first, /pid-(\d+)/);
@@ -213,13 +214,13 @@ test('closing a terminal tab ends its shell, and quitting ends the rest', async 
   const { app, userData } = await launch();
   try {
     const page = await app.firstWindow();
-    await page.getByRole('button', { name: 'New Terminal' }).click();
+    await openFromNewMenu(page, 'Terminal');
     await runInTerminal(page, `echo pid-${PID}`);
     const [, closedPid] = await waitForOutput(page, /pid-(\d+)/);
     await terminalTab(page).press('Delete');
     await expect.poll(() => processAlive(closedPid!), { timeout: 5_000 }).toBe(false);
 
-    await page.getByRole('button', { name: 'New Terminal' }).click();
+    await openFromNewMenu(page, 'Terminal');
     await runInTerminal(page, `echo pid-${PID}`);
     const [, openPid] = await waitForOutput(page, /pid-(\d+)/);
     await app.close();

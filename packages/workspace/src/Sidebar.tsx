@@ -1,5 +1,14 @@
-import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react';
+import type { Command } from '@boafodesk/contracts';
 import type { IconName } from '@boafodesk/ui/icons';
+import { formatAccelerator } from './accelerator';
 import {
   SIDEBAR_MAX_WIDTH,
   SIDEBAR_MIN_WIDTH,
@@ -7,6 +16,8 @@ import {
   type WorkbenchState,
 } from './controller';
 import { installContextMenu } from './context-menu';
+import { buildNewMenuItems } from './new-menu';
+import { PopupMenu } from './PopupMenu';
 import { SvgIcon } from './SvgIcon';
 
 const RESIZE_STEP = 16;
@@ -19,7 +30,15 @@ const VIEW_ICONS: Readonly<Record<string, IconName>> = {
   'workspace.outline': 'outline',
 };
 
-/** One button per sidebar view. The pressed button's view is the one shown. */
+const ACTION_COMMAND_IDS = ['workspace.openFile', 'workspace.connectTo', 'settings.open'] as const;
+
+const ACTION_ICONS: Readonly<Record<string, IconName>> = {
+  'workspace.openFile': 'folderOpen',
+  'workspace.connectTo': 'symlink',
+  'settings.open': 'settings',
+};
+
+/** Sidebar view toggles at top, vertical utility rail (New, Open file, Connect to, Settings) at bottom. */
 export function ActivityBar({
   controller,
   state,
@@ -27,29 +46,144 @@ export function ActivityBar({
   controller: WorkbenchController;
   state: WorkbenchState;
 }) {
+  const [newAnchor, setNewAnchor] = useState<HTMLElement | null>(null);
+  const [activeActionIndex, setActiveActionIndex] = useState(0);
+  const newButtonRef = useRef<HTMLButtonElement>(null);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+
+  const closeNewMenu = useCallback((returnFocus: boolean) => {
+    setNewAnchor(null);
+    if (returnFocus) newButtonRef.current?.focus();
+  }, []);
+
+  const newItems = buildNewMenuItems(controller);
+  const actionCommands = ACTION_COMMAND_IDS.map((id) => controller.commands.get(id)).filter(
+    (command): command is Command => command !== undefined && controller.isEnabled(command),
+  );
+  const totalActions = (newItems.length > 0 ? 1 : 0) + actionCommands.length;
+  const clampedActiveIndex = totalActions > 0 ? Math.min(activeActionIndex, totalActions - 1) : 0;
+
+  const onToolbarKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    const buttons = [
+      ...(toolbarRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []),
+    ];
+    if (buttons.length === 0) return;
+    const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const index = current >= 0 ? current : clampedActiveIndex;
+    let next: number;
+    switch (event.key) {
+      case 'ArrowDown':
+        next = (index + 1) % buttons.length;
+        break;
+      case 'ArrowUp':
+        next = (index - 1 + buttons.length) % buttons.length;
+        break;
+      case 'Home':
+        next = 0;
+        break;
+      case 'End':
+        next = buttons.length - 1;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    setActiveActionIndex(next);
+    buttons[next]?.focus();
+  };
+
+  let slot = 0;
   return (
-    <nav className="kd-activitybar" aria-label={controller.t('activityBar')}>
-      {controller.sidebarViews.map((view) => {
-        const title = controller.translateKey(view.titleKey);
-        const pressed = state.sidebarView === view.id;
-        return (
-          <button
-            key={view.id}
-            type="button"
-            className="kd-activity-button"
-            aria-label={title}
-            aria-pressed={pressed}
-            title={title}
-            onClick={() => {
-              if (pressed) controller.toggleSidebar();
-              else controller.showSidebarView(view.id);
-            }}
-          >
-            <SvgIcon name={VIEW_ICONS[view.id] ?? 'outline'} size={18} />
-          </button>
-        );
-      })}
-    </nav>
+    <div className="kd-activitybar">
+      <nav className="kd-activitybar-views" aria-label={controller.t('activityBar')}>
+        {controller.sidebarViews.map((view) => {
+          const title = controller.translateKey(view.titleKey);
+          const pressed = state.sidebarView === view.id;
+          return (
+            <button
+              key={view.id}
+              type="button"
+              className="kd-activity-button"
+              aria-label={title}
+              aria-pressed={pressed}
+              title={title}
+              onClick={() => {
+                if (pressed) controller.toggleSidebar();
+                else controller.showSidebarView(view.id);
+              }}
+            >
+              <SvgIcon name={VIEW_ICONS[view.id] ?? 'outline'} size={18} />
+            </button>
+          );
+        })}
+      </nav>
+      {totalActions > 0 && (
+        <div
+          ref={toolbarRef}
+          className="kd-activitybar-actions"
+          role="toolbar"
+          aria-orientation="vertical"
+          aria-label={controller.t('toolbar')}
+          onKeyDown={onToolbarKeyDown}
+        >
+          {newItems.length > 0 &&
+            (() => {
+              const idx = slot++;
+              const label = controller.t('newMenu');
+              return (
+                <button
+                  ref={newButtonRef}
+                  type="button"
+                  className="kd-activity-action-button"
+                  tabIndex={idx === clampedActiveIndex ? 0 : -1}
+                  aria-label={label}
+                  title={label}
+                  aria-haspopup="menu"
+                  aria-expanded={newAnchor !== null}
+                  onFocus={() => setActiveActionIndex(idx)}
+                  onClick={(event) => {
+                    const button = event.currentTarget;
+                    setNewAnchor((open) => (open ? null : button));
+                  }}
+                >
+                  <SvgIcon name="plus" size={18} />
+                </button>
+              );
+            })()}
+          {actionCommands.map((command) => {
+            const idx = slot++;
+            const label = controller.translateKey(command.titleKey);
+            const shortcut = command.keybinding
+              ? formatAccelerator(command.keybinding, controller.isMac)
+              : '';
+            const title = shortcut ? `${label} (${shortcut})` : label;
+            return (
+              <button
+                key={command.id}
+                type="button"
+                className="kd-activity-action-button"
+                tabIndex={idx === clampedActiveIndex ? 0 : -1}
+                aria-label={label}
+                title={title}
+                onFocus={() => setActiveActionIndex(idx)}
+                onClick={() => void controller.runCommand(command.id).catch(controller.reportError)}
+              >
+                <SvgIcon name={ACTION_ICONS[command.id] ?? 'plus'} size={18} />
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {newAnchor && (
+        <PopupMenu
+          anchor={newAnchor}
+          label={controller.t('newMenuLabel')}
+          items={newItems}
+          placement="right-end"
+          onDone={closeNewMenu}
+        />
+      )}
+    </div>
   );
 }
 

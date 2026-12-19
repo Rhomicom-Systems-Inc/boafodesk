@@ -563,7 +563,7 @@ export interface ResolveOptions {
   readonly surfaceTransparency?: number | null;
 }
 
-/** Chrome backgrounds: the toolbar, sidebars, tab strip and status bar. */
+/** Chrome backgrounds: the title bar, activity bar, sidebars, tab strip and status bar. */
 const CHROME_BACKGROUNDS = ['chrome-bg', 'statusbar-bg'] as const satisfies readonly TokenName[];
 
 /**

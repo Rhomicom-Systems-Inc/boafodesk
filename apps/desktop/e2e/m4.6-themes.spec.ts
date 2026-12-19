@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { _electron as electron, expect, test, type Page } from '@playwright/test';
-import { appDir, wcagTags } from './fixtures';
+import { appDir, openFromNewMenu, wcagTags, workbenchAction } from './fixtures';
 import { assertLayoutIntegrity, assertModalIntegrity } from './layout-checks';
 
 /**
@@ -47,10 +47,6 @@ async function runAxe(page: Page): Promise<AxeResults> {
   );
 }
 
-function toolbarButton(page: Page, name: string) {
-  return page.getByRole('toolbar').getByRole('button', { name, exact: true });
-}
-
 function assertCleanAxe(label: string, axe: AxeResults): void {
   expect(axe.passes.length, `${label} axe passes`).toBeGreaterThan(0);
   expect(axe.violations, `${label} axe violations`).toEqual([]);
@@ -68,19 +64,19 @@ function assertCleanAxe(label: string, axe: AxeResults): void {
 async function openAllTabKinds(page: Page): Promise<void> {
   await expect(page.locator('[data-tab-kind="dashboard"]').first()).toBeVisible();
 
-  await toolbarButton(page, 'New Markdown tab').click();
+  await openFromNewMenu(page, 'Markdown');
   await expect(page.locator('[data-tab-kind="markdown"]:visible')).toBeVisible();
 
-  await toolbarButton(page, 'New code tab').click();
+  await openFromNewMenu(page, 'Code file');
   await expect(page.locator('[data-tab-kind="code"]:visible .cm-content')).toBeVisible();
 
-  await toolbarButton(page, 'New Terminal').click();
+  await openFromNewMenu(page, 'Terminal');
   await expect(page.locator('[data-tab-kind="terminal"]:visible .xterm')).toBeVisible();
 
-  await toolbarButton(page, 'New SSH session').click();
+  await openFromNewMenu(page, 'SSH session');
   await expect(page.locator('[data-tab-kind="ssh-profile"]:visible')).toBeVisible();
 
-  await toolbarButton(page, 'SSH: Quick connect').click();
+  await openFromNewMenu(page, 'SSH quick connect...');
   const quickPickInput = page.getByRole('combobox', {
     name: 'Type user@host:port, a host alias or a session name',
   });
@@ -90,13 +86,13 @@ async function openAllTabKinds(page: Page): Promise<void> {
   await quickPickInput.press('Enter');
   await expect(page.locator('[data-tab-kind="ssh"]:visible')).toBeVisible();
 
-  await toolbarButton(page, 'New Transfer').click();
+  await openFromNewMenu(page, 'Transfer');
   await expect(page.locator('[data-tab-kind="transfer"]:visible')).toBeVisible();
 
-  await toolbarButton(page, 'New IP Scanner').click();
+  await openFromNewMenu(page, 'IP Scanner');
   await expect(page.locator('[data-tab-kind="scanner"]:visible')).toBeVisible();
 
-  await toolbarButton(page, 'Open settings').click();
+  await workbenchAction(page, 'Open settings').click();
   await expect(page.locator('[data-tab-kind="settings"]:visible')).toBeVisible();
 }
 
@@ -112,7 +108,8 @@ for (const theme of THEMES) {
     try {
       const page = await app.firstWindow();
       await page.waitForLoadState('domcontentloaded');
-      await expect(toolbarButton(page, 'Open settings')).toBeVisible();
+      await expect(page.locator('.kd-toolbar')).toHaveCount(0);
+      await expect(workbenchAction(page, 'Open settings')).toBeVisible();
 
       await openAllTabKinds(page);
 
@@ -123,7 +120,7 @@ for (const theme of THEMES) {
 
       for (const contrast of ['normal', 'high'] as const) {
         if (contrast === 'normal') {
-          await toolbarButton(page, 'Open settings').click();
+          await workbenchAction(page, 'Open settings').click();
           await settings.getByRole('radio', { name: new RegExp(`^${theme.name}`) }).check();
           await expect(page.locator('html')).toHaveAttribute('data-theme', theme.id);
           await expect(page.locator('html')).toHaveAttribute('data-glass', 'off');

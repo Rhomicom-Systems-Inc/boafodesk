@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { matchesAccelerator, parseAccelerator, type KeyEventLike } from './accelerator';
+import {
+  formatAccelerator,
+  matchesAccelerator,
+  parseAccelerator,
+  type KeyEventLike,
+} from './accelerator';
 
 function key(
   code: string,
@@ -76,5 +81,29 @@ describe('matchesAccelerator', () => {
     expect(matchesAccelerator(key('F5', 'F5'), 'F5', false)).toBe(true);
     expect(matchesAccelerator(key('Enter', 'Enter'), 'Return', false)).toBe(true);
     expect(matchesAccelerator(key('KeyA', 'a'), 'F5', false)).toBe(false);
+  });
+});
+
+describe('formatAccelerator', () => {
+  it('formats shortcuts in Apple modifier order on macOS', () => {
+    expect(formatAccelerator('CmdOrCtrl+N', true)).toBe('⌘N');
+    expect(formatAccelerator('Ctrl+Shift+`', true)).toBe('⌃⇧`');
+    expect(formatAccelerator('CmdOrCtrl+Alt+T', true)).toBe('⌥⌘T');
+    expect(formatAccelerator('CmdOrCtrl+Alt+K', true)).toBe('⌥⌘K');
+    expect(formatAccelerator('CmdOrCtrl+,', true)).toBe('⌘,');
+    expect(formatAccelerator('CmdOrCtrl+\\', true)).toBe('⌘\\');
+  });
+
+  it('formats shortcuts with Ctrl/Alt/Shift elsewhere', () => {
+    expect(formatAccelerator('CmdOrCtrl+N', false)).toBe('Ctrl+N');
+    expect(formatAccelerator('Ctrl+Shift+`', false)).toBe('Ctrl+Shift+`');
+    expect(formatAccelerator('CmdOrCtrl+Alt+T', false)).toBe('Ctrl+Alt+T');
+    expect(formatAccelerator('CmdOrCtrl+Alt+K', false)).toBe('Ctrl+Alt+K');
+    expect(formatAccelerator('CmdOrCtrl+Delete', false)).toBe('Ctrl+Del');
+    expect(formatAccelerator('Alt+1', false)).toBe('Alt+1');
+  });
+
+  it('returns unparsed input unchanged', () => {
+    expect(formatAccelerator('Hyper+S', true)).toBe('Hyper+S');
   });
 });

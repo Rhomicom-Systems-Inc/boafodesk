@@ -651,6 +651,14 @@ function toolbarButton(page: Page, name: string): Locator {
   return page.getByRole('toolbar', { name: 'Workbench' }).getByRole('button', { name, exact: true });
 }
 
+async function openFromNewMenu(page: Page, itemName: string): Promise<void> {
+  await toolbarButton(page, 'New').click();
+  await page
+    .getByRole('menu', { name: 'New tab' })
+    .getByRole('menuitem', { name: itemName, exact: true })
+    .click();
+}
+
 /** Starts the app once so it creates its database, then fills in sample results. */
 async function prepareUserData(): Promise<void> {
   const { app, page } = await launch(seededUserData);
@@ -750,7 +758,7 @@ for (const theme of THEMES) {
       await page.keyboard.press('Escape');
 
       // Local terminal in the sample project.
-      await toolbarButton(page, 'New Terminal').click();
+      await openFromNewMenu(page, 'Terminal');
       const terminal = page.locator('[data-tab-kind="terminal"]:visible .xterm');
       await expect(terminal).toBeVisible();
       await terminal.click();
@@ -785,7 +793,7 @@ for (const theme of THEMES) {
       await page.getByRole('button', { name: 'SSH sessions', exact: true }).click();
       await page.getByRole('button', { name: 'Import OpenSSH config', exact: true }).click();
       await expect(page.getByRole('treeitem', { name: /web-prod/ })).toBeVisible();
-      await toolbarButton(page, 'SSH: Quick connect').click();
+      await openFromNewMenu(page, 'SSH quick connect...');
       await page.keyboard.type(`deploy@127.0.0.1:${sshServer.port}`);
       // Imported sessions also match "deploy", so pick the typed target itself.
       await page
@@ -842,7 +850,7 @@ for (const theme of THEMES) {
       await shot(page, 'transfer');
 
       // IP scanner showing the saved scan.
-      await toolbarButton(page, 'New IP Scanner').click();
+      await openFromNewMenu(page, 'IP Scanner');
       const scanner = page.locator('[data-tab-kind="scanner"]:visible');
       await scanner.getByRole('button', { name: 'Open Office network' }).click();
       await expect(scanner.getByText('lab-desktop.local')).toBeVisible();

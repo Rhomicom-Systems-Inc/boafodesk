@@ -12,7 +12,7 @@ import {
   startTestServer,
   type TestServer,
 } from '../../../packages/ssh/src/main/test-support/ssh-server';
-import { noOsKeyStore, noOsKeyStoreReason } from './fixtures';
+import { noOsKeyStore, noOsKeyStoreReason, openFromNewMenu } from './fixtures';
 
 /**
  * Duplicate tab: a local terminal copy starts in the folder the original is
@@ -82,7 +82,7 @@ test.describe('local terminal', () => {
     mkdirSync(folder);
     const { app, page } = await launch();
     try {
-      await page.getByRole('button', { name: 'New Terminal' }).click();
+      await openFromNewMenu(page, 'Terminal');
       const original = page.locator('[data-tab-kind="terminal"]:visible .xterm');
       await expect(original).toBeVisible();
       await original.click();
@@ -144,7 +144,7 @@ test.describe('SSH', () => {
     test.setTimeout(120_000);
     const { app, page } = await launch();
     try {
-      await page.getByRole('button', { name: 'New SSH session' }).click();
+      await openFromNewMenu(page, 'SSH session');
       const editor = page.locator('[data-tab-kind="ssh-profile"]');
       await editor.getByLabel('Name', { exact: true }).fill('Dup server');
       await editor.getByLabel('Host', { exact: true }).fill('127.0.0.1');

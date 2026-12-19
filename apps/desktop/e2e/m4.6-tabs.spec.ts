@@ -13,7 +13,7 @@ import {
   startTestServer,
   type TestServer,
 } from '../../../packages/ssh/src/main/test-support/ssh-server';
-import { wcagTags } from './fixtures';
+import { openFromNewMenu, wcagTags } from './fixtures';
 
 /**
  * M4.6 tabs and windows in the built app: a wrapping tab strip with an All
@@ -257,7 +257,7 @@ test('a terminal keeps its output and gets one resize per row change', async () 
   test.setTimeout(120_000);
   const { app, page } = await launch();
   try {
-    await page.getByRole('button', { name: 'New Terminal' }).click();
+    await openFromNewMenu(page, 'Terminal');
     await expect(page.locator('[data-tab-kind="terminal"] .xterm')).toBeVisible();
     await runInTerminal(page, 'echo marker-$((6*7))');
     await expect.poll(() => terminalText(page), { timeout: 20_000 }).toContain('marker-42');
@@ -316,7 +316,7 @@ test.describe('bulk close', () => {
       await makeDirty(page, 'Draft two', 'second unsaved text');
 
       // Quick connect opens the SSH tab at the end of the strip.
-      await page.getByRole('button', { name: 'SSH: Quick connect' }).click();
+      await openFromNewMenu(page, 'SSH quick connect...');
       await page.keyboard.type(`tester@127.0.0.1:${server.port}`);
       await expect(page.getByText(`Connect to tester@127.0.0.1:${server.port}`)).toBeVisible();
       await page.keyboard.press('Enter');
@@ -373,7 +373,7 @@ test('merging three windows keeps a terminal and an unsaved tab, and survives a 
     await invoke(page, 'window:create', {});
     const second = await secondPromise;
     await second.waitForLoadState('domcontentloaded');
-    await second.getByRole('button', { name: 'New Terminal' }).click();
+    await openFromNewMenu(second, 'Terminal');
     await expect(second.locator('[data-tab-kind="terminal"] .xterm')).toBeVisible();
     await runInTerminal(second, 'echo merge-$((5*5))');
     await expect.poll(() => terminalText(second), { timeout: 20_000 }).toContain('merge-25');
@@ -445,7 +445,7 @@ test('clicking a terminal tab header focuses and sharpens the terminal immediate
   test.setTimeout(120_000);
   const { app, page } = await launch();
   try {
-    await page.getByRole('button', { name: 'New Terminal' }).click();
+    await openFromNewMenu(page, 'Terminal');
     const xterm = page.locator('[data-tab-kind="terminal"] .xterm');
     const helper = page.locator('[data-tab-kind="terminal"] .xterm-helper-textarea');
     await expect(xterm).toBeVisible();
