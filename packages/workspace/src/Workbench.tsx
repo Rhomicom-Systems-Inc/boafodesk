@@ -196,6 +196,8 @@ export function TabHeader({ api, params }: IDockviewPanelHeaderProps<PanelParams
   // close icons are mouse-only and the tab itself takes the keyboard:
   // Delete closes it, Shift+F10 or the context menu key opens its menu.
   useEffect(() => {
+    const overflow = rootRef.current?.closest<HTMLElement>('.dv-tabs-overflow-container');
+    if (overflow && !overflow.hasAttribute('tabindex')) overflow.tabIndex = 0;
     const tab = rootRef.current?.closest<HTMLElement>('[role="tab"]');
     if (!tab) return;
     tab.setAttribute('aria-keyshortcuts', 'Delete Shift+F10');

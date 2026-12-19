@@ -482,3 +482,80 @@ test('clicking a terminal tab header focuses and sharpens the terminal immediate
     await app.close();
   }
 });
+
+test('overflow tabs dropdown renders an opaque/frosted menu surface with right-aligned rows', async () => {
+  test.setTimeout(120_000);
+  const { app, page } = await launch();
+  try {
+    await invoke(page, 'settings:set', { key: 'workspace.tabs.wrap', value: false });
+    await invoke(page, 'settings:set', { key: 'ui.theme', value: 'dusk-glass' });
+    await invoke(page, 'settings:set', { key: 'ui.transparency', value: 50 });
+    await page.setViewportSize({ width: 900, height: 640 });
+
+    const titles = Array.from({ length: 14 }, (_, i) => `Overflow Tab ${i + 1}`);
+    await addTextTabs(app, page, titles);
+    await expect(dockTabs(page)).toHaveCount(15);
+
+    const trigger = page.locator('.dv-tabs-overflow-dropdown-default').first();
+    await expect(trigger).toBeVisible();
+    await trigger.click();
+
+    const dropdown = page.locator('.dv-tabs-overflow-container').first();
+    await expect(dropdown).toBeVisible();
+
+    const metrics = await dropdown.evaluate((el) => {
+      const parseAlpha = (value: string): number => {
+        const slash = value.match(/\/\s*([\d.]+)(%?)\s*\)/);
+        if (slash) {
+          const num = Number.parseFloat(slash[1]!);
+          return slash[2] === '%' ? num / 100 : num;
+        }
+        const rgba = value.match(/^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\s*\)$/);
+        if (rgba) return Number.parseFloat(rgba[1]!);
+        if (/^rgb\(/.test(value)) return 1;
+        if (value === 'transparent') return 0;
+        return 0;
+      };
+      const style = getComputedStyle(el);
+      const closeRights = [...el.querySelectorAll<HTMLElement>('.kd-tab-close-btn')].map((btn) =>
+        Math.round(btn.getBoundingClientRect().right),
+      );
+      return {
+        bgAlpha: parseAlpha(style.backgroundColor),
+        borderAlpha: parseAlpha(style.borderTopColor),
+        borderWidth: style.borderTopWidth,
+        boxShadow: style.boxShadow,
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+        closeRights,
+      };
+    });
+
+    expect(metrics.bgAlpha).toBeGreaterThanOrEqual(0.85);
+    expect(metrics.borderAlpha).toBeGreaterThan(0);
+    expect(metrics.borderWidth).toBe('1px');
+    expect(metrics.boxShadow).not.toBe('none');
+    expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+    expect(metrics.closeRights.length).toBeGreaterThan(0);
+    const maxRight = Math.max(...metrics.closeRights);
+    const minRight = Math.min(...metrics.closeRights);
+    expect(maxRight - minRight).toBeLessThanOrEqual(2);
+
+    // Run deterministic WCAG 2.1 AA check on the open dropdown in solid classic-dark.
+    await app.evaluate(({ BrowserWindow }) => {
+      const [win] = BrowserWindow.getAllWindows();
+      win?.webContents.send('appearance:changed', {
+        themeId: 'classic-dark',
+        glass: false,
+        highContrast: false,
+        reducedTransparency: false,
+      });
+    });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'classic-dark');
+    await expect(page.locator('html')).toHaveAttribute('data-glass', 'off');
+    const axe = await new AxeBuilder({ page }).withTags(wcagTags).setLegacyMode(true).analyze();
+    expect(axe.violations).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});

@@ -58,7 +58,8 @@ html[data-glass='on'] body {
 
 html[data-glass='on'] .kd-menu,
 html[data-glass='on'] .kd-quickpick,
-html[data-glass='on'] .cm-tooltip {
+html[data-glass='on'] .cm-tooltip,
+html[data-glass='on'] .dv-tabs-overflow-container {
   backdrop-filter: blur(18px) saturate(140%);
   -webkit-backdrop-filter: blur(18px) saturate(140%);
 }
