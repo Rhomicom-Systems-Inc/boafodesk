@@ -2,7 +2,7 @@
 // Usage: node scripts/license-check.mjs
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { init } from 'license-checker-rseidelsohn';
+import { collectProductionLicenses, licenseText, REVIEWED } from './production-licenses.mjs';
 
 const ALLOWED = new Set(
   [
@@ -72,16 +72,6 @@ function isAllowed(expression) {
   return result && position === tokens.length;
 }
 
-function licenseText(licenses) {
-  if (Array.isArray(licenses)) return `(${licenses.join(' OR ')})`;
-  return String(licenses ?? 'UNKNOWN');
-}
-
-// Packages whose package.json has no license field, checked by hand against
-// the license file they ship. Keyed by exact name@version, so an upgrade has
-// to be checked again.
-const REVIEWED = new Map([['khroma@2.1.0', 'MIT']]);
-
 function findOffenders(packages) {
   const offenders = [];
   for (const [id, info] of Object.entries(packages)) {
@@ -95,17 +85,8 @@ function findOffenders(packages) {
   return offenders;
 }
 
-function run() {
-  return new Promise((resolvePromise, reject) => {
-    init(
-      { start: resolve(root, 'apps/desktop'), production: true, excludePrivatePackages: true },
-      (error, packages) => (error ? reject(error) : resolvePromise(packages)),
-    );
-  });
-}
-
 try {
-  const packages = await run();
+  const packages = await collectProductionLicenses(root);
   const offenders = findOffenders(packages);
   const total = Object.keys(packages).length;
   if (offenders.length > 0) {

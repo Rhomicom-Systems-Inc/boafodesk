@@ -8,7 +8,7 @@ directories:
 files:
   - out/**
   - package.json
-electronVersion: 45.6.1
+electronVersion: 45.7.0
 npmRebuild: false
 # package.json says "catalog:", which electron-builder cannot read as a version.
 extraMetadata:

@@ -42,6 +42,7 @@ docker run --rm --platform "$platform" \
     corepack enable
     CI=true pnpm install --frozen-lockfile
     pnpm --filter @boafodesk/desktop exec electron-vite build
+    node scripts/generate-third-party-licenses.mjs
     pnpm --filter @boafodesk/desktop exec electron-builder --linux --$arch --publish never
     cp apps/desktop/release/*.AppImage apps/desktop/release/*.deb apps/desktop/release/*.rpm /out/
   "

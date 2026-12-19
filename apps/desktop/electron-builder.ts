@@ -136,7 +136,7 @@ export function createConfig(env: BuildEnv): Configuration {
 
     // electron-builder cannot read pnpm's "catalog:" versions for electron and electron-updater
     // and rejects them. Keep these two values equal to the entries in pnpm-workspace.yaml.
-    electronVersion: '45.6.1',
+    electronVersion: '45.7.0',
     extraMetadata: {
       dependencies: { 'electron-updater': '6.8.11' },
       ...(signing.buildInfo ? { boafodeskBuild: signing.buildInfo } : {}),
@@ -156,6 +156,7 @@ export function createConfig(env: BuildEnv): Configuration {
     // bundled into out/, and native sources are only needed to compile.
     files: [
       'out/**',
+      '!out/licenses/**',
       'package.json',
       '!node_modules/@boafodesk/**',
       // The renderer bundle carries pdf.js, its worker and its data files. The package itself
@@ -168,6 +169,12 @@ export function createConfig(env: BuildEnv): Configuration {
       '!node_modules/**/*.{md,markdown,map,ts,mts,cts,tsbuildinfo}',
       '!node_modules/**/*.test.js',
       '!node_modules/**/{test,tests,__tests__,example,examples,.github}/**',
+    ],
+
+    extraResources: [
+      { from: 'out/licenses/LICENSE', to: 'LICENSE' },
+      { from: 'out/licenses/NOTICE', to: 'NOTICE' },
+      { from: 'out/licenses/THIRD-PARTY-LICENSES.txt', to: 'THIRD-PARTY-LICENSES.txt' },
     ],
 
     afterPack: 'build/after-pack.cjs',
