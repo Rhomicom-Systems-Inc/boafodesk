@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import {
   FILE_ASSOCIATIONS,
   HARDENED_ENTITLEMENTS,
@@ -134,6 +135,38 @@ describe('createConfig', () => {
 
   it('keeps the Windows installer per user, so it registers no associations', () => {
     expect(createConfig({}).nsis?.perMachine).toBe(false);
+  });
+
+  it('keeps electronVersion and electron-updater aligned with pnpm-workspace.yaml', () => {
+    const root = resolve(__dirname, '../..');
+    const workspace = parse(readFileSync(join(root, 'pnpm-workspace.yaml'), 'utf8')) as {
+      catalog: Record<string, string>;
+    };
+    const updaterYaml = parse(
+      readFileSync(join(__dirname, 'e2e/updater/electron-builder.updater.yml'), 'utf8'),
+    ) as {
+      electronVersion: string;
+      extraMetadata: { dependencies: Record<string, string> };
+    };
+    const config = createConfig({});
+    expect(config.electronVersion).toBe(workspace.catalog['electron']);
+    expect(config.extraMetadata.dependencies['electron-updater']).toBe(
+      workspace.catalog['electron-updater'],
+    );
+    expect(String(updaterYaml.electronVersion)).toBe(workspace.catalog['electron']);
+    expect(updaterYaml.extraMetadata.dependencies['electron-updater']).toBe(
+      workspace.catalog['electron-updater'],
+    );
+  });
+
+  it('stages LICENSE, NOTICE, and THIRD-PARTY-LICENSES.txt as extraResources outside app.asar', () => {
+    const config = createConfig({});
+    expect(config.files).toContain('!out/licenses/**');
+    expect(config.extraResources).toEqual([
+      { from: 'out/licenses/LICENSE', to: 'LICENSE' },
+      { from: 'out/licenses/NOTICE', to: 'NOTICE' },
+      { from: 'out/licenses/THIRD-PARTY-LICENSES.txt', to: 'THIRD-PARTY-LICENSES.txt' },
+    ]);
   });
 });
 
