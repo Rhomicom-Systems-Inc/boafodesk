@@ -27,13 +27,17 @@ Run these from the repository root.
 | `pnpm test`                                                 | Runs every unit test once with Vitest                                                                                                                   |
 | `pnpm test:watch`                                           | Runs unit tests in watch mode                                                                                                                           |
 | `pnpm test:e2e`                                             | Runs the Playwright end-to-end tests against the built app                                                                                              |
+| `pnpm visual:capture`                                       | Captures screenshots of all six themes into `output/visual-capture/` after a build                                                                      |
+| `pnpm docs:screenshots`                                     | Regenerates the user guide screenshots under `docs/images/user-guide/` (run on macOS)                                                                   |
 | `pnpm lint`                                                 | Runs ESLint                                                                                                                                             |
 | `pnpm typecheck`                                            | Runs TypeScript in every package                                                                                                                        |
 | `pnpm format`                                               | Formats every file with Prettier. `pnpm format:check` only checks                                                                                       |
 | `pnpm license-check`                                        | Fails if a production dependency has a license outside the allowed list                                                                                 |
 | `pnpm name-check`                                           | Fails if the app's old working name appears outside decision records                                                                                    |
 | `pnpm package`                                              | Builds an unpacked or packaged app with electron-builder. Pass its flags after `--filter @boafodesk/desktop package`, for example `--dir --mac --arm64` |
+| `pnpm package:mac`, `package:win`, `package:linux`          | Runs `electron-vite build`, stages licenses and packages for that OS                                                                                    |
 | `pnpm installers:mac`, `installers:win`, `installers:linux` | Builds installers into `installers/v<version>/`, see the README                                                                                         |
+| `pnpm installers:collect`                                   | Copies existing installers from `apps/desktop/release/` into `installers/v<version>/` and writes `SHA256SUMS`                                           |
 
 To try a packaged build, run it with `--smoke-test`. It loads the native modules, prints a JSON line with `"ok":true`, and exits.
 
@@ -42,25 +46,27 @@ To try a packaged build, run it with `--smoke-test`. It loads the native modules
 ```
 apps/desktop/          Electron main process, preload, renderer shell and packaging
 packages/contracts/    IPC channels, zod schemas, the tab-kind interface and shared types
-packages/workspace/    tabs, splits, windows, session restore and hot exit
+packages/workspace/    tabs, splits, windows, menus, Connect to, links, session restore and hot exit
 packages/editor-md/    Markdown editor and export
 packages/editor-code/  code editor and its commands
-packages/files/        file reading and writing, the file tree, image assets
+packages/files/        file reading and writing, the file tree, recent files, reveal/copy path, binary detection, image assets
 packages/search/       command palette, go to file, find in files
 packages/terminal/     terminal tabs and the pty host process
 packages/ssh/          SSH sessions, config and known_hosts parsing, port forwarding
 packages/transfer/     SFTP, FTP and FTPS, the transfer queue, remote editing
 packages/vault/        encrypted secrets, the master-password vault, session importers
 packages/speed/        speed tests, scheduler, live throughput, history
-packages/netscan/      IP scanner and Wake-on-LAN
+packages/netscan/      IP scanner, Wake-on-LAN and network tools
 packages/apiclient/    API client: spec reader, requests, collections, api-host and api-spec-host
+packages/viewers/      image, PDF and HTML preview tabs, kd-preview: scheme, XML/JSON tree view and binary view
+packages/vnc/          VNC viewer tab and remote-host connection bridge
 packages/storage/      SQLite schema and migrations
 packages/ui/           shared components, theme tokens, themes and translations
 docs/                  plan, decision records and guides
 scripts/               build, packaging and check scripts
 ```
 
-Each package has a `register()` entry for main and one for the renderer. Through it the package adds its tab kinds, commands, settings, IPC handlers and translations. No package edits a shared registry file.
+Most feature packages expose a `register()` entry for main and one for the renderer. Through it the package adds its tab kinds, commands, settings, IPC handlers and translations without editing a shared registry file. Exceptions are `packages/contracts/` and `packages/ui/` (shared types and UI primitives, no `register()`) and `packages/storage/` (exports `initStorage` for main only).
 
 The renderer is sandboxed and has no Node access. Everything that touches the file system, the network or native code runs in main or in a utility process, behind an IPC channel that main validates.
 
@@ -92,7 +98,7 @@ pnpm license-check
 pnpm name-check
 ```
 
-CI runs the same checks, plus the end-to-end tests, packaged builds with a smoke test on every OS, a signed hardened-runtime build on macOS, and a Flatpak build.
+CI runs the same checks, plus the end-to-end tests, Scanner acceptance (Docker network), packaged builds with a smoke test on every OS, a signed hardened-runtime build on macOS, and a Flatpak build. You can run the Docker acceptance suites locally with `sh packages/netscan/acceptance/run.sh` (scanner and network tools) and `sh packages/vnc/acceptance/run.sh` (VNC).
 
 ## Branches and pull requests
 
@@ -125,7 +131,7 @@ Do not submit code, text or assets copied from other applications. Write everyth
 
 ## Translations
 
-English strings live with each package (for example `packages/terminal/src/translations.ts`) and in `packages/ui/src/locales/en.json` for the app shell. Add new user-facing text there rather than in components.
+English strings live with each package (in `translations.ts` or, in newer packages, `strings.ts`, for example `packages/terminal/src/translations.ts` and `packages/netscan/src/strings.ts`) and in `packages/ui/src/locales/en.json` for the app shell. Add new user-facing text there rather than in components.
 
 ## Security
 

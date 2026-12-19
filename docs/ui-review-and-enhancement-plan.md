@@ -1,6 +1,6 @@
 # Boafodesk UI review and enhancement plan
 
-Status: approved by owner. Date: 2026-12-08. Target version: v0.7.0 (`8c24849`). Approved choices are recorded in [decision record 0020](decisions/0020-ui-polish-plan.md).
+Status: implemented in `v0.7.1` to `v0.7.4` (historical plan). Original date: 2026-12-08. Target version: v0.7.0 (`8c24849`). Approved choices are recorded in [decision record 0020](decisions/0020-ui-polish-plan.md). Decision #2 (keeping the horizontal top launcher toolbar) was later superseded by [decision record 0039](decisions/0039-move-new-toolbar-to-file-menu.md) in `v0.8.13`.
 
 This document reviews the Boafodesk user interface across the desktop shell and all renderer packages, compares the current UI against the six approved theme samples (Classic Dark, Classic Light, Kente Night, Dusk Glass, Frost Glass, Emerald Glass) and the Weave Tile brand assets in `docs/brand/`, and sets out a phased enhancement plan. Code observations from source inspection are marked `[Verified]`. Visual or layout consequences inferred from CSS and DOM rules are marked `[Likely]`.
 

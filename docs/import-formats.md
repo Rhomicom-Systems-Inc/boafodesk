@@ -7,7 +7,7 @@ Run "Import sessions from another app..." from the command palette, or press "Im
 ## Common rules
 
 - SSH and SFTP sessions become SSH profiles. FTP and FTPS sessions become transfer sites.
-- Files larger than 10 MB are refused. At most 10,000 entries are read from one file. Fields we do not know are ignored.
+- Files larger than 10 MB are refused (individual PuTTY session files are capped at 256 KB, with a 10 MB cap for the folder total). At most 10,000 entries are read from one file. Fields we do not know are ignored.
 - An entry is skipped as "already exists" when a saved profile or site (or an earlier entry in the same import) has the same kind, host, port and user name. Host names are compared without regard to case.
 - Imported passwords go to the vault (or the OS key store). If neither is available, the entries are still imported without passwords and the result says so.
 - New profiles use the SSH agent, a 30-second keep-alive and no port forwards.
@@ -32,7 +32,7 @@ The file is read with an XML parser that does not load external files. A file wi
 | `Protocol` | See below. |
 | `EncryptionType` or `Encryption` | For plain `Protocol` 0 only. Text containing "implicit" gives implicit TLS, "explicit" gives explicit TLS, "plain" gives none. [Likely] |
 | `User`, `Logontype` | Logon type 0 is anonymous, so no user name or password is read. |
-| `Pass` | With `encoding="base64"` the decoded text is the password. Any other encoding is a password protected by FileZilla's master password: the site is imported without it. |
+| `Pass` | Read only when `Logontype` is 1 (normal) or absent; other logon types ignore `Pass`. With `encoding="base64"` the decoded text is the password. Any other encoding is a password protected by FileZilla's master password: the site is imported without it. |
 | `Keyfile` | SFTP only. Becomes the identity file. |
 
 Protocol numbers:
