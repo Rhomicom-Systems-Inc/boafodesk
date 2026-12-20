@@ -226,7 +226,8 @@ test('files no other tab can show open in the binary view from Open file and the
     await page.getByRole('button', { name: 'Add folder', exact: true }).click();
     await page.getByRole('treeitem', { name: 'files', exact: true }).click();
     for (const file of files.cases) {
-      await page.getByRole('treeitem', { name: file.name, exact: true }).click();
+      // Double-click, so each file gets a tab of its own.
+      await page.getByRole('treeitem', { name: file.name, exact: true }).dblclick();
       await expect(page.getByText(file.reason)).toBeVisible();
       await expect(view(page)).toBeVisible();
       await expect(rows(page).first()).toHaveText('00000000');

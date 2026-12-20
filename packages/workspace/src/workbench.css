@@ -529,6 +529,10 @@ html[data-surface-transparency]:not([data-surface-transparency='off'])
   white-space: nowrap;
 }
 
+.kd-tab-preview .kd-tab-title {
+  font-style: italic;
+}
+
 .kd-tab-dirty {
   font-size: 10px;
 }

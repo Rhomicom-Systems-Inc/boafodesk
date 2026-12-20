@@ -88,6 +88,10 @@ export const rendererModule: RendererModule = {
       closeRight: 'Close to the right',
       closeAll: 'Close all',
       duplicateTab: 'Duplicate',
+      keepOpen: 'Keep open',
+      previewTab: 'Reused for the next file',
+      previewTabHint:
+        'The next file you open from Files takes this tab. Double-click to keep it open.',
       renameTab: 'Rename tab',
       renamePlaceholder: 'Type a name for the tab',
       renameTo: 'Rename to "{{name}}"',
@@ -149,6 +153,7 @@ export const rendererModule: RendererModule = {
       setting: {
         tabsWrap: 'Wrap tabs onto more rows',
         tabsMaxRows: 'Most tab rows',
+        tabsPreview: 'Reuse one tab for files opened from Files',
       },
       command: {
         newMarkdown: 'New Markdown tab',
@@ -164,6 +169,7 @@ export const rendererModule: RendererModule = {
         closeTab: 'Close tab',
         duplicateTab: 'Duplicate tab',
         renameTab: 'Rename tab',
+        keepTabOpen: 'Keep tab open',
         toggleSidebar: 'Toggle sidebar',
         splitRight: 'Split right',
         splitDown: 'Split down',

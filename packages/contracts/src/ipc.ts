@@ -146,6 +146,8 @@ export const serializedTabSchema = z.object({
   title: z.string().max(512),
   /** A name the user gave the tab. Shown instead of `title` while set. */
   customTitle: z.string().min(1).max(512).optional(),
+  /** The next file opened from the file tree takes this tab's place. */
+  preview: z.boolean().optional(),
   state: z.unknown(),
 });
 export type SerializedTab = z.infer<typeof serializedTabSchema>;

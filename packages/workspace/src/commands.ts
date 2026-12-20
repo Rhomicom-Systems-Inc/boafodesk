@@ -103,6 +103,18 @@ export function createWorkbenchCommands(controller: WorkbenchController): Comman
       },
     },
     {
+      id: 'workspace.keepTabOpen',
+      titleKey: 'workspace:command.keepTabOpen',
+      enabled: () => {
+        const tab = active();
+        return tab !== null && controller.isPreviewTab(tab.tabId);
+      },
+      run() {
+        const tab = active();
+        if (tab) controller.keepTabOpen(tab.tabId);
+      },
+    },
+    {
       id: 'workspace.duplicateTab',
       titleKey: 'workspace:command.duplicateTab',
       enabled: () => {
