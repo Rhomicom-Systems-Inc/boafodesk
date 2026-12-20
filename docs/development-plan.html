@@ -55,7 +55,7 @@ th{border-bottom:2px solid var(--ink)}
 <body>
 <header class="band"><div class="wrap">
 <h1>Boafodesk: a foundation stage, releases to 1.0, then remote assistance</h1>
-<p class="lede">Final draft, 2026-12-07, revised through 2026-12-19 to add M4.5 (rename), M4.6 (polish and themes), M5.6 (VNC), M5.7 (API client), 0.8.5 (File menu), M5.9 (file viewers), M5.10 (links between tools), M5.11 (network tools), M5.16 (tree and binary views), M5.15 (portable Windows build), M5.14 (multi-tab typing and snippets), M5.12 (RDP viewer), M5.8 (AI assistant), M5.13 (Telnet and serial), M6 (LAN remote assistance) and the 2026-12-19 removal of the top launcher toolbar (decision record 0039). Built from scratch on open-source libraries, unsigned until M5. Section 3 lists what the owner still has to do, section 5 shows shipped versus pending status, and section 8 explains how the owner and Claude work together.</p>
+<p class="lede">Final draft, 2026-12-07, revised through 2026-12-20 to add M4.5 (rename), M4.6 (polish and themes), M5.6 (VNC), M5.7 (API client), 0.8.5 (File menu), M5.9 (file viewers), M5.10 (links between tools), M5.11 (network tools), M5.16 (tree and binary views), M5.15 (portable Windows build), M5.14 (multi-tab typing and snippets), M5.12 (RDP viewer), M5.8 (AI assistant), M5.13 (Telnet and serial), M6 (LAN remote assistance), the 2026-12-19 removal of the top launcher toolbar (decision record 0039) and preview tabs (decision record 0040). Built from scratch on open-source libraries, unsigned until M5. Section 3 lists what the owner still has to do, section 5 shows shipped versus pending status, and section 8 explains how the owner and Claude work together.</p>
 <div class="track" id="track"></div>
 <p class="legend">Bullets are the parallel work streams, one agent and one worktree each. M4.5 runs as one agent, so its bullets are tasks. M0 ships nothing to users. It proves packaging, the updater and the editor engine first.</p>
 </div></header>
@@ -530,6 +530,7 @@ M0 ships nothing to users. Every later milestone ends with a tagged release that
 | M5.11 Network tools | Shipped | `v0.8.11` |
 | M5.16 Tree and binary views | Shipped | `v0.8.11` |
 | `v0.8.12` / `v0.8.13` polish and `File > New` | Shipped | `v0.8.12` to `v0.8.13` ([record 0039](decisions/0039-move-new-toolbar-to-file-menu.md)) |
+| Preview tabs and active tab kept in view | Done, not released yet | Next release ([record 0040](decisions/0040-preview-tabs.md)) |
 | M5.15 Portable Windows build | Pending | Next (per [record 0037](decisions/0037-milestone-order-after-m5.16.md)) |
 | M5.14 Multi-tab typing and snippets | Pending | After M5.15 |
 | M5.12 RDP viewer | Pending | After M5.14 |
