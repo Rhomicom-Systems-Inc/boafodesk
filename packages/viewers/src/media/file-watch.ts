@@ -14,6 +14,7 @@ export function watchFile(
   listener: (change: EventPayload<'file:changed'>) => void,
 ): () => void {
   let stopped = false;
+  let watching = false;
   const off = api.on('file:changed', (change) => {
     if (change.path === path) listener(change);
   });
@@ -24,7 +25,8 @@ export function watchFile(
   };
   api.invoke('file:watch', { path }).then(
     () => {
-      // Stopped while the request ran: stop() could not undo this watch yet.
+      watching = true;
+      // Stopped while the request ran: stop() left this watch to be undone here.
       if (stopped) unwatch();
     },
     (error: unknown) => console.error('Could not watch a file:', error),
@@ -33,6 +35,7 @@ export function watchFile(
     if (stopped) return;
     stopped = true;
     off();
-    unwatch();
+    // Main counts watches per path, so each one is undone exactly once.
+    if (watching) unwatch();
   };
 }
