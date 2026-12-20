@@ -22,6 +22,9 @@ const TYPE_AHEAD_RESET_MS = 600;
 /** Wait after the window gets focus before relisting, so quick switches list once. */
 export const FOCUS_REFRESH_DELAY_MS = 300;
 
+/** Wait after a key moves to a file before showing it, so a held key does not load every file. */
+export const PEEK_DELAY_MS = 150;
+
 /** The trees open in this window, for the Refresh command. */
 const liveTrees = new Set<FileTree>();
 
@@ -71,7 +74,8 @@ let nextId = 0;
  * Keyboard: up and down move, right opens a folder or goes to its first
  * child, left closes a folder or goes to its parent, Home and End jump,
  * Enter previews a file or toggles a folder, and typing letters jumps to the
- * next matching name. One item is in the tab order at a time.
+ * next matching name. One item is in the tab order at a time. A file reached
+ * with the keyboard also shows in the preview tab, while the focus stays here.
  */
 export class FileTree implements SidebarViewInstance {
   private readonly root: HTMLDivElement;
@@ -85,6 +89,7 @@ export class FileTree implements SidebarViewInstance {
   private typed = '';
   private typedAt = 0;
   private readonly offProjects: () => void;
+  private peekTimer: ReturnType<typeof setTimeout> | null = null;
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly onWindowFocus = (): void => {
     if (this.refreshTimer !== null) clearTimeout(this.refreshTimer);
@@ -215,6 +220,7 @@ export class FileTree implements SidebarViewInstance {
     liveTrees.delete(this);
     this.host.ownerDocument.defaultView?.removeEventListener('focus', this.onWindowFocus);
     if (this.refreshTimer !== null) clearTimeout(this.refreshTimer);
+    this.cancelPeek();
     this.offProjects();
     this.root.remove();
   }
@@ -560,9 +566,32 @@ export class FileTree implements SidebarViewInstance {
 
   /** Opens a file in the shared preview tab, or in a tab of its own. */
   private open(node: TreeNode, preview: boolean): Promise<void> {
+    this.cancelPeek();
     return this.services
       .openFile(node.path, { preview })
       .catch((error: unknown) => this.reportOpenError(node, error));
+  }
+
+  private cancelPeek(): void {
+    if (this.peekTimer !== null) clearTimeout(this.peekTimer);
+    this.peekTimer = null;
+  }
+
+  /** Shows the selected file in the preview tab soon, unless the user goes elsewhere first. */
+  private schedulePeek(): void {
+    this.cancelPeek();
+    if (!this.active || this.active.isDirectory) return;
+    const { path } = this.active;
+    this.peekTimer = setTimeout(() => {
+      this.peekTimer = null;
+      // A refresh can have replaced the item, so compare paths.
+      if (this.active?.path !== path) return;
+      if (!this.tree.contains(this.root.ownerDocument.activeElement)) return;
+      this.services.openFile(path, { preview: true, peek: true }).catch((error: unknown) => {
+        // Only logged: a message per file passed would be noise, and Enter reports it.
+        console.error('[files] Could not preview a file:', error);
+      });
+    }, PEEK_DELAY_MS);
   }
 
   /** Enter or click: preview a file, or open and close a folder. */
@@ -626,6 +655,7 @@ export class FileTree implements SidebarViewInstance {
       default:
         handled = this.typeAhead(event, visible, index);
     }
+    if (this.active !== node) this.schedulePeek();
     if (handled) {
       event.preventDefault();
       event.stopPropagation();

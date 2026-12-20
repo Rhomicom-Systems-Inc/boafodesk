@@ -28,7 +28,11 @@ export interface WorkbenchServices {
    * or below the active tab. With `preview`, a new tab takes the place of the
    * active group's preview tab and is the preview tab itself, until the user
    * edits it or keeps it open. Without it, a preview tab that already shows
-   * the file is kept open. Rejects if no handler accepts the file, and with
+   * the file is kept open. With `peek` as well as `preview`, the keyboard focus
+   * stays where it is, nothing shows in the status bar, and nothing opens when
+   * that would take more than the active group's preview tab: when preview tabs
+   * are off, when the current one cannot be replaced, when another group shows
+   * the file, or when the user opened or chose another tab meanwhile. Rejects if no handler accepts the file, and with
    * FileTooLargeError when the handler that would win refuses it by size
    * (see FileHandler.finalWhenTooLarge).
    */
@@ -39,6 +43,7 @@ export interface WorkbenchServices {
       kindId?: string;
       split?: 'right' | 'below';
       preview?: boolean;
+      peek?: boolean;
     },
   ): Promise<void>;
   /**

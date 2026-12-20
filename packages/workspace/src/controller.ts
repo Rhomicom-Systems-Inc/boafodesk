@@ -161,6 +161,10 @@ export class WorkbenchController {
   private sessionTimer: ReturnType<typeof setTimeout> | null = null;
   /** Counts requests for a preview tab, so only the latest one opens. */
   private previewRequests = 0;
+  /** Counts file opens and changes of the active tab, so a peek that comes late is dropped. */
+  private tabChanges = 0;
+  /** The active tab when a peek showed it, so it does not take the focus. */
+  private peekedTabId: string | null = null;
   /** Tab ids of each group in strip order, as of the last layout change. */
   private tabOrder = new Map<string, string[]>();
   private focusToken = 0;
@@ -330,10 +334,14 @@ export class WorkbenchController {
     return this.settings.get(TABS_PREVIEW_KEY);
   }
 
+  /** The group a new tab would open in. */
+  private currentGroup() {
+    return this.api?.activeGroup ?? this.api?.activePanel?.group;
+  }
+
   /** The preview tab of the group a new tab would open in. */
   private currentPreviewTab(): OpenTab | null {
-    const group = this.api?.activeGroup ?? this.api?.activePanel?.group;
-    for (const panel of group?.panels ?? []) {
+    for (const panel of this.currentGroup()?.panels ?? []) {
       const tab = this.tabs.get(panel.id);
       if (tab?.preview && !this.moving.has(tab.id)) return tab;
     }
@@ -411,6 +419,8 @@ export class WorkbenchController {
     this.api = api;
     api.onDidRemovePanel((panel) => this.onPanelRemoved(panel.id));
     api.onDidActivePanelChange(({ panel }) => {
+      this.tabChanges += 1;
+      if (panel?.id !== this.peekedTabId) this.peekedTabId = null;
       if (panel) this.focusWhenVisible(panel.id);
       else this.cancelPendingFocus();
       this.syncActiveTabTitle();
@@ -681,13 +691,18 @@ export class WorkbenchController {
       kindId?: string;
       split?: 'right' | 'below';
       preview?: boolean;
+      peek?: boolean;
     },
   ) {
     const preview = options?.preview === true && this.previewsEnabled();
+    const peek = options?.peek === true;
+    if (peek && !preview) return;
+    const action = ++this.tabChanges;
     const request = preview ? ++this.previewRequests : null;
     const stat = await this.ipc.invoke('file:stat', { path });
     // The user picked another file to preview while this one was looked up.
     if (request !== null && request !== this.previewRequests) return;
+    if (peek && action !== this.tabChanges) return;
     if (!stat || !stat.isFile) throw new Error(this.t('notAFile', { path }));
     const handlers = this.config.fileHandlers;
     const name = baseName(path);
@@ -727,35 +742,54 @@ export class WorkbenchController {
       );
       if (refused) reason = this.tooLargeReason(name, refused);
     }
-    if (reason !== null) this.showStatus(reason);
+    if (reason !== null && !peek) this.showStatus(reason);
     const existing =
       this.findTabShowing(path, options?.kindId ?? handler.kindId) ??
       (options?.kindId === undefined ? this.findTabShowing(path) : null);
     if (existing) {
+      if (peek) {
+        this.peekTab(existing.id);
+        return;
+      }
       if (!preview) this.keepTabOpen(existing.id);
       this.focusTab(existing.id);
       if (options?.location) existing.instance?.reveal?.(options.location);
       return;
     }
     const init = handler.createInit(path, options?.location);
-    if (preview) this.openPreviewTab(handler.kindId, init, name);
+    if (preview) this.openPreviewTab(handler.kindId, init, name, peek);
     else this.openTab(handler.kindId, init, name, options?.split);
   }
 
   /** Opens a tab in the place of the group's preview tab, as the new preview tab. */
-  private openPreviewTab(kindId: string, init: unknown, title: string): void {
+  private openPreviewTab(kindId: string, init: unknown, title: string, peek: boolean): void {
     const kind = this.config.kinds.get(kindId);
     if (!kind) throw new Error(this.t('unknownKind', { kind: kindId }));
     if (!this.api) throw new Error(this.t('notReady'));
     const state = kind.create(init as Partial<unknown> | undefined);
     const previous = this.currentPreviewTab();
     const replace = previous !== null && this.canReplace(previous);
+    // Moving through the file tree must not leave a tab behind per file.
+    if (peek && previous && !replace) return;
     if (previous && !replace) this.keepTabOpen(previous.id);
     const tab = this.createRecord(crypto.randomUUID(), kind.id, title, state, null);
     tab.preview = true;
+    if (peek) this.peekedTabId = tab.id;
     // Open first and close second: a group closes with its last tab.
     this.addPanel(tab, undefined, false, previous?.id);
     if (previous && replace) this.close(previous.id);
+  }
+
+  /**
+   * Shows an open tab without focusing it. A tab in another group is left
+   * alone: the next files would open in that group.
+   */
+  private peekTab(tabId: string): void {
+    const panel = this.api?.getPanel(tabId);
+    if (!panel || panel.group !== this.currentGroup()) return;
+    if (this.api?.activePanel?.id === tabId) return;
+    this.peekedTabId = tabId;
+    panel.api.setActive();
   }
 
   /** Why a file opened in the binary view: the handler that would open it refused it by size. */
@@ -858,6 +892,8 @@ export class WorkbenchController {
   focusTab(tabId: string): void {
     const panel = this.api?.getPanel(tabId);
     if (!panel) return;
+    this.tabChanges += 1;
+    this.peekedTabId = null;
     panel.api.setActive();
     for (const listener of [...this.revealListeners]) listener(tabId);
     this.focusWhenVisible(tabId);
@@ -872,6 +908,8 @@ export class WorkbenchController {
   /** Focuses an already-active tab when its tab header is clicked. */
   focusActiveTab(tabId: string): void {
     if (this.api?.activePanel?.id !== tabId) return;
+    this.tabChanges += 1;
+    this.peekedTabId = null;
     this.focusWhenVisible(tabId);
   }
 
@@ -889,6 +927,7 @@ export class WorkbenchController {
       window.cancelAnimationFrame?.(this.focusFrame);
       this.focusFrame = null;
     }
+    if (tabId === this.peekedTabId) return;
     const attempt = (remainingFrames: number): void => {
       if (token !== this.focusToken) return;
       if (this.api?.activePanel?.id !== tabId) return;

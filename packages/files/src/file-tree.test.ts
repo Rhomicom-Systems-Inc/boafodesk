@@ -13,6 +13,7 @@ import {
   FOCUS_REFRESH_DELAY_MS,
   fileTreeStrings,
   joinPath,
+  PEEK_DELAY_MS,
   refreshFilesCommand,
 } from './file-tree';
 
@@ -208,6 +209,64 @@ describe('FileTree', () => {
     expect(document.activeElement).toBe(item('/p/README.md'));
     press(' ');
     expect(openFile).toHaveBeenCalledWith('/p/README.md', { preview: true });
+  });
+
+  describe('showing files while moving with the keyboard', () => {
+    const peek = { preview: true, peek: true };
+
+    beforeEach(async () => {
+      tree.focus();
+      press('ArrowRight');
+      await settle();
+      vi.useFakeTimers();
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it('shows the file the selection stops at, and not the ones passed or folders', () => {
+      press('ArrowDown');
+      vi.advanceTimersByTime(PEEK_DELAY_MS);
+      expect(document.activeElement).toBe(item('/p/docs'));
+      expect(openFile).not.toHaveBeenCalled();
+      press('End');
+      press('ArrowUp');
+      expect(document.activeElement).toBe(item('/p/README.md'));
+      vi.advanceTimersByTime(PEEK_DELAY_MS - 1);
+      expect(openFile).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(openFile.mock.calls).toEqual([['/p/README.md', peek]]);
+      expect(document.activeElement).toBe(item('/p/README.md'));
+    });
+
+    it('shows a file found by typing', () => {
+      press('r');
+      vi.advanceTimersByTime(PEEK_DELAY_MS);
+      expect(openFile.mock.calls).toEqual([['/p/README.md', peek]]);
+    });
+
+    it('shows nothing once the user opened the file, moved on or left the tree', () => {
+      press('r');
+      press('Enter');
+      vi.advanceTimersByTime(PEEK_DELAY_MS);
+      expect(openFile.mock.calls).toEqual([['/p/README.md', { preview: true }]]);
+      press('ArrowUp');
+      press('ArrowDown');
+      press('ArrowUp');
+      vi.advanceTimersByTime(PEEK_DELAY_MS);
+      press('ArrowDown');
+      host.querySelector('button')?.focus();
+      vi.advanceTimersByTime(PEEK_DELAY_MS);
+      expect(openFile).toHaveBeenCalledTimes(1);
+    });
+
+    it('logs a file it cannot show and leaves the status bar alone', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      openFile.mockRejectedValueOnce(new Error('gone'));
+      press('r');
+      await vi.advanceTimersByTimeAsync(PEEK_DELAY_MS);
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(showStatus).not.toHaveBeenCalled();
+      log.mockRestore();
+    });
   });
 
   it('opens folders and files on click', async () => {

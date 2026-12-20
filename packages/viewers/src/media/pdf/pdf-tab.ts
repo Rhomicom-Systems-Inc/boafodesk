@@ -125,6 +125,8 @@ export class PdfTab implements TabInstance<PdfState> {
   private readonly cleanups: (() => void)[] = [];
   private state: PdfState;
   private phase: Phase = 'loading';
+  /** Whether the workbench gave this tab the focus, which it can do before the file has loaded. */
+  private focusGiven = false;
   private lib: Pdfjs | null = null;
   private load: PdfLoad | null = null;
   private doc: PDFDocumentProxy | null = null;
@@ -297,6 +299,7 @@ export class PdfTab implements TabInstance<PdfState> {
   }
 
   focus(): void {
+    this.focusGiven = true;
     if (this.phase === 'password') this.statusEl.querySelector('input')?.focus();
     else this.scroller.focus();
   }
@@ -595,8 +598,9 @@ export class PdfTab implements TabInstance<PdfState> {
         this.t('viewers:pdf.passwordSubmit'),
       ),
     );
+    const takeFocus = this.focusGiven || this.statusEl.contains(document.activeElement);
     this.statusEl.replaceChildren(form);
-    input.focus();
+    if (takeFocus) input.focus();
     return new Promise<string | null>((resolve) => {
       this.answerPassword = resolve;
       form.addEventListener('submit', (event) => {

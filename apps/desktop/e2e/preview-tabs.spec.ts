@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { encryptedDocument } from './viewer-fixtures/pdf-fixtures';
 
 /** Files opened from the file tree share one tab until that tab is kept open. */
 
@@ -26,7 +27,7 @@ const fileTabs = () =>
             (el.querySelector('.kd-tab-title')?.textContent ?? '') +
             (el.classList.contains('kd-tab-preview') ? '*' : ''),
         )
-        .filter((title) => /\.(md|ts|json)/.test(title)),
+        .filter((title) => /\.(md|ts|json|pdf)/.test(title)),
     );
 const expectFileTabs = (...titles: string[]) => expect.poll(fileTabs).toEqual(titles);
 
@@ -55,6 +56,7 @@ test.beforeEach(async () => {
   );
   writeFileSync(join(project, 'code.ts'), 'export const answer = 42;\n');
   writeFileSync(join(project, 'data.json'), '{"a": [1, 2]}\n');
+  writeFileSync(join(project, 'locked.pdf'), encryptedDocument('a-test-value'));
   await launch(userData);
   await expect(page.locator('.kd-dock').getByRole('tab')).toHaveCount(1);
   await app.evaluate(({ dialog }, folder) => {
@@ -108,6 +110,41 @@ test('clicks in the file tree reuse one tab until it is kept open', async () => 
   // A double-click in the tree opens a file for good.
   await treeItem('data.json').dblclick();
   await expectFileTabs('two.md', 'one.md', 'code.ts', 'data.json');
+});
+
+test('arrow keys show each file and keep the focus in the tree', async () => {
+  const steps = [
+    ['code.ts', '.cm-content'],
+    ['data.json', '.cm-content'],
+    // Its password field must not take the focus.
+    ['locked.pdf', 'input[type="password"]'],
+    ['one.md', 'h1'],
+    ['two.md', 'h1'],
+  ] as const;
+  for (const [name, content] of steps) {
+    await page.keyboard.press('ArrowDown');
+    await expect(treeItem(name)).toBeFocused();
+    await expectFileTabs(`${name}*`);
+    await expect(page.locator('.kd-dock').locator(content).first()).toBeVisible();
+    // Long enough for a viewer that takes the focus late.
+    await page.waitForTimeout(400);
+    await expect(treeItem(name)).toBeFocused();
+  }
+  // Enter goes into the file shown.
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.kd-dock [contenteditable="true"]').first()).toBeFocused();
+  await expectFileTabs('two.md*');
+
+  // A file open in a tab of its own shows there, also without the focus.
+  await tab('two.md').dblclick();
+  await treeItem('one.md').click();
+  await expectFileTabs('two.md', 'one.md*');
+  await treeItem('one.md').focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('.kd-dock [role="tab"][aria-selected="true"]')).toContainText('two.md');
+  await page.waitForTimeout(400);
+  await expect(treeItem('two.md')).toBeFocused();
+  await expectFileTabs('two.md', 'one.md*');
 });
 
 test('the tree menu opens a new tab, and a restart keeps the shared tab shared', async () => {

@@ -1164,6 +1164,86 @@ describe('WorkbenchController preview tabs', () => {
     expect(strip()).toEqual(['a', 'b*']);
   });
 
+  describe('peek', () => {
+    const peek = { preview: true, peek: true };
+
+    it('shows a file without focusing it, until the file is opened', async () => {
+      const focus = vi.fn();
+      const { controller, api, strip } = await open({ instance: { focus } });
+      for (const path of ['/a', '/b']) {
+        await controller.openFile(path, peek);
+        render(controller, api.activePanel?.id ?? '');
+      }
+      expect(strip()).toEqual(['b*']);
+      expect(focus).not.toHaveBeenCalled();
+      await controller.openFile('/b', { preview: true });
+      expect(focus).toHaveBeenCalled();
+      expect(strip()).toEqual(['b*']);
+    });
+
+    it('shows a file that is already open without focusing it', async () => {
+      const focus = vi.fn();
+      const { controller, api, preview, strip } = await open({ instance: { focus } });
+      await controller.openFile('/a');
+      const a = api.activePanel?.id ?? '';
+      render(controller, a);
+      await preview('/b');
+      focus.mockClear();
+      await controller.openFile('/a', peek);
+      expect(api.activePanel?.id).toBe(a);
+      expect(strip()).toEqual(['a', 'b*']);
+      expect(focus).not.toHaveBeenCalled();
+      controller.focusActiveTab(a);
+      expect(focus).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens nothing when the setting is off or the preview tab cannot be replaced', async () => {
+      const off = await open({ enabled: false });
+      await off.controller.openFile('/a', peek);
+      expect(off.strip()).toEqual([]);
+
+      const running = await open({ instance: { closeRisks: () => [] } });
+      await running.preview('/a');
+      await running.controller.openFile('/b', peek);
+      expect(running.strip()).toEqual(['a*']);
+    });
+
+    it('leaves a file that another group shows alone', async () => {
+      const { controller, api, preview } = await open();
+      await controller.openFile('/a');
+      const b = await preview('/b');
+      api.activeGroup = { id: 'group-2', panels: [] };
+      await controller.openFile('/a', peek);
+      expect(api.activePanel?.id).toBe(b);
+    });
+
+    it('is dropped when the user opens another file or picks a tab first', async () => {
+      const waiting = new Map<string, () => void>();
+      const stat = (request: unknown) =>
+        new Promise((resolve) =>
+          waiting.set((request as { path: string }).path, () =>
+            resolve({ isFile: true, size: 10 }),
+          ),
+        );
+      const { controller, api, strip } = await open({ stat });
+      const peeked = controller.openFile('/a', peek);
+      const opened = controller.openFile('/b');
+      await vi.waitFor(() => expect(waiting.size).toBe(2));
+      waiting.get('/b')?.();
+      await opened;
+      waiting.get('/a')?.();
+      await peeked;
+      expect(strip()).toEqual(['b']);
+
+      const late = controller.openFile('/c', peek);
+      await vi.waitFor(() => expect(waiting.has('/c')).toBe(true));
+      controller.focusActiveTab(api.activePanel?.id ?? '');
+      waiting.get('/c')?.();
+      await late;
+      expect(strip()).toEqual(['b']);
+    });
+  });
+
   it('does not replace a tab with unsaved changes or something still running', async () => {
     for (const instance of [{ isDirty: () => true }, { closeRisks: () => [] }]) {
       const { preview, strip } = await open({ instance });
