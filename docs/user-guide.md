@@ -2,7 +2,7 @@
 
 Boafodesk is one desktop app for writing, coding, terminals, remote servers, file transfer and network checks. Everything opens as a tab, and all tabs come back after a restart.
 
-This guide describes the app as of version 0.8.13. Shortcuts are written for Windows and Linux. On macOS, use Cmd where the guide says Ctrl, except for shortcuts that say Ctrl on every platform (noted where they appear).
+This guide describes the app as of version 0.8.14. Shortcuts are written for Windows and Linux. On macOS, use Cmd where the guide says Ctrl, except for shortcuts that say Ctrl on every platform (noted where they appear).
 
 Screenshots follow your system's light or dark setting. They are made with fixed sample data by `pnpm docs:screenshots`. System dialogs, such as file pickers and the macOS Local Network prompt, are not shown.
 
