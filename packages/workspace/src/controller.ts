@@ -147,6 +147,7 @@ export class WorkbenchController {
   private readonly moving = new Set<string>();
   private readonly pendingAdopt: SerializedTab[] = [];
   private readonly activeListeners = new Set<(tab: ActiveTab | null) => void>();
+  private readonly revealListeners = new Set<(tabId: string) => void>();
   private readonly symbolListeners = new Set<(tabId: string) => void>();
   private readonly stateListeners = new Set<() => void>();
   private readonly chords = new Map<string, KeyChord | null>();
@@ -743,7 +744,14 @@ export class WorkbenchController {
     const panel = this.api?.getPanel(tabId);
     if (!panel) return;
     panel.api.setActive();
+    for (const listener of [...this.revealListeners]) listener(tabId);
     this.focusWhenVisible(tabId);
+  }
+
+  /** Calls back when a tab is asked for by id, also when it is already the active one. */
+  onRevealTab(listener: (tabId: string) => void): () => void {
+    this.revealListeners.add(listener);
+    return () => this.revealListeners.delete(listener);
   }
 
   /** Focuses an already-active tab when its tab header is clicked. */
