@@ -26,6 +26,8 @@ export const SETTING_KEYS = {
   tabsWrap: 'workspace.tabs.wrap',
   /** Integer 1 to 10. Most rows a wrapped tab strip may use before it scrolls. */
   tabsMaxRows: 'workspace.tabs.maxRows',
+  /** Boolean. Files opened from the file tree share one tab until it is kept open. */
+  tabsPreview: 'workspace.tabs.preview',
   /** Integer percent, or null for the theme's own look. See transparencySchema. */
   transparency: 'ui.transparency',
   /**

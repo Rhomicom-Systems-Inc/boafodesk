@@ -190,7 +190,7 @@ describe('FileTree', () => {
     press('ArrowUp');
     expect(document.activeElement).toBe(item('/p/README.md'));
     press('Enter');
-    expect(openFile).toHaveBeenCalledWith('/p/README.md');
+    expect(openFile).toHaveBeenCalledWith('/p/README.md', { preview: true });
 
     openFile.mockImplementationOnce(() => Promise.reject(new Error('no handler')));
     press('Enter');
@@ -207,7 +207,7 @@ describe('FileTree', () => {
     press('ArrowUp');
     expect(document.activeElement).toBe(item('/p/README.md'));
     press(' ');
-    expect(openFile).toHaveBeenCalledWith('/p/README.md');
+    expect(openFile).toHaveBeenCalledWith('/p/README.md', { preview: true });
   });
 
   it('opens folders and files on click', async () => {
@@ -216,8 +216,22 @@ describe('FileTree', () => {
     item('/p/src').querySelector<HTMLElement>('.kd-files-row')?.click();
     await settle();
     item('/p/src/main.ts').querySelector<HTMLElement>('.kd-files-row')?.click();
-    expect(openFile).toHaveBeenCalledWith('/p/src/main.ts');
+    expect(openFile).toHaveBeenCalledWith('/p/src/main.ts', { preview: true });
     expect(item('/p/src/main.ts').getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('opens a file in a tab of its own on double-click, and leaves folders to the clicks', async () => {
+    const doubleClick = (path: string) =>
+      item(path)
+        .querySelector('.kd-files-row')
+        ?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    doubleClick('/p');
+    expect(openFile).not.toHaveBeenCalled();
+    tree.focus();
+    press('ArrowRight');
+    await settle();
+    doubleClick('/p/README.md');
+    expect(openFile).toHaveBeenCalledWith('/p/README.md', { preview: false });
   });
 
   it('reloads a folder each time it opens and reopens open subfolders', async () => {
@@ -464,10 +478,13 @@ describe('context menu', () => {
     if (!Array.isArray(menu)) throw new Error('Expected menu items');
     expect(menu.map((entry) => ('label' in entry ? entry.label : entry.type))).toEqual([
       'files:revealInFinder',
+      'files:openInNewTab',
       'files:openWith',
       'files:copyPath',
     ]);
     await (menu[1] && 'run' in menu[1] ? menu[1].run?.() : undefined);
+    expect(openFile).toHaveBeenLastCalledWith('/p/README.md', { preview: false });
+    await (menu[2] && 'run' in menu[2] ? menu[2].run?.() : undefined);
     expect(openFileWith).toHaveBeenCalledWith('/p/README.md');
 
     openFile.mockImplementationOnce(() =>

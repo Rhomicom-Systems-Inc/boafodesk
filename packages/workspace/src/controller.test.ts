@@ -7,12 +7,14 @@ import type {
   CloseRisk,
   Command,
   FileHandler,
+  TabContext,
   TabInstance,
   TabKind,
   WindowSession,
 } from '@boafodesk/contracts';
 import { createWorkbenchCommands } from './commands';
 import { WorkbenchController } from './controller';
+import { tabSettingDefinitions } from './tab-settings';
 
 interface FakePanel {
   id: string;
@@ -33,16 +35,22 @@ function fakeApi() {
   let active: FakePanel | null = null;
   const activeListeners = new Set<(event: { panel: FakePanel | undefined }) => void>();
   const removeListeners = new Set<(panel: FakePanel) => void>();
+  const moveListeners = new Set<(event: { panel: FakePanel; from: unknown }) => void>();
+  const layoutListeners = new Set<() => void>();
   const group = { id: 'group-1', panels };
   const api = {
     panels,
     get activePanel() {
       return active;
     },
-    activeGroup: null,
+    activeGroup: null as { id: string; panels: FakePanel[] } | null,
     groups: [group],
     addCalls: [] as unknown[],
-    addPanel(options: { id: string; params?: Record<string, unknown> }) {
+    addPanel(options: {
+      id: string;
+      params?: Record<string, unknown>;
+      position?: { index?: number };
+    }) {
       api.addCalls.push(options);
       const { id } = options;
       const panel: FakePanel = {
@@ -69,7 +77,7 @@ function fakeApi() {
           },
         },
       };
-      panels.push(panel);
+      panels.splice(options.position?.index ?? panels.length, 0, panel);
       active = panel;
       return panel;
     },
@@ -87,7 +95,18 @@ function fakeApi() {
       activeListeners.add(listener);
       return { dispose: () => activeListeners.delete(listener) };
     },
-    onDidLayoutChange: () => ({ dispose: () => undefined }),
+    onDidMovePanel: (listener: (event: { panel: FakePanel; from: unknown }) => void) => {
+      moveListeners.add(listener);
+      return { dispose: () => moveListeners.delete(listener) };
+    },
+    onDidLayoutChange: (listener: () => void) => {
+      layoutListeners.add(listener);
+      return { dispose: () => layoutListeners.delete(listener) };
+    },
+    layoutChanged: () => layoutListeners.forEach((listener) => listener()),
+    /** Reports a move, as dockview does after it has changed the layout. */
+    moved: (panel: FakePanel, from: unknown = group) =>
+      moveListeners.forEach((listener) => listener({ panel, from })),
     toJSON: () => ({}),
     fromJSON: () => undefined,
     clear: () => undefined,
@@ -185,7 +204,7 @@ async function setup(options: {
       commands: new Map((options.commands ?? []).map((command) => [command.id, command])),
       fileHandlers: options.fileHandlers ?? [],
       sidebarViews: new Map(),
-      settings: new Map(),
+      settings: new Map(tabSettingDefinitions.map((setting) => [setting.key, setting])),
       translate: (_namespace, key, values) => (values ? `${key} ${JSON.stringify(values)}` : key),
     },
     ipc,
@@ -464,6 +483,7 @@ describe('WorkbenchController active tab chrome', () => {
       tabId: openedId,
       kindId: 'text',
       dirty: true,
+      preview: false,
     });
 
     captured.controller.close(openedId);
@@ -1046,5 +1066,198 @@ describe('WorkbenchController deferred visibility focus', () => {
       getComputedStyleSpy.mockRestore();
       document.body.replaceChildren();
     }
+  });
+});
+
+describe('WorkbenchController preview tabs', () => {
+  const handler: FileHandler = {
+    kindId: 'text',
+    priority: 1,
+    extensions: '*',
+    createInit: (path) => ({ bufferId: path }),
+    pathOf: (state) => (state as { bufferId: string }).bufferId,
+  };
+
+  async function open(
+    options: {
+      session?: WindowSession | null;
+      dirtyBuffers?: string[];
+      instance?: Partial<TabInstance<{ bufferId: string }>>;
+      stat?: Handler;
+      enabled?: boolean;
+    } = {},
+  ) {
+    const contexts = new Map<string, TabContext>();
+    const dispose = vi.fn();
+    const kind: TabKind<{ bufferId: string }> = {
+      ...textKind(),
+      create: (init) => ({ bufferId: init?.bufferId ?? 'new' }),
+      render: (_host, state, context) => {
+        contexts.set(state.bufferId, context);
+        return { serialize: () => state, dispose, ...options.instance };
+      },
+    };
+    const result = await setup({
+      session: options.session ?? null,
+      dirtyBuffers: options.dirtyBuffers,
+      kind,
+      fileHandlers: [handler],
+      handlers: {
+        'settings:getAll': () => ({ 'workspace.tabs.preview': options.enabled ?? true }),
+        'file:stat': options.stat ?? (() => ({ isFile: true, size: 10 })),
+      },
+    });
+    const { controller, api } = result;
+    const preview = async (path: string) => {
+      await controller.openFile(path, { preview: true });
+      const id = api.panels.find((panel) => titleOf(panel.id) === path.slice(1))?.id;
+      if (id) render(controller, id);
+      return id as string;
+    };
+    const titleOf = (id: string) => controller.listTabs().find((tab) => tab.tabId === id)?.title;
+    /** Titles in strip order, with a * after a preview tab. */
+    const strip = () =>
+      api.panels.map((p) => `${titleOf(p.id)}${controller.isPreviewTab(p.id) ? '*' : ''}`);
+    return { ...result, contexts, dispose, preview, strip };
+  }
+
+  it('reuses one tab, in the same place, and ends the old one once', async () => {
+    const { controller, preview, strip, dispose, api } = await open();
+    await preview('/a');
+    await controller.openFile('/z');
+    api.getPanel(controller.listTabs()[0]?.tabId ?? '')?.api.setActive();
+    await preview('/b');
+    expect(strip()).toEqual(['b*', 'z']);
+    await vi.waitFor(() => expect(dispose).toHaveBeenCalledTimes(1));
+    expect(api.panels[0]?.params).toMatchObject({ preview: true });
+  });
+
+  it('never leaves the group without a tab while it replaces the only one', async () => {
+    const { preview, api, strip } = await open();
+    const first = await preview('/a');
+    const counts: number[] = [];
+    api.onDidRemovePanel(() => counts.push(api.panels.length));
+    await preview('/b');
+    expect(counts).toEqual([1]);
+    expect(api.getPanel(first)).toBeUndefined();
+    expect(strip()).toEqual(['b*']);
+  });
+
+  it('keeps a tab that is edited, renamed, kept open, or opened again for good', async () => {
+    const { controller, preview, strip, contexts } = await open();
+    await preview('/a');
+    contexts.get('/a')?.setDirty(true);
+    const b = await preview('/b');
+    controller.renameTab(b, 'b');
+    controller.keepTabOpen(await preview('/c'));
+    await preview('/d');
+    await controller.openFile('/d');
+    await preview('/e');
+    expect(strip()).toEqual(['a', 'b', 'c', 'd', 'e*']);
+  });
+
+  it('only focuses a file that is already open', async () => {
+    const { controller, preview, strip } = await open();
+    await controller.openFile('/a');
+    await preview('/b');
+    await preview('/a');
+    expect(strip()).toEqual(['a', 'b*']);
+  });
+
+  it('does not replace a tab with unsaved changes or something still running', async () => {
+    for (const instance of [{ isDirty: () => true }, { closeRisks: () => [] }]) {
+      const { preview, strip } = await open({ instance });
+      await preview('/a');
+      await preview('/b');
+      expect(strip()).toEqual(['a', 'b*']);
+    }
+  });
+
+  it('opens only the last of several quick clicks, and one lasting tab for a double-click', async () => {
+    const waiting: Array<() => void> = [];
+    const stat = () =>
+      new Promise((resolve) => waiting.push(() => resolve({ isFile: true, size: 10 })));
+    const answerLastFirst = async () => {
+      await new Promise((resolve) => setTimeout(resolve));
+      for (const answer of waiting.splice(0).reverse()) answer();
+    };
+    const { controller, strip } = await open({ stat });
+    const clicks = ['/a', '/b', '/c'].map((path) => controller.openFile(path, { preview: true }));
+    await answerLastFirst();
+    await Promise.all(clicks);
+    expect(strip()).toEqual(['c*']);
+
+    const double = [
+      controller.openFile('/d', { preview: true }),
+      controller.openFile('/d', { preview: true }),
+      controller.openFile('/d', { preview: false }),
+    ];
+    await answerLastFirst();
+    await Promise.all(double);
+    expect(strip()).toEqual(['c*', 'd']);
+  });
+
+  it('keeps a tab that is dragged elsewhere, but not one whose group moved', async () => {
+    const { controller, preview, api, strip } = await open();
+    await controller.openFile('/z');
+    const a = await preview('/a');
+    const panel = api.getPanel(a);
+    if (!panel) throw new Error('Expected a panel');
+    api.layoutChanged();
+    api.moved(panel);
+    expect(strip()).toEqual(['z', 'a*']);
+    api.panels.reverse();
+    api.moved(panel);
+    expect(strip()).toEqual(['a', 'z']);
+    const b = api.getPanel(await preview('/b'));
+    if (b) api.moved(b, { id: 'group-2' });
+    expect(strip()).toEqual(['a', 'z', 'b']);
+  });
+
+  it('saves and restores the preview tab, except one with unsaved changes', async () => {
+    const first = await open();
+    await first.preview('/a');
+    expect(first.controller.snapshot()?.tabs[0]).toMatchObject({ preview: true });
+
+    const saved = session('/a');
+    saved.tabs = saved.tabs.map((tab) => ({ ...tab, preview: true }));
+    const clean = await open({ session: saved });
+    await clean.preview('/b');
+    expect(clean.strip()).toEqual(['b*']);
+
+    const dirty = await open({ session: saved, dirtyBuffers: ['/a'] });
+    await dirty.preview('/b');
+    expect(dirty.strip()).toEqual(['/a', 'b*']);
+  });
+
+  it('keeps a tab sent to another window', async () => {
+    const { controller, preview, invoked } = await open();
+    await controller.move(await preview('/a'), 2);
+    const request = invoked('tab:transfer')[0]?.request as { tab: Record<string, unknown> };
+    expect(request.tab).not.toHaveProperty('preview');
+  });
+
+  it('opens each file in its own tab when the setting is off, and keeps the open one', async () => {
+    const off = await open({ enabled: false });
+    await off.preview('/a');
+    await off.preview('/b');
+    expect(off.strip()).toEqual(['a', 'b']);
+
+    const on = await open();
+    await on.preview('/a');
+    on.emit('settings:changed', { key: 'workspace.tabs.preview', value: false });
+    expect(on.strip()).toEqual(['a']);
+  });
+
+  it('offers Keep tab open only for a preview tab', async () => {
+    const { controller, preview } = await open();
+    const command = createWorkbenchCommands(controller).find(
+      (entry) => entry.id === 'workspace.keepTabOpen',
+    );
+    if (!command) throw new Error('Expected the command');
+    await preview('/a');
+    expect(controller.isEnabled(command)).toBe(true);
+    await command.run(controller.services);
+    expect(controller.isEnabled(command)).toBe(false);
   });
 });

@@ -137,6 +137,9 @@ function TabMenu({
     { key: 'close-all', label: t('closeAll'), run: closeRange('all') },
     { key: 'separator', separator: true },
     ...fileItems,
+    ...(controller.isPreviewTab(tabId)
+      ? [{ key: 'keep-open', label: t('keepOpen'), run: () => controller.keepTabOpen(tabId) }]
+      : []),
     ...(controller.canDuplicate(tabId)
       ? [
           {
@@ -232,7 +235,8 @@ export function TabHeader({ api, params }: IDockviewPanelHeaderProps<PanelParams
   return (
     <div
       ref={rootRef}
-      className="kd-tab"
+      className={`kd-tab${params.preview === true ? ' kd-tab-preview' : ''}`}
+      title={params.preview === true ? t('previewTabHint') : undefined}
       data-menu-open={menuAnchor ? 'true' : undefined}
       onClick={(event) => {
         if (event.button !== 0 || event.defaultPrevented || menuAnchor !== null || !api.isActive) {
@@ -243,6 +247,12 @@ export function TabHeader({ api, params }: IDockviewPanelHeaderProps<PanelParams
         }
         controller.focusActiveTab(params.tabId);
       }}
+      onDoubleClick={(event) => {
+        if (event.target instanceof Element && event.target.closest('.kd-tab-button, .kd-menu')) {
+          return;
+        }
+        controller.keepTabOpen(params.tabId);
+      }}
       onContextMenu={(event) => {
         event.preventDefault();
         setMenuAnchor(actionsRef.current);
@@ -250,6 +260,9 @@ export function TabHeader({ api, params }: IDockviewPanelHeaderProps<PanelParams
     >
       <span className="kd-tab-badge" data-badge={badge} aria-hidden="true" />
       <span className="kd-tab-title">{title}</span>
+      {params.preview === true && (
+        <span className="kd-visually-hidden">{`, ${t('previewTab')}`}</span>
+      )}
       {params.dirty === true && (
         <span className="kd-tab-dirty" role="img" aria-label={t('unsaved')} title={t('unsaved')}>
           ●

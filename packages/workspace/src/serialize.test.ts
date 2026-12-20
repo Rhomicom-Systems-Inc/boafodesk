@@ -35,6 +35,7 @@ describe('serializeTab', () => {
       kindId: 'text',
       title: 'Text',
       customTitle: null,
+      preview: false,
       initialState: { bufferId: 'old' },
       instance: instance({ bufferId: 'b1' }),
     };
@@ -52,6 +53,7 @@ describe('serializeTab', () => {
       kindId: 'text',
       title: 'Text',
       customTitle: null,
+      preview: false,
       initialState: { bufferId: 'old' },
       instance: null,
     };
@@ -64,6 +66,7 @@ describe('serializeTab', () => {
       kindId: 'text',
       title: 'zsh',
       customTitle: 'Build server',
+      preview: false,
       initialState: {},
       instance: null,
     };

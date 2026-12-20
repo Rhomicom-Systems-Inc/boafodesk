@@ -25,13 +25,21 @@ export interface WorkbenchServices {
    * Opens a file in the right tab kind (see FileHandler), or focuses the tab
    * that already shows it. With `kindId`, only a tab of that kind counts as
    * already showing it. `split` opens a new tab in a new group to the right of
-   * or below the active tab. Rejects if no handler accepts the file, and with
+   * or below the active tab. With `preview`, a new tab takes the place of the
+   * active group's preview tab and is the preview tab itself, until the user
+   * edits it or keeps it open. Without it, a preview tab that already shows
+   * the file is kept open. Rejects if no handler accepts the file, and with
    * FileTooLargeError when the handler that would win refuses it by size
    * (see FileHandler.finalWhenTooLarge).
    */
   openFile(
     path: string,
-    options?: { location?: TextLocation; kindId?: string; split?: 'right' | 'below' },
+    options?: {
+      location?: TextLocation;
+      kindId?: string;
+      split?: 'right' | 'below';
+      preview?: boolean;
+    },
   ): Promise<void>;
   /**
    * Lists every tab kind whose handler accepts the file and opens it in the

@@ -70,7 +70,7 @@ let nextId = 0;
  *
  * Keyboard: up and down move, right opens a folder or goes to its first
  * child, left closes a folder or goes to its parent, Home and End jump,
- * Enter opens a file or toggles a folder, and typing letters jumps to the
+ * Enter previews a file or toggles a folder, and typing letters jumps to the
  * next matching name. One item is in the tab order at a time.
  */
 export class FileTree implements SidebarViewInstance {
@@ -140,6 +140,7 @@ export class FileTree implements SidebarViewInstance {
     this.tree.setAttribute('aria-label', t('files:treeLabel'));
     this.tree.addEventListener('keydown', (event) => this.onKeyDown(event));
     this.tree.addEventListener('click', (event) => this.onClick(event));
+    this.tree.addEventListener('dblclick', (event) => this.onDoubleClick(event));
 
     this.root.append(toolbar, this.empty, this.tree);
     host.append(this.root);
@@ -161,6 +162,11 @@ export class FileTree implements SidebarViewInstance {
     const openWith: ContextMenuItem[] = isDirectory
       ? []
       : [
+          {
+            id: 'files.openInNewTab',
+            label: this.t('files:openInNewTab'),
+            run: () => this.open(node, false),
+          },
           {
             id: 'files.openWith',
             label: this.t('files:openWith'),
@@ -546,14 +552,27 @@ export class FileTree implements SidebarViewInstance {
     this.activate(node);
   }
 
-  /** Enter or click: open a file, or open and close a folder. */
+  /** A double-click opens the file in a tab of its own, after its clicks previewed it. */
+  private onDoubleClick(event: MouseEvent): void {
+    const node = this.nodeFromEvent(event);
+    if (node && !node.isDirectory) void this.open(node, false);
+  }
+
+  /** Opens a file in the shared preview tab, or in a tab of its own. */
+  private open(node: TreeNode, preview: boolean): Promise<void> {
+    return this.services
+      .openFile(node.path, { preview })
+      .catch((error: unknown) => this.reportOpenError(node, error));
+  }
+
+  /** Enter or click: preview a file, or open and close a folder. */
   private activate(node: TreeNode): void {
     if (node.isDirectory) {
       if (node.expanded) this.collapse(node);
       else void this.expand(node);
       return;
     }
-    this.services.openFile(node.path).catch((error: unknown) => this.reportOpenError(node, error));
+    void this.open(node, true);
   }
 
   /**
@@ -696,6 +715,7 @@ export const fileTreeStrings = {
   removeFailed: 'Could not remove {{name}}: {{message}}',
   revealInFinder: 'Reveal in Finder',
   showInFolder: 'Show in folder',
+  openInNewTab: 'Open in new tab',
   openWith: 'Open with...',
   copyPath: 'Copy path',
   revealFailed: 'Could not show {{name}}: {{message}}',

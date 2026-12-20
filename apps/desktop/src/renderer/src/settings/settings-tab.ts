@@ -355,6 +355,25 @@ function renderSettings(host: HTMLElement, context: TabContext): TabInstance<Set
       }),
     );
   }
+  const previewTabs = readOptional<boolean>(settings, SETTING_KEYS.tabsPreview);
+  if (previewTabs !== undefined) {
+    const row = el('label', 'kd-settings-row');
+    const box = el('input');
+    box.type = 'checkbox';
+    box.className = 'kd-settings-check';
+    box.checked = previewTabs;
+    const hint = el('p', 'kd-settings-note', t('tabsPreviewHint'));
+    hint.id = `${id}-tabs-preview-hint`;
+    box.setAttribute('aria-describedby', hint.id);
+    box.addEventListener('change', () => save(SETTING_KEYS.tabsPreview, box.checked));
+    row.append(box, el('span', undefined, t('tabsPreview')));
+    tabs.append(row, hint);
+    cleanups.push(
+      settings.onChange(SETTING_KEYS.tabsPreview, (value) => {
+        box.checked = value === true;
+      }),
+    );
+  }
 
   // Files: the recently opened list. Left out where the setting is not registered.
   const files = el('section', 'kd-settings-section');

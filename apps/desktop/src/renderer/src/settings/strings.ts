@@ -41,6 +41,9 @@ export const enTranslations: TranslationResources = {
   tabs: 'Tabs',
   tabsWrap: 'Wrap tabs onto more rows when they do not fit',
   tabsMaxRows: 'Most tab rows',
+  tabsPreview: 'Reuse one tab for files opened from Files',
+  tabsPreviewHint:
+    'The tab shows its name in italics until you edit it, double-click it or choose Keep open. Then the next file opens in a new tab.',
   tabsUnavailable: 'Tab layout settings are not available in this version.',
   files: 'Files',
   recentFiles: 'Remember recently opened files',

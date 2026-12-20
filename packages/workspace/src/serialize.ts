@@ -8,6 +8,8 @@ export interface TabRecord {
   title: string;
   /** A name the user gave the tab, shown instead of `title`. null when not renamed. */
   customTitle: string | null;
+  /** The next file opened from the file tree takes this tab's place. */
+  preview: boolean;
   /** State the tab was opened with; used until the tab has rendered. */
   readonly initialState: unknown;
   instance: TabInstance<unknown> | null;
@@ -20,6 +22,7 @@ export function serializeTab(record: TabRecord): SerializedTab {
     kind: record.kindId,
     title: record.title,
     ...(record.customTitle !== null ? { customTitle: record.customTitle } : {}),
+    ...(record.preview ? { preview: true } : {}),
     state: record.instance ? record.instance.serialize() : record.initialState,
   };
 }

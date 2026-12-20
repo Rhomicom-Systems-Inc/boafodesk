@@ -42,6 +42,7 @@ import {
   serializeTab,
   type TabRecord,
 } from './serialize';
+import { TABS_PREVIEW_KEY } from './tab-settings';
 import {
   buildCloseConfirmation,
   selectCloseRange,
@@ -56,6 +57,7 @@ export interface PanelParams {
   tabId: string;
   kindId?: string;
   dirty?: boolean;
+  preview?: boolean;
 }
 
 /** A quick pick waiting for the user. */
@@ -157,6 +159,10 @@ export class WorkbenchController {
   private restored = false;
   private readonly restoredWaiters: Array<() => void> = [];
   private sessionTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Counts requests for a preview tab, so only the latest one opens. */
+  private previewRequests = 0;
+  /** Tab ids of each group in strip order, as of the last layout change. */
+  private tabOrder = new Map<string, string[]>();
   private focusToken = 0;
   private focusFrame: number | null = null;
   private lastDirtyCount = 0;
@@ -250,6 +256,7 @@ export class WorkbenchController {
     const tab = this.tabs.get(tabId);
     if (!tab) return;
     tab.customTitle = name === null ? null : normalizeTabName(name);
+    this.keepTabOpen(tabId);
     this.showTitle(tab);
   }
 
@@ -278,6 +285,65 @@ export class WorkbenchController {
     this.api?.getPanel(tab.id)?.api.setTitle(displayTitle(tab));
     if (this.api?.activePanel?.id === tab.id) this.syncActiveTabTitle();
     this.scheduleSession();
+  }
+
+  /** True when the next file opened from the file tree takes this tab's place. */
+  isPreviewTab(tabId: string): boolean {
+    return this.tabs.get(tabId)?.preview === true;
+  }
+
+  /** Turns a preview tab into an ordinary one, so no other file takes its place. */
+  keepTabOpen(tabId: string): void {
+    const tab = this.tabs.get(tabId);
+    if (!tab?.preview) return;
+    tab.preview = false;
+    this.syncPanelParams(tab);
+    this.scheduleSession();
+  }
+
+  private panelParams(tab: OpenTab): PanelParams {
+    return { tabId: tab.id, kindId: tab.kindId, dirty: tab.dirty, preview: tab.preview };
+  }
+
+  private syncPanelParams(tab: OpenTab): void {
+    this.api?.getPanel(tab.id)?.api.updateParameters(this.panelParams(tab));
+  }
+
+  private rememberTabOrder(): void {
+    this.tabOrder = new Map(
+      (this.api?.groups ?? []).map((group) => [group.id, group.panels.map((panel) => panel.id)]),
+    );
+  }
+
+  /** Whether a tab has another place among its neighbors than before the move. */
+  private movedAlongStrip(panel: IDockviewPanel): boolean {
+    const before = this.tabOrder.get(panel.group.id) ?? [];
+    const now = panel.group.panels.map((other) => other.id);
+    // Tabs opened or closed since the last look do not count as a move.
+    return (
+      before.filter((id) => now.includes(id)).indexOf(panel.id) !==
+      now.filter((id) => before.includes(id)).indexOf(panel.id)
+    );
+  }
+
+  private previewsEnabled(): boolean {
+    return this.settings.get(TABS_PREVIEW_KEY);
+  }
+
+  /** The preview tab of the group a new tab would open in. */
+  private currentPreviewTab(): OpenTab | null {
+    const group = this.api?.activeGroup ?? this.api?.activePanel?.group;
+    for (const panel of group?.panels ?? []) {
+      const tab = this.tabs.get(panel.id);
+      if (tab?.preview && !this.moving.has(tab.id)) return tab;
+    }
+    return null;
+  }
+
+  /** Whether closing a tab without asking would lose nothing. */
+  private canReplace(tab: OpenTab): boolean {
+    if (tab.error !== null || tab.instance?.closeRisks) return false;
+    return !(tab.instance?.isDirty?.() ?? tab.dirty);
   }
 
   tabKindId(tabId: string): string | undefined {
@@ -323,6 +389,10 @@ export class WorkbenchController {
       this.ipc.on('app:openFiles', ({ paths }) => {
         this.openPicked(paths).catch(this.reportError);
       }),
+      this.settings.onChange(TABS_PREVIEW_KEY, () => {
+        if (this.previewsEnabled()) return;
+        for (const tab of [...this.tabs.values()]) this.keepTabOpen(tab.id);
+      }),
       this.settings.connect((error) => console.error('[workspace] Settings:', error)),
       this.projects.connect((error) => console.error('[workspace] Projects:', error)),
     ];
@@ -348,7 +418,16 @@ export class WorkbenchController {
       for (const listener of [...this.activeListeners]) listener(active);
       this.scheduleSession();
     });
-    api.onDidLayoutChange(() => this.scheduleSession());
+    // Dragging a tab to another place keeps it. The event also fires when a
+    // whole group moves and when a tab is dropped where it was.
+    api.onDidMovePanel(({ panel, from }) => {
+      if (from !== panel.group || this.movedAlongStrip(panel)) this.keepTabOpen(panel.id);
+      this.rememberTabOrder();
+    });
+    api.onDidLayoutChange(() => {
+      this.rememberTabOrder();
+      this.scheduleSession();
+    });
     this.maybeRestore();
   }
 
@@ -395,8 +474,11 @@ export class WorkbenchController {
       }
       const restored = restoreTab(tab, this.config.kinds);
       const custom = tab.customTitle ?? null;
-      if (restored.ok) this.createRecord(tab.id, tab.kind, tab.title, restored.state, null, custom);
-      else this.createRecord(tab.id, tab.kind, tab.title, tab.state, restored.error, custom);
+      if (restored.ok) {
+        const record = this.createRecord(tab.id, tab.kind, tab.title, restored.state, null, custom);
+        // Until it has loaded, a tab does not know of its own unsaved text.
+        record.preview = tab.preview === true && !(await this.isTabDirty(record));
+      } else this.createRecord(tab.id, tab.kind, tab.title, tab.state, restored.error, custom);
     }
     try {
       if (session.layout) api.fromJSON(session.layout as SerializedDockview);
@@ -411,6 +493,13 @@ export class WorkbenchController {
     for (const tab of this.tabs.values()) {
       if (!api.getPanel(tab.id)) this.addPanel(tab);
     }
+    // Groups can have changed since the save, and each has one preview tab at most.
+    for (const group of api.groups) {
+      const previews = group.panels.filter((panel) => this.isPreviewTab(panel.id));
+      for (const panel of previews.slice(1)) this.keepTabOpen(panel.id);
+    }
+    // The saved layout holds the parameters from when it was written.
+    for (const tab of this.tabs.values()) this.syncPanelParams(tab);
     if (session.activeTabId) api.getPanel(session.activeTabId)?.api.setActive();
     this.syncActiveTabTitle();
   }
@@ -584,9 +673,18 @@ export class WorkbenchController {
 
   async openFile(
     path: string,
-    options?: { location?: TextLocation; kindId?: string; split?: 'right' | 'below' },
+    options?: {
+      location?: TextLocation;
+      kindId?: string;
+      split?: 'right' | 'below';
+      preview?: boolean;
+    },
   ) {
+    const preview = options?.preview === true && this.previewsEnabled();
+    const request = preview ? ++this.previewRequests : null;
     const stat = await this.ipc.invoke('file:stat', { path });
+    // The user picked another file to preview while this one was looked up.
+    if (request !== null && request !== this.previewRequests) return;
     if (!stat || !stat.isFile) throw new Error(this.t('notAFile', { path }));
     const handlers = this.config.fileHandlers;
     const name = baseName(path);
@@ -631,16 +729,30 @@ export class WorkbenchController {
       this.findTabShowing(path, options?.kindId ?? handler.kindId) ??
       (options?.kindId === undefined ? this.findTabShowing(path) : null);
     if (existing) {
+      if (!preview) this.keepTabOpen(existing.id);
       this.focusTab(existing.id);
       if (options?.location) existing.instance?.reveal?.(options.location);
       return;
     }
-    this.openTab(
-      handler.kindId,
-      handler.createInit(path, options?.location),
-      baseName(path),
-      options?.split,
-    );
+    const init = handler.createInit(path, options?.location);
+    if (preview) this.openPreviewTab(handler.kindId, init, name);
+    else this.openTab(handler.kindId, init, name, options?.split);
+  }
+
+  /** Opens a tab in the place of the group's preview tab, as the new preview tab. */
+  private openPreviewTab(kindId: string, init: unknown, title: string): void {
+    const kind = this.config.kinds.get(kindId);
+    if (!kind) throw new Error(this.t('unknownKind', { kind: kindId }));
+    if (!this.api) throw new Error(this.t('notReady'));
+    const state = kind.create(init as Partial<unknown> | undefined);
+    const previous = this.currentPreviewTab();
+    const replace = previous !== null && this.canReplace(previous);
+    if (previous && !replace) this.keepTabOpen(previous.id);
+    const tab = this.createRecord(crypto.randomUUID(), kind.id, title, state, null);
+    tab.preview = true;
+    // Open first and close second: a group closes with its last tab.
+    this.addPanel(tab, undefined, false, previous?.id);
+    if (previous && replace) this.close(previous.id);
   }
 
   /** Why a file opened in the binary view: the handler that would open it refused it by size. */
@@ -1008,6 +1120,8 @@ export class WorkbenchController {
     const tab = this.tabs.get(tabId);
     const api = this.api;
     if (!tab || !api) return false;
+    // Sending a tab to another window is a choice to keep it.
+    this.keepTabOpen(tabId);
     let serialized: SerializedTab;
     try {
       serialized = serializeTab(tab);
@@ -1219,6 +1333,7 @@ export class WorkbenchController {
       kindId,
       title,
       customTitle,
+      preview: false,
       initialState: state,
       instance: null,
       host,
@@ -1246,7 +1361,7 @@ export class WorkbenchController {
       id: tab.id,
       component: 'tab',
       title: displayTitle(tab),
-      params: { tabId: tab.id, kindId: tab.kindId, dirty: tab.dirty },
+      params: this.panelParams(tab),
       ...(background ? { inactive: true } : {}),
       ...(reference ? { position: { referencePanel: reference, direction: split } } : {}),
       ...(firstGroup
@@ -1281,9 +1396,8 @@ export class WorkbenchController {
       },
       setDirty: (dirty) => {
         tab.dirty = dirty;
-        this.api
-          ?.getPanel(tab.id)
-          ?.api.updateParameters({ tabId: tab.id, kindId: tab.kindId, dirty });
+        if (dirty) tab.preview = false;
+        this.syncPanelParams(tab);
         // Main reads the dirty count when a window closes, so it must not lag.
         const count = this.dirtyTabs().length;
         if (count !== this.lastDirtyCount) {

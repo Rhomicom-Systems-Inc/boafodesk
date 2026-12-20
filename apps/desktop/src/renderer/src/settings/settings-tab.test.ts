@@ -196,6 +196,22 @@ describe('settings tab', () => {
     expect(rows.value).toBe('5');
   });
 
+  it('edits the shared file tab setting and follows changes made elsewhere', async () => {
+    const { host, settings } = render({
+      'ui.theme': 'classic-dark',
+      'workspace.tabs.preview': true,
+    });
+    const box = host.querySelector<HTMLInputElement>('input[type=checkbox]');
+    expect(box?.parentElement?.textContent).toBe('tabsPreview');
+    expect(box?.checked).toBe(true);
+    box?.click();
+    await Promise.resolve();
+    expect(settings.values.get('workspace.tabs.preview')).toBe(false);
+
+    await settings.set('workspace.tabs.preview', true);
+    expect(box?.checked).toBe(true);
+  });
+
   it('edits the automatic update setting and follows changes made elsewhere', async () => {
     const { host, settings } = render({ 'ui.theme': 'classic-dark', 'updates.enabled': true });
     const box = host.querySelector<HTMLInputElement>('input[type=checkbox]');
