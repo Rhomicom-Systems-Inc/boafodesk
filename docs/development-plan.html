@@ -509,7 +509,7 @@ One copy of the app shares its screen with another copy on the same local networ
 
 M0 ships nothing to users. Every later milestone ends with a tagged release that installs and runs on all targets in section 6, with its acceptance checks passing in CI.
 
-### Current status (as of `v0.8.14`, 2026-12-20)
+### Current status (as of `v0.8.15`, 2026-12-20)
 
 | Milestone | Status | Release / note |
 |-----------|--------|----------------|
@@ -531,6 +531,7 @@ M0 ships nothing to users. Every later milestone ends with a tagged release that
 | M5.16 Tree and binary views | Shipped | `v0.8.11` |
 | `v0.8.12` / `v0.8.13` polish and `File > New` | Shipped | `v0.8.12` to `v0.8.13` ([record 0039](decisions/0039-move-new-toolbar-to-file-menu.md)) |
 | Preview tabs and active tab kept in view | Shipped | `v0.8.14` ([record 0040](decisions/0040-preview-tabs.md)) |
+| Arrow keys show files in the shared tab | Shipped | `v0.8.15` ([record 0041](decisions/0041-show-files-with-the-keyboard.md)) |
 | M5.15 Portable Windows build | Pending | Next (per [record 0037](decisions/0037-milestone-order-after-m5.16.md)) |
 | M5.14 Multi-tab typing and snippets | Pending | After M5.15 |
 | M5.12 RDP viewer | Pending | After M5.14 |
@@ -541,7 +542,7 @@ M0 ships nothing to users. Every later milestone ends with a tagged release that
 
 ### Unsigned until M5
 
-Releases v0.1 through v0.8.14 ship unsigned, to keep costs at zero until the product is ready for wider use. What that means for users:
+Releases v0.1 through v0.8.15 ship unsigned, to keep costs at zero until the product is ready for wider use. What that means for users:
 
 - macOS: the first launch is blocked. The user opens System Settings, Privacy and Security, and chooses Open Anyway [Likely]. Updates come as a notice with a download link.
 - Windows: SmartScreen shows "Windows protected your PC". The user chooses More info, then Run anyway. Auto-update works.
