@@ -1,7 +1,7 @@
 {
   "name": "@boafodesk/desktop",
   "productName": "Boafodesk",
-  "version": "0.8.13",
+  "version": "0.8.14",
   "private": true,
   "description": "Markdown and code editor, file viewers, tree and binary views, terminals, SSH, file transfer, VNC viewer, API client, speed dashboard, IP scanner and network tools in one desktop app.",
   "author": "Rhomicom Systems Inc.",
