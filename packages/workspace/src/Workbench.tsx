@@ -222,6 +222,14 @@ export function TabHeader({ api, params }: IDockviewPanelHeaderProps<PanelParams
     };
   }, [close]);
 
+  // dockview names the tab with aria-label, so text inside the tab is not read out.
+  useEffect(() => {
+    const tab = rootRef.current?.closest<HTMLElement>('[role="tab"]');
+    if (!tab || params.preview !== true) return;
+    tab.setAttribute('aria-description', t('previewTab'));
+    return () => tab.removeAttribute('aria-description');
+  }, [params.preview, t]);
+
   const closeMenu = useCallback((returnFocus: boolean) => {
     setMenuAnchor(null);
     if (returnFocus) rootRef.current?.closest<HTMLElement>('[role="tab"]')?.focus();
@@ -260,9 +268,6 @@ export function TabHeader({ api, params }: IDockviewPanelHeaderProps<PanelParams
     >
       <span className="kd-tab-badge" data-badge={badge} aria-hidden="true" />
       <span className="kd-tab-title">{title}</span>
-      {params.preview === true && (
-        <span className="kd-visually-hidden">{`, ${t('previewTab')}`}</span>
-      )}
       {params.dirty === true && (
         <span className="kd-tab-dirty" role="img" aria-label={t('unsaved')} title={t('unsaved')}>
           ●

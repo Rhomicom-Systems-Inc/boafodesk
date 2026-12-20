@@ -1212,6 +1212,11 @@ describe('WorkbenchController preview tabs', () => {
     const b = api.getPanel(await preview('/b'));
     if (b) api.moved(b, { id: 'group-2' });
     expect(strip()).toEqual(['a', 'z', 'b']);
+
+    const alone = await open();
+    const only = alone.api.getPanel(await alone.preview('/a'));
+    if (only) alone.api.moved(only);
+    expect(alone.strip()).toEqual(['a']);
   });
 
   it('saves and restores the preview tab, except one with unsaved changes', async () => {
@@ -1228,6 +1233,9 @@ describe('WorkbenchController preview tabs', () => {
     const dirty = await open({ session: saved, dirtyBuffers: ['/a'] });
     await dirty.preview('/b');
     expect(dirty.strip()).toEqual(['/a', 'b*']);
+
+    const off = await open({ session: saved, enabled: false });
+    expect(off.strip()).toEqual(['/a']);
   });
 
   it('keeps a tab sent to another window', async () => {

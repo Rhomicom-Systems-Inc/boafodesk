@@ -89,7 +89,7 @@ export const rendererModule: RendererModule = {
       closeAll: 'Close all',
       duplicateTab: 'Duplicate',
       keepOpen: 'Keep open',
-      previewTab: 'reused for the next file',
+      previewTab: 'Reused for the next file',
       previewTabHint:
         'The next file you open from Files takes this tab. Double-click to keep it open.',
       renameTab: 'Rename tab',

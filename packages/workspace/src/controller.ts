@@ -419,9 +419,11 @@ export class WorkbenchController {
       this.scheduleSession();
     });
     // Dragging a tab to another place keeps it. The event also fires when a
-    // whole group moves and when a tab is dropped where it was.
+    // whole group moves and when a tab is dropped where it was. A tab alone in
+    // its group takes the group along, so that counts as moving the tab.
     api.onDidMovePanel(({ panel, from }) => {
-      if (from !== panel.group || this.movedAlongStrip(panel)) this.keepTabOpen(panel.id);
+      const alone = panel.group.panels.length === 1;
+      if (from !== panel.group || alone || this.movedAlongStrip(panel)) this.keepTabOpen(panel.id);
       this.rememberTabOrder();
     });
     api.onDidLayoutChange(() => {
@@ -477,7 +479,8 @@ export class WorkbenchController {
       if (restored.ok) {
         const record = this.createRecord(tab.id, tab.kind, tab.title, restored.state, null, custom);
         // Until it has loaded, a tab does not know of its own unsaved text.
-        record.preview = tab.preview === true && !(await this.isTabDirty(record));
+        record.preview =
+          tab.preview === true && this.previewsEnabled() && !(await this.isTabDirty(record));
       } else this.createRecord(tab.id, tab.kind, tab.title, tab.state, restored.error, custom);
     }
     try {

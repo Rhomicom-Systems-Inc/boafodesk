@@ -83,9 +83,13 @@ test('clicks in the file tree reuse one tab until it is kept open', async () => 
   await page.waitForTimeout(1000);
   await expectFileTabs('two.md*');
 
+  const described = page.locator('.kd-dock [role="tab"][aria-description]');
+  await expect(described).toHaveAttribute('aria-description', 'Reused for the next file');
+
   // A double-click on the tab keeps it.
   await tab('two.md').dblclick();
   await expectFileTabs('two.md');
+  await expect(described).toHaveCount(0);
   await treeItem('one.md').click();
   await expectFileTabs('two.md', 'one.md*');
 
