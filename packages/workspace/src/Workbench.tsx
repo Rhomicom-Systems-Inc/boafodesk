@@ -10,6 +10,7 @@ import {
   type CSSProperties,
   type DragEvent,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import {
   DockviewReact,
@@ -41,6 +42,7 @@ import { SvgIcon } from './SvgIcon';
 import { tabBadgeLabel } from './tab-badge';
 import type { CloseRange } from './tab-close';
 import { DEFAULT_TABS_MAX_ROWS, TABS_MAX_ROWS_KEY, TABS_WRAP_KEY } from './tab-settings';
+import { followActiveTab, type TabStripFollower } from './tab-strip';
 import type { Translate } from './translate';
 import './workbench.css';
 
@@ -345,9 +347,11 @@ function TabBarActions(props: IDockviewHeaderActionsProps) {
     if (returnFocus) newButtonRef.current?.focus();
   }, []);
   const newItems = buildNewMenuItems(controller, () => props.group.api.setActive());
+  const rootRef = useRef<HTMLDivElement>(null);
+  useActiveTabInView(controller, props.group, rootRef);
 
   return (
-    <div className="kd-tabbar-actions">
+    <div ref={rootRef} className="kd-tabbar-actions">
       {newItems.length > 0 && (
         <>
           <button
@@ -393,6 +397,39 @@ function useSetting<T>(controller: WorkbenchController, key: string, fallback: T
     [controller, key, fallback],
   );
   return useSyncExternalStore(subscribe, read);
+}
+
+/** Keeps the active tab of the strip that `partRef` sits beside in view. */
+function useActiveTabInView(
+  controller: WorkbenchController,
+  group: IDockviewHeaderActionsProps['group'],
+  partRef: RefObject<HTMLElement | null>,
+): void {
+  const wrap = useSetting(controller, TABS_WRAP_KEY, true);
+  const maxRows = useSetting(controller, TABS_MAX_ROWS_KEY, DEFAULT_TABS_MAX_ROWS);
+  const followerRef = useRef<TabStripFollower | null>(null);
+  useEffect(() => {
+    const strip = partRef.current
+      ?.closest('.dv-tabs-and-actions-container')
+      ?.querySelector<HTMLElement>('.dv-tabs-container');
+    if (!strip) return;
+    const follower = followActiveTab(strip);
+    followerRef.current = follower;
+    return () => {
+      followerRef.current = null;
+      follower.dispose();
+    };
+  }, [partRef]);
+  // A tab picked again while active, such as from the file tree, sends no change.
+  useEffect(
+    () =>
+      controller.onRevealTab((tabId) => {
+        if (group.activePanel?.id === tabId) followerRef.current?.reveal();
+      }),
+    [controller, group],
+  );
+  // The strip lays its tabs out again, so where the user had scrolled to is gone.
+  useEffect(() => followerRef.current?.reveal(), [wrap, maxRows]);
 }
 
 function Watermark(_props: IWatermarkPanelProps) {

@@ -864,6 +864,12 @@ body {
   background: var(--kd-tab-active-bg);
 }
 
+/* One width for any count, so going from 9 to 10 hidden tabs does not resize the strip. */
+.kd-dockview-theme .dv-tabs-overflow-dropdown-default > span {
+  min-width: 3ch;
+  font-variant-numeric: tabular-nums;
+}
+
 .kd-dockview-theme .dv-tabs-overflow-dropdown-default:hover {
   border-radius: var(--kd-radius-sm, 4px);
 }
