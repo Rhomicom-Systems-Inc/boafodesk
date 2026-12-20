@@ -100,6 +100,8 @@ export function followActiveTab(strip: HTMLElement): TabStripFollower {
   changes.observe(strip, {
     childList: true,
     subtree: true,
+    // A new title on another tab can push the active one out of view.
+    characterData: true,
     attributes: true,
     attributeFilter: ['class'],
   });

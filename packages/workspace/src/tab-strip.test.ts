@@ -128,6 +128,20 @@ describe('followActiveTab', () => {
     expect(strip.scrollLeft).toBe(0);
   });
 
+  it('keeps the tab in view when the title of a tab before it gets longer', async () => {
+    const first = addTab(200);
+    first.textContent = 'a';
+    const last = addTab(400);
+    activate(last);
+    follower = followActiveTab(strip);
+    await settle();
+    const before = strip.scrollLeft;
+    widths.set(first, (widths.get(first) ?? 0) + 50);
+    (first.firstChild as Text).data = 'a longer title';
+    await settle();
+    expect(strip.scrollLeft).toBe(before + 50);
+  });
+
   it('shows the start of a tab wider than the strip', () => {
     addTab(100);
     activate(addTab(500));
